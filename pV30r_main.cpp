@@ -32536,14 +32536,12 @@ struct House493 {
         if(isDoor575&&detNear575)panel(a,b,z,t,back,0x8a6a4a,TEX_WOOD); // 575: Tuerblatt Holz (570-Ersatz)
         else panel(a,b,z,t,back,cell==1?0x808080:0x929292,TEX_SIGN,cell);
         if(jambs){
-            float eyeU=side==0?ex:side==1?-ex:side==2?-ey:ey;
-            for(int i=0;i<2;++i){
-                float j=i?a:b,k=i?t:z;
-                if(i?eyeU>j:eyeU<j)
-                    face(wall(j,f,z),wall(j,back,z),wall(j,back,t),wall(j,f,t),0x766050,-1,0,0,0,0);
-                if(i?viewEye[2]<k:viewEye[2]>k)
-                    face(wall(a,f,k),wall(b,f,k),wall(b,back,k),wall(a,back,k),i?0x503729:0xd9cec0,-1,0,0,0,0);
-            }
+            // 575-Fix Laibung: alle 4 Flaechen immer, Wicklung zum Oeffnungsinneren.
+            // Vorher Augen-Culling + links/unten invertiert -> offener Spalt neben Rahmen (schwarze Zacken).
+            face(wall(a,f,z),wall(a,f,t),wall(a,back,t),wall(a,back,z),0x766050,-1,0,0,0,0);
+            face(wall(b,f,z),wall(b,back,z),wall(b,back,t),wall(b,f,t),0x766050,-1,0,0,0,0);
+            face(wall(a,f,t),wall(b,f,t),wall(b,back,t),wall(a,back,t),0xd9cec0,-1,0,0,0,0);
+            face(wall(a,f,z),wall(a,back,z),wall(b,back,z),wall(b,f,z),0x503729,-1,0,0,0,0);
             // 575: Rahmen + Sprossen als Geometrie, Bank/Stufe mit Ueberstand, Sturzband, Vordach
             float fr=back+.035f; int frameCol575=0xd6d0c2;
             panel(a,a+.075f,z,t,fr,frameCol575); panel(b-.075f,b,z,t,fr,frameCol575);
