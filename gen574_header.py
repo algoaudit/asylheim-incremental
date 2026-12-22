@@ -291,7 +291,7 @@ def fix_uvs(mesh, atl, hair_mode):
     nfix = [0, 0]
     cz = rz = None
     block_uv = None
-    fabric_block = fabric_block_uv()
+    fabric_block = None  # Naehte: naechste Stofftexel (Block waere oft Hautflaeche)
     if hair_mode:
         hi = [i for i, bn in enumerate(bones) if bn == 4]
         zs = [verts[i][2] for i in hi]
