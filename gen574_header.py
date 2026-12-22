@@ -304,8 +304,8 @@ def fix_uvs(mesh, atl, hair_mode):
             nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
             if nu:
                 uvs[i] = nu; nfix[1] += 1; continue
-        # Kragen-Schwarz auf Schultern (|x|>48): Stofftexel statt Nahtfleck
-        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and abs(verts[i][0]) > 48.0 and lum_of(c) < 45:
+        # Kragen-Schwarz auf Schultern (|x|>30): Stofftexel statt Nahtfleck
+        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and abs(verts[i][0]) > 30.0 and lum_of(c) < 45:
             nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
             if nu:
                 uvs[i] = nu; nfix[1] += 1

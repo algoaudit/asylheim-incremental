@@ -90,11 +90,11 @@ def recolor(targets, floors=None):
 
 MODE574 = sys.argv[7] if len(sys.argv) > 7 else "A"  # 574b: A=Wache/Security (A-Atlas), B=Beamter/Arbeiter (B-Atlas)
 if MODE574 == "B":
-    guard = recolor({"shirt": (36, 42, 60), "pants": (26, 28, 36)}, {"shirt": 0.45, "pants": 0.5})  # Beamter: dunkler Anzug
+    guard = recolor({"shirt": (36, 42, 60), "pants": (26, 28, 36)}, {"shirt": 0.6, "pants": 0.55})  # Beamter: dunkler Anzug
     sec = recolor({"shirt": (214, 104, 12), "pants": (52, 44, 36)}, {"shirt": 0.35, "pants": 0.4})  # Arbeiter: Warnorange
 else:
-    guard = recolor({"shirt": (54, 76, 132), "pants": (28, 36, 64)}, {"shirt": 0.38, "pants": 0.5})
-    sec = recolor({"shirt": (56, 58, 64), "pants": (36, 38, 44)}, {"shirt": 0.4, "pants": 0.45})
+    guard = recolor({"shirt": (54, 76, 132), "pants": (28, 36, 64)}, {"shirt": 0.52, "pants": 0.55})
+    sec = recolor({"shirt": (56, 58, 64), "pants": (36, 38, 44)}, {"shirt": 0.5, "pants": 0.5})
 pathlib.Path(outg).write_text(json.dumps({"pal": guard}), encoding="utf-8")
 pathlib.Path(outs).write_text(json.dumps({"pal": sec}), encoding="utf-8")
 print("OK", outg, outs)
