@@ -38786,6 +38786,8 @@ static void tex502Init(unsigned int fbAddrWords) {
         printf("tex502 WARN warmup FONT fehlgeschlagen\n");
     if (tex502UploadNow(TEX_WAND) < 0)
         printf("tex502 WARN warmup WAND fehlgeschlagen\n");
+    if (tex502UploadNow(TEX_TREE576) < 0) // 576: Atlas zuerst (s. patch_fix576.py)
+        printf("tex502 WARN warmup TREE576 fehlgeschlagen\n");
     for (int t = 0; t < TEX_COUNT; t++) {
         if (t == TEX_FONT || t == TEX_WAND || t == TEX_FELT) continue;
         if (tex502UploadNow(t) < 0)
