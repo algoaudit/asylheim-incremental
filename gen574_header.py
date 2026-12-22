@@ -329,7 +329,10 @@ def fix_uvs(mesh, atl, hair_mode, seam_limit=105):
                 ll < 28 or (abs(verts[i][0]) > 30.0 and ll < 45)
                 or (verts[i][2] > 1200.0 and abs(verts[i][0]) > 28.0 and ll < seam_limit)
                 or (verts[i][2] <= 1400.0 and abs(verts[i][0]) > 180.0 and ll < 85)):
-            nu = nearest(u8, v8, lambda cc: 95 < lum_of(cc) < 210, 40) or seam_fallback
+            # Zielhelligkeit: helle Oberteile auf echten Hemdstoff (130+),
+            # sonst bleibt der Schattenstreifen (lum~100) als Fleck stehen.
+            ziel_min = 130 if seam_limit > 60 else 95
+            nu = nearest(u8, v8, lambda cc, zm=ziel_min: zm < lum_of(cc) < 210, 90) or seam_fallback
             if nu:
                 uvs[i] = nu; nfix[1] += 1
     print("UVFIX haare %d naehte %d" % (nfix[0], nfix[1]))
