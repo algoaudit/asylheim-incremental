@@ -32575,8 +32575,15 @@ struct House493 {
                 }
             }
         }else if(detMid575){
-            // 575 mittel: Rahmenbord + Sprosse + Bankleiste ohne Laibung
-            float fr=f+.065f; int frameCol575=0xd6d0c2;
+            // 575 mittel: Rahmenbord + Sprosse + Bankleiste. Bei vertieftem Glas (detail)
+            // Rahmen in Glastiefe + Laibung (sonst offener Spalt neben Rahmen = schwarze Zacken).
+            float fr=detail?back+.035f:f+.065f; int frameCol575=0xd6d0c2;
+            if(detail){
+                face(wall(a,f,z),wall(a,f,t),wall(a,back,t),wall(a,back,z),0x766050,-1,0,0,0,0);
+                face(wall(b,f,z),wall(b,back,z),wall(b,back,t),wall(b,f,t),0x766050,-1,0,0,0,0);
+                face(wall(a,f,t),wall(b,f,t),wall(b,back,t),wall(a,back,t),0xd9cec0,-1,0,0,0,0);
+                face(wall(a,f,z),wall(a,back,z),wall(b,back,z),wall(b,f,z),0x503729,-1,0,0,0,0);
+            }
             panel(a,a+.07f,z,t,fr,frameCol575); panel(b-.07f,b,z,t,fr,frameCol575);
             panel(a+.07f,b-.07f,t-.07f,t,fr,frameCol575); panel(a+.07f,b-.07f,z,z+.07f,fr,frameCol575);
             if(!isDoor575){ float mx575=(a+b)*.5f; panel(mx575-.025f,mx575+.025f,z,t,fr+.006f,frameCol575); }
