@@ -229,7 +229,7 @@ def lum_of(c):
     return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
 
 
-def fix_uvs(mesh, atl, hair_mode):
+def fix_uvs(mesh, atl, hair_mode, seam_limit=105):
     """574b Nachfix: (a) Haar-Flecken (Hauttexel in Haarzone: Oberkopf/Seiten/
     Hinterkopf ueber der Haarlinie, Modi dark=P/A, brown=F, grey=B),
     (b) tiefschwarze Nahttexel an Schultern/Oberarmen -> naechste passende Texel."""
@@ -327,8 +327,7 @@ def fix_uvs(mesh, atl, hair_mode):
         ll = lum_of(c)
         if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and (
                 ll < 28 or (abs(verts[i][0]) > 30.0 and ll < 45)
-                or (verts[i][2] > 1300.0 and abs(verts[i][0]) > 40.0 and ll < 75)
-                or (verts[i][2] > 1400.0 and abs(verts[i][0]) > 28.0 and ll < 105)
+                or (verts[i][2] > 1200.0 and abs(verts[i][0]) > 28.0 and ll < seam_limit)
                 or (verts[i][2] <= 1400.0 and abs(verts[i][0]) > 180.0 and ll < 85)):
             nu = nearest(u8, v8, lambda cc: 95 < lum_of(cc) < 210, 40) or seam_fallback
             if nu:
@@ -341,7 +340,10 @@ def fmt_flat(vals, per=24):
 
 
 def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks, atl, hair_mode):
-    fix_uvs(mesh, atl, hair_mode)
+    # Naht-Aufhellgrenze je Avatar: helle Oberteile (P/F) 105, dunkle
+    # Kleidung (A Uniform, B Anzug-Jacke) nur echte Flecke (45).
+    seam_by_tag = {"P": 105, "F": 105, "B": 45, "A": 45}
+    fix_uvs(mesh, atl, hair_mode, seam_by_tag.get(tag, 105))
     P = "kFig574%s%s" % (tag, tier)
     verts = [[round(v[0]), round(v[1]), round(v[2])] for v in mesh["verts"]]
     norms = [norm_i8(n) for n in mesh["normals"]]
