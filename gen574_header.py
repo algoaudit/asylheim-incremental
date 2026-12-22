@@ -292,6 +292,18 @@ def fix_uvs(mesh, atl, hair_mode):
     cz = rz = None
     block_uv = None
     fabric_block = None  # Naehte: naechste Stofftexel (Block waere oft Hautflaeche)
+    # Fallback-UV: ein echter Hemd-Texel (Torso-Vert mit lum~145), falls die
+    # Naechste-Suche im dunklen Nahtgebiet keinen Stofftexel findet.
+    seam_fallback = None
+    best_fb = None
+    for i in range(len(verts)):
+        # Nur Torso-Verts mit graeulichem Stoffton (kein Haut-Texel als Fallback)
+        if bones[i] in (2, 3, 5) and 1150.0 < verts[i][2] < 1450.0:
+            cc = rgb_at(uvs[i][0], uvs[i][1])
+            ll = lum_of(cc)
+            if 110.0 < ll < 185.0 and abs(cc[0] - cc[1]) < 28 and abs(cc[1] - cc[2]) < 32 and (best_fb is None or abs(ll - 145.0) < best_fb):
+                best_fb = abs(ll - 145.0)
+                seam_fallback = list(uvs[i])
     if hair_mode:
         hi = [i for i, bn in enumerate(bones) if bn == 4]
         zs = [verts[i][2] for i in hi]
@@ -310,18 +322,13 @@ def fix_uvs(mesh, atl, hair_mode):
                 nu = block_uv or nearest(u8, v8, hair_pred, 90)
                 if nu:
                     uvs[i] = nu; nfix[0] += 1; continue
-        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and lum_of(c) < 28:
-            nu = fabric_block or nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
-            if nu:
-                uvs[i] = nu; nfix[1] += 1; continue
-        # Kragen-Schwarz auf Schultern (|x|>30): Stofftexel statt Nahtfleck
-        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and abs(verts[i][0]) > 30.0 and lum_of(c) < 45:
-            nu = fabric_block or nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
-            if nu:
-                uvs[i] = nu; nfix[1] += 1; continue
-        # Dunkelbraune Nahttexel an Schultern (z>1300, |x|>40, lum<75): Stoff statt Fleck
-        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1300.0 and abs(verts[i][0]) > 40.0 and lum_of(c) < 75:
-            nu = fabric_block or nearest(u8, v8, lambda cc: 70 < lum_of(cc) < 215, 24)
+        # Nahtflecke (Kragen/Schulter, dunkelbraun): auf hellen Stofftexel (lum>95)
+        # statt naechsten Grauton — sonst bleibt der Fleck als lum~72-Texel stehen.
+        ll = lum_of(c)
+        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and (
+                ll < 28 or (abs(verts[i][0]) > 30.0 and ll < 45)
+                or (verts[i][2] > 1300.0 and abs(verts[i][0]) > 40.0 and ll < 75)):
+            nu = nearest(u8, v8, lambda cc: 95 < lum_of(cc) < 210, 40) or seam_fallback
             if nu:
                 uvs[i] = nu; nfix[1] += 1
     print("UVFIX haare %d naehte %d" % (nfix[0], nfix[1]))

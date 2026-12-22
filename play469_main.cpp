@@ -36113,6 +36113,14 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     }
     float MT[3];
     { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
+    float sunF574[3] = {R[0][0] * daySunDir[0] + R[1][0] * daySunDir[1] + R[2][0] * daySunDir[2], R[0][1] * daySunDir[0] + R[1][1] * daySunDir[1] + R[2][1] * daySunDir[2], R[0][2] * daySunDir[0] + R[1][2] * daySunDir[1] + R[2][2] * daySunDir[2]}; // 574b: R^T*Sonne einmal je Figur
+    if (!isPlayer) { // 574b: Figur komplett ausserhalb -> nichts skinnieren/emittieren
+        float cnv574[3] = {MT[0] + 900.0f * MV[0][2], MT[1] + 900.0f * MV[1][2], MT[2] + 900.0f * MV[2][2]};
+        float colN574 = sqrtf(MV[0][2] * MV[0][2] + MV[1][2] * MV[1][2] + MV[2][2] * MV[2][2]);
+        float radV574 = 1450.0f * colN574;
+        float tanW574 = 320.0f / kFocal, tanH574 = 224.0f / kFocal;
+        if (cnv574[2] < -radV574 || (cnv574[2] > 0.0f && (cnv574[0] > cnv574[2] * tanW574 + radV574 || cnv574[0] < -cnv574[2] * tanW574 - radV574 || cnv574[1] > cnv574[2] * tanH574 + radV574 || cnv574[1] < -cnv574[2] * tanH574 - radV574))) return true;
+    }
     float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
     float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
@@ -36178,10 +36186,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         float kny = S[4] * nx0 + S[5] * ny0 + S[6] * nz0;
         float knz = S[8] * nx0 + S[9] * ny0 + S[10] * nz0;
         sNormM[i][0] = knx; sNormM[i][1] = kny; sNormM[i][2] = knz;
-        float wnx = R[0][0] * knx + R[0][1] * kny + R[0][2] * knz;
-        float wny = R[1][0] * knx + R[1][1] * kny + R[1][2] * knz;
-        float wnz = R[2][0] * knx + R[2][1] * kny + R[2][2] * knz;
-        float nd = (wnx * daySunDir[0] + wny * daySunDir[1] + wnz * daySunDir[2]) * (1.0f / 127.0f);
+        float nd = (knx * sunF574[0] + kny * sunF574[1] + knz * sunF574[2]) * (1.0f / 127.0f); // 574b: Shade aus Skin-Normale (R^T*Sonne je Figur)
         if (nd < 0.0f) nd = 0.0f;
         sShade[i] = dayAmb + sunK * nd;
         if (bz < 220.0f) sShade[i] *= 0.12f; // 565k: Schuhe an beiden Fuessen dunkel (alle Stufen/Figuren)
