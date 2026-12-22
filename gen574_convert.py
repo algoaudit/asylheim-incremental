@@ -735,31 +735,75 @@ def main():
                 _nflip += 1
         print("CONV574 v2 windingfix", tag, ob.name, "umgedrehte Dreiecke:", _nflip,
               "von", len(tris), flush=True)
-        # 574b-v2 Normalen-Neuberechnung: je Export-Vertex die
-        # flaechengewichtete Mittelung der anliegenden Dreiecksnormalen
-        # (Export-Raum, deckungsgleich zu out_v). UV-Insel-scharf, weil
-        # Export-Verts je (Vertex, UV) gesplittet sind - harte Kanten
-        # (Kragenrand, Haaransatz) bleiben harte Kanten, geglaettete
-        # Flaechen (Schulter, Arm) bekommen stetige Normalen statt der
-        # vererbten Dezimierer-Normalen.
-        _nacc = [Vector((0.0, 0.0, 0.0)) for _ in out_v]
+        # 574b-v2 Normalen je Falte (Smooth-by-Angle): Export-Verts an
+        # Falten/Knicken (Schulter, Ärmel, Hosenbund) werden je
+        # Flächen-Cluster gesplittet (Normalen <55 Grad beieinander),
+        # innerhalb des Clusters flächengewichtet gemittelt. Die
+        # Mittelung über ALLE anliegenden Flächen (vorheriger Stand)
+        # stellte Normalen an 36+ Dreiecken gegen ihre Fläche
+        # (dot -0,86..-0,54 an Schulter/Unterarm gemessen) = schwarze
+        # Flecken auf Arm/Uniform; die vererbten Dezimierer-Normalen
+        # waren noch schlechter. UV-Seam-Split bleibt unverändert.
+        _fn_list = []
         for _t3 in tris:
             if len(_t3) != 3:
+                _fn_list.append(None)
                 continue
             _a = Vector(out_v[_t3[0]]); _b = Vector(out_v[_t3[1]]); _c = Vector(out_v[_t3[2]])
             _fn = (_b - _a).cross(_c - _a)
-            if _fn.length_squared < 1e-12:
+            _fn_list.append(_fn if _fn.length_squared > 1e-12 else None)
+        _inc = [[] for _ in out_v]
+        for _ti, _t3 in enumerate(tris):
+            if len(_t3) != 3:
                 continue
             for _vi3 in _t3:
-                _nacc[_vi3] += _fn
-        _ndef = 0
+                _inc[_vi3].append(_ti)
+        _COS55 = 0.5736
+        _new_v, _new_n, _new_b, _new_uv, _new_tag, _new_vi = [], [], [], [], [], []
+        _cmap = {}
+        _first = {}
+        _nsplit = 0
         for _vi3 in range(len(out_v)):
-            if _nacc[_vi3].length_squared > 1e-12:
-                _nn = _nacc[_vi3].normalized()
-                out_n[_vi3] = [round(_nn.x, 4), round(_nn.y, 4), round(_nn.z, 4)]
-                _ndef += 1
-        print("CONV574 v2 normalenneuberechnung", tag, ob.name,
-              "verts neu gemittelt:", _ndef, "von", len(out_v), flush=True)
+            _clusters = []
+            for _ti in _inc[_vi3]:
+                _fn = _fn_list[_ti]
+                if _fn is None:
+                    continue
+                _fnu = _fn.normalized()
+                _placed = False
+                for _cl in _clusters:
+                    if _cl[0].length_squared > 1e-12 and _cl[0].normalized().dot(_fnu) > _COS55:
+                        _cl[0] += _fn
+                        _cl[1].append(_ti)
+                        _placed = True
+                        break
+                if not _placed:
+                    _clusters.append([_fn.copy(), [_ti]])
+            if not _clusters:
+                _clusters = [[Vector((0.0, 0.0, 0.0)), []]]
+            if len(_clusters) > 1:
+                _nsplit += 1
+            for _cl in _clusters:
+                _ni = len(_new_v)
+                if _vi3 not in _first:
+                    _first[_vi3] = _ni
+                _new_v.append(out_v[_vi3])
+                _new_b.append(out_b[_vi3])
+                _new_uv.append(out_uv[_vi3])
+                _new_tag.append(out_tag[_vi3])
+                _new_vi.append(out_vi[_vi3])
+                if _cl[0].length_squared > 1e-12:
+                    _nn = _cl[0].normalized()
+                    _new_n.append([round(_nn.x, 4), round(_nn.y, 4), round(_nn.z, 4)])
+                else:
+                    _new_n.append(out_n[_vi3])
+                for _ti in _cl[1]:
+                    _cmap[(_vi3, _ti)] = _ni
+        tris = [[_cmap.get((_vi3, _ti), _first[_vi3]) for _vi3 in _t3]
+                for _ti, _t3 in enumerate(tris)]
+        print("CONV574 v2 falten-split", tag, ob.name,
+              "verts mit Falte:", _nsplit, "verts vorher", len(out_v), "nachher", len(_new_v), flush=True)
+        out_v, out_n, out_b, out_uv, out_tag, out_vi = _new_v, _new_n, _new_b, _new_uv, _new_tag, _new_vi
         # 574b-v2 Naht-Assertion: Innentestpunkte (Schwerpunkt + 3 Naehpunkte)
         # jedes Dreiecks muessen in der Original-UV-Abdeckung liegen
         # (Dilate 3 Texel fuer die Dezimierungs-Glaettung der Inselraender).
