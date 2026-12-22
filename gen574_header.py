@@ -249,9 +249,12 @@ def fix_uvs(mesh, atl, hair_mode):
     def solid_block_uv(pred, head_half):
         # Bester 14x14-Block (meiste pred-Texel) in Kopf- bzw. Koerperhaelfte.
         # Mip-sicher: Blockzentrum statt Einzeltexel (sonst Bilinear-Mischung).
+        # Halbseiten je nach Modus: header (GS-Array) Kopf=gy<H/2, blender Kopf=gy>=H/2.
         best = None
-        y0 = H // 2 if head_half else 0
-        y1 = H if head_half else H // 2
+        if atl["mode"] == "header":
+            y0, y1 = (0, H // 2) if head_half else (H // 2, H)
+        else:
+            y0, y1 = (H // 2, H) if head_half else (0, H // 2)
         for by in range(y0, y1 - 14, 2):
             for bx in range(0, W - 14, 2):
                 n = 0
