@@ -39182,10 +39182,21 @@ static void tex502Init(unsigned int fbAddrWords) {
         printf("tex502 WARN warmup WAND fehlgeschlagen\n");
     if (tex502UploadNow(TEX_TREE576) < 0) // 576: Atlas zuerst (s. patch_fix576.py)
         printf("tex502 WARN warmup TREE576 fehlgeschlagen\n");
-    for (int t = 0; t < TEX_COUNT; t++) {
-        if (t == TEX_FONT || t == TEX_WAND || t == TEX_FELT) continue;
-        if (tex502UploadNow(t) < 0)
-            printf("tex502 WARN warmup tex=%d fehlgeschlagen\n", t);
+    { // 576: Warmup groesse-absteigend (s. patch_fix576b.py)
+        int doneW[64];
+        for (int i = 0; i < 64; i++) doneW[i] = 0;
+        for (int n = 0; n < TEX_COUNT; n++) {
+            int bestT = -1, bestP = -1;
+            for (int t = 0; t < TEX_COUNT; t++) {
+                if (doneW[t] || t == TEX_FONT || t == TEX_WAND || t == TEX_FELT) continue;
+                int pg = tex502NeedPages(&tex502Desc[t]);
+                if (pg > bestP) { bestP = pg; bestT = t; }
+            }
+            if (bestT < 0) break;
+            doneW[bestT] = 1;
+            if (tex502UploadNow(bestT) < 0)
+                printf("tex502 WARN warmup tex=%d fehlgeschlagen\n", bestT);
+        }
     }
     fflush(stdout);
     tex502InWarmup = false;
