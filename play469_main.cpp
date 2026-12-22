@@ -39183,7 +39183,7 @@ static void tex502Init(unsigned int fbAddrWords) {
     if (tex502UploadNow(TEX_TREE576) < 0) // 576: Atlas zuerst (s. patch_fix576.py)
         printf("tex502 WARN warmup TREE576 fehlgeschlagen\n");
     for (int t = 0; t < TEX_COUNT; t++) {
-        if (t == TEX_FONT || t == TEX_WAND || t == TEX_FELT || t == TEX_FX) continue; // 576: FX wie FELT draussen (s. patch_fix576c.py)
+        if (t == TEX_FONT || t == TEX_WAND || t == TEX_FELT || t == TEX_ORTS558) continue; // 576: ORTS558 laedt bei Bedarf (s. patch_fix576d.py)
         if (tex502UploadNow(t) < 0)
             printf("tex502 WARN warmup tex=%d fehlgeschlagen\n", t);
     }
