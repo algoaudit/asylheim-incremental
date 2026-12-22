@@ -38299,7 +38299,7 @@ static int vuSoupBuild551(int id) {
 }
 static inline int vuSCls551(int ti) { return vuScls551 ? (int)vuScls551[ti] : 0; }
 static const int kVuKitTex551[8] = {-1, TEX_AUTO539, -1, TEX_BRICK, TEX_PLASTER, TEX_ROOF, TEX_SIGN, TEX_TREE576}; // 551f-c: Pass->Textur (1/3..6); 577 Fix2: Pass 7 = Baum-Atlas
-static inline int vuSPass551(int ti) { int mt = vuSm566_551[ti]; if (mt == 255) return 0; for (int p2 = 3; p2 < 8; p2++) if (kVuKitTex551[p2] == mt) return p2; // 577 Fix2: auch Pass 7 return 0; } // 551f-c
+static inline int vuSPass551(int ti) { int mt = vuSm566_551[ti]; if (mt == 255) return 0; for (int p2 = 3; p2 < 8; p2++) if (kVuKitTex551[p2] == mt) return p2; return 0; } // 551f-c; 577 Fix2: auch Pass 7
 static inline int vuSVi551(int ti, int k) { const Ps2MeshTri *t = &vuSbt551[ti]; return (int)(k == 0 ? t->a : (k == 1 ? t->b : t->c)); } // 574a: u16-lokal
 static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
     const Ps2MeshTri *t = &vuSbt551[ti];
@@ -38619,7 +38619,7 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
     // 551e: eine VIF1-Kette je Segment: je Instanz REF (FLUSHE + 32 Uniform-Quads)
     // und REF auf die Display-Listen (flach, Detail); END. Die EE baut nur
     // ~36 Quads je Instanz, VU1 arbeitet die Listen allein ab.
-    static unsigned long long vuChain551[9][2 * (160 * (1 + ASYLHEIM_VU1_551_REPEAT) + 2)] // 577 Fix2: +1 Segment Baum __attribute__((aligned(16))); // 551h-e: ein Kettenpuffer je Segment (551c/551h: einer fuer alle - naechstes Segment ueberschreibt, waehrend DMAC/VIF die vorige Kette noch liest; Wartezeit 551h-c allein traegt unter Emulator-Last nicht)
+    static unsigned long long vuChain551[9][2 * (160 * (1 + ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16))); // 551h-e: ein Kettenpuffer je Segment (551c/551h: einer fuer alle - naechstes Segment ueberschreibt, waehrend DMAC/VIF die vorige Kette noch liest; Wartezeit 551h-c allein traegt unter Emulator-Last nicht); 577 Fix2: +1 Segment Baum
     static unsigned char seen551[160];
     for (int i551 = 0; i551 < 160; i551++) seen551[i551] = 0;
     int seg7Sent551 = 0; // 577 Fix2: Baum-Segment gesendet (TEST-Restore am Kick-Ende)
