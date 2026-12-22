@@ -36725,7 +36725,8 @@ static int vuClassOn551(int id) {
     if (vuIsCar551(id)) return ASYLHEIM_VU1_551_AUTO;
     if (id == MESH_CHAR_FULL) return 0; // Figuren: eigener Schritt (Skinning/548-Atlas)
     // 551f-c: 566-Kit laeuft ueber WELT (Kit-Material-Paesse 3..6 im VU-Strom)
-    // 577 Fix2: 576-Baeume laufen ueber WELT (Pass 7, TEX_TREE576 + Alpha-Test im Kick, s. vuListBuild551/vuKick551)
+    // 577 Fix2: 576-Laubbaeume (181-186) laufen ueber WELT (Pass 7, TEX_TREE576 + Alpha-Test im Kick, s. vuListBuild551/vuKick551); 577c: NADEL+Busch (187-192) bleiben CPU (VU-Bisekt E3: Nadel-Stufen flach + Wand in strasse_kreuzung, Busch ohne Anteil)
+    if (id >= MESH_NADEL576_A && id <= MESH_BUSCH576_MID) return 0;
     return ASYLHEIM_VU1_551_WELT;
 }
 static void vu1551Init(void);
@@ -38734,39 +38735,41 @@ static int vuListBuild551(int id) {
         unsigned int *p0 = &vuPool551[vuPoolUsed551], *p = p0;
         int idx[kVuBatch551];
         int ti = 0;
+        int lim551 = vuS576_551 ? (kVuBatch551 / 2) : kVuBatch551; // 577c: Baum-Soup gedoppelt (s.u.), Vertices je Batch gleich halten
         for (;;) {
             int nb = 0;
-            while (ti < d->tCount && nb < kVuBatch551) { int clsW574 = vuSm566_551 ? vuSPass551(ti) : (vuIsGlass574(id) ? 2 : (vuSCls551(ti) > 0 ? 1 : 0)); if (clsW574 == pass) idx[nb++] = ti; ti++; } // 551f-c: Kit-Paesse 3..6, sonst 574a (Pass 2 = Glas)
+            while (ti < d->tCount && nb < lim551) { int clsW574 = vuSm566_551 ? vuSPass551(ti) : (vuIsGlass574(id) ? 2 : (vuSCls551(ti) > 0 ? 1 : 0)); if (clsW574 == pass) idx[nb++] = ti; ti++; } // 551f-c: Kit-Paesse 3..6, sonst 574a (Pass 2 = Glas)
             if (nb == 0) break;
-            int wPos = (18 * nb + 3) / 4, wUv = (pass >= 3 ? (12 * nb + 3) / 4 : (6 * nb + 3) / 4); // 551f-c: Kit-UV V2-16
-            if (p + 3 + 8 + 1 + wPos + 1 + 3 * nb + 1 + 3 * nb + 1 + wUv + 1 + 4 > end) return 0;
+            int nv551 = vuS576_551 ? (2 * nb) : nb; // 577c: je Baum-Dreieck zusaetzlich mit umgekehrter Windung (VU-Cull einseitig; Baum-Karten sind doppelseitig wie CPU dopp559)
+            int wPos = (18 * nv551 + 3) / 4, wUv = (pass >= 3 ? (12 * nv551 + 3) / 4 : (6 * nv551 + 3) / 4); // 551f-c: Kit-UV V2-16
+            if (p + 3 + 8 + 1 + wPos + 1 + 3 * nv551 + 1 + 3 * nv551 + 1 + wUv + 1 + 4 > end) return 0;
             *p++ = 0x10000000u; // FLUSHE
             *p++ = 0x01000101u; // STCYCL CL1 WL1
             *p++ = 0x6C000000u | (2u << 16) | 0x3F4u; // UNPACK V4-32: GIF-Tag-Vorlage + ctrl
             unsigned long long tag = GIF_SET_TAG(0, 1, 1, 3 | (1 << 3) | (pass == 2 ? (1 << 6) : 0), 0, 3) | ((pass == 1 || pass >= 3) ? (1ULL << 51) : 0ULL); // 574a/551f-c: Glas=ABE, Detail+Kit=TME
             p[0] = (unsigned int)tag; p[1] = (unsigned int)(tag >> 32); p[2] = 0x412u; p[3] = 0u; p += 4;
             p[0] = (unsigned int)nb; p[1] = 0u; p[2] = 0u; p[3] = 0u; p += 4;
-            *p++ = 0x69000000u | ((unsigned int)(3 * nb) << 16) | 0x070u; // UNPACK V3-16 pos
+            *p++ = 0x69000000u | ((unsigned int)(3 * nv551) << 16) | 0x070u; // UNPACK V3-16 pos
             p[wPos - 1] = 0u;
-            { short *s = (short *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { const Ps2MeshVert *v = &vuSbv551[vuSVi551(idx[i], k)]; *s++ = v->x; *s++ = v->y; *s++ = v->z; } }
+            { short *s = (short *)p; for (int i = 0; i < nb; i++) for (int s2 = 0; s2 < 3 * (vuS576_551 ? 2 : 1); s2++) { int k = vuS576_551 ? (s2 < 3 ? s2 : (s2 == 3 ? 0 : (s2 == 4 ? 2 : 1))) : s2; const Ps2MeshVert *v = &vuSbv551[vuSVi551(idx[i], k)]; *s++ = v->x; *s++ = v->y; *s++ = v->z; } } // 577c: Baum (0,1,2)+(0,2,1)
             p += wPos;
-            *p++ = 0x6E000000u | ((unsigned int)(3 * nb) << 16) | 0x4000u | 0x0B8u; // UNPACK V4-8 unsigned col
-            for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
+            *p++ = 0x6E000000u | ((unsigned int)(3 * nv551) << 16) | 0x4000u | 0x0B8u; // UNPACK V4-8 unsigned col
+            for (int i = 0; i < nb; i++) for (int s2 = 0; s2 < 3 * (vuS576_551 ? 2 : 1); s2++) { int k = vuS576_551 ? (s2 < 3 ? s2 : (s2 == 3 ? 0 : (s2 == 4 ? 2 : 1))) : s2;
                 unsigned short c[3]; vuSCol551(idx[i], k, c);
                 unsigned int r = ((unsigned int)c[0] + 127u) / 255u, g = ((unsigned int)c[1] + 127u) / 255u, bb = ((unsigned int)c[2] + 127u) / 255u;
                 if (r > 255u) r = 255u; if (g > 255u) g = 255u; if (bb > 255u) bb = 255u;
                 *p++ = r | (g << 8) | (bb << 16) | (pass == 2 ? (64u << 24) : (128u << 24)); // 574a: Glas-Alpha 64, Opaque-Alpha 128 (Ad fuer Glas-Blend)
             }
-            *p++ = 0x6E000000u | ((unsigned int)(3 * nb) << 16) | 0x100u; // UNPACK V4-8 signed nrm
-            for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
+            *p++ = 0x6E000000u | ((unsigned int)(3 * nv551) << 16) | 0x100u; // UNPACK V4-8 signed nrm
+            for (int i = 0; i < nb; i++) for (int s2 = 0; s2 < 3 * (vuS576_551 ? 2 : 1); s2++) { int k = vuS576_551 ? (s2 < 3 ? s2 : (s2 == 3 ? 0 : (s2 == 4 ? 2 : 1))) : s2;
                 const Ps2MeshTri *nt = &vuSbt551[idx[i]]; (void)k;
                 *p++ = (unsigned int)(unsigned char)nt->nx | ((unsigned int)(unsigned char)nt->ny << 8) | ((unsigned int)(unsigned char)nt->nz << 16);
             }
-            if (pass >= 3) { *p++ = 0x65000000u | ((unsigned int)(3 * nb) << 16) | 0x330u; // UNPACK V2-16 signed uv (Kit, /256 per Uniform)
-                p[wUv - 1] = 0u; { short *u16 = (short *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { *u16++ = vuSu566_551[idx[i] * 6 + k * 2]; *u16++ = vuSu566_551[idx[i] * 6 + k * 2 + 1]; } } }
-            else { *p++ = 0x66000000u | ((unsigned int)(3 * nb) << 16) | 0x4000u | 0x330u; // UNPACK V2-8 unsigned uv
+            if (pass >= 3) { *p++ = 0x65000000u | ((unsigned int)(3 * nv551) << 16) | 0x330u; // UNPACK V2-16 signed uv (Kit, /256 per Uniform)
+                p[wUv - 1] = 0u; { short *u16 = (short *)p; for (int i = 0; i < nb; i++) for (int s2 = 0; s2 < 3 * (vuS576_551 ? 2 : 1); s2++) { int k = vuS576_551 ? (s2 < 3 ? s2 : (s2 == 3 ? 0 : (s2 == 4 ? 2 : 1))) : s2; *u16++ = vuSu566_551[idx[i] * 6 + k * 2]; *u16++ = vuSu566_551[idx[i] * 6 + k * 2 + 1]; } } }
+            else { *p++ = 0x66000000u | ((unsigned int)(3 * nv551) << 16) | 0x4000u | 0x330u; // UNPACK V2-8 unsigned uv
                 p[wUv - 1] = 0u;
-                { unsigned char *u = (unsigned char *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { if (vuSuv551) { *u++ = vuSuv551[idx[i] * 6 + k * 2]; *u++ = vuSuv551[idx[i] * 6 + k * 2 + 1]; } else { *u++ = 0; *u++ = 0; } } } }
+                { unsigned char *u = (unsigned char *)p; for (int i = 0; i < nb; i++) for (int s2 = 0; s2 < 3 * (vuS576_551 ? 2 : 1); s2++) { int k = vuS576_551 ? (s2 < 3 ? s2 : (s2 == 3 ? 0 : (s2 == 4 ? 2 : 1))) : s2; if (vuSuv551) { *u++ = vuSuv551[idx[i] * 6 + k * 2]; *u++ = vuSuv551[idx[i] * 6 + k * 2 + 1]; } else { *u++ = 0; *u++ = 0; } } } }
             p += wUv;
             *p++ = 0x14000000u | (unsigned int)VU1551_MAIN_QUAD; // MSCAL
         }
