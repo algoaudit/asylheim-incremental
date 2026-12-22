@@ -440,15 +440,21 @@ def emit_header(meshes, pal_flat, idx_img, ranges):
     text = raw.decode("cp1252")
     assert "MESH_TREE576_A" not in text, "576 bereits eingearbeitet"
     assert not has_bom
-    # Basis-Zaehler aus Defs (vOff/tOff-Ketten der letzten Eintraege)
+    # Basis-Zaehler = Eintraege in den Arrays (NICHT letzte Def-Zeile:
+    # Defs-Reihenfolge != Array-Reihenfolge; Anhang steht am Array-Ende)
     import re as _re
+    def _array_count(marker, pat):
+        i0 = text.find(marker)
+        assert i0 >= 0, marker
+        i1 = text.find("\n};", i0)
+        assert i1 > i0, marker
+        return len(_re.findall(pat, text[i0:i1]))
+    v_base = _array_count("g_ps2MeshVerts[]", r"\{\s*-?\d+,\s*-?\d+,\s*-?\d+\s*\}")
+    t_base = _array_count("g_ps2MeshTris[]", r"\{\s*-?\d+,\s*-?\d+,\s*-?\d+,\s*-?\d+,\s*-?\d+,\s*-?\d+,\s*-?\d+,\s*-?\d+,\s*-?\d+\s*\}")
     di = text.find("g_ps2Meshes[MESH_COUNT]")
     dseg = text[di:text.find("\n};", di)]
     groups = _re.findall(r"\{[^}]*\}", dseg)[1:]
     assert len(groups) == 180, len(groups)  # Eintraege 1..180 (Gruppe 0 spannt { + Eintrag 0)
-    last = [int(x) for x in _re.findall(r"-?\d+", groups[-1])]
-    v_base = last[0] + last[1]
-    t_base = last[2] + last[3]
     # Vertices/Triangles anhaengen (vor schliessendem }; der Arrays)
     v_lines, t_lines, uv_shorts, tex_bytes = [], [], [], []
     def_lines, tri_off = [], []
