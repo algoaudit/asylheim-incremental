@@ -32433,7 +32433,146 @@ static void emitGable412(const CpuBox *b) { // 412-AUSSENHAUS: Giebel-Dreieckspr
         }
     }
 }
+static int s_575b[24]; // 575: Poly-Zaehler je Fenster (.bss statt .sdata: GP-Fenster der Basis schon voll, Link sonst GPREL16)
+#define s_575n (s_575b[0])
+#define s_575m (s_575b[1])
+#define s_575f (s_575b[2])
+#define s_575tn (s_575b[3])
+#define s_575tm (s_575b[4])
+#define s_575tf (s_575b[5])
+#define s_575pn (s_575b[6])
+#define s_575pm (s_575b[7])
+#define s_575pf (s_575b[8])
+#define s_575ptn (s_575b[9])
+#define s_575ptm (s_575b[10])
+#define s_575ptf (s_575b[11])
 struct Pt493 { float x,y,z; Pt493(float X,float Y,float Z):x(X),y(Y),z(Z){} };
+// 575e7: 575-Floatkonstanten in .rodata (GP-Spanne des -G8-Links, s. patch575_e7.py).
+static const volatile float K575_p005f __attribute__((section(".rodata"))) = .005f;
+static const volatile float K575_p006f __attribute__((section(".rodata"))) = .006f;
+static const volatile float K575_p008f __attribute__((section(".rodata"))) = .008f;
+static const volatile float K575_p011f __attribute__((section(".rodata"))) = .011f;
+static const volatile float K575_p012f __attribute__((section(".rodata"))) = .012f;
+static const volatile float K575_p015f __attribute__((section(".rodata"))) = .015f;
+static const volatile float K575_p025f __attribute__((section(".rodata"))) = .025f;
+static const volatile float K575_p02f __attribute__((section(".rodata"))) = .02f;
+static const volatile float K575_p035f __attribute__((section(".rodata"))) = .035f;
+static const volatile float K575_p03f __attribute__((section(".rodata"))) = .03f;
+static const volatile float K575_p045f __attribute__((section(".rodata"))) = .045f;
+static const volatile float K575_p04f __attribute__((section(".rodata"))) = .04f;
+static const volatile float K575_p05f __attribute__((section(".rodata"))) = .05f;
+static const volatile float K575_p065f __attribute__((section(".rodata"))) = .065f;
+static const volatile float K575_p06f __attribute__((section(".rodata"))) = .06f;
+static const volatile float K575_p075f __attribute__((section(".rodata"))) = .075f;
+static const volatile float K575_p07f __attribute__((section(".rodata"))) = .07f;
+static const volatile float K575_p09f __attribute__((section(".rodata"))) = .09f;
+static const volatile float K575_p105f __attribute__((section(".rodata"))) = .105f;
+static const volatile float K575_p10f __attribute__((section(".rodata"))) = .10f;
+static const volatile float K575_p115f __attribute__((section(".rodata"))) = .115f;
+static const volatile float K575_p12f __attribute__((section(".rodata"))) = .12f;
+static const volatile float K575_p135f __attribute__((section(".rodata"))) = .135f;
+static const volatile float K575_p14f __attribute__((section(".rodata"))) = .14f;
+static const volatile float K575_p15f __attribute__((section(".rodata"))) = .15f;
+static const volatile float K575_p16f __attribute__((section(".rodata"))) = .16f;
+static const volatile float K575_p17f __attribute__((section(".rodata"))) = .17f;
+static const volatile float K575_p20f __attribute__((section(".rodata"))) = .20f;
+static const volatile float K575_p22f __attribute__((section(".rodata"))) = .22f;
+static const volatile float K575_p28f __attribute__((section(".rodata"))) = .28f;
+static const volatile float K575_p30f __attribute__((section(".rodata"))) = .30f;
+static const volatile float K575_p34f __attribute__((section(".rodata"))) = .34f;
+static const volatile float K575_p36f __attribute__((section(".rodata"))) = .36f;
+static const volatile float K575_p38f __attribute__((section(".rodata"))) = .38f;
+static const volatile float K575_p42f __attribute__((section(".rodata"))) = .42f;
+static const volatile float K575_p44f __attribute__((section(".rodata"))) = .44f;
+static const volatile float K575_p45f __attribute__((section(".rodata"))) = .45f;
+static const volatile float K575_p49f __attribute__((section(".rodata"))) = .49f;
+static const volatile float K575_p4f __attribute__((section(".rodata"))) = .4f;
+static const volatile float K575_p50f __attribute__((section(".rodata"))) = .50f;
+static const volatile float K575_p58f __attribute__((section(".rodata"))) = .58f;
+static const volatile float K575_p5f __attribute__((section(".rodata"))) = .5f;
+static const volatile float K575_p94f __attribute__((section(".rodata"))) = .94f;
+static const volatile float K575_0p001f __attribute__((section(".rodata"))) = 0.001f;
+static const volatile float K575_0p005f __attribute__((section(".rodata"))) = 0.005f;
+static const volatile float K575_0p01f __attribute__((section(".rodata"))) = 0.01f;
+static const volatile float K575_0p022f __attribute__((section(".rodata"))) = 0.022f;
+static const volatile float K575_0p024f __attribute__((section(".rodata"))) = 0.024f;
+static const volatile float K575_0p025f __attribute__((section(".rodata"))) = 0.025f;
+static const volatile float K575_0p02f __attribute__((section(".rodata"))) = 0.02f;
+static const volatile float K575_0p035f __attribute__((section(".rodata"))) = 0.035f;
+static const volatile float K575_0p03f __attribute__((section(".rodata"))) = 0.03f;
+static const volatile float K575_0p045f __attribute__((section(".rodata"))) = 0.045f;
+static const volatile float K575_0p04f __attribute__((section(".rodata"))) = 0.04f;
+static const volatile float K575_0p053f __attribute__((section(".rodata"))) = 0.053f;
+static const volatile float K575_0p055f __attribute__((section(".rodata"))) = 0.055f;
+static const volatile float K575_0p05f __attribute__((section(".rodata"))) = 0.05f;
+static const volatile float K575_0p065f __attribute__((section(".rodata"))) = 0.065f;
+static const volatile float K575_0p06f __attribute__((section(".rodata"))) = 0.06f;
+static const volatile float K575_0p072f __attribute__((section(".rodata"))) = 0.072f;
+static const volatile float K575_0p075f __attribute__((section(".rodata"))) = 0.075f;
+static const volatile float K575_0p078f __attribute__((section(".rodata"))) = 0.078f;
+static const volatile float K575_0p07f __attribute__((section(".rodata"))) = 0.07f;
+static const volatile float K575_0p085f __attribute__((section(".rodata"))) = 0.085f;
+static const volatile float K575_0p08f __attribute__((section(".rodata"))) = 0.08f;
+static const volatile float K575_0p090f __attribute__((section(".rodata"))) = 0.090f;
+static const volatile float K575_0p095f __attribute__((section(".rodata"))) = 0.095f;
+static const volatile float K575_0p09f __attribute__((section(".rodata"))) = 0.09f;
+static const volatile float K575_0p0f __attribute__((section(".rodata"))) = 0.0f;
+static const volatile float K575_0p10f __attribute__((section(".rodata"))) = 0.10f;
+static const volatile float K575_0p11f __attribute__((section(".rodata"))) = 0.11f;
+static const volatile float K575_0p12f __attribute__((section(".rodata"))) = 0.12f;
+static const volatile float K575_0p13f __attribute__((section(".rodata"))) = 0.13f;
+static const volatile float K575_0p14f __attribute__((section(".rodata"))) = 0.14f;
+static const volatile float K575_0p15f __attribute__((section(".rodata"))) = 0.15f;
+static const volatile float K575_0p16f __attribute__((section(".rodata"))) = 0.16f;
+static const volatile float K575_0p18f __attribute__((section(".rodata"))) = 0.18f;
+static const volatile float K575_0p20f __attribute__((section(".rodata"))) = 0.20f;
+static const volatile float K575_0p22f __attribute__((section(".rodata"))) = 0.22f;
+static const volatile float K575_0p23f __attribute__((section(".rodata"))) = 0.23f;
+static const volatile float K575_0p24f __attribute__((section(".rodata"))) = 0.24f;
+static const volatile float K575_0p25f __attribute__((section(".rodata"))) = 0.25f;
+static const volatile float K575_0p28f __attribute__((section(".rodata"))) = 0.28f;
+static const volatile float K575_0p29f __attribute__((section(".rodata"))) = 0.29f;
+static const volatile float K575_0p30f __attribute__((section(".rodata"))) = 0.30f;
+static const volatile float K575_0p31f __attribute__((section(".rodata"))) = 0.31f;
+static const volatile float K575_0p34f __attribute__((section(".rodata"))) = 0.34f;
+static const volatile float K575_0p35f __attribute__((section(".rodata"))) = 0.35f;
+static const volatile float K575_0p36f __attribute__((section(".rodata"))) = 0.36f;
+static const volatile float K575_0p38f __attribute__((section(".rodata"))) = 0.38f;
+static const volatile float K575_0p40f __attribute__((section(".rodata"))) = 0.40f;
+static const volatile float K575_0p42f __attribute__((section(".rodata"))) = 0.42f;
+static const volatile float K575_0p44f __attribute__((section(".rodata"))) = 0.44f;
+static const volatile float K575_0p46f __attribute__((section(".rodata"))) = 0.46f;
+static const volatile float K575_0p49f __attribute__((section(".rodata"))) = 0.49f;
+static const volatile float K575_0p4f __attribute__((section(".rodata"))) = 0.4f;
+static const volatile float K575_0p55f __attribute__((section(".rodata"))) = 0.55f;
+static const volatile float K575_0p5f __attribute__((section(".rodata"))) = 0.5f;
+static const volatile float K575_0p60f __attribute__((section(".rodata"))) = 0.60f;
+static const volatile float K575_0p67f __attribute__((section(".rodata"))) = 0.67f;
+static const volatile float K575_0p85f __attribute__((section(".rodata"))) = 0.85f;
+static const volatile float K575_0p8f __attribute__((section(".rodata"))) = 0.8f;
+static const volatile float K575_1p02f __attribute__((section(".rodata"))) = 1.02f;
+static const volatile float K575_1p09f __attribute__((section(".rodata"))) = 1.09f;
+static const volatile float K575_1p0f __attribute__((section(".rodata"))) = 1.0f;
+static const volatile float K575_1p15f __attribute__((section(".rodata"))) = 1.15f;
+static const volatile float K575_1p30f __attribute__((section(".rodata"))) = 1.30f;
+static const volatile float K575_1p5f __attribute__((section(".rodata"))) = 1.5f;
+static const volatile float K575_1e8f __attribute__((section(".rodata"))) = 1e8f;
+static const volatile float K575_1e9f __attribute__((section(".rodata"))) = 1e9f;
+static const volatile float K575_2p22f __attribute__((section(".rodata"))) = 2.22f;
+static const volatile float K575_2p27f __attribute__((section(".rodata"))) = 2.27f;
+static const volatile float K575_2p35f __attribute__((section(".rodata"))) = 2.35f;
+static const volatile float K575_2p6f __attribute__((section(".rodata"))) = 2.6f;
+static const volatile float K575_2p8f __attribute__((section(".rodata"))) = 2.8f;
+static const volatile float K575_21025p0f __attribute__((section(".rodata"))) = 21025.0f;
+static const volatile float K575_256p0f __attribute__((section(".rodata"))) = 256.0f;
+static const volatile float K575_3p0f __attribute__((section(".rodata"))) = 3.0f;
+static const volatile float K575_30p0f __attribute__((section(".rodata"))) = 30.0f;
+static const volatile float K575_31p0f __attribute__((section(".rodata"))) = 31.0f;
+static const volatile float K575_5p25f __attribute__((section(".rodata"))) = 5.25f;
+static const volatile float K575_5625p0f __attribute__((section(".rodata"))) = 5625.0f;
+static const volatile float K575_61p0f __attribute__((section(".rodata"))) = 61.0f;
+static const volatile float K575_6400p0f __attribute__((section(".rodata"))) = 6400.0f;
+static const volatile float K575_75p0f __attribute__((section(".rodata"))) = 75.0f;
 struct House493 {
     float x,y,cs,sn,ex,ey;
     int side;
@@ -32441,6 +32580,8 @@ struct House493 {
     float shade;
     int budgetCap505;
     float curH553b,curA553b,curF553b; int aoOk553b; // 553b: Trauf-/Eckenband (panelAO)
+    bool detNear575, detMid575; // 575: Detailstufen (nah<30m voll, mittel<75m reduziert, fern wie bisher)
+    int wallMat575; float doorU575; // 575: Wandmaterial fuer Sturzband, Tuerachse der Frontseite
     Pt493 wall(float u,float v,float z) {
         if(side==0) return Pt493(u,v,z);
         if(side==1) return Pt493(-u,-v,z);
@@ -32519,18 +32660,65 @@ struct House493 {
             panel(sx0[i],sx1[i],sz0[j],sz1[j],curF553b,aoCol553b(col,sf[i]*zf[j]),tex);
     }
     void opening(float a,float b,float z,float t,float f,int cell,bool detail,bool jambs){
+        bool isDoor575=(cell==2||cell==3);
         float back=detail?f-.14f:f+.055f;
-        panel(a,b,z,t,back,cell==1?0x808080:0x929292,TEX_SIGN,cell);
-        if(!jambs)return;
-        float eyeU=side==0?ex:side==1?-ex:side==2?-ey:ey;
-        for(int i=0;i<2;++i){
-            float j=i?a:b,k=i?t:z;
-            if(i?eyeU>j:eyeU<j)
-                face(wall(j,f,z),wall(j,back,z),wall(j,back,t),wall(j,f,t),0x766050,-1,0,0,0,0);
-            if(i?viewEye[2]<k:viewEye[2]>k)
-                face(wall(a,f,k),wall(b,f,k),wall(b,back,k),wall(a,back,k),i?0x503729:0xd9cec0,-1,0,0,0,0);
-        }
-        panel(a-.07f,b+.07f,z-.075f,z,f+.065f,0xc0b29c);
+        if(isDoor575&&detNear575)panel(a,b,z,t,back,0x8a6a4a,TEX_WOOD); // 575: Tuerblatt Holz (570-Ersatz)
+        else panel(a,b,z,t,back,cell==1?0x808080:0x929292,TEX_SIGN,cell);
+        if(jambs){
+            // 575-Fix Laibung: alle 4 Flaechen immer, Wicklung zum Oeffnungsinneren.
+            // Vorher Augen-Culling + links/unten invertiert -> offener Spalt neben Rahmen (schwarze Zacken).
+            face(wall(a,f,z),wall(a,f,t),wall(a,back,t),wall(a,back,z),0x766050,-1,0,0,0,0);
+            face(wall(b,f,z),wall(b,back,z),wall(b,back,t),wall(b,f,t),0x766050,-1,0,0,0,0);
+            face(wall(a,f,t),wall(b,f,t),wall(b,back,t),wall(a,back,t),0xd9cec0,-1,0,0,0,0);
+            face(wall(a,f,z),wall(a,back,z),wall(b,back,z),wall(b,f,z),0x503729,-1,0,0,0,0);
+            // 575: Rahmen + Sprossen als Geometrie, Bank/Stufe mit Ueberstand, Sturzband, Vordach
+            float fr=back+K575_p035f; int frameCol575=0xd6d0c2;
+            panel(a,a+K575_p075f,z,t,fr,frameCol575); panel(b-K575_p075f,b,z,t,fr,frameCol575);
+            panel(a+K575_p075f,b-K575_p075f,t-K575_p075f,t,fr,frameCol575); panel(a+K575_p075f,b-K575_p075f,z,z+K575_p075f,fr,frameCol575);
+            float lm575=(a+b)*K575_p5f;
+            panel(a-K575_p09f,lm575,t+K575_p015f,t+K575_p14f,f+K575_p03f,0x9c8a76,wallMat575); // 575: Sturz/Rollschicht
+            panel(lm575,b+K575_p09f,t+K575_p015f,t+K575_p14f,f+K575_p03f,0x8d7a68,wallMat575);
+            if(!isDoor575){
+                float mx575=(a+b)*K575_p5f,mz575=(z+t)*K575_p5f;
+                panel(mx575-K575_p03f,mx575+K575_p03f,z+K575_p075f,t-K575_p075f,fr+K575_p005f,frameCol575);
+                panel(a+K575_p075f,b-K575_p075f,mz575-K575_p03f,mz575+K575_p03f,fr+K575_p011f,frameCol575);
+                face(wall(a-K575_p07f,f+K575_p17f,z-K575_p03f),wall(b+K575_p07f,f+K575_p17f,z-K575_p03f),wall(b+K575_p07f,f,z+K575_p012f),wall(a-K575_p07f,f,z+K575_p012f),0xcabfa8,-1,0,0,0,0);
+                face(wall(a-K575_p07f,f+K575_p17f,z-K575_p105f),wall(b+K575_p07f,f+K575_p17f,z-K575_p105f),wall(b+K575_p07f,f+K575_p17f,z-K575_p03f),wall(a-K575_p07f,f+K575_p17f,z-K575_p03f),0xb8ab96,-1,0,0,0,0);
+            }else{
+                float mz575=(z+t)*K575_p5f;
+                panel(a+K575_p10f,b-K575_p10f,mz575-K575_p04f,mz575+K575_p04f,fr+K575_p005f,0x6e5136);
+                panel(a+K575_p20f,b-K575_p20f,t-K575_p28f,t-K575_p20f,fr+K575_p005f,0x6e5136); panel(a+K575_p20f,b-K575_p20f,mz575+K575_p12f,mz575+K575_p20f,fr+K575_p005f,0x6e5136);
+                panel(a+K575_p20f,a+K575_p28f,mz575+K575_p12f,t-K575_p20f,fr+K575_p005f,0x6e5136); panel(b-K575_p28f,b-K575_p20f,mz575+K575_p12f,t-K575_p20f,fr+K575_p005f,0x6e5136);
+                panel(a+K575_p20f,b-K575_p20f,z+K575_p42f,z+K575_p50f,fr+K575_p005f,0x6e5136); panel(a+K575_p20f,b-K575_p20f,mz575-K575_p28f,mz575-K575_p20f,fr+K575_p005f,0x6e5136);
+                panel(a+K575_p20f,a+K575_p28f,z+K575_p42f,mz575-K575_p20f,fr+K575_p005f,0x6e5136); panel(b-K575_p28f,b-K575_p20f,z+K575_p42f,mz575-K575_p20f,fr+K575_p005f,0x6e5136);
+                panel(b-K575_p30f,b-K575_p16f,K575_1p02f,K575_1p09f,fr+K575_p008f,0x2a2a2a);
+                face(wall(a-K575_p22f,f+K575_p44f,z+K575_p115f),wall(b+K575_p22f,f+K575_p44f,z+K575_p115f),wall(b+K575_p22f,f-K575_p02f,z+K575_p115f),wall(a-K575_p22f,f-K575_p02f,z+K575_p115f),0x9a938a,-1,0,0,0,0);
+                face(wall(a-K575_p22f,f+K575_p44f,-K575_p06f),wall(b+K575_p22f,f+K575_p44f,-K575_p06f),wall(b+K575_p22f,f+K575_p44f,z+K575_p115f),wall(a-K575_p22f,f+K575_p44f,z+K575_p115f),0x8a8478,-1,0,0,0,0);
+                float cy575=t+K575_p30f;
+                if(cy575+K575_p05f<curH553b+K575_p45f){
+                    face(wall(a-K575_p16f,f,cy575+K575_p05f),wall(b+K575_p16f,f,cy575+K575_p05f),wall(b+K575_p16f,f+K575_p58f,cy575-K575_p09f),wall(a-K575_p16f,f+K575_p58f,cy575-K575_p09f),0x6b5a48,-1,0,0,0,0);
+                    face(wall(a-K575_p16f,f+K575_p58f,cy575-K575_p16f),wall(b+K575_p16f,f+K575_p58f,cy575-K575_p16f),wall(b+K575_p16f,f+K575_p58f,cy575-K575_p09f),wall(a-K575_p16f,f+K575_p58f,cy575-K575_p09f),0x574a3c,-1,0,0,0,0);
+                    face(wall(a-K575_p16f,f+K575_p58f,cy575-K575_p16f),wall(b+K575_p16f,f+K575_p58f,cy575-K575_p16f),wall(b+K575_p16f,f,cy575-K575_p02f),wall(a-K575_p16f,f,cy575-K575_p02f),0x4a4038,-1,0,0,0,0);
+                    face(wall(a+K575_p05f,f,cy575-K575_p38f),wall(a+K575_p05f,f+K575_p36f,cy575-K575_p38f),wall(a+K575_p05f,f+K575_p36f,cy575-K575_p10f),wall(a+K575_p05f,f,cy575-K575_p38f),0x4a4038,-1,0,0,0,0,true);
+                    face(wall(b-K575_p05f,f+K575_p36f,cy575-K575_p38f),wall(b-K575_p05f,f,cy575-K575_p38f),wall(b-K575_p05f,f+K575_p36f,cy575-K575_p10f),wall(b-K575_p05f,f,cy575-K575_p38f),0x4a4038,-1,0,0,0,0,true);
+                }
+            }
+        }else if(detMid575){
+            // 575 mittel: Rahmenbord + Sprosse + Bankleiste. Bei vertieftem Glas (detail)
+            // Rahmen in Glastiefe + Laibung (sonst offener Spalt neben Rahmen = schwarze Zacken).
+            float fr=detail?back+K575_p035f:f+K575_p065f; int frameCol575=0xd6d0c2;
+            if(detail){
+                face(wall(a,f,z),wall(a,f,t),wall(a,back,t),wall(a,back,z),0x766050,-1,0,0,0,0);
+                face(wall(b,f,z),wall(b,back,z),wall(b,back,t),wall(b,f,t),0x766050,-1,0,0,0,0);
+                face(wall(a,f,t),wall(b,f,t),wall(b,back,t),wall(a,back,t),0xd9cec0,-1,0,0,0,0);
+                face(wall(a,f,z),wall(a,back,z),wall(b,back,z),wall(b,f,z),0x503729,-1,0,0,0,0);
+            }
+            float fx575=detail?K575_0p0f:K575_0p025f; // 575-Fix: Rahmen 2,5 cm ueber Glasrand (Parallax-Spalt = Zacken)
+            panel(a-fx575,a+K575_p07f,z-fx575,t+fx575,fr,frameCol575); panel(b-K575_p07f,b+fx575,z-fx575,t+fx575,fr,frameCol575);
+            panel(a+K575_p07f,b-K575_p07f,t-K575_p07f,t+fx575,fr,frameCol575); panel(a+K575_p07f,b-K575_p07f,z-fx575,z+K575_p07f,fr,frameCol575);
+            if(!isDoor575){ float mx575=(a+b)*K575_p5f; panel(mx575-K575_p025f,mx575+K575_p025f,z,t,fr+K575_p006f,frameCol575); }
+            panel(a-K575_p06f,b+K575_p06f,z-K575_p06f,z,f+K575_p10f,0xcabfa8);
+        }else panel(a-K575_p07f,b+K575_p07f,z-K575_p075f,z,f+K575_p065f,0xc0b29c);
     }
     void draw(const VillageBuilding *b,int seed,int code=-1,const float *axis=0,float hOverride=0.0f){ // 523-A1: hOverride>0 = Wandhoehe vom Aufrufer
         x=b->x;y=b->y;
@@ -32556,7 +32744,7 @@ struct House493 {
         float R=hip?X-clampf(.84f*Y,.3f,.64f*X):X;
         float dx=fabsf(ex)-W,dy=fabsf(ey)-D;
         float dist=(dx>0?dx*dx:0)+(dy>0?dy*dy:0);
-        bool close=dist<28*28;
+        bool close=dist<30*30; // 575: Details bis 30 m (kein Pop-in darunter)
         bool timberNear=timber&&dist<2025.0f; // 505: Fachwerk-Zutaten nur nah
         int mat=timber?TEX_PLASTER:kind==HALL493?TEX_METAL:(seed%3==2?TEX_PLASTER:TEX_BRICK);
         int tint=mat==TEX_PLASTER?(timber?0x938e82:0x88857c):seed%2?0x907c71:0x757675;
@@ -32565,6 +32753,8 @@ struct House493 {
         // 505 (475-Pfad): Grundgeruest aus Reserve bis kTriBudget; details/Zutaten
         // nur unter dem Aufrufer-Cap s_triSoftCap (360/475-Detailbudget).
         close=close && numCpuTris+300<cap;
+        detNear575=close; detMid575=(dist<K575_5625p0f); wallMat575=mat; doorU575=K575_1e9f; // 575: Detailstufen
+        int triVor575=numCpuTris; // 575: Poly-Bilanz
         s_triSoftCap=kTriBudget;
         for(side=0;side<4;side++){
             float s=(side&1)?-1:1;
@@ -32580,8 +32770,25 @@ struct House493 {
                 face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),rc,roof,0,L*.5f,X,0,(X-R)*.5f);
                 panel(-X,X,E-.135f,E+.01f,Y,0x453e39);
                 if(close && eye>F){
-                    if(dist<225.0f)face(wall(-X,Y,E-.135f),wall(X,Y,E-.135f),wall(X,Y-.15f,E-.135f),wall(-X,Y-.15f,E-.135f),0x302a26,-1,0,0,0,0);
+                    if(detNear575)face(wall(-X,Y,E-K575_p135f),wall(X,Y,E-K575_p135f),wall(X,Y-K575_p15f,E-K575_p135f),wall(-X,Y-K575_p15f,E-K575_p135f),0x302a26,-1,0,0,0,0);
                     panel(-X,X,E-.035f,E+.012f,Y+.018f,0x938777);
+                }
+                if((detNear575||detMid575)&&eye>Y){ // 575: Halbrund-Rinne an der Traufe (nur sichtbare Seite)
+                    float gy0=Y+K575_0p10f,gz575=E-K575_0p13f; // Rinnenmitte: 10 cm vor Dachkante, unter Traufband
+                    float pr575[5]={K575_0p075f,K575_0p053f,K575_0p0f,-K575_0p053f,-K575_0p075f};
+                    float pz575[5]={K575_0p0f,-K575_0p053f,-K575_0p075f,-K575_0p053f,K575_0p0f};
+                    int nf575=detNear575?4:2, st575=detNear575?1:2;
+                    for(int f575=0;f575<nf575;f575++){
+                        int k1=f575*st575,k2=k1+st575;
+                        face(wall(-X,gy0+pr575[k1],gz575+pz575[k1]),wall(X,gy0+pr575[k1],gz575+pz575[k1]),wall(X,gy0+pr575[k2],gz575+pz575[k2]),wall(-X,gy0+pr575[k2],gz575+pz575[k2]),0x43484d,-1,0,0,0,0);
+                        face(wall(-X,gy0+pr575[k2],gz575+pz575[k2]),wall(X,gy0+pr575[k2],gz575+pz575[k2]),wall(X,gy0+pr575[k1],gz575+pz575[k1]),wall(-X,gy0+pr575[k1],gz575+pz575[k1]),0x43484d,-1,0,0,0,0);
+                    }
+                    if(detNear575){ // Endkappen (beidseitig, je 1 sichtbar)
+                        face(wall(-X,gy0-K575_0p075f,gz575),wall(-X,gy0+K575_0p075f,gz575),wall(-X,gy0,gz575-K575_0p075f),wall(-X,gy0-K575_0p075f,gz575),0x43484d,-1,0,0,0,0,true);
+                        face(wall(-X,gy0+K575_0p075f,gz575),wall(-X,gy0-K575_0p075f,gz575),wall(-X,gy0,gz575-K575_0p075f),wall(-X,gy0+K575_0p075f,gz575),0x43484d,-1,0,0,0,0,true);
+                        face(wall(X,gy0+K575_0p075f,gz575),wall(X,gy0-K575_0p075f,gz575),wall(X,gy0,gz575-K575_0p075f),wall(X,gy0+K575_0p075f,gz575),0x43484d,-1,0,0,0,0,true);
+                        face(wall(X,gy0-K575_0p075f,gz575),wall(X,gy0+K575_0p075f,gz575),wall(X,gy0,gz575-K575_0p075f),wall(X,gy0+K575_0p075f,gz575),0x43484d,-1,0,0,0,0,true);
+                    }
                 }
             }else if(hip){
                 face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),rc,roof,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*.5f,Y,0,0,true);
@@ -32653,6 +32860,7 @@ struct House493 {
                 for(int i=0;i<bays;i++){
                     float a=-A+pitch*i,m=a+pitch*.5f;
                     bool door=front&&i==bays/2&&!j;
+                    if(door)doorU575=m; // 575: Tuerachse (Fallrohr/Vordach)
                     if((!home&&!door)||pitch<1.4f||H<2.35f){
                         if(details)panelAO(a,a+pitch,j?base:lower,top,tint,mat); // 553b
                         continue;
@@ -32666,10 +32874,50 @@ struct House493 {
                         panelAO(m-hw,m+hw,j?base:lower,z,tint,mat); // 553b
                         panelAO(m-hw,m+hw,t,top,tint,mat); // 553b
                     }
-                    opening(m-hw,m+hw,z,t,F,door?(home?2:3):((seed+i+j+side)%3&&nightAmt>.4f?1:0),details,details&&dist<225.0f&&numCpuTris<budgetCap505-64);
+                    opening(m-hw,m+hw,z,t,F,door?(home?2:3):((seed+i+j+side)%3&&nightAmt>K575_p4f?1:0),details,details&&numCpuTris<budgetCap505-64);
                     if(timberNear)panel(a,a+.14f,base,top,F+.035f,0x503629);
                 }
                 if(timberNear)panel(-A,A,top-.18f,top,F+.04f,0x503629);
+            }
+            if(rows==2&&(detNear575||detMid575))panel(-A,A,H*K575_p5f-K575_p07f,H*K575_p5f+K575_p07f,F+K575_p035f,0xb5a996); // 575: Geschossband
+            if(detNear575){panel(-A-K575_p02f,-A+K575_p22f,lower,H,F+K575_p03f,0xa89888);panel(A-K575_p22f,A+K575_p02f,lower,H,F+K575_p03f,0xa89888);} // 575: Eckpilaster nah
+        }
+        if(home&&code<10&&(detNear575||detMid575)){ // 575: Fallrohr + Firstziegel (Anbauteile, Dachflaeche unveraendert)
+            int fs575=b->tuerNord?0:1; float fd575=fs575<2?D:W, pA575=fs575<2?W:D;
+            float fEye575=fs575==0?ey:fs575==1?-ey:fs575==2?ex:-ex;
+            float sun575=fs575==0?cs*daySunDir[1]-sn*daySunDir[0]:fs575==1?-(cs*daySunDir[1]-sn*daySunDir[0]):fs575==2?cs*daySunDir[0]+sn*daySunDir[1]:-(cs*daySunDir[0]+sn*daySunDir[1]);
+            shade=dayAmb+daySunI*K575_p42f*clampf(sun575,0,1); if(shade>K575_1p15f)shade=K575_1p15f;
+            if(doorU575<K575_1e8f&&fEye575>fd575){ // 575: Fallrohr neben der Tuer, Traufe -> Boden
+                float pu575=doorU575+K575_0p85f;
+                if(pu575>pA575-K575_0p12f)pu575=pA575-K575_0p12f; if(pu575<-pA575+K575_0p12f)pu575=-pA575+K575_0p12f;
+                side=fs575;
+                face(wall(pu575-K575_p045f,fd575+K575_p12f,K575_0p02f),wall(pu575+K575_p045f,fd575+K575_p12f,K575_0p02f),wall(pu575+K575_p045f,fd575+K575_p12f,E+K575_p28f),wall(pu575-K575_p045f,fd575+K575_p12f,E+K575_p28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575-K575_p045f,fd575+K575_p03f,K575_0p02f),wall(pu575-K575_p045f,fd575+K575_p12f,K575_0p02f),wall(pu575-K575_p045f,fd575+K575_p12f,E+K575_p28f),wall(pu575-K575_p045f,fd575+K575_p03f,E+K575_p28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575-K575_p045f,fd575+K575_p12f,K575_0p02f),wall(pu575-K575_p045f,fd575+K575_p03f,K575_0p02f),wall(pu575-K575_p045f,fd575+K575_p03f,E+K575_p28f),wall(pu575-K575_p045f,fd575+K575_p12f,E+K575_p28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575+K575_p045f,fd575+K575_p12f,K575_0p02f),wall(pu575+K575_p045f,fd575+K575_p03f,K575_0p02f),wall(pu575+K575_p045f,fd575+K575_p03f,E+K575_p28f),wall(pu575+K575_p045f,fd575+K575_p12f,E+K575_p28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575+K575_p045f,fd575+K575_p03f,K575_0p02f),wall(pu575+K575_p045f,fd575+K575_p12f,K575_0p02f),wall(pu575+K575_p045f,fd575+K575_p12f,E+K575_p28f),wall(pu575+K575_p045f,fd575+K575_p03f,E+K575_p28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575-K575_p045f,fd575+K575_p12f,E+K575_p02f),wall(pu575+K575_p045f,fd575+K575_p12f,E+K575_p02f),wall(pu575+K575_p045f,Y+K575_0p10f,E-K575_0p14f),wall(pu575-K575_p045f,Y+K575_0p10f,E-K575_0p14f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575-K575_p045f,Y+K575_0p10f,E-K575_0p14f),wall(pu575+K575_p045f,Y+K575_0p10f,E-K575_0p14f),wall(pu575+K575_p045f,fd575+K575_p12f,E+K575_p02f),wall(pu575-K575_p045f,fd575+K575_p12f,E+K575_p02f),0x3a3f44,-1,0,0,0,0);
+            }
+            if(R>K575_0p35f){ // 575: Firstziegel-Reihe (nah) / Firstkappe (mittel), sitzt auf dem First E/T
+                shade=K575_1p0f;
+                int rc575=seed%4?0x8a6a55:0x4a525e;
+                if(detNear575){
+                    for(float rx575=-R;rx575<R-K575_0p05f;rx575+=K575_0p46f){
+                        float rx1=rx575+K575_0p44f; if(rx1>R)rx1=R;
+                        face(Pt493(rx575,-K575_p17f,T+K575_p115f),Pt493(rx1,-K575_p17f,T+K575_p115f),Pt493(rx1,K575_p17f,T+K575_p115f),Pt493(rx575,K575_p17f,T+K575_p115f),rc575,-1,0,0,0,0);
+                        face(Pt493(rx575,K575_p17f,T+K575_p115f),Pt493(rx1,K575_p17f,T+K575_p115f),Pt493(rx1,K575_p17f,T-K575_p03f),Pt493(rx575,K575_p17f,T-K575_p03f),rc575,-1,0,0,0,0);
+                        face(Pt493(rx575,-K575_p17f,T-K575_p03f),Pt493(rx1,-K575_p17f,T-K575_p03f),Pt493(rx1,-K575_p17f,T+K575_p115f),Pt493(rx575,-K575_p17f,T+K575_p115f),rc575,-1,0,0,0,0);
+                    }
+                    face(Pt493(-R,-K575_p17f,T-K575_p03f),Pt493(-R,K575_p17f,T-K575_p03f),Pt493(-R,K575_p17f,T+K575_p115f),Pt493(-R,-K575_p17f,T+K575_p115f),rc575,-1,0,0,0,0);
+                    face(Pt493(-R,K575_p17f,T-K575_p03f),Pt493(-R,-K575_p17f,T-K575_p03f),Pt493(-R,-K575_p17f,T+K575_p115f),Pt493(-R,K575_p17f,T+K575_p115f),rc575,-1,0,0,0,0);
+                    face(Pt493(R,-K575_p17f,T-K575_p03f),Pt493(R,K575_p17f,T-K575_p03f),Pt493(R,K575_p17f,T+K575_p115f),Pt493(R,-K575_p17f,T+K575_p115f),rc575,-1,0,0,0,0);
+                    face(Pt493(R,K575_p17f,T-K575_p03f),Pt493(R,-K575_p17f,T-K575_p03f),Pt493(R,-K575_p17f,T+K575_p115f),Pt493(R,K575_p17f,T+K575_p115f),rc575,-1,0,0,0,0);
+                }else{
+                    face(Pt493(-R,-K575_p17f,T+K575_p115f),Pt493(R,-K575_p17f,T+K575_p115f),Pt493(R,K575_p17f,T+K575_p115f),Pt493(-R,K575_p17f,T+K575_p115f),rc575,-1,0,0,0,0);
+                    face(Pt493(-R,K575_p17f,T+K575_p115f),Pt493(R,K575_p17f,T+K575_p115f),Pt493(R,K575_p17f,T-K575_p03f),Pt493(-R,K575_p17f,T-K575_p03f),rc575,-1,0,0,0,0);
+                    face(Pt493(-R,-K575_p17f,T-K575_p03f),Pt493(R,-K575_p17f,T-K575_p03f),Pt493(R,-K575_p17f,T+K575_p115f),Pt493(-R,-K575_p17f,T+K575_p115f),rc575,-1,0,0,0,0);
+                }
             }
         }
         if(home && code<10 && dist<6400.0f){ // 505: Schornstein nur bis 80 m
@@ -32685,7 +32933,25 @@ struct House493 {
                 panel(shift-.34f,shift+.34f,H,T+.82f,f,0x766c61,TEX_BRICK);
                 panel(shift-.39f,shift+.39f,T+.82f,T+.96f,f+.05f,0x574f49);
             }
+            if(detNear575||detMid575){ // 575: Schornstein-Kopf (Kappe; nah zusaetzlich Topf)
+                shade=K575_1p0f;
+                float cx575=W*K575_p34f;
+                face(Pt493(cx575-K575_p49f,-K575_p45f,T+K575_1p02f),Pt493(cx575+K575_p49f,-K575_p45f,T+K575_1p02f),Pt493(cx575+K575_p49f,K575_p45f,T+K575_1p02f),Pt493(cx575-K575_p49f,K575_p45f,T+K575_1p02f),0x4a443e,-1,0,0,0,0);
+                face(Pt493(cx575-K575_p49f,K575_p45f,T+K575_1p02f),Pt493(cx575+K575_p49f,K575_p45f,T+K575_1p02f),Pt493(cx575+K575_p49f,K575_p45f,T+K575_p94f),Pt493(cx575-K575_p49f,K575_p45f,T+K575_p94f),0x574f49,-1,0,0,0,0);
+                face(Pt493(cx575-K575_p49f,-K575_p45f,T+K575_p94f),Pt493(cx575+K575_p49f,-K575_p45f,T+K575_p94f),Pt493(cx575+K575_p49f,-K575_p45f,T+K575_1p02f),Pt493(cx575-K575_p49f,-K575_p45f,T+K575_1p02f),0x574f49,-1,0,0,0,0);
+                face(Pt493(cx575+K575_p49f,-K575_p45f,T+K575_p94f),Pt493(cx575+K575_p49f,K575_p45f,T+K575_p94f),Pt493(cx575+K575_p49f,K575_p45f,T+K575_1p02f),Pt493(cx575+K575_p49f,-K575_p45f,T+K575_1p02f),0x574f49,-1,0,0,0,0);
+                face(Pt493(cx575-K575_p49f,K575_p45f,T+K575_p94f),Pt493(cx575-K575_p49f,-K575_p45f,T+K575_p94f),Pt493(cx575-K575_p49f,-K575_p45f,T+K575_1p02f),Pt493(cx575-K575_p49f,K575_p45f,T+K575_1p02f),0x574f49,-1,0,0,0,0);
+                if(detNear575){
+                    float tB575=texTileWorld[TEX_BRICK];
+                    face(Pt493(cx575-K575_p17f,K575_p17f,T+K575_1p30f),Pt493(cx575+K575_p17f,K575_p17f,T+K575_1p30f),Pt493(cx575+K575_p17f,K575_p17f,T+K575_1p02f),Pt493(cx575-K575_p17f,K575_p17f,T+K575_1p02f),0x766c61,TEX_BRICK,(cx575-K575_p17f)/tB575,-(T+K575_1p30f)/tB575,(cx575+K575_p17f)/tB575,-(T+K575_1p02f)/tB575);
+                    face(Pt493(cx575-K575_p17f,-K575_p17f,T+K575_1p02f),Pt493(cx575+K575_p17f,-K575_p17f,T+K575_1p02f),Pt493(cx575+K575_p17f,-K575_p17f,T+K575_1p30f),Pt493(cx575-K575_p17f,-K575_p17f,T+K575_1p30f),0x766c61,TEX_BRICK,(cx575-K575_p17f)/tB575,-(T+K575_1p02f)/tB575,(cx575+K575_p17f)/tB575,-(T+K575_1p30f)/tB575);
+                    face(Pt493(cx575+K575_p17f,-K575_p17f,T+K575_1p02f),Pt493(cx575+K575_p17f,K575_p17f,T+K575_1p02f),Pt493(cx575+K575_p17f,K575_p17f,T+K575_1p30f),Pt493(cx575+K575_p17f,-K575_p17f,T+K575_1p30f),0x766c61,TEX_BRICK,(cx575-K575_p17f)/tB575,-(T+K575_1p02f)/tB575,(cx575+K575_p17f)/tB575,-(T+K575_1p30f)/tB575);
+                    face(Pt493(cx575-K575_p17f,K575_p17f,T+K575_1p02f),Pt493(cx575-K575_p17f,-K575_p17f,T+K575_1p02f),Pt493(cx575-K575_p17f,-K575_p17f,T+K575_1p30f),Pt493(cx575-K575_p17f,K575_p17f,T+K575_1p30f),0x766c61,TEX_BRICK,(cx575-K575_p17f)/tB575,-(T+K575_1p02f)/tB575,(cx575+K575_p17f)/tB575,-(T+K575_1p30f)/tB575);
+                    face(Pt493(cx575-K575_p17f,-K575_p17f,T+K575_1p30f),Pt493(cx575+K575_p17f,-K575_p17f,T+K575_1p30f),Pt493(cx575+K575_p17f,K575_p17f,T+K575_1p30f),Pt493(cx575-K575_p17f,K575_p17f,T+K575_1p30f),0x1a1714,-1,0,0,0,0);
+                }
+            }
         }
+        { int dTris575=numCpuTris-triVor575; if(detNear575){s_575n++;s_575tn+=dTris575;} else if(detMid575){s_575m++;s_575tm+=dTris575;} else {s_575f++;s_575tf+=dTris575;} } // 575: Poly-Bilanz je Haus
         s_triSoftCap=cap;
     }
 };
@@ -32740,7 +33006,7 @@ struct Irreg505 {
     void wallQuad(float u0,float u1,float z0,float z1,int color,int mat,float light){
         float A[3],B[3],C[3],D[3];
         wpt(u0,0.0f,z0,A);wpt(u1,0.0f,z0,B);wpt(u1,0.0f,z1,C);wpt(u0,0.0f,z1,D);
-        float tile=mat>=0?texTileWorld[mat]:1.0f;
+        float tile=mat>=0?texTileWorld[mat]:K575_1p0f;
         float uv[4][2]={{u0/tile,-z0/tile},{u1/tile,-z0/tile},{u1/tile,-z1/tile},{u0/tile,-z1/tile}};
         int r,g,bl;shadeCol(color,light,false,r,g,bl);
         face4(A,B,C,D,uv,mat,r,g,bl);
@@ -32749,6 +33015,25 @@ struct Irreg505 {
         float A[3],B[3],C[3],D[3];
         float off=cell==2?0.06f:0.055f;
         wpt(u0,off,z0,A);wpt(u1,off,z0,B);wpt(u1,off,z1,C);wpt(u0,off,z1,D);
+        float uu=(128+(cell&1)*64+K575_1p5f)/K575_256p0f;
+        float UU=uu+K575_61p0f/K575_256p0f;
+        float vv=((cell>>1)*32+K575_0p5f)/K575_256p0f;
+        float VV=vv+K575_31p0f/K575_256p0f;
+        float uv[4][2]={{uu,vv},{UU,vv},{UU,VV},{uu,VV}};
+        int r,g,bl;shadeCol(cell==1?0x808080:0x929292,light,cell==1,r,g,bl);
+        face4(A,B,C,D,uv,TEX_SIGN,r,g,bl);
+    }
+    void qOff575(float u0,float u1,float z0,float z1,float off,int color,int mat,float light){ // 575: Wandquad bei Offset off (mat<0 flach)
+        float A[3],B[3],C[3],D[3];
+        wpt(u0,off,z0,A);wpt(u1,off,z0,B);wpt(u1,off,z1,C);wpt(u0,off,z1,D);
+        float tile=mat>=0?texTileWorld[mat]:1.0f;
+        float uv[4][2]={{u0/tile,-z0/tile},{u1/tile,-z0/tile},{u1/tile,-z1/tile},{u0/tile,-z1/tile}};
+        int r,g,bl;shadeCol(color,light,false,r,g,bl);
+        face4(A,B,C,D,uv,mat,r,g,bl);
+    }
+    void cellQuadOff575(float u0,float u1,float z0,float z1,int cell,float light,float off){ // 575: wie cellQuad, freie Tiefe
+        float A[3],B[3],C[3],D[3];
+        wpt(u0,off,z0,A);wpt(u1,off,z0,B);wpt(u1,off,z1,C);wpt(u0,off,z1,D);
         float uu=(128+(cell&1)*64+1.5f)/256.0f;
         float UU=uu+61.0f/256.0f;
         float vv=((cell>>1)*32+0.5f)/256.0f;
@@ -32756,6 +33041,22 @@ struct Irreg505 {
         float uv[4][2]={{uu,vv},{UU,vv},{UU,VV},{uu,VV}};
         int r,g,bl;shadeCol(cell==1?0x808080:0x929292,light,cell==1,r,g,bl);
         face4(A,B,C,D,uv,TEX_SIGN,r,g,bl);
+    }
+    void jamb575(float u0,float u1,float z0,float z1,float dep,int color,int colorV,float light){ // 575: Laibung 4 Flaechen (Tiefe dep ins Haus, Seiten dunkler)
+        float uvZ[4][2]={{0,0},{0,0},{0,0},{0,0}};
+        int r,g,bl,rv,gv,bv;shadeCol(color,light,false,r,g,bl); shadeCol(colorV,light,false,rv,gv,bv);
+        float A[3],B[3],C[3],D[3];
+        wpt(u0,K575_0p0f,z0,A);wpt(u0,-dep,z0,B);wpt(u0,-dep,z1,C);wpt(u0,K575_0p0f,z1,D); face4(A,B,C,D,uvZ,-1,rv,gv,bv);
+        wpt(u1,-dep,z0,A);wpt(u1,K575_0p0f,z0,B);wpt(u1,K575_0p0f,z1,C);wpt(u1,-dep,z1,D); face4(A,B,C,D,uvZ,-1,rv,gv,bv);
+        wpt(u0,-dep,z1,A);wpt(u1,-dep,z1,B);wpt(u1,K575_0p0f,z1,C);wpt(u0,K575_0p0f,z1,D); face4(A,B,C,D,uvZ,-1,r,g,bl);
+        wpt(u0,K575_0p0f,z0,A);wpt(u1,K575_0p0f,z0,B);wpt(u1,-dep,z0,C);wpt(u0,-dep,z0,D); face4(A,B,C,D,uvZ,-1,r,g,bl);
+    }
+    void quad575(float u0,float o0,float zA,float u1,float o1,float zB,int color,float light){ // 575: schraeges Quad (Bank/Stufe/Vordach)
+        float A[3],B[3],C[3],D[3];
+        wpt(u0,o0,zA,A);wpt(u1,o0,zA,B);wpt(u1,o1,zB,C);wpt(u0,o1,zB,D);
+        float uvZ[4][2]={{0,0},{0,0},{0,0},{0,0}};
+        int r,g,bl;shadeCol(color,light,false,r,g,bl);
+        face4(A,B,C,D,uvZ,-1,r,g,bl);
     }
     void drawWall(const CpuBox *bb){
         b=bb;
@@ -32774,29 +33075,166 @@ struct Irreg505 {
         s_triSoftCap=kTriBudget; // Grundwand wie 475-Fernform aus der Reserve
         int tr553b=(int)(((tint>>16)&255)*0.68f),tg553b=(int)(((tint>>8)&255)*0.68f),tb553b=(int)((tint&255)*0.68f);
         int tintD553b=(tr553b<<16)|(tg553b<<8)|tb553b; float topBand553b=top-0.55f; // 553b: Traufband x0.68
-        if(dist2<6400.0f){ // Sockelband nur nah; gemeinsame Kante bei z=0.34
-            if(topBand553b>0.40f){ wallQuad(-len*0.5f,len*0.5f,0.34f,topBand553b,tint,mat,light); wallQuad(-len*0.5f,len*0.5f,topBand553b,top,tintD553b,mat,light); }
-            else wallQuad(-len*0.5f,len*0.5f,0.34f,top,tint,mat,light);
-            if(H>0.8f)wallQuad(-len*0.5f,len*0.5f,-0.18f,0.34f,0x675f56,-1,light);
-        }else if(topBand553b>-0.10f){ wallQuad(-len*0.5f,len*0.5f,-0.18f,topBand553b,tint,mat,light); wallQuad(-len*0.5f,len*0.5f,topBand553b,top,tintD553b,mat,light); }
-        else wallQuad(-len*0.5f,len*0.5f,-0.18f,top,tint,mat,light);
-        if(winBudget505&&dist2<21025.0f&&len>=2.6f&&H>=2.35f){ // 558a: Fenster bis 145 m (90-%-Fog-Linie, Vorlage), Budget-Guard bleibt
-            int bays=(int)(len/3.0f);if(bays<1)bays=1;if(bays>5)bays=5;
-            float pitch=len/bays;
-            int rows=H>5.25f?2:1;
-            for(int j=0;j<rows;j++)for(int i=0;i<bays;i++){
-                float m=-len*0.5f+pitch*(i+0.5f);
-                if(b->glow&&j==0&&i==bays/2){
-                    if(len>=2.8f)cellQuad(m-0.60f,m+0.60f,0.02f,2.27f,2,light);
+        int triVor575=numCpuTris; // 575: Poly-Bilanz je Wand
+        float dWall575=sqrtf(dist2)-len*K575_0p5f; if(dWall575<K575_0p0f)dWall575=K575_0p0f;
+        bool mayWin575=winBudget505&&len>=K575_2p6f&&H>=K575_2p35f;
+        bool detN575=mayWin575&&dWall575<K575_30p0f; // 575: nah voll (Detailwechsel erst ab 30 m)
+        bool detM575=mayWin575&&!detN575&&dWall575<K575_75p0f; // 575: mittel reduziert
+        float ou0[10],ou1[10],oz0[10],oz1[10]; int oDoor575[10],oCell575[10],nOp575=0;
+        int rows575=1;
+        if(mayWin575&&(detN575||detM575||dist2<K575_21025p0f)){ // 558a: Fenster bis 145 m (90-%-Fog-Linie, Vorlage), Budget-Guard bleibt
+            int bays575=(int)(len/K575_3p0f);if(bays575<1)bays575=1;if(bays575>5)bays575=5;
+            float pitch575=len/bays575;
+            rows575=H>K575_5p25f?2:1;
+            for(int j=0;j<rows575;j++)for(int i=0;i<bays575;i++){
+                float m575=-len*K575_0p5f+pitch575*(i+K575_0p5f);
+                if(b->glow&&j==0&&i==bays575/2){
+                    if(len>=K575_2p8f&&nOp575<10){ou0[nOp575]=m575-K575_0p60f;ou1[nOp575]=m575+K575_0p60f;oz0[nOp575]=K575_0p02f;oz1[nOp575]=K575_2p27f;oDoor575[nOp575]=1;oCell575[nOp575]=2;nOp575++;}
                     continue;
                 }
-                float z0=j*H/rows+0.85f,t0=j*H/rows+2.22f;
+                float z0=j*H/rows575+K575_0p85f,t0=j*H/rows575+K575_2p22f;
                 if(t0>top-0.25f)t0=top-0.25f;
-                if(t0<=z0)continue;
-                int cell=((seed+i+j)%3&&nightAmt>0.4f)?1:0;
-                cellQuad(m-0.67f,m+0.67f,z0,t0,cell,light);
+                if(t0<=z0||nOp575>=10)continue;
+                ou0[nOp575]=m575-K575_0p67f;ou1[nOp575]=m575+K575_0p67f;oz0[nOp575]=z0;oz1[nOp575]=t0;oDoor575[nOp575]=0;oCell575[nOp575]=((seed+i+j)%3&&nightAmt>K575_0p4f)?1:0;nOp575++;
             }
         }
+        if(detN575&&nOp575>0){
+            // 575 nah: Wand in Baendern mit Luecken an den Oeffnungen (wenig Quads: Frame-1-Spike klein)
+            float bandZ575[4]={-K575_0p18f,K575_0p34f,topBand553b,top};
+            if(topBand553b<=K575_0p40f)bandZ575[2]=top; // ohne Traufband wie Fernform nur ein Wandband
+            for(int bd575=0;bd575<3;bd575++){
+                float bz0=bandZ575[bd575],bz1=bandZ575[bd575+1];
+                if(bz1-bz0<K575_0p005f)continue;
+                if(bd575==2&&topBand553b<=K575_0p40f)continue;
+                // 575e8: Unterbaender an Oeffnungs-Zkanten, sonst Himmelsloecher in Fensterspalten
+                float ez575[24]; int ne575=0;
+                ez575[ne575++]=bz0; ez575[ne575++]=bz1;
+                for(int k575=0;k575<nOp575;k575++){
+                    if(oz0[k575]>bz0&&oz0[k575]<bz1&&ne575<24)ez575[ne575++]=oz0[k575];
+                    if(oz1[k575]>bz0&&oz1[k575]<bz1&&ne575<24)ez575[ne575++]=oz1[k575];
+                }
+                for(int e575=1;e575<ne575;e575++){ float ew575=ez575[e575]; int p575=e575;
+                    while(p575>0&&ez575[p575-1]>ew575){ez575[p575]=ez575[p575-1];p575--;} ez575[p575]=ew575; }
+                for(int e575=0;e575+1<ne575;e575++){
+                float za575=ez575[e575],zb575=ez575[e575+1];
+                if(zb575-za575<K575_0p005f)continue;
+                float gu0_[10],gu1_[10]; int ng575=0;
+                for(int k575=0;k575<nOp575;k575++){
+                    if(oz1[k575]<=za575+K575_0p005f||oz0[k575]>=zb575-K575_0p005f)continue;
+                    float a575=ou0[k575],b575v=ou1[k575];
+                    int p575=ng575++;
+                    while(p575>0&&gu0_[p575-1]>a575){gu0_[p575]=gu0_[p575-1];gu1_[p575]=gu1_[p575-1];p575--;}
+                    gu0_[p575]=a575;gu1_[p575]=b575v;
+                }
+                { int mg575=0; // ueberlappende Luecken (2 Reihen im selben Band) verschmelzen
+                  for(int g575=1;g575<ng575;g575++){ if(gu0_[g575]<=gu1_[mg575]+K575_0p001f){ if(gu1_[g575]>gu1_[mg575])gu1_[mg575]=gu1_[g575]; } else { mg575++; gu0_[mg575]=gu0_[g575]; gu1_[mg575]=gu1_[g575]; } }
+                  if(ng575>0)ng575=mg575+1; }
+                float cur575=-len*K575_0p5f;
+                for(int g575=0;g575<=ng575;g575++){
+                    float seg1=(g575<ng575)?gu0_[g575]:len*K575_0p5f;
+                    if(seg1-cur575>K575_0p005f){
+                        if(bd575==0)wallQuad(cur575,seg1,za575,zb575,0x675f56,-1,light);
+                        else if(bd575==2)wallQuad(cur575,seg1,za575,zb575,tintD553b,mat,light);
+                        else wallQuad(cur575,seg1,za575,zb575,tint,mat,light);
+                    }
+                    if(g575<ng575)cur575=gu1_[g575];
+                }
+                }
+            }
+            if(rows575==2)qOff575(-len*K575_0p5f,len*K575_0p5f,H*K575_0p5f-K575_0p07f,H*K575_0p5f+K575_0p07f,K575_0p03f,0xb5a996,-1,light); // 575: Geschossband
+            for(int k575=0;k575<nOp575;k575++){
+                float u0=ou0[k575],u1=ou1[k575],z0=oz0[k575],z1=oz1[k575];
+                if(oDoor575[k575]){
+                    qOff575(u0,u1,z0,z1,-K575_0p10f,0x8a6a4a,TEX_WOOD,light); // 575: Tuerblatt Holz in Tiefe
+                    jamb575(u0,u1,z0,z1,K575_0p10f,0x9c9284,0x776c5e,light);
+                    float fw575=K575_0p08f;
+                    qOff575(u0,u0+fw575,z0,z1,-K575_0p07f,0xcfc4b2,-1,light); qOff575(u1-fw575,u1,z0,z1,-K575_0p07f,0xcfc4b2,-1,light);
+                    qOff575(u0+fw575,u1-fw575,z1-fw575,z1,-K575_0p07f,0xcfc4b2,-1,light);
+                    float mz575=(z0+z1)*K575_0p5f;
+                    qOff575(u0+K575_0p10f,u1-K575_0p10f,mz575-K575_0p035f,mz575+K575_0p035f,-K575_0p065f,0x6e5136,-1,light);
+                    qOff575(u0+K575_0p18f,u1-K575_0p18f,z1-K575_0p30f,z1-K575_0p23f,-K575_0p065f,0x6e5136,-1,light); qOff575(u0+K575_0p18f,u1-K575_0p18f,mz575+K575_0p22f,mz575+K575_0p29f,-K575_0p065f,0x6e5136,-1,light);
+                    qOff575(u0+K575_0p18f,u0+K575_0p25f,mz575+K575_0p22f,z1-K575_0p23f,-K575_0p065f,0x6e5136,-1,light); qOff575(u1-K575_0p25f,u1-K575_0p18f,mz575+K575_0p22f,z1-K575_0p23f,-K575_0p065f,0x6e5136,-1,light);
+                    qOff575(u0+K575_0p18f,u1-K575_0p18f,K575_0p42f,K575_0p49f,-K575_0p065f,0x6e5136,-1,light); qOff575(u0+K575_0p18f,u1-K575_0p18f,mz575-K575_0p38f,mz575-K575_0p31f,-K575_0p065f,0x6e5136,-1,light);
+                    qOff575(u0+K575_0p18f,u0+K575_0p25f,K575_0p49f,mz575-K575_0p31f,-K575_0p065f,0x6e5136,-1,light); qOff575(u1-K575_0p25f,u1-K575_0p18f,K575_0p49f,mz575-K575_0p31f,-K575_0p065f,0x6e5136,-1,light);
+                    qOff575(u1-K575_0p24f,u1-K575_0p11f,K575_1p02f,K575_1p09f,-K575_0p045f,0x2a2a2a,-1,light);
+                    quad575(u0-K575_0p20f,K575_0p44f,K575_0p15f,u1+K575_0p20f,-K575_0p02f,K575_0p15f,0x9a938a,light); // 575: Stufe oben
+                    quad575(u0-K575_0p20f,K575_0p44f,-K575_0p06f,u1+K575_0p20f,K575_0p44f,K575_0p15f,0x8a8478,light); // 575: Stufe vorn
+                    if(top>z1+K575_0p55f){
+                        float cy575=z1+K575_0p28f;
+                        quad575(u0-K575_0p16f,K575_0p60f,cy575-K575_0p06f,u1+K575_0p16f,K575_0p0f,cy575+K575_0p06f,0x6b5a48,light); // 575: Vordach oben
+                        quad575(u0-K575_0p16f,K575_0p60f,cy575-K575_0p13f,u1+K575_0p16f,K575_0p60f,cy575-K575_0p06f,0x574a3c,light); // 575: Vordach-Stirn
+                        quad575(u0-K575_0p16f,K575_0p0f,cy575-K575_0p01f,u1+K575_0p16f,K575_0p60f,cy575-K575_0p13f,0x4a4038,light); // 575: Vordach unten
+                    }
+                }else{
+                    cellQuadOff575(u0,u1,z0,z1,oCell575[k575],light,-K575_0p13f); // 575: Glas in Tiefe
+                    jamb575(u0,u1,z0,z1,K575_0p13f,0x9c9284,0x776c5e,light);
+                    float fw575=K575_0p065f;
+                    qOff575(u0,u0+fw575,z0,z1,-K575_0p095f,0xd6d0c2,-1,light); qOff575(u1-fw575,u1,z0,z1,-K575_0p095f,0xd6d0c2,-1,light);
+                    qOff575(u0+fw575,u1-fw575,z1-fw575,z1,-K575_0p095f,0xd6d0c2,-1,light); qOff575(u0+fw575,u1-fw575,z0,z0+fw575,-K575_0p095f,0xd6d0c2,-1,light);
+                    float mx575=(u0+u1)*K575_0p5f,mz575=(z0+z1)*K575_0p5f;
+                    qOff575(mx575-K575_0p024f,mx575+K575_0p024f,z0+fw575,z1-fw575,-K575_0p090f,0xd6d0c2,-1,light);
+                    qOff575(u0+fw575,u1-fw575,mz575-K575_0p024f,mz575+K575_0p024f,-K575_0p085f,0xd6d0c2,-1,light);
+                    quad575(u0-K575_0p06f,K575_0p12f,z0-K575_0p05f,u1+K575_0p06f,-K575_0p03f,z0+K575_0p01f,0xb8ab96,light); // 575: Bank oben
+                    quad575(u0-K575_0p06f,K575_0p12f,z0-K575_0p12f,u1+K575_0p06f,K575_0p12f,z0-K575_0p05f,0xa89a84,light); // 575: Bank vorn
+                    float lm575=(u0+u1)*K575_0p5f;
+                    qOff575(u0-K575_0p07f,lm575,z1+K575_0p02f,z1+K575_0p15f,K575_0p025f,0x9c8a76,mat,light); // 575: Sturzband
+                    qOff575(lm575,u1+K575_0p07f,z1+K575_0p02f,z1+K575_0p15f,K575_0p025f,0x8d7a68,mat,light);
+                }
+            }
+        }else if(detM575){
+            if(dist2<K575_6400p0f){ // Sockelband nur nah; gemeinsame Kante bei z=0.34
+                if(topBand553b>K575_0p40f){ wallQuad(-len*K575_0p5f,len*K575_0p5f,K575_0p34f,topBand553b,tint,mat,light); wallQuad(-len*K575_0p5f,len*K575_0p5f,topBand553b,top,tintD553b,mat,light); }
+                else wallQuad(-len*K575_0p5f,len*K575_0p5f,K575_0p34f,top,tint,mat,light);
+                if(H>K575_0p8f)wallQuad(-len*K575_0p5f,len*K575_0p5f,-K575_0p18f,K575_0p34f,0x675f56,-1,light);
+            }else if(topBand553b>-K575_0p10f){ wallQuad(-len*K575_0p5f,len*K575_0p5f,-K575_0p18f,topBand553b,tint,mat,light); wallQuad(-len*K575_0p5f,len*K575_0p5f,topBand553b,top,tintD553b,mat,light); }
+            else wallQuad(-len*K575_0p5f,len*K575_0p5f,-K575_0p18f,top,tint,mat,light);
+            if(rows575==2)qOff575(-len*K575_0p5f,len*K575_0p5f,H*K575_0p5f-K575_0p07f,H*K575_0p5f+K575_0p07f,K575_0p03f,0xb5a996,-1,light); // 575: Geschossband
+            for(int k575=0;k575<nOp575;k575++){
+                float u0=ou0[k575],u1=ou1[k575],z0=oz0[k575],z1=oz1[k575];
+                cellQuad(u0,u1,z0,z1,oCell575[k575],light);
+                float fw575=K575_0p06f;
+                qOff575(u0-K575_0p025f,u0+fw575,z0-K575_0p025f,z1+K575_0p025f,K575_0p072f,0xd6d0c2,-1,light); qOff575(u1-fw575,u1+K575_0p025f,z0-K575_0p025f,z1+K575_0p025f,K575_0p072f,0xd6d0c2,-1,light); // 575-Fix: Rahmen ueber Glasrand
+                qOff575(u0+fw575,u1-fw575,z1-fw575,z1+K575_0p025f,K575_0p072f,0xd6d0c2,-1,light); qOff575(u0+fw575,u1-fw575,z0-K575_0p025f,z0+fw575,K575_0p072f,0xd6d0c2,-1,light);
+                if(!oDoor575[k575]){
+                    float mx575=(u0+u1)*K575_0p5f;
+                    qOff575(mx575-K575_0p022f,mx575+K575_0p022f,z0,z1,K575_0p078f,0xd6d0c2,-1,light);
+                    qOff575(u0-K575_0p05f,u1+K575_0p05f,z0-K575_0p07f,z0,K575_0p09f,0xcabfa8,-1,light);
+                }else{
+                    quad575(u0-K575_0p15f,K575_0p36f,K575_0p13f,u1+K575_0p15f,-K575_0p02f,K575_0p13f,0x9a938a,light); // 575: Stufe mittel
+                }
+            }
+        }else{
+            if(dist2<K575_6400p0f){ // Sockelband nur nah; gemeinsame Kante bei z=0.34
+                if(topBand553b>K575_0p40f){ wallQuad(-len*K575_0p5f,len*K575_0p5f,K575_0p34f,topBand553b,tint,mat,light); wallQuad(-len*K575_0p5f,len*K575_0p5f,topBand553b,top,tintD553b,mat,light); }
+                else wallQuad(-len*K575_0p5f,len*K575_0p5f,K575_0p34f,top,tint,mat,light);
+                if(H>K575_0p8f)wallQuad(-len*K575_0p5f,len*K575_0p5f,-K575_0p18f,K575_0p34f,0x675f56,-1,light);
+            }else if(topBand553b>-K575_0p10f){ wallQuad(-len*K575_0p5f,len*K575_0p5f,-K575_0p18f,topBand553b,tint,mat,light); wallQuad(-len*K575_0p5f,len*K575_0p5f,topBand553b,top,tintD553b,mat,light); }
+            else wallQuad(-len*K575_0p5f,len*K575_0p5f,-K575_0p18f,top,tint,mat,light);
+            for(int k575=0;k575<nOp575;k575++)cellQuad(ou0[k575],ou1[k575],oz0[k575],oz1[k575],oCell575[k575],light);
+        }
+        if(detN575&&nOp575>0){ // 575: Rinne + Fallrohr an der Wand (Traufe -> Boden)
+            float gTop575=top-K575_0p02f;
+            quad575(-len*K575_0p5f,K575_0p11f,gTop575-K575_0p07f,len*K575_0p5f,K575_0p16f,gTop575,0x43484d,light);
+            quad575(-len*K575_0p5f,K575_0p05f,gTop575,len*K575_0p5f,K575_0p11f,gTop575-K575_0p07f,0x43484d,light);
+            { float pu575=-len*K575_0p5f+K575_0p30f; bool hatTuer575=false;
+              for(int k575=0;k575<nOp575;k575++)if(oDoor575[k575]){pu575=ou1[k575]+K575_0p28f;hatTuer575=true;}
+              if(pu575>len*K575_0p5f-K575_0p15f)pu575=len*K575_0p5f-K575_0p15f;
+              qOff575(pu575-K575_0p045f,pu575+K575_0p045f,K575_0p02f,top-K575_0p04f,K575_0p10f,0x3a3f44,-1,light);
+              float A[3],B[3],C[3],D[3]; float uvZ575[4][2]={{0,0},{0,0},{0,0},{0,0}}; int rr575,rg575,rb575; shadeCol(0x3a3f44,light,false,rr575,rg575,rb575);
+              wpt(pu575+K575_0p045f,K575_0p055f,K575_0p02f,A);wpt(pu575+K575_0p045f,K575_0p10f,K575_0p02f,B);wpt(pu575+K575_0p045f,K575_0p10f,top-K575_0p04f,C);wpt(pu575+K575_0p045f,K575_0p055f,top-K575_0p04f,D);
+              face4(A,B,C,D,uvZ575,-1,rr575,rg575,rb575); face4(B,A,D,C,uvZ575,-1,rr575,rg575,rb575);
+              wpt(pu575-K575_0p045f,K575_0p10f,K575_0p02f,A);wpt(pu575-K575_0p045f,K575_0p055f,K575_0p02f,B);wpt(pu575-K575_0p045f,K575_0p055f,top-K575_0p04f,C);wpt(pu575-K575_0p045f,K575_0p10f,top-K575_0p04f,D);
+              face4(A,B,C,D,uvZ575,-1,rr575,rg575,rb575); face4(B,A,D,C,uvZ575,-1,rr575,rg575,rb575); }
+        }else if(detM575){ // 575: Rinne + Fallrohr mittel (reduziert)
+            float gTop575=top-K575_0p02f;
+            quad575(-len*K575_0p5f,K575_0p11f,gTop575-K575_0p07f,len*K575_0p5f,K575_0p16f,gTop575,0x43484d,light);
+            quad575(-len*K575_0p5f,K575_0p05f,gTop575,len*K575_0p5f,K575_0p11f,gTop575-K575_0p07f,0x43484d,light);
+            { float pu575=-len*K575_0p5f+K575_0p30f;
+              for(int k575=0;k575<nOp575;k575++)if(oDoor575[k575])pu575=ou1[k575]+K575_0p28f;
+              if(pu575>len*K575_0p5f-K575_0p15f)pu575=len*K575_0p5f-K575_0p15f;
+              qOff575(pu575-K575_0p045f,pu575+K575_0p045f,K575_0p02f,top-K575_0p04f,K575_0p10f,0x3a3f44,-1,light); }
+        }
+        { int dTris575=numCpuTris-triVor575; if(detN575&&nOp575>0){s_575pn++;s_575ptn+=dTris575;} else if(detM575){s_575pm++;s_575ptm+=dTris575;} else {s_575pf++;s_575ptf+=dTris575;} } // 575: Poly-Bilanz
         s_triSoftCap=cap;
     }
     void rpt(float u,float v,float z,float o[3]){
@@ -42303,6 +42741,7 @@ s_figTex548 = 0; // 548
         recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
         if ((profCnt & 63) == 0) { if ((s_568near + s_568mid + s_568far) > 0) { printf("[568lod] q=%d near=%d mid=%d far=%d ms=%.2f\n", s_qualityLevel, s_568near, s_568mid, s_568far, msTot); fflush(stdout); } s_568near = s_568mid = s_568far = 0; } // 568 Fenster-Summen
         if ((profCnt & 63) == 0) { if ((s_566near + s_566mid) > 0) { printf("[566lod] q=%d near=%d mid=%d ms=%.2f\n", s_qualityLevel, s_566near, s_566mid, msTot); fflush(stdout); } s_566near = s_566mid = 0; } // 566 Fenster-Summen
+            if ((profCnt & 63) == 0 && (s_575n+s_575m+s_575f+s_575pn+s_575pm+s_575pf)>0) { printf("[575haus] kit=%d/%d/%d pak=%d/%d/%d kitTri=%d/%d/%d pakTri=%d/%d/%d\n", s_575n,s_575m,s_575f,s_575pn,s_575pm,s_575pf,s_575tn,s_575tm,s_575tf,s_575ptn,s_575ptm,s_575ptf); fflush(stdout); } s_575n=s_575m=s_575f=s_575tn=s_575tm=s_575tf=s_575pn=s_575pm=s_575pf=s_575ptn=s_575ptm=s_575ptf=0; // 575 Fenster-Summen
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
             if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {
