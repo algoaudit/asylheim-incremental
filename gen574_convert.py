@@ -277,6 +277,39 @@ def main():
         meshes_data.append({"obj": ob.name, "mats": mats, "dom": dom,
                             "orig_count": len(me.vertices)})
 
+    # 574b-v2: UV-Abdeckung des ORIGINAL-Meshes (256x256-Raster) je Objekt -
+    # Grundlage der Naht-Assertion in export_lod (kein exportiertes Dreieck
+    # darf eine UV-Inselgrenze ueberspannen).
+    _uvcov_cache = {}
+    def uv_coverage(ob):
+        if id(ob) in _uvcov_cache:
+            return _uvcov_cache[id(ob)]
+        grid = None
+        me0 = ob.data
+        ouv0 = me0.uv_layers.active.data if me0.uv_layers.active else None
+        if ouv0:
+            me0.calc_loop_triangles()
+            grid = bytearray(256 * 256)
+            for lt in me0.loop_triangles:
+                pts = []
+                for li in lt.loops:
+                    uu, vv = ouv0[li].uv
+                    pts.append((min(255, max(0, round(uu * 255))),
+                                min(255, max(0, round(vv * 255)))))
+                (x0, y0), (x1, y1), (x2, y2) = pts
+                den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+                if abs(den) < 1e-9:
+                    continue
+                for yy in range(min(y0, y1, y2), max(y0, y1, y2) + 1):
+                    for xx in range(min(x0, x1, x2), max(x0, x1, x2) + 1):
+                        w0 = ((y1 - y2) * (xx - x2) + (x2 - x1) * (yy - y2)) / den
+                        w1 = ((y2 - y0) * (xx - x2) + (x0 - x2) * (yy - y2)) / den
+                        w2 = 1.0 - w0 - w1
+                        if w0 >= -0.02 and w1 >= -0.02 and w2 >= -0.02:
+                            grid[yy * 256 + xx] = 1
+        _uvcov_cache[id(ob)] = grid
+        return grid
+
     def export_lod(ob, idx, ratio, tag):
         # Kopie dezimieren (Bind-Pose, ohne Armature-Modifikator anzufassen)
         me = ob.data.copy()
@@ -286,6 +319,10 @@ def main():
         tmp.select_set(True)
         mod = tmp.modifiers.new("dec", "DECIMATE")
         mod.decimate_type = "COLLAPSE"
+        # 574b-v2: NIEMALS Kanten ueber UV-Naehte zusammenfallen lassen -
+        # sonst entstehen Dreiecke quer ueber zwei UV-Inseln (zerfetzte
+        # Haar-/Uniform-Flecken im Spiel, PS2 = 1 UV je Vertex).
+        mod.delimit = {'UV'}
         mod.ratio = ratio
         bpy.ops.object.modifier_apply(modifier=mod.name)
         me.calc_loop_triangles()
@@ -322,14 +359,10 @@ def main():
             return best
         near_idx = [nearest(p) for p in pos]
         bone_of = [dom[i] for i in near_idx]
-        # 574b UV-Snap: UVs des naechsten Original-Vertex (je dessen Loop-UV,
-        # naechste zur dezimierten UV) statt Dezimier-Interpolation ueber die
-        # Haarlinie hinweg (Haarflecken 565i). Original-Loop-UVs je Vertex:
-        orig_uvs = {}
-        ouv = ob.data.uv_layers.active.data if ob.data.uv_layers.active else None
-        if ouv:
-            for lp in ob.data.loops:
-                orig_uvs.setdefault(lp.vertex_index, []).append(tuple(ouv[lp.index].uv))
+        # 574b-v2: KEIN UV-Snap mehr (der Snap auf den raeumlich naechsten
+        # Original-Vertex zog Verts ueber Haar-/Kragennähte auf die falsche
+        # Insel = beige/schwarze Flecken). Die dezimierte Loop-UV ist mit
+        # delimit={'UV'} inselrein und wird unveraendert uebernommen.
         out_v, out_n, out_b, out_uv, out_tag = [], [], [], [], []
         vmap = {}
         tris = []
@@ -342,7 +375,10 @@ def main():
                 if uv:
                     u, tu = uv[li].uv
                 p = pos[vi]
-                key = (vi, round(u, 4), round(tu, 4))
+                # 574b-v2 UV-Seam-Split: ein Export-Vertex je (dezimierter
+                # Vertex, UV-Texel auf dem PS2-255-Raster) - Nähte duplizieren
+                # den Vertex statt UVs ueber die Inselgrenze zu ziehen.
+                key = (vi, round(u * 255), round(tu * 255))
                 if key not in vmap:
                     g = B @ p
                     gn = B @ nrm[vi]
@@ -351,20 +387,46 @@ def main():
                                   round(g.z * scale - zmin * scale, 2)])
                     out_n.append([round(gn.x, 4), round(gn.y, 4), round(gn.z, 4)])
                     out_b.append(bone_of[vi])
-                    su, sv = u, tu
-                    cand = orig_uvs.get(near_idx[vi])
-                    if cand:
-                        bd2, buv = 1e18, None
-                        for (cu, cv) in cand:
-                            dd2 = (cu - u) * (cu - u) + (cv - tu) * (cv - tu)
-                            if dd2 < bd2:
-                                bd2, buv = dd2, (cu, cv)
-                        if buv is not None and bd2 < 0.0625:
-                            su, sv = buv
-                    out_uv.append([round(su, 5), round(sv, 5)])
+                    out_uv.append([round(u, 5), round(tu, 5)])
                     out_tag.append(lt.material_index)
                 idxs.append(vmap[key])
             tris.append(idxs)
+        # 574b-v2 Naht-Assertion: Innentestpunkte (Schwerpunkt + 3 Naehpunkte)
+        # jedes Dreiecks muessen in der Original-UV-Abdeckung liegen
+        # (Dilate 3 Texel fuer die Dezimierungs-Glaettung der Inselraender).
+        # Ein Dreieck quer ueber zwei Inseln faellt hier zuverlaessig auf.
+        grid = uv_coverage(ob)
+        if grid is not None:
+            bad = 0; mxe = 0.0; badex = []
+            for t3 in tris:
+                pu = [out_uv[i] for i in t3]
+                for ai in range(3):
+                    bi = (ai + 1) % 3
+                    mxe = max(mxe, math.hypot(pu[ai][0] - pu[bi][0], pu[ai][1] - pu[bi][1]))
+                verletzt = False
+                for (wa, wb, wc) in ((1/3, 1/3, 1/3), (0.5, 0.25, 0.25), (0.25, 0.5, 0.25), (0.25, 0.25, 0.5)):
+                    px = min(255, max(0, round((wa * pu[0][0] + wb * pu[1][0] + wc * pu[2][0]) * 255)))
+                    py = min(255, max(0, round((wa * pu[0][1] + wb * pu[1][1] + wc * pu[2][1]) * 255)))
+                    ok = False
+                    for dy in range(-3, 4):
+                        for dx in range(-3, 4):
+                            gx, gy = px + dx, py + dy
+                            if 0 <= gx < 256 and 0 <= gy < 256 and grid[gy * 256 + gx]:
+                                ok = True; break
+                        if ok:
+                            break
+                    if not ok:
+                        verletzt = True
+                        if len(badex) < 5:
+                            badex.append((pu, (px, py)))
+                        break
+                if verletzt:
+                    bad += 1
+            print("CONV574 v2 nahtcheck", tag, ob.name, "verletzte Dreiecke:", bad,
+                  "von", len(tris), "maxUVkante %.3f" % mxe)
+            for ex in badex:
+                print("CONV574 v2 nahtbeispiel:", ex)
+            assert bad == 0, "UV-Inselverletzung in %s %s (%d Dreiecke)" % (tag, ob.name, bad)
         bpy.data.objects.remove(tmp, do_unlink=True)
         bpy.data.objects.remove(me, do_unlink=True) if False else None
         print("CONV550 lod", tag, ob.name, "tris:", len(tris), "verts:", len(out_v))

@@ -34,7 +34,7 @@ extern const signed char kFig574AMidNorm[];
 extern const unsigned char kFig574AMidBone[];
 extern const unsigned char kFig574AMidUv[];
 extern const unsigned short kFig574AMidTri[][3];
-#define FIG574A_MID_VERTS 923
+#define FIG574A_MID_VERTS 922
 #define FIG574A_MID_TRIS 1038
 #define FIG574A_MID_MAINTRIS 900
 #define FIG574A_MID_CAP_OFF 900

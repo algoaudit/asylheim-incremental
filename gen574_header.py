@@ -229,149 +229,15 @@ def lum_of(c):
     return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
 
 
-def fix_uvs(mesh, atl, hair_mode, seam_limit=105):
-    """574b Nachfix: (a) Haar-Flecken (Hauttexel in Haarzone: Oberkopf/Seiten/
-    Hinterkopf ueber der Haarlinie, Modi dark=P/A, brown=F, grey=B),
-    (b) tiefschwarze Nahttexel an Schultern/Oberarmen -> naechste passende Texel."""
-    verts, norms, bones, uvs = mesh["verts"], mesh["normals"], mesh["bones"], mesh["uv"]
-    W, H = atl["W"], atl["H"]
-    def rgb_at(u8, v8):
-        gx, gy = texel_uv8(atl, u8, v8)
-        return atl["pix"][gy * W + gx]
-    def skin_like(c):
-        return c[0] > 105 and c[0] > c[2] + 14 and lum_of(c) > 68
-    def hair_pred(cc):
-        if hair_mode == "dark":
-            return lum_of(cc) < 62 and cc[0] < 115
-        if hair_mode == "brown":
-            return lum_of(cc) < 120 and cc[0] < 175 and cc[0] - cc[2] < 48 and not skin_like(cc)
-        return not skin_like(cc) and lum_of(cc) > 65  # grey: entsaettigtes Haar
-    def solid_block_uv(pred, head_half):
-        # Bester 14x14-Block (meiste pred-Texel) in Kopf- bzw. Koerperhaelfte.
-        # Mip-sicher: Blockzentrum statt Einzeltexel (sonst Bilinear-Mischung).
-        # Halbseiten je nach Modus: header (GS-Array) Kopf=gy<H/2, blender Kopf=gy>=H/2.
-        best = None
-        if atl["mode"] == "header":
-            y0, y1 = (0, H // 2) if head_half else (H // 2, H)
-        else:
-            y0, y1 = (H // 2, H) if head_half else (0, H // 2)
-        for by in range(y0, y1 - 14, 2):
-            for bx in range(0, W - 14, 2):
-                n = 0
-                for yy in range(by, by + 14):
-                    base = yy * W
-                    for xx in range(bx, bx + 14):
-                        if pred(atl["pix"][base + xx]):
-                            n += 1
-                if best is None or n > best[0]:
-                    best = (n, bx + 7, by + 7)
-        if best is None or best[0] < 0.60 * 196:
-            return None
-        return uv8_from_texel(atl, best[1], best[2])
-    def hair_block_uv():
-        return solid_block_uv(hair_pred, True)
-    def fabric_block_uv():
-        return solid_block_uv(lambda cc: 60 < lum_of(cc) < 215, False)
-    def nearest(u8, v8, pred, maxr):
-        gx0, gy0 = texel_uv8(atl, u8, v8)
-        half = gy0 // (H // 2)
-        for r in range(1, maxr + 1):
-            ring = []
-            for dx in range(-r, r + 1):
-                ring.append((dx, -r)); ring.append((dx, r))
-            for dy in range(-r + 1, r):
-                ring.append((-r, dy)); ring.append((r, dy))
-            for dx, dy in ring:
-                gx, gy = gx0 + dx, gy0 + dy
-                if not (0 <= gx < W and 0 <= gy < H) or gy // (H // 2) != half:
-                    continue
-                if pred(atl["pix"][gy * W + gx]):
-                    return uv8_from_texel(atl, gx, gy)
-        return None
-    nfix = [0, 0]
-    cz = rz = None
-    block_uv = None
-    fabric_block = None  # Naehte: naechste Stofftexel (Block waere oft Hautflaeche)
-    # Fallback-UV: ein echter Hemd-Texel (Torso-Vert mit lum~145), falls die
-    # Naechste-Suche im dunklen Nahtgebiet keinen Stofftexel findet.
-    seam_fallback = None
-    best_fb = None
-    for i in range(len(verts)):
-        # Nur Torso-Verts mit graeulichem Stoffton (kein Haut-Texel als Fallback)
-        if bones[i] in (2, 3, 5) and 1150.0 < verts[i][2] < 1450.0:
-            cc = rgb_at(uvs[i][0], uvs[i][1])
-            ll = lum_of(cc)
-            if 110.0 < ll < 185.0 and abs(cc[0] - cc[1]) < 28 and abs(cc[1] - cc[2]) < 32 and (best_fb is None or abs(ll - 145.0) < best_fb):
-                best_fb = abs(ll - 145.0)
-                seam_fallback = list(uvs[i])
-    if hair_mode:
-        hi = [i for i, bn in enumerate(bones) if bn == 4]
-        zs = [verts[i][2] for i in hi]
-        cz = (min(zs) + max(zs)) / 2.0; rz = (max(zs) - min(zs)) / 2.0
-        block_uv = hair_block_uv()
-    for i in range(len(verts)):
-        u8, v8 = uvs[i]
-        c = rgb_at(u8, v8)
-        if hair_mode and bones[i] == 4 and skin_like(c):
-            nz = (verts[i][2] - cz) / rz if rz else 0.0
-            nx, ny = norms[i][0], norms[i][1]
-            haarzone = (nz > 0.30 or (nz > -0.30 and ny < -0.55)
-                        or (nz > 0.05 and ny < 0.55)
-                        or (abs(nx) > 0.8 and nz > -0.25 and ny < 0.55 and abs(verts[i][0]) < 97.0))
-            if haarzone:
-                nu = block_uv or nearest(u8, v8, hair_pred, 90)
-                if nu:
-                    uvs[i] = nu; nfix[0] += 1; continue
-        # Nahtflecke (Kragen/Schulter, dunkelbraun): auf hellen Stofftexel (lum>95)
-        # statt naechsten Grauton — sonst bleibt der Fleck als lum~72-Texel stehen.
-        ll = lum_of(c)
-        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and (
-                ll < 28 or (abs(verts[i][0]) > 30.0 and ll < 45)
-                or (verts[i][2] > 1200.0 and abs(verts[i][0]) > 28.0 and ll < seam_limit)
-                or (verts[i][2] <= 1400.0 and abs(verts[i][0]) > 180.0 and ll < 85)):
-            # Zielhelligkeit: helle Oberteile auf echten Hemdstoff (130+),
-            # sonst bleibt der Schattenstreifen (lum~100) als Fleck stehen.
-            ziel_min = 150 if seam_limit > 110 else (130 if seam_limit > 60 else 95)
-            nu = nearest(u8, v8, lambda cc, zm=ziel_min: zm < lum_of(cc) < 210, 90) or seam_fallback
-            if nu:
-                uvs[i] = nu; nfix[1] += 1
-    # Interior-Naht: Dreiecke, deren UV-Flaeche eine dunkle Atlas-Nahtlinie
-    # (lum<95, z.B. Kragennaht gy~188) ueberspannt, obwohl alle Verts hell
-    # sind. Ihre Verts auf hellen Stoff ziehen (nur helle Oberteile).
-    n_innen = 0
-    if seam_limit > 110:
-        markiert = set()
-        for a, b, c3 in mesh["tris"]:
-            va, vb, vc = verts[a], verts[b], verts[c3]
-            cz3 = (va[2] + vb[2] + vc[2]) / 3.0
-            cy3 = (va[1] + vb[1] + vc[1]) / 3.0
-            cx3 = (va[0] + vb[0] + vc[0]) / 3.0
-            if not (1150.0 < cz3 < 1550.0 and cy3 > 0.0 and abs(cx3) > 60.0):
-                continue
-            pa, pb, pc = uvs[a], uvs[b], uvs[c3]
-            pts = [pa, pb, pc,
-                   [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2],
-                   [(pb[0] + pc[0]) / 2, (pb[1] + pc[1]) / 2],
-                   [(pa[0] + pc[0]) / 2, (pa[1] + pc[1]) / 2],
-                   [(pa[0] + pb[0] + pc[0]) / 3, (pa[1] + pb[1] + pc[1]) / 3]]
-            if any(lum_of(rgb_at(int(round(px)), int(round(py)))) < 95 for px, py in pts):
-                markiert.update((a, b, c3))
-        for i in markiert:
-            nu = nearest(uvs[i][0], uvs[i][1], lambda cc: 150 < lum_of(cc) < 210, 90) or seam_fallback
-            if nu and list(nu) != list(uvs[i]):
-                uvs[i] = list(nu); n_innen += 1
-    print("UVFIX haare %d naehte %d innen %d" % (nfix[0], nfix[1], n_innen))
-
-
 def fmt_flat(vals, per=24):
     return "\r\n".join(",".join(str(v) for v in vals[i:i + per]) + "," for i in range(0, len(vals), per))
 
 
 def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks, atl, hair_mode):
-    # Naht-Aufhellgrenze je Avatar: helle Oberteile (P/F) 105, dunkle
-    # Kleidung (A Uniform, B Anzug-Jacke) nur echte Flecke (45).
-    seam_by_tag = {"P": 120, "F": 120, "B": 45, "A": 45}
-    fix_uvs(mesh, atl, hair_mode, seam_by_tag.get(tag, 105))
+    # 574b-v2: KEINE UV-Nachfixes mehr. Die v9-v13-Haar-/Naht-Snaps zogen
+    # einzelne Verts auf ferne Atlas-Bloecke und zerrissen dabei Dreiecke
+    # (genau die Haar-Loecher/Schulter-Flecken). Saubere UVs kommen jetzt
+    # aus dem Konverter (delimit UV + Seam-Split + Naht-Assertion).
     P = "kFig574%s%s" % (tag, tier)
     verts = [[round(v[0]), round(v[1]), round(v[2])] for v in mesh["verts"]]
     norms = [norm_i8(n) for n in mesh["normals"]]
