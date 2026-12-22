@@ -242,10 +242,27 @@ def fix_uvs(mesh, atl, hair_mode):
         return c[0] > 105 and c[0] > c[2] + 14 and lum_of(c) > 68
     def hair_pred(cc):
         if hair_mode == "dark":
-            return lum_of(cc) < 85 and cc[0] < 130
+            return lum_of(cc) < 62 and cc[0] < 115
         if hair_mode == "brown":
             return lum_of(cc) < 120 and cc[0] < 175 and cc[0] - cc[2] < 48 and not skin_like(cc)
         return not skin_like(cc) and lum_of(cc) > 65  # grey: entsaettigtes Haar
+    def hair_block_uv():
+        # Fallback: bester 14x14-Block in der Kopfhaelfte (gy>=H/2) nach
+        # Haartexel-Anteil; None, wenn selbst der beste Block waehrend duenn ist.
+        best = None
+        for by in range(H // 2, H - 14, 2):
+            for bx in range(0, W - 14, 2):
+                n = 0
+                for yy in range(by, by + 14):
+                    base = yy * W
+                    for xx in range(bx, bx + 14):
+                        if hair_pred(atl["pix"][base + xx]):
+                            n += 1
+                if best is None or n > best[0]:
+                    best = (n, bx + 7, by + 7)
+        if best is None or best[0] < 0.60 * 196:
+            return None
+        return uv8_from_texel(atl, best[1], best[2])
     def nearest(u8, v8, pred, maxr):
         gx0, gy0 = texel_uv8(atl, u8, v8)
         half = gy0 // (H // 2)
@@ -264,24 +281,31 @@ def fix_uvs(mesh, atl, hair_mode):
         return None
     nfix = [0, 0]
     cz = rz = None
+    block_uv = None
     if hair_mode:
         hi = [i for i, bn in enumerate(bones) if bn == 4]
         zs = [verts[i][2] for i in hi]
         cz = (min(zs) + max(zs)) / 2.0; rz = (max(zs) - min(zs)) / 2.0
+        block_uv = hair_block_uv()
     for i in range(len(verts)):
         u8, v8 = uvs[i]
         c = rgb_at(u8, v8)
         if hair_mode and bones[i] == 4 and skin_like(c):
             nz = (verts[i][2] - cz) / rz if rz else 0.0
             nx, ny = norms[i][0], norms[i][1]
-            haarzone = (nz > 0.38 or (nz > -0.30 and ny < -0.55)
+            haarzone = (nz > 0.30 or (nz > -0.30 and ny < -0.55)
                         or (nz > 0.05 and ny < 0.55)
-                        or (abs(nx) > 0.75 and nz > -0.15 and 0.12 < ny < 0.55))
+                        or (abs(nx) > 0.8 and nz > -0.25 and ny < 0.55 and abs(verts[i][0]) < 97.0))
             if haarzone:
-                nu = nearest(u8, v8, hair_pred, 48)
+                nu = nearest(u8, v8, hair_pred, 90) or block_uv
                 if nu:
                     uvs[i] = nu; nfix[0] += 1; continue
         if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and lum_of(c) < 28:
+            nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
+            if nu:
+                uvs[i] = nu; nfix[1] += 1; continue
+        # Kragen-Schwarz auf Schultern (|x|>48): Stofftexel statt Nahtfleck
+        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and abs(verts[i][0]) > 48.0 and lum_of(c) < 45:
             nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
             if nu:
                 uvs[i] = nu; nfix[1] += 1
