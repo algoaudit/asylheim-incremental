@@ -596,6 +596,8 @@ def main():
         # 574b-v2: NIEMALS Kanten ueber UV-Naehte zusammenfallen lassen -
         # sonst entstehen Dreiecke quer ueber zwei UV-Inseln (zerfetzte
         # Haar-/Uniform-Flecken im Spiel, PS2 = 1 UV je Vertex).
+        # (delimit NORMAL probiert: Vertexzahl explodiert, kein Bildgewinn -
+        # Normalen-Knicke faengt die Neuberechnung unten ab.)
         mod.delimit = {'UV'}
         mod.ratio = ratio
         bpy.ops.object.modifier_apply(modifier=mod.name)
@@ -686,15 +688,23 @@ def main():
                 if _proj_poly is not None:
                     su, sv = project_uv_on_poly(_proj_poly, p)
                 # 574b-v2 UV-Seam-Split: ein Export-Vertex je (dezimierter
-                # Vertex, UV-Texel auf dem PS2-255-Raster) - Nähte duplizieren
-                # den Vertex statt UVs ueber die Inselgrenze zu ziehen.
+                # Vertex, UV-Texel auf dem PS2-255-Raster). Die Normalen
+                # werden NACH dem Dreiecksaufbau je Export-Vertex aus den
+                # anliegenden Flaechen flaechengewichtet neu gemittelt
+                # (s.u.): Die Loop-/Vertex-Normalen des Dezimierers sind
+                # nach dem Kollabieren vererbt statt neu gemittelt und
+                # stehen an ~1000 Ecken >60 Grad zur Flaeche (dunkle
+                # Flecken an Schultern/Aermeln) - gemessen, nicht geraten.
+                gn = B @ nrm[vi]
                 key = (vi, round(su * 255), round(sv * 255))
                 if key not in vmap:
                     g = B @ p
-                    gn = B @ nrm[vi]
                     vmap[key] = len(out_v)
                     out_v.append([round(g.x * scale, 2), round(g.y * scale, 2),
                                   round(g.z * scale - zmin * scale, 2)])
+                    # Fallback-Normale (Vertex-Normale), wird unten durch
+                    # die flaechengewichtete Mittelung ersetzt, wo Dreiecke
+                    # anliegen.
                     out_n.append([round(gn.x, 4), round(gn.y, 4), round(gn.z, 4)])
                     out_b.append(bone_of[vi])
                     out_uv.append([round(su, 5), round(sv, 5)])
@@ -702,6 +712,54 @@ def main():
                     out_vi.append(vi)
                 idxs.append(vmap[key])
             tris.append(idxs)
+        # 574b-v2 Winding-Fix: Der Dezimierer kann an duennen Stellen
+        # (Hals, Kragen) Dreiecke mit umgekehrter Umlaufrichtung erzeugen.
+        # Solche Flaechen stehen gegen die (autoritativ nach aussen
+        # zeigenden) Original-Vertex-Normalen in out_n und wuerden im Spiel
+        # weggecullt / falsch schattiert. Umlauf umkehren (Eckzuordnung
+        # UV/Normale je Vertex bleibt erhalten), dann erst mitteln.
+        _nflip = 0
+        for _ti in range(len(tris)):
+            _t3 = tris[_ti]
+            if len(_t3) != 3:
+                continue
+            _a = Vector(out_v[_t3[0]]); _b = Vector(out_v[_t3[1]]); _c = Vector(out_v[_t3[2]])
+            _fn = (_b - _a).cross(_c - _a)
+            if _fn.length_squared < 1e-12:
+                continue
+            _ref = Vector((0.0, 0.0, 0.0))
+            for _vi3 in _t3:
+                _ref += Vector(out_n[_vi3])
+            if _ref.length_squared > 1e-12 and _fn.dot(_ref) < 0.0:
+                tris[_ti] = [_t3[0], _t3[2], _t3[1]]
+                _nflip += 1
+        print("CONV574 v2 windingfix", tag, ob.name, "umgedrehte Dreiecke:", _nflip,
+              "von", len(tris), flush=True)
+        # 574b-v2 Normalen-Neuberechnung: je Export-Vertex die
+        # flaechengewichtete Mittelung der anliegenden Dreiecksnormalen
+        # (Export-Raum, deckungsgleich zu out_v). UV-Insel-scharf, weil
+        # Export-Verts je (Vertex, UV) gesplittet sind - harte Kanten
+        # (Kragenrand, Haaransatz) bleiben harte Kanten, geglaettete
+        # Flaechen (Schulter, Arm) bekommen stetige Normalen statt der
+        # vererbten Dezimierer-Normalen.
+        _nacc = [Vector((0.0, 0.0, 0.0)) for _ in out_v]
+        for _t3 in tris:
+            if len(_t3) != 3:
+                continue
+            _a = Vector(out_v[_t3[0]]); _b = Vector(out_v[_t3[1]]); _c = Vector(out_v[_t3[2]])
+            _fn = (_b - _a).cross(_c - _a)
+            if _fn.length_squared < 1e-12:
+                continue
+            for _vi3 in _t3:
+                _nacc[_vi3] += _fn
+        _ndef = 0
+        for _vi3 in range(len(out_v)):
+            if _nacc[_vi3].length_squared > 1e-12:
+                _nn = _nacc[_vi3].normalized()
+                out_n[_vi3] = [round(_nn.x, 4), round(_nn.y, 4), round(_nn.z, 4)]
+                _ndef += 1
+        print("CONV574 v2 normalenneuberechnung", tag, ob.name,
+              "verts neu gemittelt:", _ndef, "von", len(out_v), flush=True)
         # 574b-v2 Naht-Assertion: Innentestpunkte (Schwerpunkt + 3 Naehpunkte)
         # jedes Dreiecks muessen in der Original-UV-Abdeckung liegen
         # (Dilate 3 Texel fuer die Dezimierungs-Glaettung der Inselraender).
