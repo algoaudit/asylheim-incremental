@@ -401,6 +401,8 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "feat_550.h" // 550: echte Figur (Rocketbox MIT, rigid)
 #include "feat_557f.h" // 557b: weibliche NPC-Figur (Rocketbox MIT)
 #include "feat_565.h"
+#include "feat_574.h" // 574b Beamter/Arbeiter-CLUTs auf B-Indexdaten
+#include "feat_574_lod0_data.h" // 574b HD/MID-Meshes extern (eigene TU)
 #include "feat_565_lod0_data.h" // 565: LOD0 extern (eigene TU) // 565: Maenner-A/B LOD0 neu (Ratio 0.22) + LOD1 wie V61, Atlas 256x256, Uniform-CLUTs (Rocketbox MIT)
 #include "feat_560.h" // 560: Aktions-Clips Spieler (Rocketbox MIT + Synthese)
 #endif
@@ -755,7 +757,7 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
        TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27, TEX_CAR559 = 28 // 559 Karosserie-Atlas
 #ifdef ASYLHEIM_FIG550
-, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_ORTS558 = 34, TEX_LAB573 = 35, TEX_COUNT = 36 };
+, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_ORTS558 = 34, TEX_LAB573 = 35, TEX_FIGBEAM = 36, TEX_FIGWORK = 37, TEX_COUNT = 38 }; // 574b Beamter/Arbeiter
 #else
 , TEX_ORTS558 = 28, TEX_LAB573 = 29, TEX_COUNT = 30 }; // 573 LAB-Behoerdenschild
 #endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
@@ -35799,11 +35801,13 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
         const Npc *n = &npcs[i];
         if (n->kind == NPC_POLICE) return 3;
         if (n->kind == NPC_SECURITY) return 4;
+        if (n->kind == NPC_TAXOFFICER) return 5; // 574b Beamter (Anzug-CLUT + Krawatte)
+        if (n->kind == NPC_BAUMARKT || n->kind == NPC_TANKWART) return 6; // 574b Arbeiter (Warn-CLUT)
         const char *nm = n->name;
         if (!strcmp(nm, "SARA") || !strcmp(nm, "LEYLA") || !strcmp(nm, "PRIYA")) return 0;
         if (!strcmp(nm, "OMAR") || !strcmp(nm, "ARJUN")) return 2; // 557c-Fallback: Zivil nur B
         if (!strcmp(nm, "TARIK")) return 2;
-        if (n->kind == NPC_TAXOFFICER || n->kind == NPC_PASS535) return 2;
+        if (n->kind == NPC_PASS535) return 2; // 574b: Steuerbeamter oben Variante 5
         return 2; // 557c-Fallback: Zivil nur B
     }
     for (int i = 0; i < numWalkers; i++) if (walkers[i].fig.meshIdx == idx && walkers[i].name) {
@@ -35815,11 +35819,14 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
     }
     return 2; // 557c-Fallback: Zivil nur B, nie Spieler-Figur
 }
-static int s_fig550NpcCount557 = 0; // 557: echte NPC-Figuren je Bild (Deckel 2)
+static int s_figHd574 = 0, s_figMid574 = 0, s_figLod574 = 0; // 574b: Stufen-Zaehler je Bild (HD inkl. Spieler max. 3)
+static unsigned char s_figTier574[MAX_CPU_MESHES]; // 574b: Hysterese je Instanz (0 HD, 1 MID, 2 LOD1, 3 Legacy)
+static int s_figTierInit574 = 0;
+static const float k574HdIn = 9.5f, k574HdOut = 14.0f, k574MidIn = 24.0f, k574MidOut = 31.0f, k574OffIn = 30.0f, k574OffOut = 34.0f; // 574b Schwellen (.rodata)
 static float s_fig550HandNpc557[96][3];
 static float s_fig550ForeNpc557[96][3]; // 560 557d: Unterarm-Richtung je NPC (Pistolenwinkel)
 static unsigned char s_fig550HandOk557[96];
-static void s_fig550Reset557() { s_fig550NpcCount557 = 0; for (int i = 0; i < 96; i++) s_fig550HandOk557[i] = 0; }
+static void s_fig550Reset557() { s_figHd574 = 0; s_figMid574 = 0; s_figLod574 = 0; for (int i = 0; i < 96; i++) s_fig550HandOk557[i] = 0; }
 static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
     if (meshIdx < 0 || meshIdx >= numCpuMeshes) return false;
     int slot = cpuMeshes[meshIdx].actor481;
@@ -35869,61 +35876,56 @@ static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
 }
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
-    int lod = -1;
+    int lod = -1; int tier574 = 2; // 574b Stufe: 0 HD, 1 MID, 2 LOD1
     bool fem557 = false; bool hi557 = false; // 557b/565: Nahstufe LOD0 (nur NPCs)
     int var557 = -1; // 557c: NPC-Variante (fig557Variant557); Spieler = -1
-    if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
-    else {
-        // 557 W2.2b: NPCs als echte Figuren, gedeckelt (550b: <=2 nahe NPCs):
-        // nur MESH_CHAR_FULL, nur nah (vz<=14 m), LOD1 (276 Dreiecke).
-        // Ferne bleibt der alte 548-Weg. Zaehler erst nach Fallbacks unten.
-        if (m->meshId != MESH_CHAR_FULL) return false;
-        if (vz > 14.0f) return false;
-        if (s_fig550NpcCount557 >= 2) return false;
-        lod = 1; hi557 = (vz <= 8.0f); // 565: Nahstufe LOD0 fuer A/B (Deckel oben: max. 2)
-        var557 = fig557Variant557(m); // 557c
-        fem557 = (var557 == 0); // weiblich
-    }
+    int mi574 = (int)(m - cpuMeshes);
+    if (!s_figTierInit574) { memset(s_figTier574, 0xFF, sizeof(s_figTier574)); s_figTierInit574 = 1; }
+    int t574 = (mi574 >= 0 && mi574 < MAX_CPU_MESHES) ? s_figTier574[mi574] : 255;
+    if (t574 == 255) t574 = (vz <= k574HdIn) ? 0 : (vz <= k574MidIn ? 1 : 2);
+    if (t574 == 0 && vz > k574HdOut) t574 = 1;
+    if (t574 <= 1 && vz > k574MidOut) t574 = 2;
+    if (!isPlayer && t574 == 2 && vz > k574OffOut) t574 = 3;
+    if (t574 == 3 && vz <= k574OffIn) t574 = 2;
+    if (t574 == 2 && vz <= k574MidIn) t574 = 1;
+    if (t574 >= 1 && vz <= k574HdIn) t574 = 0;
+    if (!isPlayer && m->meshId != MESH_CHAR_FULL) return false;
+    if (!isPlayer) { var557 = fig557Variant557(m); fem557 = (var557 == 0); }
+    int tDes574 = t574; // 574b: Wunschstufe fuer Hysterese (Deckel unten nur Anzeige)
+    if (t574 == 0 && s_figHd574 >= 3) t574 = 1; // 574b: HD-Deckel 3 inkl. Spieler (Kosten wie 565)
+    if (t574 == 1 && !isPlayer && s_figMid574 >= 6) t574 = 2;
+    if (t574 == 2 && !isPlayer && s_figLod574 >= 8) return false; // Rest: Legacy-Figur
+    if (t574 == 3) return false; // Fern-NPC: CHAR_FULL-Gang wie Basis
+    tier574 = t574; lod = t574; // 574b Stufen mit Hysterese statt 8-m-Klippe
     Actor481 *a = actor481((int)(m - cpuMeshes));
     if (!a) return false;
     if (a->fall > 0.35f) return false;   // Fallen: alte Figur (Pitch-Fake)
     if (m->pitch >= 1.30f) return false; // Liegen: poseFigureLie bleibt
-    if (!isPlayer) s_fig550NpcCount557++; // 557: Emission ab hier sicher, Deckel verbraucht
+    // 574b: Stufen-Zaehler erst nach dem Tri-Guard unten (Fallback sonst verbraucht)
     const short (*verts)[3];
     const signed char *norms;
     const unsigned char *bones, *uvs;
     const unsigned short (*tris)[3];
     int nv, nt;
-    if (lod == 0) {
-        verts = kFig550Lod0Vert; norms = kFig550Lod0Norm; bones = kFig550Lod0Bone;
-        uvs = kFig550Lod0Uv; tris = kFig550Lod0Tri;
-        nv = FIG550_LOD0_VERTS; nt = FIG550_LOD0_TRIS;
-
-    } else if (!isPlayer && hi557 && var557 == 2) { // 565: Zivil-B Nahstufe LOD0 (841 Verts / 1111 Dreiecke, Kopf 285)
-        verts = kFig557BLod0Vert; norms = kFig557BLod0Norm; bones = kFig557BLod0Bone;
-        uvs = kFig557BLod0Uv; tris = kFig557BLod0Tri;
-        nv = FIG557B_LOD0_VERTS; nt = FIG557B_LOD0_TRIS;
-    } else if (!isPlayer && hi557 && (var557 == 1 || var557 == 3 || var557 == 4)) { // 565: Maenner-A Nahstufe LOD0 (823 Verts / 1061 Dreiecke, Kopf 268)
-        verts = kFig557ALod0Vert; norms = kFig557ALod0Norm; bones = kFig557ALod0Bone;
-        uvs = kFig557ALod0Uv; tris = kFig557ALod0Tri;
-        nv = FIG557A_LOD0_VERTS; nt = FIG557A_LOD0_TRIS;
-    } else if (fem557) { // 557b: weibliche Figur LOD1 (230 Verts / 234 Dreiecke)
-        verts = kFig557FLod1Vert; norms = kFig557FLod1Norm; bones = kFig557FLod1Bone;
-        uvs = kFig557FLod1Uv; tris = kFig557FLod1Tri;
-        nv = FIG557F_LOD1_VERTS; nt = FIG557F_LOD1_TRIS;
-    } else if (var557 == 2) { // 557c: Maenner-B LOD1 (227 Verts / 223 Dreiecke, Male_Adult_03)
-        verts = kFig557BLod1Vert; norms = kFig557BLod1Norm; bones = kFig557BLod1Bone;
-        uvs = kFig557BLod1Uv; tris = kFig557BLod1Tri;
-        nv = FIG557B_LOD1_VERTS; nt = FIG557B_LOD1_TRIS;
-    } else if (var557 == 1 || var557 == 3 || var557 == 4) { // 557c: Maenner-A LOD1 (350 Verts / 358 Dreiecke (Ratio 0,06, saubere Naehte), Male_Adult_08; Wache/Security per CLUT)
-        verts = kFig557ALod1Vert; norms = kFig557ALod1Norm; bones = kFig557ALod1Bone;
-        uvs = kFig557ALod1Uv; tris = kFig557ALod1Tri;
-        nv = FIG557A_LOD1_VERTS; nt = FIG557A_LOD1_TRIS;
-    } else {
-        verts = kFig550Lod1Vert; norms = kFig550Lod1Norm; bones = kFig550Lod1Bone;
-        uvs = kFig550Lod1Uv; tris = kFig550Lod1Tri;
-        nv = FIG550_LOD1_VERTS; nt = FIG550_LOD1_TRIS;
-    }
+    int ntMain574 = 0; bool extraOk574 = false; // 574b: Kappe/Krawatte nur Uniform-Varianten (Extras am Mesh-Ende)
+    if (tier574 == 0) { // 574b HD nah
+        if (isPlayer) { verts = kFig574PHdVert; norms = kFig574PHdNorm; bones = kFig574PHdBone; uvs = kFig574PHdUv; tris = kFig574PHdTri; nv = FIG574P_HD_VERTS; nt = FIG574P_HD_TRIS; ntMain574 = FIG574P_HD_MAINTRIS; }
+        else if (fem557) { verts = kFig574FHdVert; norms = kFig574FHdNorm; bones = kFig574FHdBone; uvs = kFig574FHdUv; tris = kFig574FHdTri; nv = FIG574F_HD_VERTS; nt = FIG574F_HD_TRIS; ntMain574 = FIG574F_HD_MAINTRIS; }
+        else if (var557 == 2 || var557 == 5 || var557 == 6) { verts = kFig574BHdVert; norms = kFig574BHdNorm; bones = kFig574BHdBone; uvs = kFig574BHdUv; tris = kFig574BHdTri; nv = FIG574B_HD_VERTS; nt = FIG574B_HD_TRIS; ntMain574 = FIG574B_HD_MAINTRIS; extraOk574 = (var557 == 5); }
+        else { verts = kFig574AHdVert; norms = kFig574AHdNorm; bones = kFig574AHdBone; uvs = kFig574AHdUv; tris = kFig574AHdTri; nv = FIG574A_HD_VERTS; nt = FIG574A_HD_TRIS; ntMain574 = FIG574A_HD_MAINTRIS; extraOk574 = (var557 == 3 || var557 == 4); }
+    } else if (tier574 == 1) { // 574b MID
+        if (isPlayer) { verts = kFig574PMidVert; norms = kFig574PMidNorm; bones = kFig574PMidBone; uvs = kFig574PMidUv; tris = kFig574PMidTri; nv = FIG574P_MID_VERTS; nt = FIG574P_MID_TRIS; ntMain574 = FIG574P_MID_MAINTRIS; }
+        else if (fem557) { verts = kFig574FMidVert; norms = kFig574FMidNorm; bones = kFig574FMidBone; uvs = kFig574FMidUv; tris = kFig574FMidTri; nv = FIG574F_MID_VERTS; nt = FIG574F_MID_TRIS; ntMain574 = FIG574F_MID_MAINTRIS; }
+        else if (var557 == 2 || var557 == 5 || var557 == 6) { verts = kFig574BMidVert; norms = kFig574BMidNorm; bones = kFig574BMidBone; uvs = kFig574BMidUv; tris = kFig574BMidTri; nv = FIG574B_MID_VERTS; nt = FIG574B_MID_TRIS; ntMain574 = FIG574B_MID_MAINTRIS; extraOk574 = (var557 == 5); }
+        else { verts = kFig574AMidVert; norms = kFig574AMidNorm; bones = kFig574AMidBone; uvs = kFig574AMidUv; tris = kFig574AMidTri; nv = FIG574A_MID_VERTS; nt = FIG574A_MID_TRIS; ntMain574 = FIG574A_MID_MAINTRIS; extraOk574 = (var557 == 3 || var557 == 4); }
+    } else if (fem557) { verts = kFig557FLod1Vert; norms = kFig557FLod1Norm; bones = kFig557FLod1Bone; uvs = kFig557FLod1Uv; tris = kFig557FLod1Tri; nv = FIG557F_LOD1_VERTS; nt = FIG557F_LOD1_TRIS; ntMain574 = nt; }
+    else if (var557 == 2 || var557 == 5 || var557 == 6) { verts = kFig557BLod1Vert; norms = kFig557BLod1Norm; bones = kFig557BLod1Bone; uvs = kFig557BLod1Uv; tris = kFig557BLod1Tri; nv = FIG557B_LOD1_VERTS; nt = FIG557B_LOD1_TRIS; ntMain574 = nt; }
+    else if (var557 == 1 || var557 == 3 || var557 == 4) { verts = kFig557ALod1Vert; norms = kFig557ALod1Norm; bones = kFig557ALod1Bone; uvs = kFig557ALod1Uv; tris = kFig557ALod1Tri; nv = FIG557A_LOD1_VERTS; nt = FIG557A_LOD1_TRIS; ntMain574 = nt; }
+    else { verts = kFig550Lod1Vert; norms = kFig550Lod1Norm; bones = kFig550Lod1Bone; uvs = kFig550Lod1Uv; tris = kFig550Lod1Tri; nv = FIG550_LOD1_VERTS; nt = FIG550_LOD1_TRIS; ntMain574 = nt; }
+    int ntEmit574 = extraOk574 ? nt : ntMain574;
+    if (numCpuTris + ntEmit574 > s_triSoftCap) return false; // 574b: lieber ganze Legacy-Figur als gerissene HD-Figur
+    if (tier574 == 0) s_figHd574++; else if (!isPlayer && tier574 == 1) s_figMid574++; else if (!isPlayer) s_figLod574++;
+    if (mi574 >= 0 && mi574 < MAX_CPU_MESHES) s_figTier574[mi574] = (unsigned char)tDes574;
     float amp = a->amp; if (amp < 0.0f) amp = 0.0f; else if (amp > 1.0f) amp = 1.0f;
     float runF = a->run; if (runF < 0.0f) runF = 0.0f; else if (runF > 1.0f) runF = 1.0f;
     float wI = 1.0f - amp, wW = amp * (1.0f - runF), wR = amp * runF;
@@ -36201,7 +36203,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             if (tvz > kFogStart) { sFogV[i] = fogFactor(tvz); anyFog = true; }
         }
     }
-    for (int ti = 0; ti < nt; ti++) {
+    for (int ti = 0; ti < ntEmit574; ti++) { // 574b: Extras (Kappe/Krawatte) nur wenn extraOk574
         int ia = tris[ti][0], ib = tris[ti][1], ic = tris[ti][2];
         if ((unsigned)ia >= (unsigned)nv || (unsigned)ib >= (unsigned)nv || (unsigned)ic >= (unsigned)nv) continue;
         float anx = (sNormM[ia][0] + sNormM[ib][0] + sNormM[ic][0]) * (1.0f / 3.0f);
@@ -36241,7 +36243,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
                 ct->cv[k][1] = (uint8)(bg * (128.0f / 255.0f));
                 ct->cv[k][2] = (uint8)(bb * (128.0f / 255.0f));
             }
-            ct->tex = (var557 == 0) ? TEX_FIG557F : (var557 == 2) ? TEX_FIG557B : (var557 == 3) ? TEX_FIG557G : (var557 == 4) ? TEX_FIG557S : (var557 == 1) ? TEX_FIG557A : TEX_FIG550; // 557c
+            ct->tex = (var557 == 0) ? TEX_FIG557F : (var557 == 2) ? TEX_FIG557B : (var557 == 3) ? TEX_FIG557G : (var557 == 4) ? TEX_FIG557S : (var557 == 1) ? TEX_FIG557A : (var557 == 5) ? TEX_FIGBEAM : (var557 == 6) ? TEX_FIGWORK : TEX_FIG550; // 557c
         } else {
             float nv2[3];
             nv2[0] = NV[0][0] * anx + NV[0][1] * any2 + NV[0][2] * anz;
@@ -36255,7 +36257,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             int gg = (int)(255.0f * scaleG * shAvg); if (gg > 255) gg = 255; if (gg < 0) gg = 0;
             int bb2 = (int)(255.0f * scaleB * shAvg); if (bb2 > 255) bb2 = 255; if (bb2 < 0) bb2 = 0;
             pushTriViewTex(sView[ia], sView[ib], sView[ic], uvA, uvB, uvC, nv2, rr, gg, bb2,
-                           (var557 == 0) ? TEX_FIG557F : (var557 == 2) ? TEX_FIG557B : (var557 == 3) ? TEX_FIG557G : (var557 == 4) ? TEX_FIG557S : (var557 == 1) ? TEX_FIG557A : TEX_FIG550, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f)); // 557c
+                           (var557 == 0) ? TEX_FIG557F : (var557 == 2) ? TEX_FIG557B : (var557 == 3) ? TEX_FIG557G : (var557 == 4) ? TEX_FIG557S : (var557 == 1) ? TEX_FIG557A : (var557 == 5) ? TEX_FIGBEAM : (var557 == 6) ? TEX_FIGWORK : TEX_FIG550, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f)); // 557c
         }
     }
     return true;
@@ -39340,6 +39342,10 @@ static void tex502RegisterBase(void) {
     tex502RegisterPal(TEX_FIG557S, 128, 256, (const unsigned char *)kFig557SPal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Security-Uniform (Anthrazit-CLUT auf A-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIG557S].shareTex = TEX_FIG557A;
+    tex502RegisterPal(TEX_FIGBEAM, 128, 256, (const unsigned char *)kFig574BeamPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Beamter (Anzug-CLUT auf B-Indexdaten, +1 Seite)
+    tex502Desc[TEX_FIGBEAM].shareTex = TEX_FIG557B;
+    tex502RegisterPal(TEX_FIGWORK, 128, 256, (const unsigned char *)kFig574WorkPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Arbeiter (Warn-CLUT auf B-Indexdaten, +1 Seite)
+    tex502Desc[TEX_FIGWORK].shareTex = TEX_FIG557B;
 #endif
 }
 static void tex502Init(unsigned int fbAddrWords) {
