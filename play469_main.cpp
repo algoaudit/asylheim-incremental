@@ -38756,7 +38756,6 @@ static int vuListBuild551(int id) {
             *p++ = 0x6E000000u | ((unsigned int)(3 * nv551) << 16) | 0x4000u | 0x0B8u; // UNPACK V4-8 unsigned col
             for (int i = 0; i < nb; i++) for (int s2 = 0; s2 < 3 * (vuS576_551 ? 2 : 1); s2++) { int k = vuS576_551 ? (s2 < 3 ? s2 : (s2 == 3 ? 0 : (s2 == 4 ? 2 : 1))) : s2;
                 unsigned short c[3]; vuSCol551(idx[i], k, c);
-                if (vuS576_551 && s2 >= 3) { c[0] = (unsigned short)((float)c[0] * 0.55f); c[1] = (unsigned short)((float)c[1] * 0.55f); c[2] = (unsigned short)((float)c[2] * 0.55f); } // 577d: Rueckseite wie CPU flip559 (shade x0,55; Normal-Negation im nrm-Unpack unten)
                 unsigned int r = ((unsigned int)c[0] + 127u) / 255u, g = ((unsigned int)c[1] + 127u) / 255u, bb = ((unsigned int)c[2] + 127u) / 255u;
                 if (r > 255u) r = 255u; if (g > 255u) g = 255u; if (bb > 255u) bb = 255u;
                 *p++ = r | (g << 8) | (bb << 16) | (pass == 2 ? (64u << 24) : (128u << 24)); // 574a: Glas-Alpha 64, Opaque-Alpha 128 (Ad fuer Glas-Blend)
@@ -38764,7 +38763,7 @@ static int vuListBuild551(int id) {
             *p++ = 0x6E000000u | ((unsigned int)(3 * nv551) << 16) | 0x100u; // UNPACK V4-8 signed nrm
             for (int i = 0; i < nb; i++) for (int s2 = 0; s2 < 3 * (vuS576_551 ? 2 : 1); s2++) { int k = vuS576_551 ? (s2 < 3 ? s2 : (s2 == 3 ? 0 : (s2 == 4 ? 2 : 1))) : s2;
                 const Ps2MeshTri *nt = &vuSbt551[idx[i]]; (void)k;
-                { int ng551 = (vuS576_551 && s2 >= 3) ? 1 : 0; *p++ = (unsigned int)(unsigned char)(ng551 ? -(int)nt->nx : (int)nt->nx) | ((unsigned int)(unsigned char)(ng551 ? -(int)nt->ny : (int)nt->ny) << 8) | ((unsigned int)(unsigned char)(ng551 ? -(int)nt->nz : (int)nt->nz) << 16); } // 577d: Rueckseiten-Normal negiert wie CPU flip559
+                *p++ = (unsigned int)(unsigned char)nt->nx | ((unsigned int)(unsigned char)nt->ny << 8) | ((unsigned int)(unsigned char)nt->nz << 16);
             }
             if (pass >= 3) { *p++ = 0x65000000u | ((unsigned int)(3 * nv551) << 16) | 0x330u; // UNPACK V2-16 signed uv (Kit, /256 per Uniform)
                 p[wUv - 1] = 0u; { short *u16 = (short *)p; for (int i = 0; i < nb; i++) for (int s2 = 0; s2 < 3 * (vuS576_551 ? 2 : 1); s2++) { int k = vuS576_551 ? (s2 < 3 ? s2 : (s2 == 3 ? 0 : (s2 == 4 ? 2 : 1))) : s2; *u16++ = vuSu566_551[idx[i] * 6 + k * 2]; *u16++ = vuSu566_551[idx[i] * 6 + k * 2 + 1]; } } }
