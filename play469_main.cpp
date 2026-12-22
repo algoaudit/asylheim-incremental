@@ -35822,7 +35822,7 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
 static int s_figHd574 = 0, s_figMid574 = 0, s_figLod574 = 0; // 574b: Stufen-Zaehler je Bild (HD inkl. Spieler max. 3)
 static unsigned char s_figTier574[MAX_CPU_MESHES]; // 574b: Hysterese je Instanz (0 HD, 1 MID, 2 LOD1, 3 Legacy)
 static int s_figTierInit574 = 0;
-static const float k574HdIn = 9.5f, k574HdOut = 14.0f, k574MidIn = 24.0f, k574MidOut = 31.0f, k574OffIn = 30.0f, k574OffOut = 34.0f, k574NpcHdIn = 5.0f, k574NpcHdOut = 7.0f; // 574b Schwellen (.rodata)
+static const float k574HdIn = 9.5f, k574HdOut = 14.0f, k574MidIn = 24.0f, k574MidOut = 31.0f, k574OffIn = 30.0f, k574OffOut = 34.0f, k574NpcHdIn = 7.5f, k574NpcHdOut = 10.0f; // 574b Schwellen (.rodata)
 static float s_fig550HandNpc557[96][3];
 static float s_fig550ForeNpc557[96][3]; // 560 557d: Unterarm-Richtung je NPC (Pistolenwinkel)
 static unsigned char s_fig550HandOk557[96];
