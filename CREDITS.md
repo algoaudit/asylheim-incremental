@@ -14,6 +14,15 @@ CC0 erfordert keine Namensnennung; die Eintraege stehen hier zur
 Nachvollziehbarkeit. Weitere Uebernahmen folgen der Lizenzregel aus
 Paket 568 (nur CC0, MIT oder CC-BY mit Eintrag in dieser Datei).
 
+## Paket 576: Hochpolygon-Baeume (CC0-Rinde, Karten prozedural)
+
+- Rinden-Texturen im Atlas (Ausschnitte, quantisiert): Poly Haven
+  `bark_brown_02` (Laubbaeume) und `pine_bark` (Nadelbaeume), CC0 1.0.
+  Quelle lokal: assets_quellen/576/bark_brown_02 und pine_bark
+  (jeweils .QUELLE.txt mit URL und Hash).
+- Blatt-/Nadelkarten und Geometrie (Meshes 181-192) sind eigen
+  erzeugt (gen_baeume576.py), keine Uebernahme.
+
 ## Paket 566: modellierte Haeuser (CC0-Farbbake, keine uebernommenen Modelle)
 
 - Haus-Meshes MESH_HOUSE566_A/A_MID/B/B_MID sind eigenmodelliert
