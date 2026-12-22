@@ -418,7 +418,7 @@ static void emitMeshProxy510(const CpuMeshInst *m, float vz) {
     int id = m->meshId;
     if (id == MESH_TRACTOR) { emitFarTractor510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (id == MESH_TRAILER) { emitFarTrailer510(m); return; } // 510: kein Farbklotz-Fallback (514)
-    if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID))) // 576 { emitTreeUltraFar510(m); return; }
+    if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID))) { emitTreeUltraFar510(m); return; } // 576
     emitMeshProxyLod(m);
 }
 
