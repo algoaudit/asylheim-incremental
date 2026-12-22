@@ -335,7 +335,32 @@ def fix_uvs(mesh, atl, hair_mode, seam_limit=105):
             nu = nearest(u8, v8, lambda cc, zm=ziel_min: zm < lum_of(cc) < 210, 90) or seam_fallback
             if nu:
                 uvs[i] = nu; nfix[1] += 1
-    print("UVFIX haare %d naehte %d" % (nfix[0], nfix[1]))
+    # Interior-Naht: Dreiecke, deren UV-Flaeche eine dunkle Atlas-Nahtlinie
+    # (lum<95, z.B. Kragennaht gy~188) ueberspannt, obwohl alle Verts hell
+    # sind. Ihre Verts auf hellen Stoff ziehen (nur helle Oberteile).
+    n_innen = 0
+    if seam_limit > 110:
+        markiert = set()
+        for a, b, c3 in mesh["tris"]:
+            va, vb, vc = verts[a], verts[b], verts[c3]
+            cz3 = (va[2] + vb[2] + vc[2]) / 3.0
+            cy3 = (va[1] + vb[1] + vc[1]) / 3.0
+            cx3 = (va[0] + vb[0] + vc[0]) / 3.0
+            if not (1150.0 < cz3 < 1550.0 and cy3 > 0.0 and abs(cx3) > 60.0):
+                continue
+            pa, pb, pc = uvs[a], uvs[b], uvs[c3]
+            pts = [pa, pb, pc,
+                   [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2],
+                   [(pb[0] + pc[0]) / 2, (pb[1] + pc[1]) / 2],
+                   [(pa[0] + pc[0]) / 2, (pa[1] + pc[1]) / 2],
+                   [(pa[0] + pb[0] + pc[0]) / 3, (pa[1] + pb[1] + pc[1]) / 3]]
+            if any(lum_of(rgb_at(int(round(px)), int(round(py)))) < 95 for px, py in pts):
+                markiert.update((a, b, c3))
+        for i in markiert:
+            nu = nearest(uvs[i][0], uvs[i][1], lambda cc: 150 < lum_of(cc) < 210, 90) or seam_fallback
+            if nu and list(nu) != list(uvs[i]):
+                uvs[i] = list(nu); n_innen += 1
+    print("UVFIX haare %d naehte %d innen %d" % (nfix[0], nfix[1], n_innen))
 
 
 def fmt_flat(vals, per=24):
