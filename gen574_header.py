@@ -308,6 +308,11 @@ def fix_uvs(mesh, atl, hair_mode):
         if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and abs(verts[i][0]) > 30.0 and lum_of(c) < 45:
             nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
             if nu:
+                uvs[i] = nu; nfix[1] += 1; continue
+        # Dunkelbraune Nahttexel an Schultern (z>1300, |x|>40, lum<75): Stoff statt Fleck
+        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1300.0 and abs(verts[i][0]) > 40.0 and lum_of(c) < 75:
+            nu = nearest(u8, v8, lambda cc: 70 < lum_of(cc) < 215, 24)
+            if nu:
                 uvs[i] = nu; nfix[1] += 1
     print("UVFIX haare %d naehte %d" % (nfix[0], nfix[1]))
 
