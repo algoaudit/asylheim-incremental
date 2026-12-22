@@ -48,26 +48,23 @@ for mesh in d["lod1"]:
                 k = k0 if (w0 >= w1 and w0 >= w2) else (k1 if w1 >= w2 else k2)
                 votes[idx[yy * W + xx]][k] += 1
 
+# 574b-v2: Klassen STRENGT nach Atlas-Segment (gen574_atlas128 baut die
+# Palette segmentiert: pants 0-55, shoe 56-71, shirt 72-143, skin 144-255;
+# jeder Texel traegt einen Eintrag seines Segments). Die fruehere Stimm-
+# Mehrheits-Klasse liess gemischte Eintraege original hell -> helle Flecken
+# auf dunkler Uniform. Segment-Umfaerbung ist exakt (Atlas-Design selbst).
+SEG_RANGES = (("pants", 0, 56), ("shoe", 56, 16), ("shirt", 72, 72), ("skin", 144, 112))
 cls_of = {}
-for pi, c in votes.items():
-    tot = sum(c.values())
-    top, n = c.most_common(1)[0]
-    if tot >= 10 and n * 2 >= tot:
-        cls_of[pi] = top
-print("Klassen-Eintraege:", Counter(cls_of.values()), "von", len(pal))
+for _nm, _st, _cnt in SEG_RANGES:
+    for _pi in range(_st, _st + _cnt):
+        cls_of[_pi] = _nm
+print("Segment-Klassen:", Counter(cls_of.values()), "von", len(pal))
 wmean = {}
 for cl in ("shirt", "pants", "skin", "shoe"):
-    num = [0.0, 0.0, 0.0]; den = 0
-    for pi, k in cls_of.items():
-        if k != cl:
-            continue
-        w = votes[pi][cl]
-        den += w
-        for ch in range(3):
-            num[ch] += pal[pi][ch] * w
-    if den:
-        wmean[cl] = tuple(x / den for x in num)
-        print(cl, "Stimmen", den, "Mittel", [round(x, 1) for x in wmean[cl]])
+    ents = [pal[pi] for pi, k in cls_of.items() if k == cl]
+    if ents:
+        wmean[cl] = tuple(sum(p[ch] for p in ents) / len(ents) for ch in range(3))
+        print(cl, "Segmentmittel", [round(x, 1) for x in wmean[cl]], "Eintraege", len(ents))
 
 def recolor(targets, floors=None):
     # floors: {klasse: anteil} - Ergebnis je Kanal mindestens anteil*ziel, damit
