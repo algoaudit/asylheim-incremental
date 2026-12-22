@@ -36725,7 +36725,12 @@ static int vuClassOn551(int id) {
     if (vuIsCar551(id)) return ASYLHEIM_VU1_551_AUTO;
     if (id == MESH_CHAR_FULL) return 0; // Figuren: eigener Schritt (Skinning/548-Atlas)
     // 551f-c: 566-Kit laeuft ueber WELT (Kit-Material-Paesse 3..6 im VU-Strom)
-    // 577 Fix2: 576-Baeume laufen ueber WELT (Pass 7, TEX_TREE576 + Alpha-Test im Kick, s. vuListBuild551/vuKick551)
+    // 577 Fix2 (Pass 7 unten vorbereitet, NICHT aktiviert): 576-Baeume bleiben CPU wie V76.
+    // 577e-Befund (Beweis K2/K3/K4 + Bisekt E1/E3): VU1-Cull ist einseitig (Keep-Faktor, vu551e.dsm),
+    // Baum-Karten sind CPU-doppelseitig (dopp559 + flip559 shade x0,55). Ergebnis auf VU1: Laubkrone
+    // ausgeduennet/zu hell (Pixel-Diff 14-18 % statt pixelgleich), NADEL-Stufen flach, Wand in
+    // strasse_kreuzung. Gedoppelte Rueckseiten-Soup (577c/d) brachte keine Pixelgleichheit -> verworfen.
+    if (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) return 0;
     return ASYLHEIM_VU1_551_WELT;
 }
 static void vu1551Init(void);
