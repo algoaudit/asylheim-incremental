@@ -291,7 +291,7 @@ static void feat510CarAvgFor(int id) {
 // 8 Dreiecke (440-Form ist 24+). Masse/Farben wie 440.
 static void emitTreeUltraFar510(const CpuMeshInst *m) {
     int id = m->meshId;
-    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD) ? 1 : 0;
+    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD || (id >= MESH_NADEL576_A && id <= MESH_NADEL576_B_MID)) ? 1 : 0; // 576
     if (m->sx <= 0.001f || m->sy <= 0.001f || m->sz <= 0.001f) return;
     if (numCpuTris >= s_triSoftCap) return;
     float ax = viewRight[0], ay = viewRight[1];
@@ -418,7 +418,7 @@ static void emitMeshProxy510(const CpuMeshInst *m, float vz) {
     int id = m->meshId;
     if (id == MESH_TRACTOR) { emitFarTractor510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (id == MESH_TRAILER) { emitFarTrailer510(m); return; } // 510: kein Farbklotz-Fallback (514)
-    if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD)) { emitTreeUltraFar510(m); return; }
+    if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID))) // 576 { emitTreeUltraFar510(m); return; }
     emitMeshProxyLod(m);
 }
 

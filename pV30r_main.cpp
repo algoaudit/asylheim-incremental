@@ -755,17 +755,17 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
        TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27, TEX_CAR559 = 28 // 559 Karosserie-Atlas
 #ifdef ASYLHEIM_FIG550
-, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_ORTS558 = 34, TEX_LAB573 = 35, TEX_COUNT = 36 };
+, TEX_FIG550 = 28, TEX_TREE576 = 29, TEX_FIG557F = 30, TEX_FIG557A = 31, TEX_FIG557B = 32, TEX_FIG557G = 33, TEX_FIG557S = 34, TEX_ORTS558 = 35, TEX_LAB573 = 36, TEX_COUNT = 37 }; // 576 Baum-Atlas ID 29 in beiden Zweigen
 #else
-, TEX_ORTS558 = 28, TEX_LAB573 = 29, TEX_COUNT = 30 }; // 573 LAB-Behoerdenschild
+, TEX_ORTS558 = 28, TEX_TREE576 = 29, TEX_LAB573 = 30, TEX_COUNT = 31 }; // 573 LAB-Behoerdenschild
 #endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
                                              2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f, 1.2f
 #ifdef ASYLHEIM_FIG550
-, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.2f, 1.0f // 573: TEX_LAB573-Kachel 1,0 (Schildflaeche, ungenutzt)
+, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.2f, 1.0f, 1.0f // 576 Atlas-Kachel (UV direkt, ungenutzt) // 573: TEX_LAB573-Kachel 1,0 (Schildflaeche, ungenutzt)
 #else
-, 1.0f
+, 1.0f, 1.0f
 #endif
 }; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
@@ -33565,7 +33565,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     int id = m->meshId;
     float cap = m->maxDist;
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID)) return kCullZ; // 576 // 475: Kronen bis hinter den Vollnebel
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return kCullZ; // 558a (Vorlage Parallel-Linie)
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return kCullZ; // 558a: Tueren laufen wie der Koerper bis zur Fernkante (Vorlage)
     if (id == MESH_CHAR_FULL) return kCullZ; // 558a
@@ -33942,7 +33942,7 @@ static void tree440Face(const float a[3], const float b[3], const float c[3],
 // Kein Yaw-Parameter (wie 411): die Form folgt dem Blick.
 static void emitTreeFarForm440(const CpuMeshInst *m) {
     int id = m->meshId;
-    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD || id == MESH_TREE_PINE519) ? 1 : 0; // 519a
+    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD || id == MESH_TREE_PINE519 || (id >= MESH_NADEL576_A && id <= MESH_NADEL576_B_MID)) ? 1 : 0; // 519a/576
     if (m->sx <= 0.001f || m->sy <= 0.001f || m->sz <= 0.001f) return;
     if (numCpuTris >= s_triSoftCap) return;
     float ax = viewRight[0], ay = viewRight[1];
@@ -34870,7 +34870,7 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         return;
     }
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
-        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) { // 519a
+        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID)) { // 519a/576
         // 440-baum: 4-Ring-Fernform im View-Raum (Helfer
         // 440-BAUM oben), 379-Stufe-1-Profile, hoechstens
         // 17 sichtbare Dreiecke je Baum (411 + 4), keine
@@ -35894,6 +35894,7 @@ static int vuClassOn551(int id) {
     if (vuIsCar551(id)) return ASYLHEIM_VU1_551_AUTO;
     if (id == MESH_CHAR_FULL) return 0; // Figuren: eigener Schritt (Skinning/548-Atlas)
     if ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID)) return 0; // 566-Kit: mehrere Texturen je Mesh
+    if (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) return 0; // 576: Alpha-Test-Bucket, kein VU-Pfad
     return ASYLHEIM_VU1_551_WELT;
 }
 static void vu1551Init(void);
@@ -35914,7 +35915,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
     if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD
         || id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
-        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 // 519a
+        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) // 519a/576
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
@@ -36020,6 +36021,22 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             skipStable566 = true;
         }
     }
+    // 576: Baum-Remap. Nah (<25 m q0, <17 m q1) = Blattkarten-Modelle
+    // 181-192, sonst Mittel-Modelle; Art je Instanz aus Standort-Hash
+    // (Standorte/Skalierung/Tints unveraendert). Fern ab 75 m laeuft
+    // ueber die fullDist-Liste unten in die 440-/510-Fernform.
+    if ((id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || id == MESH_BUSH)
+        && s_qualityLevel <= 2) {
+        float nah576 = (s_qualityLevel == 0) ? 25.0f : 17.0f;
+        unsigned int h576 = (unsigned int)((int)(m->x * 12.9898f + m->y * 78.233f + m->z * 37.719f) * 2654435761u);
+        bool nah576on = vz <= nah576;
+        if (id == MESH_BUSH) id = nah576on ? MESH_BUSCH576 : MESH_BUSCH576_MID;
+        else if (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD || id == MESH_TREE_PINE519)
+            id = nah576on ? ((h576 & 1u) ? MESH_NADEL576_B : MESH_NADEL576_A) : ((h576 & 1u) ? MESH_NADEL576_B_MID : MESH_NADEL576_A_MID);
+        else if (id == MESH_TREE_BIRCH519) id = nah576on ? MESH_TREE576_B : MESH_TREE576_B_MID;
+        else id = nah576on ? (MESH_TREE576_A + (int)(h576 % 3u)) : (MESH_TREE576_A_MID + (int)(h576 % 3u));
+    }
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
     // Klasse, bei Stufe 1/2 um 25/45 % gekuerzt. Frueher entschied ein
@@ -36031,6 +36048,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 75.0f; // 558a (Vorlage Parallel-Linie, PAK-Dichte angepasst): Vollmodell tiefer in den Nebel
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
              || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 75.0f; // 519a // 558a wie Haeuser
+        else if (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) fullDist = 75.0f; // 576 wie oben
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 80.0f; // 558a wie Haeuser
         else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK) || (id >= 115 && id <= 177)) fullDist = 80.0f; // 559 // 509y/558a: Raeder/Tueren folgen dem Koerper
         else if (id == MESH_CAR568 || id == MESH_CAR568_MID) fullDist = 80.0f; // 568
@@ -36161,15 +36179,18 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     float scaleR = tintR * dayLightR * objVary;
     float scaleG = tintG * dayLightG * objVary;
     float scaleB = tintB * dayLightB * objVary;
+    if ((id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) && m->tr == 128 && m->tg == 128 && m->tb == 128) { float jR576 = 0.82f + 0.42f * (float)((mhash >> 3) & 7u) / 7.0f; float jG576 = 0.86f + 0.36f * (float)((mhash >> 7) & 7u) / 7.0f; float jB576 = 0.80f + 0.38f * (float)((mhash >> 11) & 7u) / 7.0f; scaleR *= jR576; scaleG *= jG576; scaleB *= jB576; } // 576: Farbton je Instanz bei neutraler Instanzfarbe
     float sunK = daySunI * 0.42f;
     const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
     const unsigned char *vcBase539 = ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 539b: Kompakt-Faktor je Vertex // 539b: Prelight-Faktor je Mesh (Auto-Meshes inkl. Park-Tueren), Entscheidung vor der Schleife
     const unsigned char *uvBase539d = 0, *clsBase539d = 0;
-    const unsigned char *texBase566 = 0; const short *uvBase566 = 0; // 566v5: Kit-Textur je Dreieck (Meshes 111-114)
+    const unsigned char *texBase566 = 0; const short *uvBase566 = 0;
+    const unsigned char *texBase576 = 0; const short *uvBase576 = 0; // 576: Baum-Atlas je Dreieck (181-192)
+    if (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) { int off576 = g_tree576TriOff[id - MESH_TREE576_A]; texBase576 = &g_tree576Tex[off576]; uvBase576 = &g_tree576Uv[off576 * 6]; } // 566v5: Kit-Textur je Dreieck (Meshes 111-114)
     if ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID)) { int off566 = g_house566TriOff[id >= MESH_HOUSE_C_HD ? id - MESH_HOUSE_C_HD + 4 : id - MESH_HOUSE566_A]; texBase566 = &g_house566Tex[off566]; uvBase566 = &g_house566Uv[off566 * 6]; }
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) { unsigned int off539d = g_auto539Off[id]; uvBase539d = &g_auto539UV[off539d * 6]; clsBase539d = &g_auto539Cls[off539d]; }
 #if defined(ASYLHEIM_VU1_551)
-    if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !texBase566 && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
+    if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !texBase566 && !texBase576 && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
         if (vuQueue551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK)) {
             // 574b: VU-Dreiecke ohne CPU-Bucket-Slots (Bucket-Listen je Bild aus numCpuTris neu aufgebaut; kein Vorruecken, keine Alt-Eintraege gelesen)
             return;
@@ -36180,7 +36201,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool dopp559 = (kind574of(id) == 2 || kind574of(id) == 4) && kCar574Role[id] == 3; // 559m: nur Tueren doppelseitig; Karosserie-Naehte schliesst die Innenhuelle (cut559f), Rueckseiten kosteten +3 ms p99
+    bool dopp559 = ((kind574of(id) == 2 || kind574of(id) == 4) && kCar574Role[id] == 3) || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID); // 576 Blattkarten beidseitig // 559m: nur Tueren doppelseitig; Karosserie-Naehte schliesst die Innenhuelle (cut559f), Rueckseiten kosteten +3 ms p99
     bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
@@ -36317,6 +36338,20 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     ct->cv[k][2] = (uint8)(vb566 < 0 ? 0 : (vb566 > 255 ? 255 : vb566));
                 }
             }
+                        if (texBase576 && texBase576[ti] != 255) { // 576: Baum-Atlas (Rinde/Blatt), Tint = Dreiecksfarbe
+                const short *uvp576 = uvBase576 + ti * 6;
+                const int idx576[3] = {ia, ib, ic};
+                ct->tex = TEX_TREE576;
+                for (int k = 0; k < 3; k++) {
+                    float q576 = 1.0f / s_meshView[idx576[k]][2];
+                    ct->stv[k][0] = ((float)uvp576[k * 2] * (1.0f / 256.0f)) * q576;
+                    ct->stv[k][1] = ((float)uvp576[k * 2 + 1] * (1.0f / 256.0f)) * q576;
+                    ct->qv[k] = q576;
+                    int vr576 = (int)(ct->cv[k][0] * 0.90f + 0.5f); if (vr576 > 255) vr576 = 255; ct->cv[k][0] = (uint8)vr576;
+                    int vg576 = (int)(ct->cv[k][1] * 0.90f + 0.5f); if (vg576 > 255) vg576 = 255; ct->cv[k][1] = (uint8)vg576;
+                    int vb576 = (int)(ct->cv[k][2] * 0.90f + 0.5f); if (vb576 > 255) vb576 = 255; ct->cv[k][2] = (uint8)vb576;
+                }
+            }
             if (clsBase539d && clsBase539d[ti] > 0) { // 539d: Detaildreieck texturiert (Atlas x Prelight-Farbe)
                 static const float gain539d[7] = {0.502f, 0.728f, 0.627f, 0.627f, 0.904f, 0.502f, 0.502f}; // 128/255 x Gain je Klasse
                 int cls539dV = clsBase539d[ti];
@@ -36387,6 +36422,12 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 int gg566 = (int)(bG566 * scaleG * shade * gain566); if (gg566 < 0) gg566 = 0; else if (gg566 > 255) gg566 = 255;
                 int bb566 = (int)(bB566 * scaleB * shade * gain566); if (bb566 < 0) bb566 = 0; else if (bb566 > 255) bb566 = 255;
                 pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA566, uvB566, uvC566, nv, rr566, gg566, bb566, mat566, 128, 128, 128, 1.0f, 1.0f, 1.0f);
+                        } else if (texBase576 && texBase576[ti] != 255) { // 576 Clip wie 566, Tint = Dreiecksfarbe
+                const short *uvp576 = uvBase576 + ti * 6;
+                float uvA576[2] = {(float)uvp576[0] * (1.0f / 256.0f), (float)uvp576[1] * (1.0f / 256.0f)};
+                float uvB576[2] = {(float)uvp576[2] * (1.0f / 256.0f), (float)uvp576[3] * (1.0f / 256.0f)};
+                float uvC576[2] = {(float)uvp576[4] * (1.0f / 256.0f), (float)uvp576[5] * (1.0f / 256.0f)};
+                pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA576, uvB576, uvC576, nv, r, g, bl, TEX_TREE576, 255, 255, 255, 0.90f, 0.90f, 0.90f);
             } else if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
                 float uvA548[2] = {g_figUvF548[ia][0], g_figUvF548[ia][1]};
                 float uvB548[2] = {g_figUvF548[ib][0], g_figUvF548[ib][1]};
@@ -38685,6 +38726,8 @@ static void tex502RegisterBase(void) {
 #endif
     tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
                       kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
+    tex502RegisterPal(TEX_TREE576, 256, 256, (const unsigned char *)g_baum576Pal, 256, 4,
+                      g_baum576Idx, GS_PSM_8, 0); // 576 Baum-Atlas: CC0-Rinde (Poly Haven) + Blatt-/Nadelkarten, Alpha-Test im Bucket
     tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_32, 0); // 535c PSM8-Direktpfad verworfen (CLUT-Farbshift im Schau6-Bild), Expand 16 Seiten
     tex502RegisterPal(TEX_FIGUR548, 128, 128, (const unsigned char *)kFigur548Pal, 16, 3,
                       kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
@@ -41830,7 +41873,7 @@ s_figTex548 = 0; // 548
             int idx = texHead[tex + 1];
             if (idx < 0) continue;
             if (!emitTex0Switch(&q, tex)) continue;
-            if (tex == TEX_GRAFFITI535 && q + 3 <= gifPkt + kGifPktCap - 16) { // 535b Alpha-Test wie Font (Index 0 transparent)
+            if ((tex == TEX_GRAFFITI535 || tex == TEX_TREE576) && q + 3 <= gifPkt + kGifPktCap - 16) { // 535b/576 Alpha-Test wie Font (Index 0 transparent)
                 PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
                 PACK_GIFTAG(q, GS_SET_TEST(1, 6, 4, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++;
             }
@@ -41888,7 +41931,7 @@ s_figTex548 = 0; // 548
                 q = (qword_t *)dw;
                 idx = j;
             }
-            if (tex == TEX_GRAFFITI535) emitTest1(&q, 1, 2, 0); // 535b Szene-TEST zurueck
+            if (tex == TEX_GRAFFITI535 || tex == TEX_TREE576) emitTest1(&q, 1, 2, 0); // 535b/576 Szene-TEST zurueck
         }
     }
     fx500Emit500(&q);

@@ -241,19 +241,18 @@ static void build519Nature() {
 
         addMeshInst(mesh, tx, ty, 0.0f, kTree519[i][4],
 
-                    s * kTree519[i][5], s * kTree519[i][5], s, 128, 128, 128, 110.0f); // 519a
+                    s * kTree519[i][5], s * kTree519[i][5], s, 108 + (i * 53) % 44, 114 + (i * 71) % 40, 104 + (i * 29) % 36, 110.0f); // 519a/576 Farbton je Instanz
 
         addCollisionBox(tx, ty, 0.35f, 0.35f); // nur Stamm
 
     }
 
-    for (int i = 0; i < 52; i++)
-
-        addBoxTex(kHedge519[i][0], kHedge519[i][1], 0.0f,
-
-                  kHedge519[i][2], kHedge519[i][3], kHedge519[i][4],
-
-                  makeColor(196, 210, 180), TEX_LEAF519, TEX_LEAF519); // 519a Hecke
+    for (int i = 0; i < 52; i++) { // 576: Hecke als Busch-Mesh statt Box
+        unsigned int hh576 = (unsigned int)(i * 2654435761u);
+        addMeshInst(MESH_BUSCH576, kHedge519[i][0], kHedge519[i][1], 0.0f, (float)(hh576 & 7u) * 0.785f,
+                    kHedge519[i][2] / 1.6f, kHedge519[i][3] / 1.6f, kHedge519[i][4] / 0.95f,
+                    104 + (int)((hh576 >> 5) & 31u), 112 + (int)((hh576 >> 9) & 31u), 100 + (int)((hh576 >> 13) & 27u), 110.0f);
+    }
 
     for (int i = 0; i < 35; i++)
 
