@@ -33393,9 +33393,21 @@ struct Irreg505 {
                 float bz0=bandZ575[bd575],bz1=bandZ575[bd575+1];
                 if(bz1-bz0<K575_0p005f)continue;
                 if(bd575==2&&topBand553b<=K575_0p40f)continue;
+                // 575e8: Unterbaender an Oeffnungs-Zkanten, sonst Himmelsloecher in Fensterspalten
+                float ez575[24]; int ne575=0;
+                ez575[ne575++]=bz0; ez575[ne575++]=bz1;
+                for(int k575=0;k575<nOp575;k575++){
+                    if(oz0[k575]>bz0&&oz0[k575]<bz1&&ne575<24)ez575[ne575++]=oz0[k575];
+                    if(oz1[k575]>bz0&&oz1[k575]<bz1&&ne575<24)ez575[ne575++]=oz1[k575];
+                }
+                for(int e575=1;e575<ne575;e575++){ float ew575=ez575[e575]; int p575=e575;
+                    while(p575>0&&ez575[p575-1]>ew575){ez575[p575]=ez575[p575-1];p575--;} ez575[p575]=ew575; }
+                for(int e575=0;e575+1<ne575;e575++){
+                float za575=ez575[e575],zb575=ez575[e575+1];
+                if(zb575-za575<K575_0p005f)continue;
                 float gu0_[10],gu1_[10]; int ng575=0;
                 for(int k575=0;k575<nOp575;k575++){
-                    if(oz1[k575]<=bz0+K575_0p005f||oz0[k575]>=bz1-K575_0p005f)continue;
+                    if(oz1[k575]<=za575+K575_0p005f||oz0[k575]>=zb575-K575_0p005f)continue;
                     float a575=ou0[k575],b575v=ou1[k575];
                     int p575=ng575++;
                     while(p575>0&&gu0_[p575-1]>a575){gu0_[p575]=gu0_[p575-1];gu1_[p575]=gu1_[p575-1];p575--;}
@@ -33408,11 +33420,12 @@ struct Irreg505 {
                 for(int g575=0;g575<=ng575;g575++){
                     float seg1=(g575<ng575)?gu0_[g575]:len*K575_0p5f;
                     if(seg1-cur575>K575_0p005f){
-                        if(bd575==0)wallQuad(cur575,seg1,bz0,bz1,0x675f56,-1,light);
-                        else if(bd575==2)wallQuad(cur575,seg1,bz0,bz1,tintD553b,mat,light);
-                        else wallQuad(cur575,seg1,bz0,bz1,tint,mat,light);
+                        if(bd575==0)wallQuad(cur575,seg1,za575,zb575,0x675f56,-1,light);
+                        else if(bd575==2)wallQuad(cur575,seg1,za575,zb575,tintD553b,mat,light);
+                        else wallQuad(cur575,seg1,za575,zb575,tint,mat,light);
                     }
                     if(g575<ng575)cur575=gu1_[g575];
+                }
                 }
             }
             if(rows575==2)qOff575(-len*K575_0p5f,len*K575_0p5f,H*K575_0p5f-K575_0p07f,H*K575_0p5f+K575_0p07f,K575_0p03f,0xb5a996,-1,light); // 575: Geschossband
