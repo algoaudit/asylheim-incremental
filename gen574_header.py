@@ -331,7 +331,7 @@ def fix_uvs(mesh, atl, hair_mode, seam_limit=105):
                 or (verts[i][2] <= 1400.0 and abs(verts[i][0]) > 180.0 and ll < 85)):
             # Zielhelligkeit: helle Oberteile auf echten Hemdstoff (130+),
             # sonst bleibt der Schattenstreifen (lum~100) als Fleck stehen.
-            ziel_min = 130 if seam_limit > 60 else 95
+            ziel_min = 150 if seam_limit > 110 else (130 if seam_limit > 60 else 95)
             nu = nearest(u8, v8, lambda cc, zm=ziel_min: zm < lum_of(cc) < 210, 90) or seam_fallback
             if nu:
                 uvs[i] = nu; nfix[1] += 1
@@ -345,7 +345,7 @@ def fmt_flat(vals, per=24):
 def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks, atl, hair_mode):
     # Naht-Aufhellgrenze je Avatar: helle Oberteile (P/F) 105, dunkle
     # Kleidung (A Uniform, B Anzug-Jacke) nur echte Flecke (45).
-    seam_by_tag = {"P": 105, "F": 105, "B": 45, "A": 45}
+    seam_by_tag = {"P": 120, "F": 120, "B": 45, "A": 45}
     fix_uvs(mesh, atl, hair_mode, seam_by_tag.get(tag, 105))
     P = "kFig574%s%s" % (tag, tier)
     verts = [[round(v[0]), round(v[1]), round(v[2])] for v in mesh["verts"]]
