@@ -35822,7 +35822,7 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
 static int s_figHd574 = 0, s_figMid574 = 0, s_figLod574 = 0; // 574b: Stufen-Zaehler je Bild (HD inkl. Spieler max. 3)
 static unsigned char s_figTier574[MAX_CPU_MESHES]; // 574b: Hysterese je Instanz (0 HD, 1 MID, 2 LOD1, 3 Legacy)
 static int s_figTierInit574 = 0;
-static const float k574HdIn = 9.5f, k574HdOut = 14.0f, k574MidIn = 24.0f, k574MidOut = 31.0f, k574OffIn = 30.0f, k574OffOut = 34.0f; // 574b Schwellen (.rodata)
+static const float k574HdIn = 9.5f, k574HdOut = 14.0f, k574MidIn = 24.0f, k574MidOut = 31.0f, k574OffIn = 30.0f, k574OffOut = 34.0f, k574NpcHdIn = 7.5f, k574NpcHdOut = 10.0f; // 574b Schwellen (.rodata)
 static float s_fig550HandNpc557[96][3];
 static float s_fig550ForeNpc557[96][3]; // 560 557d: Unterarm-Richtung je NPC (Pistolenwinkel)
 static unsigned char s_fig550HandOk557[96];
@@ -35882,18 +35882,18 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     int mi574 = (int)(m - cpuMeshes);
     if (!s_figTierInit574) { memset(s_figTier574, 0xFF, sizeof(s_figTier574)); s_figTierInit574 = 1; }
     int t574 = (mi574 >= 0 && mi574 < MAX_CPU_MESHES) ? s_figTier574[mi574] : 255;
-    if (t574 == 255) t574 = (vz <= k574HdIn) ? 0 : (vz <= k574MidIn ? 1 : 2);
-    if (t574 == 0 && vz > k574HdOut) t574 = 1;
+    if (t574 == 255) t574 = (vz <= (isPlayer ? k574HdIn : k574NpcHdIn)) ? 0 : (vz <= k574MidIn ? 1 : 2);
+    if (t574 == 0 && vz > (isPlayer ? k574HdOut : k574NpcHdOut)) t574 = 1;
     if (t574 <= 1 && vz > k574MidOut) t574 = 2;
     if (!isPlayer && t574 == 2 && vz > k574OffOut) t574 = 3;
     if (t574 == 3 && vz <= k574OffIn) t574 = 2;
     if (t574 == 2 && vz <= k574MidIn) t574 = 1;
-    if (t574 >= 1 && vz <= k574HdIn) t574 = 0;
+    if (t574 >= 1 && vz <= (isPlayer ? k574HdIn : k574NpcHdIn)) t574 = 0;
     if (!isPlayer && m->meshId != MESH_CHAR_FULL) return false;
     if (!isPlayer) { var557 = fig557Variant557(m); fem557 = (var557 == 0); }
     int tDes574 = t574; // 574b: Wunschstufe fuer Hysterese (Deckel unten nur Anzeige)
-    if (t574 == 0 && s_figHd574 >= 3) t574 = 1; // 574b: HD-Deckel 3 inkl. Spieler (Kosten wie 565)
-    if (t574 == 1 && !isPlayer && s_figMid574 >= 6) t574 = 2;
+    if (t574 == 0 && s_figHd574 >= 2) t574 = 1; // 574b: HD-Deckel 2 inkl. Spieler (p99-Schutz: Spieler-HD + max. 1 NPC-HD)
+    if (t574 == 1 && !isPlayer && s_figMid574 >= 4) t574 = 2; // 574b: MID-Deckel 4 (p99-Schutz)
     if (t574 == 2 && !isPlayer && s_figLod574 >= 8) return false; // Rest: Legacy-Figur
     if (t574 == 3) return false; // Fern-NPC: CHAR_FULL-Gang wie Basis
     tier574 = t574; lod = t574; // 574b Stufen mit Hysterese statt 8-m-Klippe
