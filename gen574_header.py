@@ -229,14 +229,23 @@ def lum_of(c):
     return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
 
 
-def fix_uvs(mesh, atl, do_crown):
-    """574b Nachfix: (a) Kronen-Flecken (Hauttexel im Haar, dunkle Haare P/A),
+def fix_uvs(mesh, atl, hair_mode):
+    """574b Nachfix: (a) Haar-Flecken (Hauttexel in Haarzone: Oberkopf/Seiten/
+    Hinterkopf ueber der Haarlinie, Modi dark=P/A, brown=F, grey=B),
     (b) tiefschwarze Nahttexel an Schultern/Oberarmen -> naechste passende Texel."""
     verts, norms, bones, uvs = mesh["verts"], mesh["normals"], mesh["bones"], mesh["uv"]
     W, H = atl["W"], atl["H"]
     def rgb_at(u8, v8):
         gx, gy = texel_uv8(atl, u8, v8)
         return atl["pix"][gy * W + gx]
+    def skin_like(c):
+        return c[0] > 105 and c[0] > c[2] + 14 and lum_of(c) > 68
+    def hair_pred(cc):
+        if hair_mode == "dark":
+            return lum_of(cc) < 85 and cc[0] < 130
+        if hair_mode == "brown":
+            return lum_of(cc) < 120 and cc[0] < 175 and cc[0] - cc[2] < 48 and not skin_like(cc)
+        return not skin_like(cc) and lum_of(cc) > 65  # grey: entsaettigtes Haar
     def nearest(u8, v8, pred, maxr):
         gx0, gy0 = texel_uv8(atl, u8, v8)
         half = gy0 // (H // 2)
@@ -255,31 +264,36 @@ def fix_uvs(mesh, atl, do_crown):
         return None
     nfix = [0, 0]
     cz = rz = None
-    if do_crown:
+    if hair_mode:
         hi = [i for i, bn in enumerate(bones) if bn == 4]
         zs = [verts[i][2] for i in hi]
         cz = (min(zs) + max(zs)) / 2.0; rz = (max(zs) - min(zs)) / 2.0
     for i in range(len(verts)):
         u8, v8 = uvs[i]
         c = rgb_at(u8, v8)
-        if do_crown and bones[i] == 4 and verts[i][2] > cz + 0.30 * rz and norms[i][1] < 0.62:
-            if c[0] > 135 and c[0] > c[2] + 22 and lum_of(c) > 90:
-                nu = nearest(u8, v8, lambda cc: lum_of(cc) < 80 and cc[0] < 125, 30)
+        if hair_mode and bones[i] == 4 and skin_like(c):
+            nz = (verts[i][2] - cz) / rz if rz else 0.0
+            nx, ny = norms[i][0], norms[i][1]
+            haarzone = (nz > 0.38 or (nz > -0.30 and ny < -0.55)
+                        or (nz > 0.05 and ny < 0.55)
+                        or (abs(nx) > 0.75 and nz > -0.15 and 0.12 < ny < 0.55))
+            if haarzone:
+                nu = nearest(u8, v8, hair_pred, 48)
                 if nu:
                     uvs[i] = nu; nfix[0] += 1; continue
-        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and lum_of(c) < 16:
-            nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 24)
+        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and lum_of(c) < 28:
+            nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
             if nu:
                 uvs[i] = nu; nfix[1] += 1
-    print("UVFIX kronen %d naehte %d" % (nfix[0], nfix[1]))
+    print("UVFIX haare %d naehte %d" % (nfix[0], nfix[1]))
 
 
 def fmt_flat(vals, per=24):
     return "\r\n".join(",".join(str(v) for v in vals[i:i + per]) + "," for i in range(0, len(vals), per))
 
 
-def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks, atl, do_crown):
-    fix_uvs(mesh, atl, do_crown)
+def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks, atl, hair_mode):
+    fix_uvs(mesh, atl, hair_mode)
     P = "kFig574%s%s" % (tag, tier)
     verts = [[round(v[0]), round(v[1]), round(v[2])] for v in mesh["verts"]]
     norms = [norm_i8(n) for n in mesh["normals"]]
@@ -391,12 +405,12 @@ def main():
         "B": atlas_from_json(atlasB),
         "F": atlas_from_header(WT / "feat_557f.h", "kFig557FPal", "kFig557FIdx", 256, 256),
     }
-    crown_by_tag = {"P": True, "A": True, "B": False, "F": False}  # B grauhaarig, F blond: kein Kronen-Fix
+    hair_by_tag = {"P": "dark", "A": "dark", "B": "grey", "F": "brown"}
     figs = {t: load_fig(t) for t in "PABF"}
     for tag in "PABF":
         blobs = blocksA if tag == "A" else (blocksB if tag == "B" else {})
-        emit_mesh(lines_cpp, lines_h, tag, "Hd", figs[tag]["lod0"], blobs, atl_by_tag[tag], crown_by_tag[tag])
-        emit_mesh(lines_cpp, lines_h, tag, "Mid", figs[tag]["lod1"], blobs, atl_by_tag[tag], crown_by_tag[tag])
+        emit_mesh(lines_cpp, lines_h, tag, "Hd", figs[tag]["lod0"], blobs, atl_by_tag[tag], hair_by_tag[tag])
+        emit_mesh(lines_cpp, lines_h, tag, "Mid", figs[tag]["lod1"], blobs, atl_by_tag[tag], hair_by_tag[tag])
     lines_h.append("#endif")
     (WT / "feat_574_lod0.cpp").write_bytes(("\r\n".join(lines_cpp) + "\r\n").encode("utf-8"))
     (WT / "feat_574_lod0_data.h").write_bytes(("\r\n".join(lines_h) + "\r\n").encode("utf-8"))

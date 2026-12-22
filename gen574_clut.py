@@ -69,7 +69,9 @@ for cl in ("shirt", "pants", "skin", "shoe"):
         wmean[cl] = tuple(x / den for x in num)
         print(cl, "Stimmen", den, "Mittel", [round(x, 1) for x in wmean[cl]])
 
-def recolor(targets):
+def recolor(targets, floors=None):
+    # floors: {klasse: anteil} - Ergebnis je Kanal mindestens anteil*ziel, damit
+    # quellen-schwarze Eintraege (Jackenpaneele) nicht als schwarze Flecken enden.
     k = {}
     for cl, tgt in targets.items():
         k[cl] = tuple(min(2.5, max(0.15, tgt[ch] / max(wmean[cl][ch], 1.0))) for ch in range(3))
@@ -78,18 +80,21 @@ def recolor(targets):
     for pi, p in enumerate(pal):
         cl = cls_of.get(pi)
         if cl in k:
-            out.append([min(255, max(0, int(round(p[ch] * k[cl][ch])))) for ch in range(3)])
+            vals = [p[ch] * k[cl][ch] for ch in range(3)]
+            if floors and cl in floors:
+                vals = [max(vals[ch], floors[cl] * targets[cl][ch]) for ch in range(3)]
+            out.append([min(255, max(0, int(round(v)))) for v in vals])
         else:
             out.append(list(p))
     return out
 
 MODE574 = sys.argv[7] if len(sys.argv) > 7 else "A"  # 574b: A=Wache/Security (A-Atlas), B=Beamter/Arbeiter (B-Atlas)
 if MODE574 == "B":
-    guard = recolor({"shirt": (36, 42, 60), "pants": (26, 28, 36)})  # Beamter: dunkler Anzug
-    sec = recolor({"shirt": (214, 104, 12), "pants": (52, 44, 36)})  # Arbeiter: Warnorange
+    guard = recolor({"shirt": (36, 42, 60), "pants": (26, 28, 36)}, {"shirt": 0.45, "pants": 0.5})  # Beamter: dunkler Anzug
+    sec = recolor({"shirt": (214, 104, 12), "pants": (52, 44, 36)}, {"shirt": 0.35, "pants": 0.4})  # Arbeiter: Warnorange
 else:
-    guard = recolor({"shirt": (54, 76, 132), "pants": (28, 36, 64)})
-    sec = recolor({"shirt": (56, 58, 64), "pants": (36, 38, 44)})
+    guard = recolor({"shirt": (54, 76, 132), "pants": (28, 36, 64)}, {"shirt": 0.38, "pants": 0.5})
+    sec = recolor({"shirt": (56, 58, 64), "pants": (36, 38, 44)}, {"shirt": 0.4, "pants": 0.45})
 pathlib.Path(outg).write_text(json.dumps({"pal": guard}), encoding="utf-8")
 pathlib.Path(outs).write_text(json.dumps({"pal": sec}), encoding="utf-8")
 print("OK", outg, outs)
