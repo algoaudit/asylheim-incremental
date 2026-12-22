@@ -123,6 +123,14 @@ tex_class = []
 for ti in range(128 * 256):
     yy, xx = divmod(ti, 128)
     half = 1 if yy >= 128 else 0
+    if votes[ti]:
+        # 574b-v2: Klasse aus der Dreiecks-Abdeckung (der Texel gehoert zur
+        # Insel, die ihn bedeckt). Der fruehere Naechster-Vertex (UV-Raum)
+        # faerbte Hemd-Texel an Inselgrenzen als Hose/Haut (dunkle Flecken
+        # auf der Uniform, z. B. Aermel). Kopf-Haelfte bleibt Haut.
+        bestk = votes[ti].most_common(1)[0][0] if half == 0 else "skin"
+        tex_class.append(bestk)
+        continue
     bestd, bestk = 1 << 30, "skin"
     for (vx, vy, k) in vpts[half]:
         dd = (vx - xx) ** 2 + (vy - yy) ** 2
