@@ -246,23 +246,29 @@ def fix_uvs(mesh, atl, hair_mode):
         if hair_mode == "brown":
             return lum_of(cc) < 120 and cc[0] < 175 and cc[0] - cc[2] < 48 and not skin_like(cc)
         return not skin_like(cc) and lum_of(cc) > 65  # grey: entsaettigtes Haar
-    def hair_block_uv():
-        # Fallback: bester 14x14-Block in der Kopfhaelfte (gy>=H/2) nach
-        # Haartexel-Anteil; None, wenn selbst der beste Block waehrend duenn ist.
+    def solid_block_uv(pred, head_half):
+        # Bester 14x14-Block (meiste pred-Texel) in Kopf- bzw. Koerperhaelfte.
+        # Mip-sicher: Blockzentrum statt Einzeltexel (sonst Bilinear-Mischung).
         best = None
-        for by in range(H // 2, H - 14, 2):
+        y0 = H // 2 if head_half else 0
+        y1 = H if head_half else H // 2
+        for by in range(y0, y1 - 14, 2):
             for bx in range(0, W - 14, 2):
                 n = 0
                 for yy in range(by, by + 14):
                     base = yy * W
                     for xx in range(bx, bx + 14):
-                        if hair_pred(atl["pix"][base + xx]):
+                        if pred(atl["pix"][base + xx]):
                             n += 1
                 if best is None or n > best[0]:
                     best = (n, bx + 7, by + 7)
         if best is None or best[0] < 0.60 * 196:
             return None
         return uv8_from_texel(atl, best[1], best[2])
+    def hair_block_uv():
+        return solid_block_uv(hair_pred, True)
+    def fabric_block_uv():
+        return solid_block_uv(lambda cc: 60 < lum_of(cc) < 215, False)
     def nearest(u8, v8, pred, maxr):
         gx0, gy0 = texel_uv8(atl, u8, v8)
         half = gy0 // (H // 2)
@@ -282,6 +288,7 @@ def fix_uvs(mesh, atl, hair_mode):
     nfix = [0, 0]
     cz = rz = None
     block_uv = None
+    fabric_block = fabric_block_uv()
     if hair_mode:
         hi = [i for i, bn in enumerate(bones) if bn == 4]
         zs = [verts[i][2] for i in hi]
@@ -297,21 +304,21 @@ def fix_uvs(mesh, atl, hair_mode):
                         or (nz > 0.05 and ny < 0.55)
                         or (abs(nx) > 0.8 and nz > -0.25 and ny < 0.55 and abs(verts[i][0]) < 97.0))
             if haarzone:
-                nu = nearest(u8, v8, hair_pred, 90) or block_uv
+                nu = block_uv or nearest(u8, v8, hair_pred, 90)
                 if nu:
                     uvs[i] = nu; nfix[0] += 1; continue
         if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and lum_of(c) < 28:
-            nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
+            nu = fabric_block or nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
             if nu:
                 uvs[i] = nu; nfix[1] += 1; continue
         # Kragen-Schwarz auf Schultern (|x|>30): Stofftexel statt Nahtfleck
         if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and abs(verts[i][0]) > 30.0 and lum_of(c) < 45:
-            nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
+            nu = fabric_block or nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 32)
             if nu:
                 uvs[i] = nu; nfix[1] += 1; continue
         # Dunkelbraune Nahttexel an Schultern (z>1300, |x|>40, lum<75): Stoff statt Fleck
         if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1300.0 and abs(verts[i][0]) > 40.0 and lum_of(c) < 75:
-            nu = nearest(u8, v8, lambda cc: 70 < lum_of(cc) < 215, 24)
+            nu = fabric_block or nearest(u8, v8, lambda cc: 70 < lum_of(cc) < 215, 24)
             if nu:
                 uvs[i] = nu; nfix[1] += 1
     print("UVFIX haare %d naehte %d" % (nfix[0], nfix[1]))
