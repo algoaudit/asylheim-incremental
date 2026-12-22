@@ -763,7 +763,7 @@ static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
                                              2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f, 1.2f
 #ifdef ASYLHEIM_FIG550
-, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.2f, 1.0f, 1.0f // 576 Atlas-Kachel (UV direkt, ungenutzt) // 573: TEX_LAB573-Kachel 1,0 (Schildflaeche, ungenutzt)
+, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.2f, 1.0f, 1.0f // 576 Atlas-Kachel (UV direkt, ungenutzt) // 573: TEX_LAB573-Kachel 1,0 (Schildflaeche, ungenutzt)
 #else
 , 1.0f, 1.0f
 #endif
