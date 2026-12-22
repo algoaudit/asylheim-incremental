@@ -36412,12 +36412,13 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     // (Standorte/Skalierung/Tints unveraendert). Fern ab 75 m laeuft
     // ueber die fullDist-Liste unten in die 440-/510-Fernform.
     if ((id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
-        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || id == MESH_BUSH)
+        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || id == MESH_BUSH || id == MESH_BUSCH576)
         && s_qualityLevel <= 2) {
-        float nah576 = (s_qualityLevel == 0) ? 25.0f : 17.0f;
+        float nah576 = (s_qualityLevel == 0) ? 15.0f : 12.0f; // 576-TOR: Nah-Radiusmed (Ship-p99, s. Bericht)
+        float busch576 = (s_qualityLevel == 0) ? 10.0f : 8.0f;
         unsigned int h576 = (unsigned int)((int)(m->x * 12.9898f + m->y * 78.233f + m->z * 37.719f) * 2654435761u);
         bool nah576on = vz <= nah576;
-        if (id == MESH_BUSH) id = nah576on ? MESH_BUSCH576 : MESH_BUSCH576_MID;
+        if (id == MESH_BUSH || id == MESH_BUSCH576) id = (vz <= busch576) ? MESH_BUSCH576 : MESH_BUSCH576_MID; // 576-TOR
         else if (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD || id == MESH_TREE_PINE519)
             id = nah576on ? ((h576 & 1u) ? MESH_NADEL576_B : MESH_NADEL576_A) : ((h576 & 1u) ? MESH_NADEL576_B_MID : MESH_NADEL576_A_MID);
         else if (id == MESH_TREE_BIRCH519) id = nah576on ? MESH_TREE576_B : MESH_TREE576_B_MID;
@@ -39121,7 +39122,7 @@ static void tex502RegisterBase(void) {
     tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
                       kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
     tex502RegisterPal(TEX_TREE576, 256, 256, (const unsigned char *)g_baum576Pal, 256, 4,
-                      g_baum576Idx, GS_PSM_8, 0); // 576 Baum-Atlas: CC0-Rinde (Poly Haven) + Blatt-/Nadelkarten, Alpha-Test im Bucket
+                      g_baum576Idx, GS_PSM_8, 1); // 576 Baum-Atlas gepinnt (Upload beim Boot statt Frame 1)
     tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_32, 0); // 535c PSM8-Direktpfad verworfen (CLUT-Farbshift im Schau6-Bild), Expand 16 Seiten
     tex502RegisterPal(TEX_FIGUR548, 128, 128, (const unsigned char *)kFigur548Pal, 16, 3,
                       kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
