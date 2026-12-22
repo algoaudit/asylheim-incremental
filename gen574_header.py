@@ -327,7 +327,9 @@ def fix_uvs(mesh, atl, hair_mode):
         ll = lum_of(c)
         if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and (
                 ll < 28 or (abs(verts[i][0]) > 30.0 and ll < 45)
-                or (verts[i][2] > 1300.0 and abs(verts[i][0]) > 40.0 and ll < 75)):
+                or (verts[i][2] > 1300.0 and abs(verts[i][0]) > 40.0 and ll < 75)
+                or (verts[i][2] > 1400.0 and abs(verts[i][0]) > 28.0 and ll < 105)
+                or (verts[i][2] <= 1400.0 and abs(verts[i][0]) > 180.0 and ll < 85)):
             nu = nearest(u8, v8, lambda cc: 95 < lum_of(cc) < 210, 40) or seam_fallback
             if nu:
                 uvs[i] = nu; nfix[1] += 1
