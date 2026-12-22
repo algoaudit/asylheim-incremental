@@ -35507,8 +35507,8 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     if (!isPlayer) { var557 = fig557Variant557(m); fem557 = (var557 == 0); }
     int tDes574 = t574; // 574b: Wunschstufe fuer Hysterese (Deckel unten nur Anzeige)
     if (t574 == 0 && s_figHd574 >= 2) t574 = 1; // 574b: HD-Deckel 2 inkl. Spieler (p99-Schutz: Spieler-HD + max. 1 NPC-HD)
-    if (t574 == 1 && !isPlayer && s_figMid574 >= 4) t574 = 2; // 574b: MID-Deckel 4 (p99-Schutz)
-    if (t574 == 2 && !isPlayer && s_figLod574 >= 8) return false; // Rest: Legacy-Figur
+    if (t574 == 1 && !isPlayer && s_figMid574 >= 3) t574 = 2; // 574b: MID-Deckel 4 (p99-Schutz)
+    if (t574 == 2 && !isPlayer && s_figLod574 >= 6) return false; // Rest: Legacy-Figur
     if (t574 == 3) return false; // Fern-NPC: CHAR_FULL-Gang wie Basis
     tier574 = t574; lod = t574; // 574b Stufen mit Hysterese statt 8-m-Klippe
     Actor481 *a = actor481((int)(m - cpuMeshes));
