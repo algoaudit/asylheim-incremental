@@ -32584,8 +32584,9 @@ struct House493 {
                 face(wall(a,f,t),wall(b,f,t),wall(b,back,t),wall(a,back,t),0xd9cec0,-1,0,0,0,0);
                 face(wall(a,f,z),wall(a,back,z),wall(b,back,z),wall(b,f,z),0x503729,-1,0,0,0,0);
             }
-            panel(a,a+.07f,z,t,fr,frameCol575); panel(b-.07f,b,z,t,fr,frameCol575);
-            panel(a+.07f,b-.07f,t-.07f,t,fr,frameCol575); panel(a+.07f,b-.07f,z,z+.07f,fr,frameCol575);
+            float fx575=detail?0.0f:0.025f; // 575-Fix: Rahmen 2,5 cm ueber Glasrand (Parallax-Spalt = Zacken)
+            panel(a-fx575,a+.07f,z-fx575,t+fx575,fr,frameCol575); panel(b-.07f,b+fx575,z-fx575,t+fx575,fr,frameCol575);
+            panel(a+.07f,b-.07f,t-.07f,t+fx575,fr,frameCol575); panel(a+.07f,b-.07f,z-fx575,z+.07f,fr,frameCol575);
             if(!isDoor575){ float mx575=(a+b)*.5f; panel(mx575-.025f,mx575+.025f,z,t,fr+.006f,frameCol575); }
             panel(a-.06f,b+.06f,z-.06f,z,f+.10f,0xcabfa8);
         }else panel(a-.07f,b+.07f,z-.075f,z,f+.065f,0xc0b29c);
@@ -33050,8 +33051,8 @@ struct Irreg505 {
                 float u0=ou0[k575],u1=ou1[k575],z0=oz0[k575],z1=oz1[k575];
                 cellQuad(u0,u1,z0,z1,oCell575[k575],light);
                 float fw575=0.06f;
-                qOff575(u0,u0+fw575,z0,z1,0.072f,0xd6d0c2,-1,light); qOff575(u1-fw575,u1,z0,z1,0.072f,0xd6d0c2,-1,light);
-                qOff575(u0+fw575,u1-fw575,z1-fw575,z1,0.072f,0xd6d0c2,-1,light); qOff575(u0+fw575,u1-fw575,z0,z0+fw575,0.072f,0xd6d0c2,-1,light);
+                qOff575(u0-0.025f,u0+fw575,z0-0.025f,z1+0.025f,0.072f,0xd6d0c2,-1,light); qOff575(u1-fw575,u1+0.025f,z0-0.025f,z1+0.025f,0.072f,0xd6d0c2,-1,light); // 575-Fix: Rahmen ueber Glasrand
+                qOff575(u0+fw575,u1-fw575,z1-fw575,z1+0.025f,0.072f,0xd6d0c2,-1,light); qOff575(u0+fw575,u1-fw575,z0-0.025f,z0+fw575,0.072f,0xd6d0c2,-1,light);
                 if(!oDoor575[k575]){
                     float mx575=(u0+u1)*0.5f;
                     qOff575(mx575-0.022f,mx575+0.022f,z0,z1,0.078f,0xd6d0c2,-1,light);
