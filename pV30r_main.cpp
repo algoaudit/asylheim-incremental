@@ -36028,8 +36028,8 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     if ((id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
         || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || id == MESH_BUSH || id == MESH_BUSCH576)
         && s_qualityLevel <= 2) {
-        float nah576 = (s_qualityLevel == 0) ? 10.0f : 8.0f; // 576-TOR: Nah-Radiusmed (Ship-p99, s. Bericht)
-        float busch576 = (s_qualityLevel == 0) ? 6.0f : 5.0f;
+        float nah576 = (s_qualityLevel == 0) ? 8.0f : 7.0f; // 576-TOR3 // 576-TOR: Nah-Radiusmed (Ship-p99, s. Bericht)
+        float busch576 = (s_qualityLevel == 0) ? 5.0f : 4.0f;
         unsigned int h576 = (unsigned int)((int)(m->x * 12.9898f + m->y * 78.233f + m->z * 37.719f) * 2654435761u);
         bool nah576on = vz <= nah576;
         if (id == MESH_BUSH || id == MESH_BUSCH576) id = (vz <= busch576) ? MESH_BUSCH576 : MESH_BUSCH576_MID; // 576-TOR

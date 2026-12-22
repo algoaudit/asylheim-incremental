@@ -294,7 +294,7 @@ def build_conifer(name, seed, trunk_h, crown_base, crown_top, rmax, detail,
     tube(m, (0, 0, crown_base), (0, 0, crown_top), rbase, 0.035, 6,
          "pinebark", (190, 170, 150), 1.0, 0.45, 1.0)
     nring = 11 if detail else 8
-    per = 10 if detail else 11  # 576-TOR Karten je Ring (p99)
+    per = 10 if detail else 9  # 576-TOR Karten je Ring (p99)
     kind = "needle" if detail else "dense"
     for ri in range(nring):
         f = ri / max(1, nring - 1)
@@ -337,7 +337,7 @@ def build_bush(name, seed, detail):
                rng.uniform(0.3, 0.62))
         branch(m, [(0, 0, 0.02), end], [0.055, 0.02], 5 if detail else 4,
                "oakbark", (165, 150, 130), 0.5)
-    n = 75 if detail else 55  # 576-TOR
+    n = 75 if detail else 40  # 576-TOR
     for _ in range(n):
         az = rng.uniform(0, 2 * math.pi)
         rr = rng.uniform(0.15, 0.6)
@@ -372,10 +372,10 @@ def build_meshes():
     out[182] = build_deciduous("B", 202, 3.3, 0.14, (0, 0, 4.3), (1.35, 1.35, 1.5), 6, 120, True,
                                bark_tint=(242, 238, 225))
     out[183] = build_deciduous("C", 303, 3.0, 0.18, (0, 0, 4.4), (1.8, 1.8, 1.7), 8, 135, True)
-    out[184] = build_deciduous("A", 104, 2.7, 0.20, (0, 0, 3.9), (2.0, 2.0, 1.5), 6, 90, False)
-    out[185] = build_deciduous("B", 205, 3.3, 0.14, (0, 0, 4.3), (1.35, 1.35, 1.5), 5, 80, False,
+    out[184] = build_deciduous("A", 104, 2.7, 0.20, (0, 0, 3.9), (2.0, 2.0, 1.5), 6, 60, False)  # 576-TOR3 Mittel-Karten
+    out[185] = build_deciduous("B", 205, 3.3, 0.14, (0, 0, 4.3), (1.35, 1.35, 1.5), 5, 55, False,
                                bark_tint=(242, 238, 225))
-    out[186] = build_deciduous("C", 306, 3.0, 0.18, (0, 0, 4.4), (1.8, 1.8, 1.7), 7, 90, False)
+    out[186] = build_deciduous("C", 306, 3.0, 0.18, (0, 0, 4.4), (1.8, 1.8, 1.7), 7, 60, False)
     out[187] = build_conifer("NA", 401, 5.6, 1.1, 5.3, 1.75, True)
     out[188] = build_conifer("NB", 402, 5.2, 2.6, 5.0, 2.0, True, umbrella=True)
     out[189] = build_conifer("NA", 404, 5.6, 1.1, 5.3, 1.75, False)
