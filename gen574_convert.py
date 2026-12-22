@@ -6,12 +6,13 @@
 # Nachbar vom Original uebernommen, dominant = rigid), Clips als
 # Eltern-relative Orts+Quaternionen bei 15 Hz gebacken, Farbtexturen als
 # PNG in workdir. Koordinaten danach: x=rechts, y=vor, z=hoch (mm).
-import bpy, sys, os, json, math
+import bpy, bmesh, sys, os, json, math
+from array import array
 from mathutils import Matrix, Vector, Quaternion
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 AVATAR, OUTJSON, WORKDIR = argv[0], argv[1], argv[2]
-TRIS_HD = int(argv[3]) if len(argv) > 3 else 2300
+TRIS_HD = int(argv[3]) if len(argv) > 3 else 2150  # v2: 2150 statt 2300 (Vertex-Deckel 2040 im Main-Scratch; Opacity-Projektion spaltet Verts)
 TRIS_MID = int(argv[4]) if len(argv) > 4 else 900
 os.makedirs(WORKDIR, exist_ok=True)
 
@@ -310,9 +311,282 @@ def main():
         _uvcov_cache[id(ob)] = grid
         return grid
 
+    # 574b-v2 Farbgrenzen-Split: Kanten, ueber die die Diffuse-Textur stark
+    # wechselt (Haarlinie, Kragen/Hals, Bund, Schuhkante), werden VOR der
+    # Dezimierung topologisch getrennt (Vertex dupliziert je Seite). Die
+    # Dezimierung kann dann keine Dreiecke ueber die Farbgrenze ziehen -
+    # delimit={'UV'} allein schuetzt nur UV-Nähte, nicht diese Grenzen
+    # innerhalb einer Insel. Schwelle = RGB-Distanz der Loop-Farben (0..255).
+    # Optional argv[5]=Modus (head|all|off), argv[6]=Schwelle - fuer Tuning-Laeufe.
+    FARB_MODUS = argv[5] if len(argv) > 5 else "head"
+    # Optional argv[7]="repair" schaltet die Joint-UV-Reparatur ein (Experimente;
+    # Standard aus: Messung schlechter als die Dezimier-UV, s. Bericht v2).
+    UVREPAIR = len(argv) > 7 and argv[7] == "repair"
+    # Optional argv[8]="off" schaltet die Opacity->Head-UV-Projektion ab.
+    OPACITY_PROJ = not (len(argv) > 8 and argv[8] == "off")
+    FARB_SPLIT_SCHWELLE = float(argv[6]) if len(argv) > 6 else 90.0
+    # Texelzugriff NUR ueber gecachte 512er-Kopie als C-Array: img.pixels[i]
+    # pro Loop ist in Blender 4.4 pathologisch langsam (11+ min fuer einen
+    # Avatar gemessen). 512 reicht fuer die Grenzerkennung laengst (PS2 = 256).
+    _pxcache = {}
+    def _small_pixels(img):
+        if id(img) not in _pxcache:
+            c = img.copy(); c.scale(512, 512)
+            arr = array('f')
+            try:
+                c.pixels.foreach_get(arr)
+            except Exception:
+                arr = array('f', c.pixels[:])
+            bpy.data.images.remove(c)
+            _pxcache[id(img)] = (arr, 512)
+        return _pxcache[id(img)]
+    def _texel_rgb(img, u, v):
+        arr, W = _small_pixels(img)
+        x = min(W - 1, max(0, int(round(u * (W - 1)))))
+        y = min(W - 1, max(0, int(round(v * (W - 1)))))
+        i = (y * W + x) * 4
+        return (arr[i] * 255.0, arr[i + 1] * 255.0, arr[i + 2] * 255.0)
+    def farbgrenzen_split(me, matnames):
+        uvl = me.uv_layers.active
+        if not uvl or bimg is None or himg is None:
+            return 0
+        hsl = {i for i, n in enumerate(matnames) if "head" in str(n).lower() or "opacity" in str(n).lower()}
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        buv = bm.loops.layers.uv.active
+        if buv is None:
+            bm.free(); return 0
+        def loop_rgb(l):
+            uu, vv = l[buv].uv
+            img = himg if l.face.material_index in hsl else bimg
+            return _texel_rgb(img, uu, vv)
+        if FARB_MODUS == "off":
+            bm.free(); return 0
+        marked = []
+        for e in bm.edges:
+            if FARB_MODUS == "head" and all(l.face.material_index not in hsl for l in e.link_loops):
+                continue
+            for l in e.link_loops:
+                c1 = loop_rgb(l); c2 = loop_rgb(l.link_loop_next)
+                d2 = (c1[0] - c2[0]) ** 2 + (c1[1] - c2[1]) ** 2 + (c1[2] - c2[2]) ** 2
+                if d2 > FARB_SPLIT_SCHWELLE * FARB_SPLIT_SCHWELLE:
+                    marked.append(e); break
+        n = len(marked)
+        if marked:
+            bmesh.ops.split_edges(bm, edges=marked)
+            bm.to_mesh(me)
+        bm.free()
+        return n
+
+    # 574b-v2 Farbcheck (Ground Truth): Farbe des exportierten Dreiecks
+    # (Schwerpunkt-UV in der Diffuse) gegen Farbe des raeumlich naechsten
+    # ORIGINAL-Dreiecks (Schwerpunkt-UV in der Diffuse). Distanz >100 =
+    # Dreieck malt eine andere Farbe als die Oberflaeche an dieser Stelle
+    # (Farbgrenzen-Verletzung durch die Dezimierung). Nur Diagnose/Print.
+    _origpoly_cache = {}
+    def orig_polys(ob, matnames):
+        if id(ob) in _origpoly_cache:
+            return _origpoly_cache[id(ob)]
+        me0 = ob.data
+        ouv0 = me0.uv_layers.active.data if me0.uv_layers.active else None
+        hsl = {i for i, n in enumerate(matnames) if "head" in str(n).lower() or "opacity" in str(n).lower()}
+        mw0 = arm_inv @ ob.matrix_world
+        items = []
+        if ouv0:
+            for poly in me0.polygons:
+                g = B @ (mw0 @ poly.center)
+                cen = (g.x * scale, g.y * scale, g.z * scale - zmin * scale)
+                cu = cv = 0.0
+                for li in poly.loop_indices:
+                    cu += ouv0[li].uv[0]; cv += ouv0[li].uv[1]
+                nn = max(len(poly.loop_indices), 1)
+                img = himg if poly.material_index in hsl else bimg
+                items.append((cen, _texel_rgb(img, cu / nn, cv / nn)))
+        cell = 25.0
+        grid = {}
+        for i, (cen, _c) in enumerate(items):
+            grid.setdefault((int(cen[0] / cell), int(cen[1] / cell), int(cen[2] / cell)), []).append(i)
+        _origpoly_cache[id(ob)] = (items, grid, cell, hsl)
+        return _origpoly_cache[id(ob)]
+
+    def farbcheck(ob, matnames, tag, tris_, verts_, uvs_, tags_):
+        if bimg is None or himg is None:
+            return
+        items, grid, cell, hsl = orig_polys(ob, matnames)
+        if not items:
+            return
+        bad = 0; ex = []; bad_head = 0; tot_head = 0
+        _op_slots = {i for i, n in enumerate(matnames)
+                     if "opacity" in str(n).lower() and "head" not in str(n).lower()}
+        for t3 in tris_:
+            if tags_[t3[0]] in _op_slots:
+                continue  # Opacity-Haar-Schale: Projektion per Konstruktion korrekt
+            cen = tuple(sum(verts_[t3[k]][c] for k in range(3)) / 3.0 for c in range(3))
+            cx, cy, cz = int(cen[0] / cell), int(cen[1] / cell), int(cen[2] / cell)
+            best, bd = 0, 1e18
+            for ring in (1, 2, 4, 8, 16):
+                for dx in range(-ring, ring + 1):
+                    for dy in range(-ring, ring + 1):
+                        for dz in range(-ring, ring + 1):
+                            if ring > 1 and max(abs(dx), abs(dy), abs(dz)) != ring:
+                                continue
+                            for i in grid.get((cx + dx, cy + dy, cz + dz), ()):
+                                oc = items[i][0]
+                                dd = (oc[0] - cen[0]) ** 2 + (oc[1] - cen[1]) ** 2 + (oc[2] - cen[2]) ** 2
+                                if dd < bd:
+                                    bd = dd; best = i
+                if bd < 1e17:
+                    break
+            cu = sum(uvs_[t3[k]][0] for k in range(3)) / 3.0
+            cv = sum(uvs_[t3[k]][1] for k in range(3)) / 3.0
+            img = himg if tags_[t3[0]] in hsl else bimg
+            cexp = _texel_rgb(img, cu, cv)
+            corg = items[best][1]
+            d = math.sqrt(sum((cexp[k] - corg[k]) ** 2 for k in range(3)))
+            if tags_[t3[0]] in hsl:
+                tot_head += 1
+                if d > 100.0:
+                    bad_head += 1
+                    if len(ex) < 5:
+                        ex.append(([round(v) for v in cen], [round(v) for v in corg], [round(v) for v in cexp], round(d)))
+            if d > 100.0:
+                bad += 1
+        print("CONV574 farbcheck", tag, ob.name, "abweichend>100:", bad, "von", len(tris_),
+              "| Kopf:", bad_head, "von", tot_head, flush=True)
+        for e in ex:
+            print("CONV574 farbcheck beispiel:", e, flush=True)
+
+    # 574b-v2 Joint-UV-Reparatur: je exportierter Ecke die UV des Original-
+    # Loops, der in 3D UND UV gemeinsam am naechsten liegt (Score =
+    # d3^2 + (40cm * dUV)^2, gleicher Material-Slot). Die Dezimier-UV allein
+    # landet an Farbgrenzen (Haarlinie) auf der falschen Seite; der fruehere
+    # 565i-Snap (nur 3D-naechster Vertex) zog Ecken ueber die Grenze.
+    # Cache je Mesh: Loops je Original-Vertex/Slot + 2cm-Raster der Positionen.
+    _repcache = {}
+    def repair_data(ob, orig):
+        if id(ob) in _repcache:
+            return _repcache[id(ob)]
+        me0 = ob.data
+        ouv0 = me0.uv_layers.active.data if me0.uv_layers.active else None
+        lbv = [dict() for _ in range(len(me0.vertices))]
+        if ouv0:
+            for poly in me0.polygons:
+                sl = poly.material_index
+                for li in poly.loop_indices:
+                    lp = me0.loops[li]
+                    lbv[lp.vertex_index].setdefault(sl, []).append(tuple(ouv0[li].uv))
+        rgrid = {}
+        for i, p0 in enumerate(orig):
+            rgrid.setdefault((int(p0.x / 2.0), int(p0.y / 2.0), int(p0.z / 2.0)), []).append(i)
+        _repcache[id(ob)] = (lbv, rgrid)
+        return _repcache[id(ob)]
+
+    # 574b-v2 Opacity-Projektion: Slot "opacity" ist die Haar-Schale auf dem
+    # Kopf (nur z>~1580, F: lange Haare). Ihre FBX-UVs gehoeren zur Opacity-
+    # Textur und treffen in der Kopf-Diffuse Haut-Texel (beige Flecken auf
+    # der Krone, im Original-Export per Ecke nachgewiesen: Export-UV ==
+    # Original-UV, Originaltextur dort hautfarben). Projektion je DREIECK:
+    # das ganze Schalen-Dreieck wird auf das naechste Kopf-Dreieck projiziert
+    # (baryzentrische UV-Interpolation auf diesem einen Dreieck) - die UVs
+    # bleiben garantiert in einer Insel (Ecken-Projektion zog 12 Dreiecke
+    # ueber Naehte, gemessen). Kopfhaut darunter ist Haar gemalt -> Haarfarbe
+    # mit Straehnen-Variation.
+    def _closest_tri_bary(p, a, b, c):
+        ab = b - a; ac = c - a; ap = p - a
+        d1 = ab.dot(ap); d2 = ac.dot(ap)
+        if d1 <= 0 and d2 <= 0:
+            return (1.0, 0.0, 0.0)
+        bp = p - b; d3 = ab.dot(bp); d4 = ac.dot(bp)
+        if d3 >= 0 and d4 <= d3:
+            return (0.0, 1.0, 0.0)
+        vc = d1 * d4 - d3 * d2
+        if vc <= 0 and d1 >= 0 and d3 <= 0:
+            v = d1 / (d1 - d3) if (d1 - d3) else 0.0
+            return (1.0 - v, v, 0.0)
+        cp = p - c; d5 = ab.dot(cp); d6 = ac.dot(cp)
+        if d6 >= 0 and d5 <= d6:
+            return (0.0, 0.0, 1.0)
+        vb = d5 * d2 - d1 * d6
+        if vb <= 0 and d2 >= 0 and d6 <= 0:
+            w = d2 / (d2 - d6) if (d2 - d6) else 0.0
+            return (1.0 - w, 0.0, w)
+        va = d3 * d6 - d5 * d4
+        if va <= 0 and (d4 - d3) >= 0 and (d5 - d6) >= 0:
+            w = (d4 - d3) / ((d4 - d3) + (d5 - d6)) if ((d4 - d3) + (d5 - d6)) else 0.0
+            return (0.0, 1.0 - w, w)
+        denom = 1.0 / (va + vb + vc) if (va + vb + vc) else 0.0
+        v = vb * denom; w = vc * denom
+        return (1.0 - v - w, v, w)
+
+    _headpoly_cache = {}
+    def head_polys(ob, head_slots):
+        if id(ob) in _headpoly_cache:
+            return _headpoly_cache[id(ob)]
+        me0 = ob.data
+        ouv0 = me0.uv_layers.active.data if me0.uv_layers.active else None
+        mw0 = arm_inv @ ob.matrix_world
+        items = []
+        if ouv0:
+            me0.calc_loop_triangles()
+            for lt in me0.loop_triangles:
+                if lt.material_index not in head_slots:
+                    continue
+                pa = []
+                ua = []
+                for li in lt.loops:
+                    pa.append(mw0 @ me0.vertices[me0.loops[li].vertex_index].co)
+                    ua.append(tuple(ouv0[li].uv))
+                cen = (pa[0] + pa[1] + pa[2]) / 3.0
+                items.append((cen, pa[0], pa[1], pa[2], ua[0], ua[1], ua[2]))
+        grid = {}
+        for i, it in enumerate(items):
+            cen = it[0]
+            grid.setdefault((int(cen.x / 2.0), int(cen.y / 2.0), int(cen.z / 2.0)), []).append(i)
+        _headpoly_cache[id(ob)] = (items, grid)
+        return _headpoly_cache[id(ob)]
+
+    def project_tri_uvs(ob, cen3, head_slots):
+        items, grid = head_polys(ob, head_slots)
+        if not items:
+            return None
+        cx, cy, cz = int(cen3.x / 2.0), int(cen3.y / 2.0), int(cen3.z / 2.0)
+        cand = []
+        for ring in (1, 2, 4, 8):
+            for dx in range(-ring, ring + 1):
+                for dy in range(-ring, ring + 1):
+                    for dz in range(-ring, ring + 1):
+                        if ring > 1 and max(abs(dx), abs(dy), abs(dz)) != ring:
+                            continue
+                        cand += grid.get((cx + dx, cy + dy, cz + dz), ())
+            if cand:
+                break
+        best = None; bs = 1e18
+        for i in cand:
+            _cen, pa, pb, pc, ua, ub, uc = items[i]
+            bary = _closest_tri_bary(cen3, pa, pb, pc)
+            q = pa * bary[0] + pb * bary[1] + pc * bary[2]
+            dd = (q - cen3).length_squared
+            if dd < bs:
+                bs = dd; best = items[i]
+        return best
+
+    def project_uv_on_poly(poly, p):
+        _cen, pa, pb, pc, ua, ub, uc = poly
+        bary = _closest_tri_bary(p, pa, pb, pc)
+        return (bary[0] * ua[0] + bary[1] * ub[0] + bary[2] * uc[0],
+                bary[0] * ua[1] + bary[1] * ub[1] + bary[2] * uc[1])
+
+    _splitcache = {}
     def export_lod(ob, idx, ratio, tag):
-        # Kopie dezimieren (Bind-Pose, ohne Armature-Modifikator anzufassen)
-        me = ob.data.copy()
+        # Kopie dezimieren (Bind-Pose, ohne Armature-Modifikator anzufassen).
+        # Der Farbgrenzen-Split wird je Mesh nur einmal gebaut (Ratio-Suche
+        # wuerde ihn sonst je Versuch wiederholen) und dann kopiert.
+        if id(ob) not in _splitcache:
+            basis = ob.data.copy()
+            nfarb = farbgrenzen_split(basis, meshes_data[idx]["mats"])
+            print("CONV574 farbsplit", ob.name, "Kanten:", nfarb, flush=True)
+            _splitcache[id(ob)] = basis
+        me = _splitcache[id(ob)].copy()
         tmp = bpy.data.objects.new("lodtmp", me)
         bpy.context.collection.objects.link(tmp)
         bpy.context.view_layer.objects.active = tmp
@@ -335,6 +609,28 @@ def main():
         nrm = [(rotw @ n).normalized() for n in nrm]
         # Dominanter Knochen: naechster Original-Vertex (brute force mit Raster ok)
         orig = [mw @ v.co for v in ob.data.vertices]
+        lbv, rgrid = repair_data(ob, orig) if UVREPAIR else (None, None)
+        def repair_uv(p, u, tu, slot):
+            cx, cy, cz = int(p.x / 2.0), int(p.y / 2.0), int(p.z / 2.0)
+            best = None; bs = 1e18
+            for ring in (1, 2, 4):
+                for dx in range(-ring, ring + 1):
+                    for dy in range(-ring, ring + 1):
+                        for dz in range(-ring, ring + 1):
+                            if ring > 1 and max(abs(dx), abs(dy), abs(dz)) != ring:
+                                continue
+                            for oi in rgrid.get((cx + dx, cy + dy, cz + dz), ()):
+                                cand = lbv[oi].get(slot)
+                                if not cand:
+                                    continue
+                                dd3 = (orig[oi] - p).length_squared
+                                for (cu, cv) in cand:
+                                    s = dd3 + 1600.0 * ((cu - u) ** 2 + (cv - tu) ** 2)
+                                    if s < bs:
+                                        bs = s; best = (cu, cv)
+                if best is not None:
+                    break
+            return best if best is not None else (u, tu)
         dom = meshes_data[idx]["dom"]
         # grobes Raster fuer Tempo (Einheiten cm: Zelle 2 cm, Ring-Suche)
         cell = 2.0
@@ -363,22 +659,36 @@ def main():
         # Original-Vertex zog Verts ueber Haar-/Kragennähte auf die falsche
         # Insel = beige/schwarze Flecken). Die dezimierte Loop-UV ist mit
         # delimit={'UV'} inselrein und wird unveraendert uebernommen.
-        out_v, out_n, out_b, out_uv, out_tag = [], [], [], [], []
+        out_v, out_n, out_b, out_uv, out_tag, out_vi = [], [], [], [], [], []
         vmap = {}
         tris = []
         matname = meshes_data[idx]["mats"]
+        _opacity_slots = {i for i, n in enumerate(matname)
+                          if "opacity" in str(n).lower() and "head" not in str(n).lower()}
+        _head_slots = [i for i, n in enumerate(matname) if "head" in str(n).lower()]
         for lt in me.loop_triangles:
             idxs = []
+            _proj_poly = None
+            if OPACITY_PROJ and lt.material_index in _opacity_slots and _head_slots and uv:
+                _cen3 = Vector((0.0, 0.0, 0.0))
+                for li in lt.loops:
+                    _cen3 += pos[me.loops[li].vertex_index]
+                _cen3 /= 3.0
+                _proj_poly = project_tri_uvs(ob, _cen3, _head_slots)
             for li in lt.loops:
                 vi = me.loops[li].vertex_index
                 u = tu = 0.0
                 if uv:
                     u, tu = uv[li].uv
                 p = pos[vi]
+                su, sv = (repair_uv(p, u, tu, lt.material_index)
+                          if (UVREPAIR and uv) else (u, tu))
+                if _proj_poly is not None:
+                    su, sv = project_uv_on_poly(_proj_poly, p)
                 # 574b-v2 UV-Seam-Split: ein Export-Vertex je (dezimierter
                 # Vertex, UV-Texel auf dem PS2-255-Raster) - Nähte duplizieren
                 # den Vertex statt UVs ueber die Inselgrenze zu ziehen.
-                key = (vi, round(u * 255), round(tu * 255))
+                key = (vi, round(su * 255), round(sv * 255))
                 if key not in vmap:
                     g = B @ p
                     gn = B @ nrm[vi]
@@ -387,8 +697,9 @@ def main():
                                   round(g.z * scale - zmin * scale, 2)])
                     out_n.append([round(gn.x, 4), round(gn.y, 4), round(gn.z, 4)])
                     out_b.append(bone_of[vi])
-                    out_uv.append([round(u, 5), round(tu, 5)])
+                    out_uv.append([round(su, 5), round(sv, 5)])
                     out_tag.append(lt.material_index)
+                    out_vi.append(vi)
                 idxs.append(vmap[key])
             tris.append(idxs)
         # 574b-v2 Naht-Assertion: Innentestpunkte (Schwerpunkt + 3 Naehpunkte)
@@ -404,21 +715,29 @@ def main():
                     bi = (ai + 1) % 3
                     mxe = max(mxe, math.hypot(pu[ai][0] - pu[bi][0], pu[ai][1] - pu[bi][1]))
                 verletzt = False
-                for (wa, wb, wc) in ((1/3, 1/3, 1/3), (0.5, 0.25, 0.25), (0.25, 0.5, 0.25), (0.25, 0.25, 0.5)):
-                    px = min(255, max(0, round((wa * pu[0][0] + wb * pu[1][0] + wc * pu[2][0]) * 255)))
-                    py = min(255, max(0, round((wa * pu[0][1] + wb * pu[1][1] + wc * pu[2][1]) * 255)))
-                    ok = False
-                    for dy in range(-3, 4):
-                        for dx in range(-3, 4):
-                            gx, gy = px + dx, py + dy
-                            if 0 <= gx < 256 and 0 <= gy < 256 and grid[gy * 256 + gx]:
-                                ok = True; break
-                        if ok:
+                # v2 verschaerft: ganzes Dreieck abtasten (Barygrid 1/6 inkl.
+                # Raender/Ecken), Dilate 2 Texel gegen Eckenschneiden am
+                # Inselrand. Ein Dreieck quer ueber Inseln faellt auch mit
+                # weit aussen liegenden Testpunkten auf.
+                for ai6 in range(7):
+                    for bi6 in range(7 - ai6):
+                        wa = ai6 / 6.0; wb = bi6 / 6.0; wc = 1.0 - wa - wb
+                        px = min(255, max(0, round((wa * pu[0][0] + wb * pu[1][0] + wc * pu[2][0]) * 255)))
+                        py = min(255, max(0, round((wa * pu[0][1] + wb * pu[1][1] + wc * pu[2][1]) * 255)))
+                        ok = False
+                        for dy in range(-2, 3):
+                            for dx in range(-2, 3):
+                                gx, gy = px + dx, py + dy
+                                if 0 <= gx < 256 and 0 <= gy < 256 and grid[gy * 256 + gx]:
+                                    ok = True; break
+                            if ok:
+                                break
+                        if not ok:
+                            verletzt = True
+                            if len(badex) < 5:
+                                badex.append((pu, (px, py)))
                             break
-                    if not ok:
-                        verletzt = True
-                        if len(badex) < 5:
-                            badex.append((pu, (px, py)))
+                    if verletzt:
                         break
                 if verletzt:
                     bad += 1
@@ -427,6 +746,7 @@ def main():
             for ex in badex:
                 print("CONV574 v2 nahtbeispiel:", ex)
             assert bad == 0, "UV-Inselverletzung in %s %s (%d Dreiecke)" % (tag, ob.name, bad)
+        farbcheck(ob, matname, tag, tris, out_v, out_uv, out_tag)
         bpy.data.objects.remove(tmp, do_unlink=True)
         bpy.data.objects.remove(me, do_unlink=True) if False else None
         print("CONV550 lod", tag, ob.name, "tris:", len(tris), "verts:", len(out_v))
@@ -436,19 +756,34 @@ def main():
 
     def export_target(ob, idx, target, tag):
         # 574b: Ratio-Suche auf Ziel-Dreieckszahl (Decimate-Verhalten je Avatar anders).
+        # v2: zusaetzlich Vertex-Deckel (Main-Scratch [2048], Header-Assert 2040;
+        # Ziel hier 2000 mit Reserve fuer Extras). Die Vertexzahl streut je
+        # nach Ratio stark (Opacity-Projektion spaltet Ecken) - Deckel gewinnt.
+        VMAX = 1950  # inkl. Reserve fuer Extras (A Kappe+Abzeichen 83 Verts, B Krawatte 18)
         full_me = ob.data
         full_me.calc_loop_triangles()
         full = max(len(full_me.loop_triangles), 1)
         ratio = min(0.95, max(0.02, target / float(full)))
-        best = None
-        for versuch in range(4):
+        best = None; best_ok = None
+        for versuch in range(8):
             got = export_lod(ob, idx, ratio, tag)
-            n = len(got["tris"])
-            print("CONV574 ziel", tag, ob.name, "versuch", versuch, "ratio %.4f tris %d ziel %d" % (ratio, n, target))
+            n = len(got["tris"]); nv = len(got["verts"])
+            print("CONV574 ziel", tag, ob.name, "versuch", versuch, "ratio %.4f tris %d ziel %d verts %d" % (ratio, n, target, nv))
             best = got
-            if abs(n - target) <= 0.15 * target or n == 0:
-                break
-            ratio = min(0.98, max(0.01, ratio * (target / float(n))))
+            if nv <= VMAX:
+                if best_ok is None or n > len(best_ok["tris"]):
+                    best_ok = got
+                if abs(n - target) <= 0.15 * target or n == 0:
+                    break
+                # Deckel haelt, Dreiecke zu wenige: moderat nach oben tasten.
+                ratio = min(0.98, max(0.01, ratio * min(1.15, target / float(max(n, 1)))))
+            else:
+                if best_ok is not None:
+                    break  # akzeptierter Stand unter dem Deckel existiert
+                ratio = min(0.98, max(0.01, ratio * (VMAX / float(nv)) * 0.97))
+        if best_ok is not None:
+            best = best_ok
+        assert len(best["verts"]) <= 2040, "Vertex-Deckel gerissen: %s %s %d" % (tag, ob.name, len(best["verts"]))
         return best
 
     lod0 = [export_target(ob, i, TRIS_HD, "HD") for i, ob in enumerate(meshes)]

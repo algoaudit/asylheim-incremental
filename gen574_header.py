@@ -334,7 +334,7 @@ def main():
 
     lines_cpp = [
         "// feat_574_lod0.cpp - 574b HD/MID-Geometrien (Rocketbox MIT, gen574_convert.py)",
-        "// HD=2300 / MID=900 Dreiecke je Avatar, rigid ein Knochen je Vertex (21er-Skelett).",
+        "// HD=2150 / MID=900 Dreiecke je Avatar (v2: Vertex-Deckel 2040), rigid ein Knochen je Vertex (21er-Skelett).",
         '#include "feat_574_lod0_data.h"',
         "",
     ]
