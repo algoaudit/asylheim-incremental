@@ -37732,7 +37732,7 @@ static int vuSpillTot551 = 0, vuKicks551 = 0, vuSkipE551 = 0; // 551h: Zaehler f
 static int vuQn551 = 0;
 static int vuTrisFrame551 = 0; // 574b: VU-Dreiecke je Bild (eigenes Budget statt CPU-Bucket)
 static int vuBuildTrisFrame551 = 0; // 574c: Listenbau-Budget je Bild (Erstframe-Spike glaetten)
-static unsigned int vuDyn551[32768] __attribute__((aligned(16))); // 551h: 128 KB Strom je Bild (~5 Body-Figuren je Kick, EE aus 551h-a); voll -> Spill-Rebuild im Flush // 551f-e: 32 KB
+static unsigned int vuDyn551[131072] __attribute__((aligned(16))); // 551h-g: 512 KB Strom je Bild (~19 Body-Figuren je Kick; normale Fahrt/Dorf ohne Dyn-Spill, EE Ship bleibt >=2,5 MB); voll -> Spill-Rebuild im Flush // 551h: 128 KB // 551f-e: 32 KB
 static int vuDynUsed551 = 0, vuFigRun551 = 0;
 static void vuFrameReset551(void) { vuQn551 = 0; vuSpN551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; vuDynUsed551 = 0; vuFigRun551 = 0; vuUniBn551 = 0; tex502UploadNow(TEX_AUTO539); } // 551h-f: Auto-Textur zu Frame-Beginn resident sichern (CPU-Pass akquiriert sie bei VU-Autos nicht; Flush-Zeit-Upload ist beim Detail-Seg noch nicht sichtbar -> weisse/graue Karosserie) // 551h: Spill je Bild leer
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
@@ -37766,12 +37766,10 @@ static int vuDmaIdle551(void) {
     return r >= 0;
 }
 static int vuDrain551(void) {
-    static unsigned int fin551[4] __attribute__((aligned(16)));
-    if (!vuDmaIdle551()) return 0;
-    fin551[0] = 0x11000000u; // FLUSH: wartet auf VU1-Ende und PATH1
-    fin551[1] = 0x00000000u; fin551[2] = 0x00000000u; fin551[3] = 0x00000000u;
-    FlushCache(0);
-    dma_channel_send_normal(DMA_CHANNEL_VIF1, fin551, 1, 0, 0);
+    // 551h-g: Poll statt FLUSH-Paket-Roundtrip (DMA-Send + FlushCache je Drain
+    // entfallen): Das Poll-Ziel (VIF1_STAT idle = VU fertig + PATH1 leer) ist
+    // exakt die Bedingung, auf die FLUSH wartet; nach dem DMA-Idle (Kette
+    // vollstaendig gelesen) kann kein neuer Batch mehr starten.
     if (!vuDmaIdle551()) return 0;
     volatile unsigned int *st = (volatile unsigned int *)0x10003C00; // VIF1_STAT
     unsigned int w0 = cpu_ticks();
@@ -37981,7 +37979,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
 // Display-Liste. Budget/Guard wie vuQueue551 (574a/b + 551f-a-Spiegelung).
 static int vuBuildFig551(const Ps2MeshDef *d, int tex548, int *offOut, int *qwcOut) {
     unsigned int *p0 = &vuDyn551[vuDynUsed551], *p = p0;
-    unsigned int *endDyn = &vuDyn551[32768];
+    unsigned int *endDyn = &vuDyn551[131072];
     const Ps2MeshVert *bv551 = &g_ps2MeshVerts[d->vOff];
     const Ps2MeshTri *bt551 = &g_ps2MeshTris[d->tOff];
     int pass = tex548 ? 1 : 0;
@@ -38162,7 +38160,7 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
             dma_channel_send_normal(DMA_CHANNEL_GIF, preTx551, (int)(qt - preTx551), 0, 0);
             gifWaitDone(); vuPhPre551 += cpu_ticks() - tTx551;
         }
-        vuDmaIdle551(); // 551h-c: Vorgaenger-Kette erst vollstaendig aus vuChain551 lesen lassen (dma_channel_wait), bevor der Segmentaufbau den Puffer ueberschreibt - sonst REF-Korruption der vorigen Segmentkette unter Spill-/Multi-Kick-Last (Cap-Gegenprobe ohne Klone: Baeume/Auto/Fahrrad zerlegt, mit Sync pixelgleich)
+        // 551h-g: kein Idle vor dem Aufbau (551h-e: eigener Kettenpuffer je Segment - die Vorgaenger-Kette laeuft im eigenen Puffer weiter; das Sendewarten unten bleibt)
         unsigned long long *c551 = vuChain551[segIdx]; // 551h-e
         for (int oi = 0; oi < qn551; oi++) {
             int i = ord551[oi];
@@ -38202,7 +38200,8 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
     return !vuBroken551;
 }
 // 551h Multi-Kick: Haupt-Queue senden, dann Spill in Kicks abarbeiten.
-// Je Kick Pool + Dyn-Strom zuruecksetzen (Listen der Vor-Kicks sind
+// 551h-g: je Kick nur Dyn-Strom zuruecksetzen; Pool append-only (Reset nur
+// bei vollem Append ohne Fortschritt, s. Schleife). Listen der Vor-Kicks sind
 // per Drain fertig gesendet), Spill-Listen/-Strom in dieser Reihenfolge
 // neu bauen und als naechsten Kick vor dem HUD senden. Kein Draw faellt
 // weg, solange ein Kick ihn bauen kann (eine Liste < Pool, eine Figur
@@ -38213,9 +38212,10 @@ static void vuFlush551(void) {
     vuKick551(vuQ551, vuQn551);
     vuQn551 = 0;
     while (vuSpN551 > 0 && !vuBroken551) {
-        vuPoolEpoch551++; vuPoolUsed551 = 0; vuPoolResets551++; vuDynUsed551 = 0; // Vor-Kick ist per Drain fertig: Pool/Dyn-Strom frei
+        vuDynUsed551 = 0; // 551h-g: nur Dyn-Strom zuruecksetzen (Vor-Kick ist per Drain fertig gelesen); Listen bleiben im Pool stehen (append-only)
         static unsigned char built551[96];
         int nb551 = 0;
+        int statFail551 = 0; // 551h-g: statische Liste passt nicht in den Pool-Append mehr
         for (int i = 0; i < vuSpN551; i++) {
             VuQ551 *qq551 = &vuSp551[i];
             int ok551 = 0;
@@ -38225,11 +38225,17 @@ static void vuFlush551(void) {
                 int off551 = 0, qwc551 = 0;
                 int gaitSave551 = gait388On; gait388On = 0; int figOk551 = vuBuildFig551(dd551, tex551, &off551, &qwc551); gait388On = gaitSave551; // 551h: Queue-Zeit lief !gait388On; Flush-Zeit kann Gang-Zustand des letzten Emits tragen
                 if (figOk551) { qq551->dynOff[tex551 ? 1 : 0] = off551; qq551->dynQwc[tex551 ? 1 : 0] = qwc551; qq551->dynOff[tex551 ? 0 : 1] = 0; qq551->dynQwc[tex551 ? 0 : 1] = 0; ok551 = 1; }
-            } else if (qq551->id >= 0 && qq551->id < 256 && (vuList551[qq551->id].epoch == vuPoolEpoch551 || vuListBuild551(qq551->id))) ok551 = 1; // 551h: Epoch-Kurzschluss (gleiche Liste im Kick nur einmal bauen)
+            } else if (qq551->id >= 0 && qq551->id < 256) {
+                if (vuList551[qq551->id].epoch == vuPoolEpoch551) ok551 = 1; // 551h-g: Liste steht schon im Pool (kein Reset noetig)
+                else { int used0551 = vuPoolUsed551; if (vuListBuild551(qq551->id)) ok551 = 1; else { vuPoolUsed551 = used0551; statFail551 = 1; } } // 551h-g: append-only, Teilbuild verwerfen
+            }
             built551[i] = (unsigned char)ok551;
             if (ok551) nb551++;
         }
-        if (nb551 == 0) { vuSkipE551 += vuSpN551; break; } // kein Fortschritt moeglich (Listenformat-Cap) - gezaehlt verworfen statt Endlosschleife
+        if (nb551 == 0) {
+            if (statFail551 && vuPoolUsed551 > 0) { vuPoolEpoch551++; vuPoolUsed551 = 0; vuPoolResets551++; continue; } // 551h-g: EINZIGER Pool-Reset (Append voll ohne Fortschritt) - naechste Runde baut in den leeren Pool; Dyn-Spills loesen nie einen Reset aus (keine Listen-Kaskade)
+            vuSkipE551 += vuSpN551; break; // kein Fortschritt moeglich (Listenformat-Cap) - gezaehlt verworfen statt Endlosschleife
+        }
         { int w551 = 0; for (int i = 0; i < vuSpN551; i++) if (built551[i]) { VuQ551 tmp551 = vuSp551[w551]; vuSp551[w551] = vuSp551[i]; vuSp551[i] = tmp551; unsigned char tb551 = built551[w551]; built551[w551] = built551[i]; built551[i] = tb551; w551++; } }
         vuKick551(vuSp551, nb551);
         { int rest551 = vuSpN551 - nb551; for (int i = 0; i < rest551; i++) vuSp551[i] = vuSp551[nb551 + i]; vuSpN551 = rest551; }
