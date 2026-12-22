@@ -374,7 +374,22 @@ def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks, atl, hair_mode)
     fix_uvs(mesh, atl, hair_mode, seam_by_tag.get(tag, 105))
     P = "kFig574%s%s" % (tag, tier)
     verts = [[round(v[0]), round(v[1]), round(v[2])] for v in mesh["verts"]]
-    norms = [norm_i8(n) for n in mesh["normals"]]
+    # Smooth-Normalen aus der Haupt-Geometrie (area-gewichtet): Blender-
+    # Vertex-Normalen an der Aermelnaht sind haerter als die Flaechennormalen.
+    sn = [[0.0, 0.0, 0.0] for _ in mesh["verts"]]
+    for a, b, c in mesh["tris"]:
+        ax, ay, az = mesh["verts"][a]; bx, by, bz = mesh["verts"][b]; cx, cy, cz = mesh["verts"][c]
+        e1 = (bx - ax, by - ay, bz - az); e2 = (cx - ax, cy - ay, cz - az)
+        fnx = e1[1] * e2[2] - e1[2] * e2[1]; fny = e1[2] * e2[0] - e1[0] * e2[2]; fnz = e1[0] * e2[1] - e1[1] * e2[0]
+        for vi in (a, b, c):
+            sn[vi][0] += fnx; sn[vi][1] += fny; sn[vi][2] += fnz
+    norms = []
+    for i, nv in enumerate(sn):
+        ll = math.sqrt(nv[0] * nv[0] + nv[1] * nv[1] + nv[2] * nv[2])
+        if ll < 1e-9:
+            norms.append(norm_i8(mesh["normals"][i]))
+        else:
+            norms.append(norm_i8((nv[0] / ll, nv[1] / ll, nv[2] / ll)))
     bones = list(mesh["bones"])
     uvs = [list(u) for u in mesh["uv"]]
     tris = [list(t) for t in mesh["tris"]]
