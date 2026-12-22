@@ -294,7 +294,7 @@ def build_conifer(name, seed, trunk_h, crown_base, crown_top, rmax, detail,
     tube(m, (0, 0, crown_base), (0, 0, crown_top), rbase, 0.035, 6,
          "pinebark", (190, 170, 150), 1.0, 0.45, 1.0)
     nring = 11 if detail else 8
-    per = 12 if detail else 11
+    per = 10 if detail else 11  # 576-TOR Karten je Ring (p99)
     kind = "needle" if detail else "dense"
     for ri in range(nring):
         f = ri / max(1, nring - 1)
@@ -337,7 +337,7 @@ def build_bush(name, seed, detail):
                rng.uniform(0.3, 0.62))
         branch(m, [(0, 0, 0.02), end], [0.055, 0.02], 5 if detail else 4,
                "oakbark", (165, 150, 130), 0.5)
-    n = 95 if detail else 55
+    n = 75 if detail else 55  # 576-TOR
     for _ in range(n):
         az = rng.uniform(0, 2 * math.pi)
         rr = rng.uniform(0.15, 0.6)
@@ -368,10 +368,10 @@ TEX_TREE576_ID = 29  # wird in beiden TEX-Zweigen (FIG550 an/aus) auf 29 fixiert
 
 def build_meshes():
     out = {}
-    out[181] = build_deciduous("A", 101, 2.7, 0.20, (0, 0, 3.9), (2.0, 2.0, 1.5), 7, 185, True)
-    out[182] = build_deciduous("B", 202, 3.3, 0.14, (0, 0, 4.3), (1.35, 1.35, 1.5), 6, 165, True,
+    out[181] = build_deciduous("A", 101, 2.7, 0.20, (0, 0, 3.9), (2.0, 2.0, 1.5), 7, 135, True)  # 576-TOR Karten (p99)
+    out[182] = build_deciduous("B", 202, 3.3, 0.14, (0, 0, 4.3), (1.35, 1.35, 1.5), 6, 120, True,
                                bark_tint=(242, 238, 225))
-    out[183] = build_deciduous("C", 303, 3.0, 0.18, (0, 0, 4.4), (1.8, 1.8, 1.7), 8, 185, True)
+    out[183] = build_deciduous("C", 303, 3.0, 0.18, (0, 0, 4.4), (1.8, 1.8, 1.7), 8, 135, True)
     out[184] = build_deciduous("A", 104, 2.7, 0.20, (0, 0, 3.9), (2.0, 2.0, 1.5), 6, 90, False)
     out[185] = build_deciduous("B", 205, 3.3, 0.14, (0, 0, 4.3), (1.35, 1.35, 1.5), 5, 80, False,
                                bark_tint=(242, 238, 225))
