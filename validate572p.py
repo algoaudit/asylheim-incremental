@@ -175,6 +175,55 @@ def main():
             print(f"  ...{hi+1}/{len(homes)} over05={over05} holes={holes_total} below={below}", flush=True)
     empty_homes = len(homes) - homes_with_strips
 
+    # (d) 3D-Kantenspalt: deckende Streifen muessen sich an Rasterpunkten in z vertragen (Raster wie (b))
+    spread_pts = 0
+    spread_homes = 0
+    worst_spread = []
+    for hi, home in enumerate(homes):
+        if hi in kit_homes_set:
+            continue
+        cand = stree.query(home, predicate="intersects")
+        s_list = [sidx[int(ci)] for ci in cand]
+        if not s_list:
+            continue
+        hin = home.buffer(-0.35)
+        if hin.is_empty:
+            continue
+        minx, miny, maxx, maxy = home.bounds
+        xs = np.arange(minx + 0.25, maxx, 0.5)
+        ys = np.arange(miny + 0.25, maxy, 0.5)
+        if not len(xs) or not len(ys):
+            continue
+        gx, gy = np.meshgrid(xs, ys)
+        px = gx.ravel(); py = gy.ravel()
+        inside = S.contains_xy(hin, px, py)
+        px, py = px[inside], py[inside]
+        if not len(px):
+            continue
+        zmin = np.full(len(px), np.inf)
+        zmax = np.full(len(px), -np.inf)
+        for i in s_list:
+            dx = px - cen[i][0]; dy = py - cen[i][1]
+            u = dx * ax0[i][0] + dy * ax0[i][1]
+            v = dx * ax1[i][0] + dy * ax1[i][1]
+            m = (np.abs(u) <= hx[i]) & (np.abs(v) <= hy[i])
+            if not m.any():
+                continue
+            z = cen[i][2] + np.where(hy[i] > 1e-9, v / hy[i], 0.0) * dz[i] / 2
+            zmin[m] = np.minimum(zmin[m], z[m])
+            zmax[m] = np.maximum(zmax[m], z[m])
+        gedeckt = np.isfinite(zmin)
+        if not gedeckt.any():
+            continue
+        spread = np.where(gedeckt, zmax - zmin, 0.0)
+        ns = int((spread > 0.25).sum())
+        if ns:
+            spread_pts += ns
+            spread_homes += 1
+            k = int(np.argmax(spread))
+            worst_spread.append((round(float(spread[k]), 2), hi, (round(float(px[k]), 1), round(float(py[k]), 1)), ns))
+    worst_spread.sort(reverse=True)
+
     worst_over.sort(reverse=True)
     worst_holes.sort(reverse=True)
     print("=" * 60)
@@ -183,6 +232,9 @@ def main():
     print(f"(a) Ecken >0,5m ausserhalb aller Homes: {over05}  (>1,0m: {over10}, >2,0m: {over20}, Warnung 0,35-0,5: {warn35})")
     print(f"(b) Himmelsloch-Punkte (0,5m-Raster, 0,35m-Erosion): {holes_total} in {holes_homes} Homes")
     print(f"(c) Streifen unter Traufe-0,05: {below}")
+    print(f"(d) 3D-z-Spread>0,25 (Kantenspalt-Verdacht): {spread_pts} Punkte in {spread_homes} Homes")
+    for dd, hi, cc, ns in worst_spread[:5]:
+        print(f"  spread={dd} home@{hi} bei {cc} punkte={ns}")
     for dd, i in worst_over[:10]:
         print(f"  over ab={dd:.2f} strip=({cen[i][0]:.1f},{cen[i][1]:.1f}) hx={hx[i]:.2f} hy={hy[i]:.2f}")
     for nh, hi, cc in worst_holes[:10]:

@@ -32764,7 +32764,7 @@ struct House493 {
             shade=dayAmb+daySunI*.42f*clampf(.55f*daySunDir[2]+.8f*sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
             int roof=kind==HALL493?TEX_METAL:TEX_ROOF;
             int rc=seed%4?0x978073:0x555f70;
-            if(eye<=F && viewEye[2]<=E && !open && dist>12*12 && fabsf(side<2?ex:ey)<=(side<2?W:D))continue; // 572: Dachflaeche nur bei achsbuendig verdeckter Seite cullen (Schraegsicht unten sonst Spalte)
+            // 572p: Kit-Dach-Cull entfernt (Fernhang bei Schraegsicht sichtbar -> Loch)
             if(side<2){
                 float L=sqrtf(Y*Y+(T-E)*(T-E));
                 face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),rc,roof,0,L*.5f,X,0,(X-R)*.5f);
@@ -33306,7 +33306,7 @@ struct Irreg505 {
                                     float dx572=px572-q572.cen[0], dy572=py572-q572.cen[1];
                                     if(dx572>40.0f||dx572<-40.0f||dy572>40.0f||dy572<-40.0f)continue;
                                     float uu572=dx572*q572.ax0[0]+dy572*q572.ax0[1], vv572=dx572*q572.ax1[0]+dy572*q572.ax1[1];
-                                    if(uu572<=q572.hx+0.8f&&uu572>=-q572.hx-0.8f&&vv572<=q572.hy+0.8f&&vv572>=-q572.hy-0.8f){ nach572=true; break; }
+                                    if(uu572<=q572.hx+2.5f&&uu572>=-q572.hx-2.5f&&vv572<=q572.hy+2.5f&&vv572>=-q572.hy-2.5f){ nach572=true; break; } // 572p: Nachbar-Toleranz (Slab-Versatz -> keine Fransen-Schuerzen)
                                 }
                             }
                         }

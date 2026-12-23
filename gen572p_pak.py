@@ -140,13 +140,13 @@ new_block = '''    _strips569 = []
         stats['stage2_572p'] += 1
         _hi572p = home[1] * C + home[0] if home else -1
         _secn572p = len(sec[_hi572p]) // 68 if 0 <= _hi572p < len(sec) else 0
-        _part572p = _partition572p(0.02, 0.0, 800 if _secn572p < 700 else 200, 0.10)
+        _part572p = _partition572p(0.30, 0.05, 800 if _secn572p < 700 else 200, 0.10)
     if _part572p is None:
         stats['stage3_572p'] += 1
-        _part572p = _partition572p(0.02, 0.0, 1600, 0.18)
+        _part572p = _partition572p(0.30, 0.02, 1600, 0.18)
     if _part572p is None:
         stats['stage4_572p'] += 1
-        _part572p = _partition572p(0.05, 0.0, 4000, 0.18)
+        _part572p = _partition572p(0.30, 0.0, 4000, 0.18)
     if _part572p is not None:
         _strips569 = _part572p
         for _s572p in _strips569:
@@ -206,6 +206,18 @@ eave_new = """        # 572p: no eave extension (exact partition ends at the pol
 """
 assert txt.count(eave_old) == 1, txt.count(eave_old)
 txt = txt.replace(eave_old, eave_new, 1)
+
+# 572p-fix3: long-edge skirts (pattern 51) only for wide strips (micro-lamellae flood roofs with beige bands)
+_alt_long = """        for _ey569, _ez569, _ang569 in ((_osa569, za, a + math.pi), (_osb569, zb, a + 2 * math.pi)):
+            if not _conc569 or _ez569 <= h + 0.05: continue"""
+assert txt.count(_alt_long) == 1, txt.count(_alt_long)
+txt = txt.replace(_alt_long, """        for _ey569, _ez569, _ang569 in ((_osa569, za, a + math.pi), (_osb569, zb, a + 2 * math.pi)):
+            if _osb569 - _osa569 < 0.8 or not _conc569 or _ez569 <= h + 0.05: continue""", 1)
+
+# 572p-fix2: end-edge skirts (pattern 51) only from 0.8 m (was 0.25 m: micro-slab ends flood the roof with beige bands)
+_alt_skirt = "                    if _ln569 < 0.25: continue"
+assert txt.count(_alt_skirt) == 1, txt.count(_alt_skirt)
+txt = txt.replace(_alt_skirt, "                    if _ln569 < 0.8: continue", 1)
 
 assert txt.count("assert max(counts) <= 1100") == 1
 txt = txt.replace("assert max(counts) <= 1100", "assert max(counts) <= 4500  # 572p: Fenster-Assert (12288) bleibt hart", 1)
