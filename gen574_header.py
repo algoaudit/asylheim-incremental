@@ -141,14 +141,18 @@ def tie_extra(verts, bones):
 
 
 def find_block(atlas, seg_lo, seg_hi, pal_view, pref, lum_lo, lum_hi):
-    # 14x14-Block (Blender-Raum, idx 128x256): >=80% Texel im Segment, Mittel-Farbe
+    # 14x14-Block (Blender-Raum): >=80% Texel im Segment, Mittel-Farbe
     # (Sicht-Palette) im Luminanz-Band nahe pref, Streuung klein. Zentrum = UV.
+    # v3: Palette ist globale Luminanz-Rampe - seg_lo/seg_hi sind dann
+    # wirkungslos (alle Eintraege erlaubt, s. Aufrufer mit 0/255).
     idx = atlas["idx_blender_rows"]
-    W = 128
+    W = int(atlas.get("w", 128))
+    H = int(atlas.get("h", 256))
+    HH = H // 2
     best = None
     for half in (0, 1):
-        for by in range(half * 128, half * 128 + 115, 2):
-            for bx in range(0, 115, 2):
+        for by in range(half * HH, half * HH + HH - 13, 2):
+            for bx in range(0, W - 13, 2):
                 nseg = 0
                 sr = sg = sb = 0
                 for yy in range(by, by + 14):
@@ -178,8 +182,8 @@ def find_block(atlas, seg_lo, seg_hi, pal_view, pref, lum_lo, lum_hi):
                     best = (score, bx + 7, by + 7, [round(x) for x in mean], round(var))
     assert best is not None, "kein Solid-Block gefunden"
     _, bx, by, c, var = best
-    u8 = round(((bx + 0.5) / 128.0) * 255)
-    v8 = round((1.0 - (by + 0.5) / 256.0) * 255)
+    u8 = round(((bx + 0.5) / float(W)) * 255)
+    v8 = round((1.0 - (by + 0.5) / float(H)) * 255)
     print("BLOCK texel", bx, by, "mittel", c, "var", var, "uv8", u8, v8)
     return [u8, v8]
 
@@ -197,7 +201,7 @@ def atlas_from_header(path, pname, iname, W, H):
 
 
 def atlas_from_json(A):
-    W, H = 128, 256
+    W, H = int(A.get("w", 128)), int(A.get("h", 256))
     pix = [tuple(c) for c in A["pal"]]
     idx = A["idx_blender_rows"]
     grid = [pix[idx[i]] for i in range(W * H)]
@@ -305,13 +309,12 @@ def pal_block(name, pal):
     return "static const unsigned char %s[256*3] = {\r\n%s\r\n};" % (name, fmt_flat(flat))
 
 
-def idx_block(name, idxrows):
-    W = 128
-    assert len(idxrows) == W * 256, (name, len(idxrows))
+def idx_block(name, idxrows, W=128, H=256):
+    assert len(idxrows) == W * H, (name, len(idxrows))
     rows_top = []
-    for r in range(255, -1, -1):
+    for r in range(H - 1, -1, -1):
         rows_top += idxrows[r * W:(r + 1) * W]
-    return "static const unsigned char %s[%d*256] = {\r\n%s\r\n};" % (name, W, fmt_flat(rows_top))
+    return "static const unsigned char %s[%d*%d] = {\r\n%s\r\n};" % (name, W, H, fmt_flat(rows_top))
 
 
 def replace_block(text, name, newblock):
@@ -326,11 +329,12 @@ def main():
     atlasB = json.loads((ARB / "atlas574B.json").read_text(encoding="utf-8"))
     clutG = json.loads((ARB / "clut574G.json").read_text(encoding="utf-8"))["pal"]
     clutBEAM = json.loads((ARB / "clut574BEAM.json").read_text(encoding="utf-8"))["pal"]
+    # v3: Rampe statt Segment-Bloecke - Suche nur ueber Farbnaehe/Luminanz-Band.
     blocksA = {
-        "cap": find_block(atlasA, 72, 143, clutG, (54, 76, 132), 55, 130),
-        "badge": find_block(atlasA, 144, 255, atlasA["pal"], (205, 185, 160), 150, 225),
+        "cap": find_block(atlasA, 0, 255, clutG, (54, 76, 132), 55, 130),
+        "badge": find_block(atlasA, 0, 255, atlasA["pal"], (205, 185, 160), 150, 225),
     }
-    blocksB = {"tie": find_block(atlasB, 144, 255, atlasB["pal"], (42, 30, 22), 8, 75)}
+    blocksB = {"tie": find_block(atlasB, 0, 255, atlasB["pal"], (42, 30, 22), 8, 75)}
 
     lines_cpp = [
         "// feat_574_lod0.cpp - 574b HD/MID-Geometrien (Rocketbox MIT, gen574_convert.py)",
@@ -378,9 +382,9 @@ def main():
     clutS = json.loads((ARB / "clut574S.json").read_text(encoding="utf-8"))["pal"]
     for name, blk in (
         ("kFig557APal", pal_block("kFig557APal", atlasA["pal"])),
-        ("kFig557AIdx", idx_block("kFig557AIdx", atlasA["idx_blender_rows"])),
+        ("kFig557AIdx", idx_block("kFig557AIdx", atlasA["idx_blender_rows"], int(atlasA.get("w", 128)), int(atlasA.get("h", 256)))),
         ("kFig557BPal", pal_block("kFig557BPal", atlasB["pal"])),
-        ("kFig557BIdx", idx_block("kFig557BIdx", atlasB["idx_blender_rows"])),
+        ("kFig557BIdx", idx_block("kFig557BIdx", atlasB["idx_blender_rows"], int(atlasB.get("w", 128)), int(atlasB.get("h", 256)))),
         ("kFig557GPal", pal_block("kFig557GPal", clutG)),
         ("kFig557SPal", pal_block("kFig557SPal", clutS)),
     ):

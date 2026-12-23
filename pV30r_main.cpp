@@ -35800,7 +35800,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         float kny = S[4] * nx0 + S[5] * ny0 + S[6] * nz0;
         float knz = S[8] * nx0 + S[9] * ny0 + S[10] * nz0;
         sNormM[i][0] = knx; sNormM[i][1] = kny; sNormM[i][2] = knz;
-        float nd = (knx * sunF574[0] + kny * sunF574[1] + knz * sunF574[2]) * (1.0f / 127.0f); // 574b: Shade aus Skin-Normale (R^T*Sonne je Figur)
+        float nd = knx * sunF574[0] + kny * sunF574[1] + knz * sunF574[2]; // 574b-v3: Shade aus Skin-Normale (R^T*Sonne je Figur); kn ist bereits Einheitsnormale (i8/127 oben) - frueher faelschlich nochmal /127 (Shading praktisch nur Ambient)
         if (nd < 0.0f) nd = 0.0f;
         sShade[i] = dayAmb + sunK * nd;
         if (bz < 220.0f) sShade[i] *= 0.12f; // 565k: Schuhe an beiden Fuessen dunkel (alle Stufen/Figuren)
@@ -38943,19 +38943,19 @@ static void tex502RegisterBase(void) {
                       kFig550Idx, GS_PSM_32, 1); // 550b: Figur-Atlas Expand-32 gepinnt (128 Seiten; PSMT8+Bilinear filtert im Index-Raum = Konfetti, s. 539a)
     tex502RegisterPal(TEX_FIG557F, 256, 256, (const unsigned char *)kFig557FPal, 256, 3,
                       kFig557FIdx, GS_PSM_8, 1); // 557b: weibliche Figur, PSMT8 mit luminanz-sortierter Palette gepinnt (33 Seiten)
-    tex502RegisterPal(TEX_FIG557A, 128, 256, (const unsigned char *)kFig557APal, 256, 3,
+    tex502RegisterPal(TEX_FIG557A, 256, 256, (const unsigned char *)kFig557APal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Maenner-A (Male_Adult_08, MIT) PSMT8 gepinnt (17 Seiten)
-    tex502RegisterPal(TEX_FIG557B, 128, 256, (const unsigned char *)kFig557BPal, 256, 3,
+    tex502RegisterPal(TEX_FIG557B, 256, 256, (const unsigned char *)kFig557BPal, 256, 3,
                       kFig557BIdx, GS_PSM_8, 1); // 557c: Maenner-B (Male_Adult_03, MIT) PSMT8 gepinnt (17 Seiten)
-    tex502RegisterPal(TEX_FIG557G, 128, 256, (const unsigned char *)kFig557GPal, 256, 3,
+    tex502RegisterPal(TEX_FIG557G, 256, 256, (const unsigned char *)kFig557GPal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Wache-Uniform (Marineblau-CLUT auf A-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIG557G].shareTex = TEX_FIG557A;
-    tex502RegisterPal(TEX_FIG557S, 128, 256, (const unsigned char *)kFig557SPal, 256, 3,
+    tex502RegisterPal(TEX_FIG557S, 256, 256, (const unsigned char *)kFig557SPal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Security-Uniform (Anthrazit-CLUT auf A-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIG557S].shareTex = TEX_FIG557A;
-    tex502RegisterPal(TEX_FIGBEAM, 128, 256, (const unsigned char *)kFig574BeamPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Beamter (Anzug-CLUT auf B-Indexdaten, +1 Seite)
+    tex502RegisterPal(TEX_FIGBEAM, 256, 256, (const unsigned char *)kFig574BeamPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Beamter (Anzug-CLUT auf B-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIGBEAM].shareTex = TEX_FIG557B;
-    tex502RegisterPal(TEX_FIGWORK, 128, 256, (const unsigned char *)kFig574WorkPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Arbeiter (Warn-CLUT auf B-Indexdaten, +1 Seite)
+    tex502RegisterPal(TEX_FIGWORK, 256, 256, (const unsigned char *)kFig574WorkPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Arbeiter (Warn-CLUT auf B-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIGWORK].shareTex = TEX_FIG557B;
 #endif
 }

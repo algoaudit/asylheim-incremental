@@ -74,17 +74,22 @@ CLASS = {0: "pants", 1: "shirt", 2: "shirt", 3: "skin", 4: "skin",
          13: "pants", 14: "pants", 15: "shoe", 16: "shoe",
          17: "pants", 18: "pants", 19: "shoe", 20: "shoe"}
 SEGMENTS = [("pants", 56), ("shoe", 16), ("shirt", 72), ("skin", 112)]
+# 574b-v3: Atlas-Groesse per argv[8]/argv[9] (Default alt 128x256); v3-Stand
+# ist 256x256 mit globaler Luminanz-Rampe (s. Palette unten).
+AW = int(sys.argv[8]) if len(sys.argv) > 8 else 128
+AH = int(sys.argv[9]) if len(sys.argv) > 9 else 256
+HH = AH // 2
 
 texdir = pathlib.Path(sys.argv[1])
 figd = json.loads(pathlib.Path(sys.argv[4]).read_text(encoding="utf-8"))
 t0 = time.time()
 bw, bh, brows = read_tga(texdir / sys.argv[2])
 hw, hh, hrows = read_tga(texdir / sys.argv[3])
-all_px = box_blender(bw, bh, brows, 128, 128) + box_blender(hw, hh, hrows, 128, 128)
-W = 128
+all_px = box_blender(bw, bh, brows, AW, HH) + box_blender(hw, hh, hrows, AW, HH)
+W = AW
 
 # Klassen je Texel aus Dreiecks-Abdeckung
-votes = [Counter() for _ in range(128 * 256)]
+votes = [Counter() for _ in range(AW * AH)]
 for mesh in figd["lod0"] + figd["lod1"]:  # 565
     mats = mesh["mat_of_vert"]
     head_slots = {i for i, n in enumerate(mats) if "head" in str(n).lower() or "opacity" in str(n).lower()}
@@ -92,7 +97,7 @@ for mesh in figd["lod0"] + figd["lod1"]:  # 565
     pts = []
     for (u, vv), slot, bone in zip(mesh["uvs"], slots, mesh["bones"]):
         v_atlas = vv * 0.5 + (0.5 if slot in head_slots else 0.0)
-        pts.append((u * 127.0, v_atlas * 255.0, CLASS.get(bone, "skin")))
+        pts.append((u * (AW - 1), v_atlas * (AH - 1), CLASS.get(bone, "skin")))
     for a, b, c in mesh["tris"]:
         (x0, y0, k0), (x1, y1, k1), (x2, y2, k2) = pts[a], pts[b], pts[c]
         den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
@@ -100,8 +105,8 @@ for mesh in figd["lod0"] + figd["lod1"]:  # 565
             continue
         xa, xb = int(min(x0, x1, x2)), int(max(x0, x1, x2))
         ya, yb = int(min(y0, y1, y2)), int(max(y0, y1, y2))
-        for yy in range(max(0, ya), min(255, yb) + 1):
-            for xx in range(max(0, xa), min(127, xb) + 1):
+        for yy in range(max(0, ya), min(AH - 1, yb) + 1):
+            for xx in range(max(0, xa), min(AW - 1, xb) + 1):
                 w0 = ((y1 - y2) * (xx - x2) + (x2 - x1) * (yy - y2)) / den
                 w1 = ((y2 - y0) * (xx - x2) + (x0 - x2) * (yy - y2)) / den
                 w2 = 1.0 - w0 - w1
@@ -118,11 +123,11 @@ for mesh in figd["lod0"] + figd["lod1"]:  # 565
     for (u, vv), slot, bone in zip(mesh["uvs"], mesh["slot_of_vert"], mesh["bones"]):
         half = 1 if slot in hsl else 0
         va = vv * 0.5 + (0.5 if half else 0.0)
-        vpts[half].append((u * 127.0, va * 255.0, CLASS.get(bone, "skin")))
+        vpts[half].append((u * (AW - 1), va * (AH - 1), CLASS.get(bone, "skin")))
 tex_class = []
-for ti in range(128 * 256):
-    yy, xx = divmod(ti, 128)
-    half = 1 if yy >= 128 else 0
+for ti in range(AW * AH):
+    yy, xx = divmod(ti, AW)
+    half = 1 if yy >= HH else 0
     if votes[ti]:
         # 574b-v2: Klasse aus der Dreiecks-Abdeckung (der Texel gehoert zur
         # Insel, die ihn bedeckt). Der fruehere Naechster-Vertex (UV-Raum)
@@ -141,60 +146,61 @@ for ti in range(128 * 256):
     tex_class.append(bestk)
 print("Texel-Klassen:", Counter(tex_class), round(time.time() - t0, 1), "s")
 
-pal = []
-idx = [-1] * (128 * 256)
-segments = {}
-start = 0
-for name, budget in SEGMENTS:
-    seg_px = [all_px[i] for i in range(128 * 256) if tex_class[i] == name and votes[i]]
-    spal = median_cut(list(seg_px), budget)
-    order = sorted(range(budget), key=lambda i: 0.299 * spal[i][0] + 0.587 * spal[i][1] + 0.114 * spal[i][2])
-    remap = [0] * budget
-    for newi, oldi in enumerate(order):
-        remap[oldi] = newi
-    spal = [spal[o] for o in order]
-    cache = {}
-    for i in range(128 * 256):
-        if tex_class[i] != name or not votes[i]:
-            continue
-        key = all_px[i]
-        v = cache.get(key)
-        if v is None:
-            r, g, bb = key
-            best, bd = 0, 1 << 30
-            for j, q in enumerate(spal):
-                dd = (r - q[0]) ** 2 + (g - q[1]) ** 2 + (bb - q[2]) ** 2
-                if dd < bd:
-                    bd = dd; best = j
-            cache[key] = best
-            v = best
-        idx[i] = start + v
-    mean = [sum(p[ch] for p in spal) / len(spal) for ch in range(3)]
-    segments[name] = {"start": start, "count": budget, "mean": [round(x, 1) for x in mean]}
-    pal.extend([list(p) for p in spal])
-    print(name, "Texel", len(seg_px), "Mittel", [round(x, 1) for x in mean])
-    start += budget
-assert len(pal) == 256 and start == 256
+idx = [-1] * (AW * AH)
+# 574b-v3: GLOBALE Luminanz-Rampe (256 Eintraege, nach Luminanz sortiert)
+# statt Segment-Bloecken. Grund (gemessen + Code-Kommentar 550b): GS TEX1
+# LINEAR mittelt Index-Werte numerisch - segmentierte Paletten erzeugen
+# an Inselgrenzen Konfetti-Farben (schwarze/braune Flecken auf Uniform
+# und Aermeln, bei 1x sichtbar). Rampen-Palette: Bilinear bleibt immer
+# in plausiblen Farben (wie Basis-557c/565). Die Uniform-Umfaerbung
+# (gen574_clut.py) laeuft ueber die Entry-Klasse (Mehrheit der Texel je
+# Eintrag) + Klassenmittel aus den Quelltexeln.
+fg_px = [all_px[i] for i in range(AW * AH) if votes[i]]
+spal = median_cut(list(fg_px), 256)
+order = sorted(range(256), key=lambda i: 0.299 * spal[i][0] + 0.587 * spal[i][1] + 0.114 * spal[i][2])
+spal = [spal[o] for o in order]
+pal = [list(p) for p in spal]
+assert len(pal) == 256
+entry_votes = [Counter() for _ in range(256)]
+cache = {}
+for i in range(AW * AH):
+    if not votes[i]:
+        continue
+    key = all_px[i]
+    v = cache.get(key)
+    if v is None:
+        r, g, bb = key
+        best, bd = 0, 1 << 30
+        for j, q in enumerate(spal):
+            dd = (r - q[0]) ** 2 + (g - q[1]) ** 2 + (bb - q[2]) ** 2
+            if dd < bd:
+                bd = dd; best = j
+        cache[key] = best
+        v = best
+    idx[i] = v
+    entry_votes[v][tex_class[i]] += 1
+entry_class = [entry_votes[e].most_common(1)[0][0] if entry_votes[e] else "skin" for e in range(256)]
+class_mean = {}
+for name, _b in SEGMENTS:
+    cpx = [all_px[i] for i in range(AW * AH) if tex_class[i] == name and votes[i]]
+    if cpx:
+        class_mean[name] = [round(sum(p[ch] for p in cpx) / len(cpx), 1) for ch in range(3)]
+    print(name, "Texel", len(cpx), "Mittel", class_mean.get(name))
+segments = {"entry_class": entry_class, "class_mean": class_mean, "w": AW, "h": AH}
 
 # Farb-Bleed: bg-Texel schrittweise vom Nachbarn (gleiche Haelfte, gleiche
 # Voronoi-Klasse) fuellen - keine Fremdinsel-Farben in Naehten.
-_seg_ranges = [(s2["start"], s2["start"] + s2["count"], n2) for n2, s2 in segments.items()]
-def _segname(pi):
-    for a2, b2, n2 in _seg_ranges:
-        if a2 <= pi < b2:
-            return n2
-    return "?"
 for _ in range(300):  # volle Bleed-Fuellung bis keine Luecke bleibt
     changed = 0
     nxt = idx[:]
-    for yy in range(256):
-        for xx in range(128):
+    for yy in range(AH):
+        for xx in range(AW):
             i = yy * W + xx
             if idx[i] >= 0:
                 continue
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 nx2, ny2 = xx + dx, yy + dy
-                if 0 <= nx2 < 128 and 0 <= ny2 < 256 and (ny2 // 128) == (yy // 128) and idx[ny2 * W + nx2] >= 0 and _segname(idx[ny2 * W + nx2]) == tex_class[i]:
+                if 0 <= nx2 < AW and 0 <= ny2 < AH and (ny2 // HH) == (yy // HH) and idx[ny2 * W + nx2] >= 0 and tex_class[ny2 * W + nx2] == tex_class[i]:
                     nxt[i] = idx[ny2 * W + nx2]
                     changed += 1
                     break
@@ -205,7 +211,8 @@ idx = [0 if v < 0 else v for v in idx]
 print("Bleed fertig", round(time.time() - t0, 1), "s")
 
 out = pathlib.Path(sys.argv[5])
-out.write_text(json.dumps({"pal": pal, "idx_blender_rows": idx}), encoding="utf-8")
+out.write_text(json.dumps({"pal": pal, "idx_blender_rows": idx, "w": AW, "h": AH,
+                           "entry_class": entry_class, "class_mean": class_mean}), encoding="utf-8")
 pathlib.Path(sys.argv[7]).write_text(json.dumps({"segments": segments}), encoding="utf-8")
 print("OK", out, segments)
 
@@ -218,8 +225,8 @@ def write_png(path, w, h, rgb):
     pathlib.Path(path).write_bytes(png)
 
 rgb = bytearray()
-for r in range(255, -1, -1):
-    for c in range(128):
-        rgb += bytes(pal[idx[r * 128 + c]])
-write_png(pathlib.Path(sys.argv[6]), 128, 256, bytes(rgb))
+for r in range(AH - 1, -1, -1):
+    for c in range(AW):
+        rgb += bytes(pal[idx[r * AW + c]])
+write_png(pathlib.Path(sys.argv[6]), AW, AH, bytes(rgb))
 print("PNG", sys.argv[6])
