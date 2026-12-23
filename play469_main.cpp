@@ -42790,6 +42790,40 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
         }
     }
 }
+// 578t: Okklusion fuer Blob-Mitten (K19: Wagen-Scheibe hinter Haus/Stamm
+// malte aufs Sichtbare). Sichtbare Boxen/Staemme kameranah sammeln und
+// das Segment Auge->Mitte dagegen testen (OBB-Slab + Stamm XZ).
+static int shOccBox578[1024]; static int shOccNBox578 = 0;
+static float shOccTrunk578[256][3]; static int shOccNTrunk578 = 0;
+static int shadowOccluded578(float tx, float ty, float tz) {
+    float ex = viewEye[0], ey = viewEye[1], ez = viewEye[2];
+    float dx = tx - ex, dy = ty - ey, dz = tz - ez;
+    for (int i = 0; i < shOccNBox578; i++) {
+        const CpuBox &b = cpuBoxes[shOccBox578[i]];
+        float px = ex - b.cen[0], py = ey - b.cen[1], pz = ez - b.cen[2];
+        float lx0 = px * b.ax0[0] + py * b.ax0[1] + pz * b.ax0[2];
+        float ly0 = px * b.ax1[0] + py * b.ax1[1] + pz * b.ax1[2];
+        float lz0 = px * b.ax2[0] + py * b.ax2[1] + pz * b.ax2[2];
+        float qx = tx - b.cen[0], qy = ty - b.cen[1], qz = tz - b.cen[2];
+        float lx1 = qx * b.ax0[0] + qy * b.ax0[1] + qz * b.ax0[2];
+        float ly1 = qx * b.ax1[0] + qy * b.ax1[1] + qz * b.ax1[2];
+        float lz1 = qx * b.ax2[0] + qy * b.ax2[1] + qz * b.ax2[2];
+        float tmin = 0.02f, tmax = 0.995f; int ok578 = 1;
+        { float dd = lx1 - lx0; if (fabsf(dd) < 1.0e-6f) { if (lx0 < -b.hx || lx0 > b.hx) ok578 = 0; } else { float ta = (-b.hx - lx0) / dd, tb = (b.hx - lx0) / dd; if (ta > tb) { float tw = ta; ta = tb; tb = tw; } if (ta > tmin) tmin = ta; if (tb < tmax) tmax = tb; } }
+        if (ok578) { float dd = ly1 - ly0; if (fabsf(dd) < 1.0e-6f) { if (ly0 < -b.hy || ly0 > b.hy) ok578 = 0; } else { float ta = (-b.hy - ly0) / dd, tb = (b.hy - ly0) / dd; if (ta > tb) { float tw = ta; ta = tb; tb = tw; } if (ta > tmin) tmin = ta; if (tb < tmax) tmax = tb; } }
+        if (ok578) { float dd = lz1 - lz0; if (fabsf(dd) < 1.0e-6f) { if (lz0 < -b.hz || lz0 > b.hz) ok578 = 0; } else { float ta = (-b.hz - lz0) / dd, tb = (b.hz - lz0) / dd; if (ta > tb) { float tw = ta; ta = tb; tb = tw; } if (ta > tmin) tmin = ta; if (tb < tmax) tmax = tb; } }
+        if (ok578 && tmin <= tmax && tmax - tmin > 0.02f) return 1;
+    }
+    float len2 = dx * dx + dy * dy + 1.0e-6f;
+    for (int i = 0; i < shOccNTrunk578; i++) {
+        float cx = shOccTrunk578[i][0], cy = shOccTrunk578[i][1], r = shOccTrunk578[i][2];
+        float tt = ((cx - ex) * dx + (cy - ey) * dy) / len2;
+        if (tt < 0.03f || tt > 0.97f) continue;
+        float px2 = ex + tt * dx - cx, py2 = ey + tt * dy - cy;
+        if (px2 * px2 + py2 * py2 < r * r) return 1;
+    }
+    return 0;
+}
 static void emitContactShadows578(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall()) return;
     int aCar = (int)(72.0f * (1.0f - nightAmt * 0.45f)); // 578n: K13 im Dorf zu blass
@@ -42805,8 +42839,31 @@ static void emitContactShadows578(qword_t **pq) {
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
         *pq = q;
     }
+    shOccNBox578 = 0; shOccNTrunk578 = 0; // 578t: Okklusionslisten je Bild
+    { float ex578 = viewEye[0], ey578 = viewEye[1];
+      for (int i = 0; i < numCpuBoxes; i++) {
+          CpuBox &b = cpuBoxes[i];
+          if (b.hidden || b.secSt == 2) continue;
+          float dx578 = b.cen[0] - ex578, dy578 = b.cen[1] - ey578;
+          float rr578 = 47.0f + b.rad;
+          if (dx578 * dx578 + dy578 * dy578 > rr578 * rr578) continue;
+          if (shOccNBox578 < 1024) shOccBox578[shOccNBox578++] = i;
+      }
+      for (int i = 0; i < numCpuMeshes; i++) {
+          CpuMeshInst &m = cpuMeshes[i];
+          if (m.hidden || m.secSt == 2) continue;
+          short id = m.meshId;
+          bool tree = (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+                       || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519
+                       || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID));
+          if (!tree) continue;
+          float dx578 = m.x - ex578, dy578 = m.y - ey578;
+          if (dx578 * dx578 + dy578 * dy578 > 2116.0f) continue; // >46 m
+          if (shOccNTrunk578 < 256) { shOccTrunk578[shOccNTrunk578][0] = m.x; shOccTrunk578[shOccNTrunk578][1] = m.y; shOccTrunk578[shOccNTrunk578][2] = 0.18f + 0.16f * m.sx; shOccNTrunk578++; }
+      }
+    }
     { float bdx578 = bulliX - playerX, bdy578 = bulliY - playerY; float bd578 = sqrtf(bdx578 * bdx578 + bdy578 * bdy578); // 578s: Auto-Fade (Geister-Oval, K18)
-      if (bd578 < 22.0f && bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes && !cpuMeshes[bulliMeshIdx].hidden && cpuMeshes[bulliMeshIdx].secSt != 2 && cpuMeshes[bulliMeshIdx].z > -1.0f) { int aB578 = (bd578 > 10.0f) ? (int)(aCar * (22.0f - bd578) / 12.0f) : aCar; shadowBlob578(pq, bulliX, bulliY, 0.40f, 2.50f, 1.18f, bulliYaw, aB578, 0.80f, 0.0f); } } // 578q-Guard + 578s-Fade
+      if (bd578 < 22.0f && !shadowOccluded578(bulliX, bulliY, 0.40f) && bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes && !cpuMeshes[bulliMeshIdx].hidden && cpuMeshes[bulliMeshIdx].secSt != 2 && cpuMeshes[bulliMeshIdx].z > -1.0f) { int aB578 = (bd578 > 10.0f) ? (int)(aCar * (22.0f - bd578) / 12.0f) : aCar; shadowBlob578(pq, bulliX, bulliY, 0.40f, 2.50f, 1.18f, bulliYaw, aB578, 0.80f, 0.0f); } } // 578q-Guard + 578s-Fade
     int nCars = numTrafficCars + parkCount489;
     if (nCars > 52) nCars = 52;
     for (int i = 0; i < nCars; i++) {
@@ -42815,7 +42872,7 @@ static void emitContactShadows578(qword_t **pq) {
         { CpuMeshInst &mi578 = cpuMeshes[c.meshIdx]; if (mi578.hidden || mi578.secSt == 2 || mi578.z < -1.0f) continue; } // 578q: nur sichtbare Wagen-Instanz
         float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f);
         float cdx578 = c.x - playerX, cdy578 = c.y - playerY; float cd578 = sqrtf(cdx578 * cdx578 + cdy578 * cdy578); // 578s: Auto-Fade
-        if (cd578 >= 22.0f) continue;
+        if (cd578 >= 22.0f || shadowOccluded578(c.x, c.y, 0.40f)) continue; // 578t: hinter Haus/Stamm kein Schatten
         int aC578 = (cd578 > 10.0f) ? (int)(aCar * (22.0f - cd578) / 12.0f) : aCar;
         shadowBlob578(pq, c.x, c.y, 0.40f, 2.50f, 1.18f, yw, aC578, 0.80f, 0.0f);
     }
@@ -42844,6 +42901,7 @@ static void emitContactShadows578(qword_t **pq) {
         float rr = 1.15f * m.sx; // 578p: Kronen-Fussabdruck statt Stammradius
         if (rr < 0.70f) rr = 0.70f; else if (rr > 2.6f) rr = 2.6f;
         float hole578 = rr * 0.5f; if (hole578 < 0.22f) hole578 = 0.22f; else if (hole578 > 0.55f) hole578 = 0.55f; // 578s: Ringloch > Stammradius (K18)
+        if (shadowOccluded578(m.x, m.y, m.z + 0.40f)) continue; // 578t: hinter Haus/Stamm verdeckt
         shadowBlob578(pq, m.x, m.y, m.z + 0.40f, rr, rr * 0.82f, m.yaw, aTree, 0.85f, hole578);
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
