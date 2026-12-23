@@ -42260,13 +42260,13 @@ static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int 
     color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = 1.0f;
     qword_t *pktStart = *pq;
     u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
-    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a0, floatBits(1.0f)) // 578r-debug;
+    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a0, floatBits(1.0f));
     *dw++ = GIF_SET_ST(0, 0); // 578c: s. emitSkyStrip578 (3 Reg./Ecke)
     *dw++ = GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), (int)z0);
-    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a1, floatBits(1.0f)) // 578r-debug;
+    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a1, floatBits(1.0f));
     *dw++ = GIF_SET_ST(0, 0);
     *dw++ = GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), (int)z1);
-    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a2, floatBits(1.0f)) // 578r-debug;
+    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a2, floatBits(1.0f));
     *dw++ = GIF_SET_ST(0, 0);
     *dw++ = GIF_SET_XYZ((int)((x2 + 2048.0f) * 16.0f), (int)((y2 + 2048.0f) * 16.0f), (int)z2);
     if ((unsigned int)dw & 15u) *dw++ = 0;
@@ -42307,10 +42307,10 @@ static void shadowClipTri578(qword_t **pq, float vv[31][3], float va[31], int i0
     }
     if (n < 3) return;
     float X0, Y0, X1, Y1, X2, Y2; unsigned int G0, G1, G2; int A0, A1, A2;
-    { float z = poly[0][2]; float iz = 1.0f / z; X0 = 320.0f + kFocal * poly[0][0] * iz; Y0 = 224.0f - kFocal * poly[0][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z) // 578r-debug, kGsZScale, 0); G0 = gz > 65519u ? 65535u : gz + 16u; A0 = (int)(poly[0][3] + 0.5f); }
+    { float z = poly[0][2]; float iz = 1.0f / z; X0 = 320.0f + kFocal * poly[0][0] * iz; Y0 = 224.0f - kFocal * poly[0][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z), kGsZScale, 0); // 578r: Versatz 0 G0 = gz > 65519u ? 65535u : gz + 16u; A0 = (int)(poly[0][3] + 0.5f); }
     for (int i = 1; i + 1 < n; i++) {
-        { float z = poly[i][2]; float iz = 1.0f / z; X1 = 320.0f + kFocal * poly[i][0] * iz; Y1 = 224.0f - kFocal * poly[i][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z) // 578r-debug, kGsZScale, 0); G1 = gz > 65519u ? 65535u : gz + 16u; A1 = (int)(poly[i][3] + 0.5f); }
-        { float z = poly[i + 1][2]; float iz = 1.0f / z; X2 = 320.0f + kFocal * poly[i + 1][0] * iz; Y2 = 224.0f - kFocal * poly[i + 1][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z) // 578r-debug, kGsZScale, 0); G2 = gz > 65519u ? 65535u : gz + 16u; A2 = (int)(poly[i + 1][3] + 0.5f); }
+        { float z = poly[i][2]; float iz = 1.0f / z; X1 = 320.0f + kFocal * poly[i][0] * iz; Y1 = 224.0f - kFocal * poly[i][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z), kGsZScale, 0); // 578r: Versatz 0 G1 = gz > 65519u ? 65535u : gz + 16u; A1 = (int)(poly[i][3] + 0.5f); }
+        { float z = poly[i + 1][2]; float iz = 1.0f / z; X2 = 320.0f + kFocal * poly[i + 1][0] * iz; Y2 = 224.0f - kFocal * poly[i + 1][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z), kGsZScale, 0); // 578r: Versatz 0 G2 = gz > 65519u ? 65535u : gz + 16u; A2 = (int)(poly[i + 1][3] + 0.5f); }
         shadowTri578(pq, X0, Y0, G0, A0, X1, Y1, G1, A1, X2, Y2, G2, A2);
     }
 }
@@ -42357,7 +42357,7 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
             float invZ = 1.0f / vz;
             sx[k] = 320.0f + kFocal * vv[k][0] * invZ;
             syv[k] = 224.0f - kFocal * vv[k][1] * invZ;
-            unsigned int gz = gsZFromInvZSt524f(1.0f / vz // 578r-debug: Versatz 0, kGsZScale, 0); // 578q: 0,35 m (2,2 m malte ueber Staemme/Waende, Koordinator-K16)
+            unsigned int gz = gsZFromInvZSt524f(1.0f / vz, kGsZScale, 0); // 578r: Versatz 0 (Stamm-Test) // 578q: 0,35 m (2,2 m malte ueber Staemme/Waende, Koordinator-K16)
             gv[k] = gz > 65519u ? 65535u : gz + 16u; // 578: Bias gegen Z-Flackern auf ebenem Grund
         } else { sx[k] = 0.0f; syv[k] = 0.0f; gv[k] = 0; }
     }
