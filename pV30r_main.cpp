@@ -42242,7 +42242,7 @@ static void emitSky(qword_t **pq) {
 // Z-Schreiben) - Waende vor dem Schatten verdecken ihn korrekt,
 // der Schirm selbst veraendert keine Tiefe. Kern alpha ~50 %, Saum
 // 0 (zwei Ringe, Gouraud-Alpha): weich, kein harter Klotz, kein
-// Flackern (Platte 26 cm + 0,8 m Tiefenvorsprung je Ecke: Dorf-Bodenbox-Oberkanten ~35 cm, K11-Testblob-Messung).
+// Flackern (Platte 40 cm + 2,2 m Tiefenvorsprung je Ecke: Dorf-Bodenboxen, K11/K13-Messungen).
 static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
                          float x1, float y1, unsigned int z1, int a1,
                          float x2, float y2, unsigned int z2, int a2) {
@@ -42306,10 +42306,10 @@ static void shadowClipTri578(qword_t **pq, float vv[31][3], float va[31], int i0
     }
     if (n < 3) return;
     float X0, Y0, X1, Y1, X2, Y2; unsigned int G0, G1, G2; int A0, A1, A2;
-    { float z = poly[0][2]; float iz = 1.0f / z; X0 = 320.0f + kFocal * poly[0][0] * iz; Y0 = 224.0f - kFocal * poly[0][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 0.8f), kGsZScale, 0); G0 = gz > 65519u ? 65535u : gz + 16u; A0 = (int)(poly[0][3] + 0.5f); }
+    { float z = poly[0][2]; float iz = 1.0f / z; X0 = 320.0f + kFocal * poly[0][0] * iz; Y0 = 224.0f - kFocal * poly[0][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 2.2f), kGsZScale, 0); G0 = gz > 65519u ? 65535u : gz + 16u; A0 = (int)(poly[0][3] + 0.5f); }
     for (int i = 1; i + 1 < n; i++) {
-        { float z = poly[i][2]; float iz = 1.0f / z; X1 = 320.0f + kFocal * poly[i][0] * iz; Y1 = 224.0f - kFocal * poly[i][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 0.8f), kGsZScale, 0); G1 = gz > 65519u ? 65535u : gz + 16u; A1 = (int)(poly[i][3] + 0.5f); }
-        { float z = poly[i + 1][2]; float iz = 1.0f / z; X2 = 320.0f + kFocal * poly[i + 1][0] * iz; Y2 = 224.0f - kFocal * poly[i + 1][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 0.8f), kGsZScale, 0); G2 = gz > 65519u ? 65535u : gz + 16u; A2 = (int)(poly[i + 1][3] + 0.5f); }
+        { float z = poly[i][2]; float iz = 1.0f / z; X1 = 320.0f + kFocal * poly[i][0] * iz; Y1 = 224.0f - kFocal * poly[i][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 2.2f), kGsZScale, 0); G1 = gz > 65519u ? 65535u : gz + 16u; A1 = (int)(poly[i][3] + 0.5f); }
+        { float z = poly[i + 1][2]; float iz = 1.0f / z; X2 = 320.0f + kFocal * poly[i + 1][0] * iz; Y2 = 224.0f - kFocal * poly[i + 1][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 2.2f), kGsZScale, 0); G2 = gz > 65519u ? 65535u : gz + 16u; A2 = (int)(poly[i + 1][3] + 0.5f); }
         shadowTri578(pq, X0, Y0, G0, A0, X1, Y1, G1, A1, X2, Y2, G2, A2);
     }
 }
@@ -42356,7 +42356,7 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
             float invZ = 1.0f / vz;
             sx[k] = 320.0f + kFocal * vv[k][0] * invZ;
             syv[k] = 224.0f - kFocal * vv[k][1] * invZ;
-            unsigned int gz = gsZFromInvZSt524f(1.0f / (vz - 0.8f), kGsZScale, 0); // 578m: 0,8 m Tiefenvorsprung (Dorf-Bodenboxen ~0,35 m, K11-Messung)
+            unsigned int gz = gsZFromInvZSt524f(1.0f / (vz - 2.2f), kGsZScale, 0); // 578n: 2,2 m Tiefenvorsprung (K13: 0,8 reichte im Dorfkern nicht)
             gv[k] = gz > 65519u ? 65535u : gz + 16u; // 578: Bias gegen Z-Flackern auf ebenem Grund
         } else { sx[k] = 0.0f; syv[k] = 0.0f; gv[k] = 0; }
     }
@@ -42371,9 +42371,9 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
 }
 static void emitContactShadows578(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall()) return;
-    int aCar = (int)(64.0f * (1.0f - nightAmt * 0.45f)); // 578d: K3 auf Platten/Asphalt zu blass
-    int aFig = (int)(52.0f * (1.0f - nightAmt * 0.45f));
-    int aTree = (int)(48.0f * (1.0f - nightAmt * 0.45f));
+    int aCar = (int)(72.0f * (1.0f - nightAmt * 0.45f)); // 578n: K13 im Dorf zu blass
+    int aFig = (int)(60.0f * (1.0f - nightAmt * 0.45f));
+    int aTree = (int)(62.0f * (1.0f - nightAmt * 0.45f));
     if (aCar < 26) aCar = 26; if (aFig < 22) aFig = 22; if (aTree < 18) aTree = 18;
     if (*pq + 6 > gifPkt + kGifPktCap - 16) return;
     { // GEQUAL gegen Szenen-Z, kein Z-Schreiben, Standard-Alpha-Blending
@@ -42384,14 +42384,14 @@ static void emitContactShadows578(qword_t **pq) {
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
         *pq = q;
     }
-    shadowBlob578(pq, bulliX, bulliY, 0.26f, 2.50f, 1.18f, bulliYaw, aCar, 0.55f); // Heim-Bulli (Mesh-Platz)
+    shadowBlob578(pq, bulliX, bulliY, 0.40f, 2.50f, 1.18f, bulliYaw, aCar, 0.55f); // Heim-Bulli (Mesh-Platz)
     int nCars = numTrafficCars + parkCount489;
     if (nCars > 52) nCars = 52;
     for (int i = 0; i < nCars; i++) {
         TrafficCar &c = trafficCars[i];
         if (c.meshIdx < 0) continue;
         float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f);
-        shadowBlob578(pq, c.x, c.y, 0.26f, 2.50f, 1.18f, yw, aCar, 0.55f);
+        shadowBlob578(pq, c.x, c.y, 0.40f, 2.50f, 1.18f, yw, aCar, 0.55f);
     }
     bool playerInCar578 = drivingBulli != 0;
     if (!playerInCar578 && stolenCarIdx >= 0 && stolenCarIdx < nCars) {
@@ -42399,14 +42399,14 @@ static void emitContactShadows578(qword_t **pq) {
         if (dx * dx + dy * dy < 2.25f) playerInCar578 = true; // sitzt im geklauten Wagen: Wagenschatten traegt
     }
     if (!playerInCar578)
-        shadowBlob578(pq, playerX, playerY, 0.26f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); // 578b: Kern kleiner, Saum absolut
+        shadowBlob578(pq, playerX, playerY, 0.40f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); // 578b: Kern kleiner, Saum absolut
     for (int i = 0; i < numNpcs; i++) {
         Npc &n = npcs[i];
         if (n.dead || n.offStage) continue;
-        shadowBlob578(pq, n.curX, n.curY, 0.26f, 0.46f, 0.38f, n.yaw, aFig, 0.34f);
+        shadowBlob578(pq, n.curX, n.curY, 0.40f, 0.46f, 0.38f, n.yaw, aFig, 0.34f);
     }
     for (int i = 0; i < numWalkers; i++)
-        shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.26f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f);
+        shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.40f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f);
     for (int i = 0; i < numCpuMeshes; i++) {
         CpuMeshInst &m = cpuMeshes[i];
         if (m.hidden || m.secSt == 2) continue;
@@ -42417,7 +42417,7 @@ static void emitContactShadows578(qword_t **pq) {
         if (!tree) continue;
         float rr = 0.82f * m.sx;
         if (rr < 0.55f) rr = 0.55f; else if (rr > 1.9f) rr = 1.9f;
-        shadowBlob578(pq, m.x, m.y, m.z + 0.26f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
+        shadowBlob578(pq, m.x, m.y, m.z + 0.40f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
 }
