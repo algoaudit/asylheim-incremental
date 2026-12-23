@@ -42027,7 +42027,7 @@ static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int 
 // Streifen (Saulenmessung x=120: Farbpaare je 16 px identisch).
 static void emitSkyStrip578(qword_t **pq, float y0, float y1,
                             int r0, int g0, int b0, int r1, int g1, int b1) {
-    if (*pq + 16 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    if (*pq + 24 > gifPkt + kGifPktCap - 16) { pktDropped++; return; } // 578c: 6 Ecken x 3 Reg. + Start/Tag
     prim_t prim;
     prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
     prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
@@ -42045,10 +42045,11 @@ static void emitSkyStrip578(qword_t **pq, float y0, float y1,
     const int vb[6] = {b0, b0, b1, b0, b1, b1};
     for (int k = 0; k < 6; k++) {
         *dw++ = GIF_SET_RGBAQ(vr[k], vg[k], vb[k], 0x80, floatBits(1.0f));
+        *dw++ = GIF_SET_ST(0, 0); // 578c: DRAW_STQ-REGLIST = 3 Reg./Ecke (wie emitPacketTriTex); ohne ST frisst GS XYZ2 als ST
         *dw++ = GIF_SET_XYZ((int)((vx[k] + 2048.0f) * 16.0f), (int)((vy[k] + 2048.0f) * 16.0f), 0);
     }
     if ((unsigned int)dw & 15u) *dw++ = 0;
-    *pq = emitPrimEndDirect(pktStart, dw, 2);
+    *pq = emitPrimEndDirect(pktStart, dw, 3);
 }
 static void emitSky(qword_t **pq) {
     // 578: Gouraud-Streifen (16 px, Eckenfarben = skyColor578 an den
@@ -42226,13 +42227,16 @@ static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int 
     qword_t *pktStart = *pq;
     u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
     *dw++ = GIF_SET_RGBAQ(10, 12, 16, a0, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0); // 578c: s. emitSkyStrip578 (3 Reg./Ecke)
     *dw++ = GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), (int)z0);
     *dw++ = GIF_SET_RGBAQ(10, 12, 16, a1, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0);
     *dw++ = GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), (int)z1);
     *dw++ = GIF_SET_RGBAQ(10, 12, 16, a2, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0);
     *dw++ = GIF_SET_XYZ((int)((x2 + 2048.0f) * 16.0f), (int)((y2 + 2048.0f) * 16.0f), (int)z2);
     if ((unsigned int)dw & 15u) *dw++ = 0;
-    *pq = emitPrimEndDirect(pktStart, dw, 2);
+    *pq = emitPrimEndDirect(pktStart, dw, 3);
 }
 // Weicher Bodenschatten: Kern-Ellipse (hx/hy Halbmassen, yaw), Mittel-
 // ring (Alpha 42 %) und Saumring (Alpha 0) im Abstand fringe. Aus,
