@@ -265,21 +265,25 @@ for yy in range(AH):
                     ok = False
                     break
         _seed[i] = ok
-# 574b-v3b: zweite Schrumpf-Runde (Seed nur, wenn alle FG-Nachbarn Seeds
-# sind) -> >=2 px Abstand zur fremdklassigen Insel (Mip1-Footprint).
-_seed1 = _seed[:]
-for yy in range(AH):
-    for xx in range(AW):
-        i = yy * W + xx
-        if not _seed1[i]:
-            continue
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nx2, ny2 = xx + dx, yy + dy
-            if 0 <= nx2 < AW and 0 <= ny2 < AH and (ny2 // HH) == (yy // HH):
-                j = ny2 * W + nx2
-                if votes[j] and not _seed1[j]:
-                    _seed[i] = False
-                    break
+# 574b-v3b: weitere Schrumpf-Runden (Seed nur, wenn alle FG-Nachbarn Seeds
+# sind) -> >=4 px Abstand zur fremdklassigen Insel. K12-Crop: 2 px reichten
+# nicht - dunkle Saum-Flecken an Aermel/Schulter (Mip-Footprint frisst ueber
+# den Puffer in die Nachbar-Insel Hose/Schuh). Dilatierte Texel sind immer
+# noch klassenrein (gleiche Block-Farben), nur minimal verschmiert.
+for _sr in range(3):
+    _seed1 = _seed[:]
+    for yy in range(AH):
+        for xx in range(AW):
+            i = yy * W + xx
+            if not _seed1[i]:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx2, ny2 = xx + dx, yy + dy
+                if 0 <= nx2 < AW and 0 <= ny2 < AH and (ny2 // HH) == (yy // HH):
+                    j = ny2 * W + nx2
+                    if votes[j] and not _seed1[j]:
+                        _seed[i] = False
+                        break
 _label = [tex_class[i] if _seed[i] else None for i in range(AW * AH)]
 for _ in range(400):
     changed = 0
