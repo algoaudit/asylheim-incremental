@@ -1640,7 +1640,7 @@ static const Lb494Graph kLb494CoreGraph = {kLb494CoreNodes, 44, kLb494CoreEdges,
 #define LB494_CORE_PARKED_N 28
 static const Lb494Obstacle kLb494CoreParked[LB494_CORE_PARKED_N] = { // 509r: Koordinaten an makeCar-Standorte angeglichen
     {-23.5f, -10.5f, 1.5f}, {-19.5f, -10.5f, 1.5f}, {-16.0f, -10.5f, 1.5f},
-    {23.9f, -29.0f, 2.3f}, // Tankstellen-Wagen: laengs, ueber dem Gehweg
+    {27.5f, -44.3f, 2.3f}, // 586: Tankstellen-Wagen an der Hofgasse (W7.17, war 23.9/-29.0 Vorplatz)
     {-40.0f, -17.3f, 1.5f}, {33.0f, -17.15f, 1.5f}, {39.6f, -17.15f, 1.5f},
     {-52.0f, -16.2f, 1.5f}, {46.1f, -17.15f, 1.5f},
     {-46.0f, -16.2f, 1.5f}, {54.0f, -17.3f, 1.5f}, // 536a-Fix: neue 494-Plaetze
