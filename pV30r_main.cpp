@@ -42426,22 +42426,13 @@ static void emitContactShadows578(qword_t **pq) {
         if (gameClock - last578 > 9.0f) {
             last578 = gameClock;
             printf("shadow578 scaleNow=%.0f biasNow=%d\n", s_gsZScaleCur, s_gsZBiasCur); fflush(stdout);
-            float bd2 = 1e18f; CpuMeshInst *bm = 0;
-            for (int i = 0; i < numCpuMeshes; i++) {
-                CpuMeshInst &m = cpuMeshes[i];
-                short id = m.meshId;
-                bool tree = (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID));
-                if (!tree) continue;
-                float dx = m.x - playerX, dy = m.y - playerY, d2 = dx * dx + dy * dy;
-                if (d2 < bd2) { bd2 = d2; bm = &m; }
-            }
-            if (bm != 0) {
-                float rr = 0.82f * bm->sx; if (rr < 0.55f) rr = 0.55f; else if (rr > 1.9f) rr = 1.9f;
-                shGvShift578 = 2.0f;
-                shadowBlob578(pq, bm->x, bm->y, bm->z + 0.26f, rr, rr * 0.82f, bm->yaw, aTree, 0.65f);
-                shGvShift578 = 0.15f;
-                printf("shadow578 shift2test tree id=%d d2=%.1f x=%.1f y=%.1f\n", bm->meshId, bd2, bm->x, bm->y); fflush(stdout);
-            }
+            float tx578 = playerX + viewFwd[0] * 3.0f, ty578 = playerY + viewFwd[1] * 3.0f; // 578j-debug: sichtbare Teststellen vor dem Spieler
+            shGvShift578 = 0.6f;
+            shadowBlob578(pq, tx578 - 1.2f, ty578, 0.26f, 0.8f, 0.8f, 0.0f, 90, 0.4f);
+            shGvShift578 = 2.0f;
+            shadowBlob578(pq, tx578 + 1.2f, ty578, 0.26f, 0.8f, 0.8f, 0.0f, 90, 0.4f);
+            shGvShift578 = 0.15f;
+            printf("shadow578 testblobs shift06/shift20 at %.1f,%.1f\n", tx578, ty578); fflush(stdout);
         }
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
