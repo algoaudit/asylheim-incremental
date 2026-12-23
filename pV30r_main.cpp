@@ -42431,7 +42431,7 @@ static void emitContactShadows578(qword_t **pq) {
         static float last578 = -99.0f;
         if (gameClock - last578 > 9.0f) {
             last578 = gameClock;
-            printf("shadow578 scaleNow=%.0f biasNow=%d testAt=%.1f,%.1f\n", s_gsZScaleCur, s_gsZBiasCur, tx578, ty578); fflush(stdout);
+            printf("shadow578 scaleNow=%.0f biasNow=%d testAt=%.1f,%.1f pktUsed=%d pktCap=%d pktDropped=%d\n", s_gsZScaleCur, s_gsZBiasCur, tx578, ty578, (int)(*pq - gifPkt), (int)kGifPktCap, pktDropped); fflush(stdout); // 578l-debug
         }
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
