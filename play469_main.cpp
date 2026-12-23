@@ -42670,7 +42670,7 @@ static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int 
 // wenn ein Ringpunkt hinter der Nahkante (<0,9 m), jenseits 55 m oder
 // ausserhalb der +-40-%-Projektionswache liegt (578b: in K1 erzeugten
 // nahkantennahe Punkte Riesen-Dreiecke ueber den halben Schirm).
-static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
+static int shadowBlob578(qword_t **pq, float cx, float cy, float cz, // 578f-debug: 0=ok 1=nah 2=fern 3=Wache
                           float hx, float hy, float yaw, int aCore, float fringe) {
     float ca = cosf(yaw), sa = sinf(yaw);
     float fx = ca, fy = sa;   // Laengsachse (Blick-/Fahrtrichtung)
@@ -42693,11 +42693,12 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
     }
     for (int k = 0; k < 31; k++) {
         toView(wv[k], vv[k]);
-        if (vv[k][2] < 0.9f || vv[k][2] > 55.0f) return; // 578b: Nahkante streng
+        if (vv[k][2] < 0.9f) return 1; // 578f-debug
+        if (vv[k][2] > 55.0f) return 2;
         float invZ = 1.0f / vv[k][2];
         sx[k] = 320.0f + kFocal * vv[k][0] * invZ;
         syv[k] = 224.0f - kFocal * vv[k][1] * invZ;
-        if (sx[k] < -280.0f || sx[k] > 920.0f || syv[k] < -280.0f || syv[k] > 728.0f) return; // 578b Projektionswache
+        if (sx[k] < -280.0f || sx[k] > 920.0f || syv[k] < -280.0f || syv[k] > 728.0f) return 3; // 578b Projektionswache
         unsigned int gz = gsZFromInvZSt524f(1.0f / (vv[k][2] - 0.15f), kGsZScale, 0); // 578e Tiefenvorsprung
         gv[k] = gz > 65519u ? 65535u : gz + 16u; // 578: Bias gegen Z-Flackern auf ebenem Grund
     }
@@ -42709,7 +42710,10 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
         shadowTri578(pq, sx[11 + k], syv[11 + k], gv[11 + k], aMid, sx[21 + k], syv[21 + k], gv[21 + k], 0, sx[11 + k2], syv[11 + k2], gv[11 + k2], aMid);
         shadowTri578(pq, sx[21 + k], syv[21 + k], gv[21 + k], 0, sx[21 + k2], syv[21 + k2], gv[21 + k2], 0, sx[11 + k2], syv[11 + k2], gv[11 + k2], aMid);
     }
+    return 0; // 578f-debug
 }
+static int shOk578[3], shSkip578[3], shReason578[4], shTreeSeen578, shTreeHid578; // 578f-debug (0 Auto 1 Figur 2 Baum)
+static float shLastPrint578 = -99.0f; // 578f-debug
 static void emitContactShadows578(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall()) return;
     int aCar = (int)(64.0f * (1.0f - nightAmt * 0.45f)); // 578d: K3 auf Platten/Asphalt zu blass
@@ -42725,40 +42729,46 @@ static void emitContactShadows578(qword_t **pq) {
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
         *pq = q;
     }
-    shadowBlob578(pq, bulliX, bulliY, 0.26f, 2.50f, 1.18f, bulliYaw, aCar, 0.55f); // Heim-Bulli (Mesh-Platz)
+    { int rs578 = shadowBlob578(pq, bulliX, bulliY, 0.26f, 2.50f, 1.18f, bulliYaw, aCar, 0.55f); if (rs578) { shSkip578[0]++; shReason578[rs578]++; } else shOk578[0]++; } // Heim-Bulli (Mesh-Platz)
     int nCars = numTrafficCars + parkCount489;
     if (nCars > 52) nCars = 52;
     for (int i = 0; i < nCars; i++) {
         TrafficCar &c = trafficCars[i];
         if (c.meshIdx < 0) continue;
         float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f);
-        shadowBlob578(pq, c.x, c.y, 0.26f, 2.50f, 1.18f, yw, aCar, 0.55f);
+        { int rs578 = shadowBlob578(pq, c.x, c.y, 0.26f, 2.50f, 1.18f, yw, aCar, 0.55f); if (rs578) { shSkip578[0]++; shReason578[rs578]++; } else shOk578[0]++; }
     }
     bool playerInCar578 = drivingBulli != 0;
     if (!playerInCar578 && stolenCarIdx >= 0 && stolenCarIdx < nCars) {
         float dx = trafficCars[stolenCarIdx].x - playerX, dy = trafficCars[stolenCarIdx].y - playerY;
         if (dx * dx + dy * dy < 2.25f) playerInCar578 = true; // sitzt im geklauten Wagen: Wagenschatten traegt
     }
-    if (!playerInCar578)
-        shadowBlob578(pq, playerX, playerY, 0.26f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); // 578b: Kern kleiner, Saum absolut
+    if (!playerInCar578) { int rs578 = shadowBlob578(pq, playerX, playerY, 0.26f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); if (rs578) { shSkip578[1]++; shReason578[rs578]++; } else shOk578[1]++; } // 578b: Kern kleiner, Saum absolut
     for (int i = 0; i < numNpcs; i++) {
         Npc &n = npcs[i];
         if (n.dead || n.offStage) continue;
-        shadowBlob578(pq, n.curX, n.curY, 0.26f, 0.46f, 0.38f, n.yaw, aFig, 0.34f);
+        { int rs578 = shadowBlob578(pq, n.curX, n.curY, 0.26f, 0.46f, 0.38f, n.yaw, aFig, 0.34f); if (rs578) { shSkip578[1]++; shReason578[rs578]++; } else shOk578[1]++; }
     }
     for (int i = 0; i < numWalkers; i++)
-        shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.26f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f);
+        { int rs578 = shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.26f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f); if (rs578) { shSkip578[1]++; shReason578[rs578]++; } else shOk578[1]++; }
     for (int i = 0; i < numCpuMeshes; i++) {
         CpuMeshInst &m = cpuMeshes[i];
-        if (m.hidden || m.secSt == 2) continue;
+        if (m.hidden || m.secSt == 2) { shTreeHid578++; continue; } // 578f-debug
         short id = m.meshId;
         bool tree = (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
                      || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519
                      || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID));
         if (!tree) continue;
+        shTreeSeen578++; // 578f-debug
         float rr = 0.82f * m.sx;
         if (rr < 0.55f) rr = 0.55f; else if (rr > 1.9f) rr = 1.9f;
-        shadowBlob578(pq, m.x, m.y, m.z + 0.26f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
+        { int rs578 = shadowBlob578(pq, m.x, m.y, m.z + 0.26f, rr, rr * 0.82f, m.yaw, aTree, 0.65f); if (rs578) { shSkip578[2]++; shReason578[rs578]++; } else shOk578[2]++; }
+    }
+    if (gameClock - shLastPrint578 > 9.0f) { // 578f-debug
+        shLastPrint578 = gameClock;
+        printf("shadow578 cars ok=%d skip=%d fig ok=%d skip=%d trees ok=%d skip=%d seen=%d hidsec=%d reasons near=%d far=%d bounds=%d\n", shOk578[0], shSkip578[0], shOk578[1], shSkip578[1], shOk578[2], shSkip578[2], shTreeSeen578, shTreeHid578, shReason578[1], shReason578[2], shReason578[3]);
+        fflush(stdout);
+        shOk578[0] = shOk578[1] = shOk578[2] = shSkip578[0] = shSkip578[1] = shSkip578[2] = shReason578[1] = shReason578[2] = shReason578[3] = shTreeSeen578 = shTreeHid578 = 0;
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
 }
