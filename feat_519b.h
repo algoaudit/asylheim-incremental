@@ -80,7 +80,7 @@ static void build519Furniture() {
 
             addMeshInst(MESH_LAMP568, fx, fy, 0.0f, fyaw, 1.05f * fs, 1.05f * fs, 1.60f * fs, 128, 128, 128, 60.0f); // 568 CC0 street_lamp_01
 
-            addGlowBox(fx, fy, 3.88f, 0.26f, 0.26f, 0.24f, makeColor(255, 214, 130)); // 568 Kopfmitte Glas 2427mm x1,60
+            addGlowBox(fx, fy, 3.88f, 0.14f, 0.14f, 0.14f, makeColor(255, 214, 130)); // 568 Kopfmitte Glas 2427mm x1,60
 
         } else if (art == 2) addMeshInst(MESH_BENCH, fx, fy, 0.0f, fyaw, fs, fs, fs, 128, 128, 128, 30.0f);
 
