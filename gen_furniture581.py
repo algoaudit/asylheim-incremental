@@ -17,7 +17,7 @@ from pathlib import Path
 
 H = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("play469_meshes_embedded.h")
 TARGETS = {12: "BED", 13: "DESK", 14: "CHAIR", 15: "COMPUTER", 21: "SHELF",
-           22: "BENCH", 23: "TABLE", 25: "POT", 27: "LAMP_FLOOR"}
+           22: "BENCH", 23: "TABLE", 24: "CRATE", 25: "POT", 27: "LAMP_FLOOR"}
 
 def q8(v):
     return max(-127, min(127, int(round(v))))
@@ -272,9 +272,29 @@ def build_shelf(b):
     b.box(160, -20, 125, 170, 150, 75, (156, 84, 66))      # Werkzeugkasten
     b.box(160, -20, 206, 80, 20, 8, MET_D)                 # Kastengriff
 
+def build_crate(b):
+    # Holzkiste offen: Eckpfosten + Latten mit Fugen + Rand + Boden (Box 416x416x550)
+    for sx in (-190, 190):
+        for sy in (-190, 190):
+            b.box(sx, sy, 275, 18, 18, 275, (140, 104, 60))
+    shades = [(176, 138, 88), (164, 126, 80)]
+    for k, cz in enumerate((60, 190, 320, 450)):
+        col = shades[k % 2]
+        b.box(0, -200, cz, 208, 8, 52, col)
+        b.box(0, 200, cz, 208, 8, 52, col)
+        b.box(-200, 0, cz, 8, 208, 52, col)
+        b.box(200, 0, cz, 8, 208, 52, col)
+    b.box(0, -196, 534, 208, 12, 16, (140, 104, 60))
+    b.box(0, 196, 534, 208, 12, 16, (140, 104, 60))
+    b.box(-196, 0, 534, 12, 196, 16, (140, 104, 60))
+    b.box(196, 0, 534, 12, 196, 16, (140, 104, 60))
+    b.box(0, -202, 275, 20, 8, 240, (140, 104, 60))
+    b.box(0, 202, 275, 20, 8, 240, (140, 104, 60))
+    b.box(0, 0, 20, 208, 208, 20, (110, 84, 50))
+
 BUILDERS = {"BED": build_bed, "DESK": build_desk, "CHAIR": build_chair,
             "COMPUTER": build_computer, "SHELF": build_shelf, "BENCH": build_bench,
-            "TABLE": build_table, "POT": build_pot, "LAMP_FLOOR": build_lamp}
+            "TABLE": build_table, "CRATE": build_crate, "POT": build_pot, "LAMP_FLOOR": build_lamp}
 
 def _seg_spans(t, pat):
     m = re.search(pat, t)
