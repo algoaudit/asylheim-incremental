@@ -20095,23 +20095,23 @@ static void buildVillage() {
                     addMeshInst(MESH_BENCH, bx2 - 0.75f + (float)bi * 0.75f, -28.75f, 0.0f, 0.0f,
                                 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
                 addCollisionBox(bx2, -28.7f, 1.9f, 0.6f);
-                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 85, 115, 200, 58.0f);
+                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 128, 128, 128, 58.0f);
                 addCollisionBox(bx2 + 1.5f, -28.8f, 0.55f, 0.55f);
             }
         }
         // Hydrant + Stromkasten auf dem Nord-Gruenstreifen.
-        addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 200, 150, 145, 58.0f);
+        addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
         addCollisionBox(6.5f, -28.85f, 0.5f, 0.5f);
-        addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, 1.2f, 1.2f, 1.0f, 185, 165, 110, 58.0f);
+        addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, 1.2f, 1.2f, 1.0f, 128, 128, 128, 58.0f);
         addCollisionBox(-24.0f, -28.85f, 0.55f, 0.45f);
         // Verkehrshelfer: Leitkegel am Torweg/Parkplatz, Schranke an der
         // Parkplatzeinfahrt, Stromkasten an der Tankstelle, Schild am Tor.
-        addMeshInst(MESH_CONE, -4.2f, -13.6f, 0.0f, 0.0f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 58.0f);
-        addMeshInst(MESH_CONE, 3.9f, -13.9f, 0.0f, 0.7f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 58.0f);
-        addMeshInst(MESH_CONE, -14.2f, -8.6f, 0.0f, 1.4f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 58.0f);
+        addMeshInst(MESH_CONE, -4.2f, -13.6f, 0.0f, 0.0f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
+        addMeshInst(MESH_CONE, 3.9f, -13.9f, 0.0f, 0.7f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
+        addMeshInst(MESH_CONE, -14.2f, -8.6f, 0.0f, 1.4f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
         addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.1f, 195, 160, 130, 58.0f);
         addCollisionBox(-14.6f, -10.5f, 0.5f, 2.2f);
-        addMeshInst(MESH_UTILITY_BOX, 15.2f, -24.3f, 0.0f, 0.3f, 1.4f, 1.4f, 1.0f, 155, 160, 155, 58.0f);
+        addMeshInst(MESH_UTILITY_BOX, 15.2f, -24.3f, 0.0f, 0.3f, 1.4f, 1.4f, 1.0f, 128, 128, 128, 58.0f);
         addCollisionBox(15.2f, -24.3f, 1.3f, 1.1f);
         addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 58.0f);
         addCollisionBox(2.9f, -14.1f, 0.4f, 0.4f);
@@ -20389,11 +20389,9 @@ static void buildVillage() {
         addSignTextRun(58.0f, -28.82f, 1.82f, 0.045f, "BRAMSCHER STRASSE", makeColor(24, 84, 44), 0);
         addCollisionBox(58.0f, -28.75f, 0.3f, 0.3f);
         // Briefkasten am Torweg, zweiter Hydrant, Tankstellen-Mauern.
-        addBox(1.9f, -20.2f, 0.0f, 0.14f, 0.14f, 1.1f, makeColor(70, 74, 78));
-        addBox(1.9f, -20.2f, 0.85f, 0.55f, 0.4f, 0.45f, makeColor(190, 40, 36));
-        addBox(1.9f, -20.42f, 1.12f, 0.4f, 0.06f, 0.07f, makeColor(30, 30, 32));
+        addMeshInst(MESH_MAILBOX519, 1.9f, -20.2f, 0.0f, 3.14159f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 30.0f); // 582 Briefkasten-Mesh statt CPU-Klotz (Front -Y wie Schlitz alt)
         addCollisionBox(1.9f, -20.2f, 0.6f, 0.5f);
-        addMeshInst(MESH_HYDRANT, -48.0f, -19.05f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 200, 150, 145, 58.0f);
+        addMeshInst(MESH_HYDRANT, -48.0f, -19.05f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
         addCollisionBox(-48.0f, -19.05f, 0.5f, 0.5f);
         addBox(13.2f, -28.6f, 0.0f, 0.3f, 3.2f, 0.8f, makeColor(168, 160, 140));
         addBox(26.8f, -28.6f, 0.0f, 0.3f, 3.2f, 0.8f, makeColor(168, 160, 140));
@@ -20750,7 +20748,7 @@ static void buildRoom() {
         lab522.mesh(MESH_BENCH, 0.05f + (float)bi * 0.75f, -6.3f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 30.0f);
     }
     lab522.mesh(MESH_POT, -4.6f, -6.35f, 0.0f, 0.0f, 2.4f, 2.4f, 1.9f, 150, 170, 130, 30.0f);
-    lab522.mesh(MESH_TRASH_BIN, 1.85f, -6.35f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 155, 105, 65, 30.0f);
+    lab522.mesh(MESH_TRASH_BIN, 1.85f, -6.35f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 30.0f);
     lab522.obst(-3.2f, -6.3f, 1.2f);
     lab522.obst(0.8f, -6.3f, 1.2f);
     // Schlafzimmer: 8 Betten (lokale Slots wie frueher, transformiert)
@@ -20819,7 +20817,7 @@ static void buildRoom() {
     lab522.obst(0, 6.3f, 1.7f);
     lab522.mesh(MESH_TABLE, 0.8f, 5.3f, 0.0f, 0.0f, 1.25f, 1.1f, 1.2f, 175, 155, 120, 30.0f);
     lab522.mesh(MESH_COMPUTER, 1.5f, 5.15f, 0.92f, 0.0f, 1.4f, 1.4f, 1.25f, 185, 210, 190, 30.0f);
-    lab522.mesh(MESH_TRASH_BIN, 2.4f, 6.1f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 240, 200, 70, 30.0f);
+    lab522.mesh(MESH_TRASH_BIN, 2.4f, 6.1f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 30.0f);
     lab522.mesh(MESH_CRATE, -1.9f, 5.4f, 0.0f, 0.4f, 1.7f, 1.7f, 1.5f, 185, 150, 110, 30.0f);
     lab522.obst(0.8f, 5.3f, 1.3f);
     lab522.sign(SIGN_WERKSTATT, 0.0f, 6.05f, 2.90f, 2.8f, 0.6835f, -1.5708f);
@@ -21080,7 +21078,7 @@ static void buildRoom() {
         lab522.mesh(MESH_BUSH, 4.2f, -8.9f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         lab522.mesh(MESH_BUSH, 7.5f, -8.9f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         lab522.mesh(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 125, 125, 125, 58.0f);
-        lab522.mesh(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 100, 140, 100, 58.0f);
+        lab522.mesh(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 58.0f);
         // LAB522 B24: Spielplatz/Freiflaeche am Altort abgebaut.
         // Hintergrundbebauung: langer Block Nord, Langer Block West.
         // Fassaden mit Quader-Muster, Schindeldach mit Muster 7.

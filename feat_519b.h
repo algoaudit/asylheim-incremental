@@ -84,7 +84,7 @@ static void build519Furniture() {
 
         } else if (art == 2) addMeshInst(MESH_BENCH, fx, fy, 0.0f, fyaw, fs, fs, fs, 128, 128, 128, 30.0f);
 
-        else if (art == 3) { static const unsigned char binPal549[4][3] = {{125,125,125},{85,115,200},{155,105,65},{240,200,70}}; const unsigned char *bp549 = binPal549[i & 3]; addMeshInst(MESH_TRASH_BIN, fx, fy, 0.0f, fyaw, fs, fs, fs, bp549[0], bp549[1], bp549[2], 30.0f); } // 549 Tonnenfarben
+        else if (art == 3) { static const unsigned char binPal549[4][3] = {{128,128,128},{122,124,122},{132,130,128},{126,126,126}}; const unsigned char *bp549 = binPal549[i & 3]; addMeshInst(MESH_TRASH_BIN, fx, fy, 0.0f, fyaw, fs, fs, fs, bp549[0], bp549[1], bp549[2], 30.0f); } // 549 Tonnenfarben
 
         else if (art == 4) { addMeshInst(MESH_STREET_SIGN, fx, fy, 0.0f, fyaw, fs, fs, fs, 128, 128, 128, 40.0f); addSignQuad(SIGN549_T30, fx, fy - 0.02f * fs, 1.82f * fs, 0.88f * fs, 0.57f * fs, -1.5708f); } // 549 Tempo-30 zur Strasse
 
