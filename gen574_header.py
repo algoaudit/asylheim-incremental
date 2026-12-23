@@ -30,6 +30,41 @@ def load_fig(tag):
             va = vv * 0.5 + (0.5 if slot in hsl else 0.0)
             gs.append([max(0, min(255, round(u * 255))), max(0, min(255, round((1.0 - va) * 255)))])
         out[key] = {"verts": verts, "normals": norms, "bones": bones, "uv": gs, "tris": tris, "slots": slots}
+        if tag == "A":
+            # 574b-v3c: Normalen glaetten (nur A). K12/K13-Crop: schwarze
+            # Flecken an Aermel/Schulter/Saum bei mip0-sauberen Texeln
+            # (dunkelster Hemd-Eintrag CLUT lum50) -> kein Textur-, sondern
+            # Shading-Defekt: Falten-Split (55deg) erzeugt an
+            # Seam-Duplikaten Normal-Spruenge bis 110deg (gemessen) ->
+            # harte dunkle Facetten auf dem groben Aermel-Mesh.
+            # Neu: flaechengewichtete Geometrie-Normale je Position
+            # (Vorzeichen an gespeicherter Normale ausgerichtet), wie
+            # Basis-Render. P/B/F bleiben unveraendert (sauber in K10-K13).
+            _acc = {}
+            for a, b, c in tris:
+                pa, pb, pc = verts[a], verts[b], verts[c]
+                ux, uy, uz = pb[0]-pa[0], pb[1]-pa[1], pb[2]-pa[2]
+                vx, vy, vz = pc[0]-pa[0], pc[1]-pa[1], pc[2]-pa[2]
+                gx, gy, gz = uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx
+                _mx = norms[a][0]+norms[b][0]+norms[c][0]
+                _my = norms[a][1]+norms[b][1]+norms[c][1]
+                _mz = norms[a][2]+norms[b][2]+norms[c][2]
+                if gx*_mx + gy*_my + gz*_mz < 0:
+                    gx, gy, gz = -gx, -gy, -gz
+                for vi in (a, b, c):
+                    _k = (round(verts[vi][0], 2), round(verts[vi][1], 2), round(verts[vi][2], 2))
+                    _e = _acc.setdefault(_k, [0.0, 0.0, 0.0])
+                    _e[0] += gx; _e[1] += gy; _e[2] += gz
+            _new = []
+            for vi, v in enumerate(verts):
+                _k = (round(v[0], 2), round(v[1], 2), round(v[2], 2))
+                _e = _acc.get(_k)
+                if _e and (_e[0]*_e[0] + _e[1]*_e[1] + _e[2]*_e[2]) > 0:
+                    _ln = math.sqrt(_e[0]*_e[0] + _e[1]*_e[1] + _e[2]*_e[2])
+                    _new.append([_e[0]/_ln, _e[1]/_ln, _e[2]/_ln])
+                else:
+                    _new.append(norms[vi])
+            out[key]["normals"] = _new
     return out
 
 
