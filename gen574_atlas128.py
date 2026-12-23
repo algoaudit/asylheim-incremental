@@ -147,39 +147,53 @@ for ti in range(AW * AH):
 print("Texel-Klassen:", Counter(tex_class), round(time.time() - t0, 1), "s")
 
 idx = [-1] * (AW * AH)
-# 574b-v3: GLOBALE Luminanz-Rampe (256 Eintraege, nach Luminanz sortiert)
-# statt Segment-Bloecken. Grund (gemessen + Code-Kommentar 550b): GS TEX1
-# LINEAR mittelt Index-Werte numerisch - segmentierte Paletten erzeugen
-# an Inselgrenzen Konfetti-Farben (schwarze/braune Flecken auf Uniform
-# und Aermeln, bei 1x sichtbar). Rampen-Palette: Bilinear bleibt immer
-# in plausiblen Farben (wie Basis-557c/565). Die Uniform-Umfaerbung
-# (gen574_clut.py) laeuft ueber die Entry-Klasse (Mehrheit der Texel je
-# Eintrag) + Klassenmittel aus den Quelltexeln.
-fg_px = [all_px[i] for i in range(AW * AH) if votes[i]]
-spal = median_cut(list(fg_px), 256)
-order = sorted(range(256), key=lambda i: 0.299 * spal[i][0] + 0.587 * spal[i][1] + 0.114 * spal[i][2])
-spal = [spal[o] for o in order]
-pal = [list(p) for p in spal]
+# 574b-v3: GLOBALE Luminanz-Rampe aus REINEN Klassen-Eintr��gen. Grund
+# (gemessen + Code-Kommentar 550b): GS TEX1 LINEAR mittelt Index-Werte
+# numerisch - segmentierte Nummern-Bloecke erzeugen an Inselgrenzen
+# Konfetti-Farben (schwarze/braune Flecken). Reine Eintr��ge je Klasse
+# (Median-Cut je Klasse wie v2) + globale Luminanz-Sortierung danach:
+# Bilinear-Nachbarn sind immer luminanz-��hnlich (plausible Farben),
+# und die Entry-Klasse bleibt exakt (strikte CLUT-Umfaerbung ohne
+# Haut-Flecken auf der Uniform - beides wie Basis-557c/565).
+_seg_entries = []  # (farbe, klasse)
+_seg_spal = {}
+for _nm, _budget in SEGMENTS:
+    _seg_px = [all_px[i] for i in range(AW * AH) if tex_class[i] == _nm and votes[i]]
+    _sp = median_cut(list(_seg_px), _budget)
+    _seg_spal[_nm] = _sp
+    for _p in _sp:
+        _seg_entries.append((tuple(_p), _nm))
+_order = sorted(range(256), key=lambda i: 0.299 * _seg_entries[i][0][0] + 0.587 * _seg_entries[i][0][1] + 0.114 * _seg_entries[i][0][2])
+pal = [list(_seg_entries[i][0]) for i in _order]
+entry_class = [_seg_entries[i][1] for i in _order]
 assert len(pal) == 256
-entry_votes = [Counter() for _ in range(256)]
+# Texel -> naechster Eintrag NUR in der eigenen Klasse (Reinheit), dann
+# auf die globale Rampen-Nummer umrechnen.
+_new_of_old = [0] * 256
+for _newi, _oldi in enumerate(_order):
+    _new_of_old[_oldi] = _newi
+_cls_off = {}
+_acc = 0
+for _nm, _budget in SEGMENTS:
+    _cls_off[_nm] = _acc
+    _acc += _budget
 cache = {}
 for i in range(AW * AH):
     if not votes[i]:
         continue
-    key = all_px[i]
+    key = (tex_class[i], all_px[i])
     v = cache.get(key)
     if v is None:
-        r, g, bb = key
+        r, g, bb = all_px[i]
+        spal = _seg_spal[tex_class[i]]
         best, bd = 0, 1 << 30
         for j, q in enumerate(spal):
             dd = (r - q[0]) ** 2 + (g - q[1]) ** 2 + (bb - q[2]) ** 2
             if dd < bd:
                 bd = dd; best = j
-        cache[key] = best
-        v = best
+        v = _new_of_old[_cls_off[tex_class[i]] + best]
+        cache[key] = v
     idx[i] = v
-    entry_votes[v][tex_class[i]] += 1
-entry_class = [entry_votes[e].most_common(1)[0][0] if entry_votes[e] else "skin" for e in range(256)]
 class_mean = {}
 for name, _b in SEGMENTS:
     cpx = [all_px[i] for i in range(AW * AH) if tex_class[i] == name and votes[i]]
