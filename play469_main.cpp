@@ -31365,6 +31365,7 @@ static void updateWeather(float dt) {
     weatherCool += (kCool[weatherState] - weatherCool) * k;
     weatherGlowZusatz += (kGlow[weatherState] - weatherGlowZusatz) * k;
 }
+static void fillBands569r(); // 580f: vor updateDayLighting deklariert (Def. bei fogSkyRow569r)
 static void updateDayLighting() {
     const int nk = (int)(sizeof(kDayKeys) / sizeof(kDayKeys[0]));
     int i = 0;
