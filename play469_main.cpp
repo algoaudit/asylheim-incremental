@@ -2924,34 +2924,35 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     d->ix = ix; d->iy = iy; d->w = w; d->leafH = leafH; d->lockedKind = lockedKind;
     d->angle = 0.0f; d->openSign = 0.0f; d->side = 0; d->wasOpen = false;
     float pu[12] = {w*.5f,w*.5f,w-.19f,w*.5f,w-.29f,w-.29f, 0,0,0,0,0,0};
-    float pz[12] = {.04f,leafH*.53f,1.0f,.065f,1.01f,1.01f, 0,0,0,0,0,0};
-    float ph[12] = {leafH-.04f,leafH*.34f,.08f,.20f,.052f,.052f, 0,0,0,0,0,0};
-    float pw[12] = {w-.028f,w*.59f,.08f,w-.10f,.25f,.25f, 0,0,0,0,0,0};
-    float pd[12] = {.09f,.112f,.255f,.103f,.052f,.052f, 0,0,0,0,0,0};
+    float pz[12]; { static const float kPzT584[12] = {.04f,0,1.0f,.065f,1.01f,1.01f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pz[q584] = kPzT584[q584]; } pz[1] = leafH*.53f; // 582lit: Vorlage
+    float ph[12]; { static const float kPhT584[12] = {0,0,.08f,.20f,.052f,.052f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) ph[q584] = kPhT584[q584]; } ph[0] = leafH-.04f; ph[1] = leafH*.34f; // 582lit
+    float pw[12]; { static const float kPwT584[12] = {0,0,.08f,0,.25f,.25f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pw[q584] = kPwT584[q584]; } pw[0] = w-.028f; pw[1] = w*.59f; pw[3] = w-.10f; // 582lit
+    float pd[12]; { static const float kPdT584[12] = {.09f,.112f,.255f,.103f,.052f,.052f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pd[q584] = kPdT584[q584]; } // 582lit
     // 584: nur die LAB-Haupttuer (heim-halle) bekommt Zusatzteile:
     // vertikale Stossgriffstangen aussen/innen, Glas-Sprossen,
     // Reflexstreifen auf dem Glas und Sockelblech aussen. Kollision
     // (d->col) und Durchgang bleiben unveraendert.
     int heim584 = (strcmp(id, "heim-halle") == 0);
-    float pvx584[12] = {0,0,0,0,.12f,-.12f, 0,0,0,0,0,0};
+    float pvx584[12]; { static const float kPvT584[12] = {0,0,0,0,.12f,-.12f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pvx584[q584] = kPvT584[q584]; } // 582lit
     if (heim584) {
         float ext584 = (dx * iy - dy * ix >= 0.0f) ? -1.0f : 1.0f;
         float gw584 = w * .5f, gh584 = leafH * .53f, gH584 = leafH * .34f;
-        pd[1] = .10f; // Glas nur 5 mm vorstehend statt 11 mm
-        pu[6] = w - .30f; pu[7] = w - .30f;
-        pu[8] = gw584; pu[9] = gw584; pu[10] = w * .44f; pu[11] = gw584;
-        pz[6] = .55f; pz[7] = .55f;
-        pz[8] = gh584; pz[9] = gh584 + gH584 * .5f - .0225f;
-        pz[10] = gh584 + gH584 * .18f; pz[11] = .045f;
-        ph[6] = .85f; ph[7] = .85f; ph[8] = gH584; ph[9] = .045f;
-        ph[10] = .09f; ph[11] = .20f;
-        pw[6] = .055f; pw[7] = .055f; pw[8] = .045f; pw[9] = w * .59f;
-        pw[10] = w * .34f; pw[11] = w * .80f;
-        pd[6] = .05f; pd[7] = .05f; pd[8] = .028f; pd[9] = .028f;
-        pd[10] = .018f; pd[11] = .022f;
-        pvx584[6] = ext584 * .085f; pvx584[7] = -ext584 * .085f;
-        pvx584[8] = ext584 * .062f; pvx584[9] = ext584 * .062f;
-        pvx584[10] = ext584 * .058f; pvx584[11] = ext584 * .056f;
+        static const float kHeim584[20] = {.30f,.44f,.55f,.0225f,.18f,.045f,.85f,.055f,.59f,.34f,.80f,.05f,.028f,.018f,.022f,.085f,.062f,.058f,.056f,.10f}; // 582lit
+        pd[1] = kHeim584[19]; // Glas nur 5 mm vorstehend statt 11 mm
+        pu[6] = w - kHeim584[0]; pu[7] = w - kHeim584[0];
+        pu[8] = gw584; pu[9] = gw584; pu[10] = w * kHeim584[1]; pu[11] = gw584;
+        pz[6] = kHeim584[2]; pz[7] = kHeim584[2];
+        pz[8] = gh584; pz[9] = gh584 + gH584 * .5f - kHeim584[3];
+        pz[10] = gh584 + gH584 * kHeim584[4]; pz[11] = kHeim584[5];
+        ph[6] = kHeim584[6]; ph[7] = kHeim584[6]; ph[8] = gH584; ph[9] = kHeim584[5];
+        ph[10] = .09f; ph[11] = .20f; // .09/.20 bleiben (TU-weit geteilt)
+        pw[6] = kHeim584[7]; pw[7] = kHeim584[7]; pw[8] = kHeim584[5]; pw[9] = w * kHeim584[8];
+        pw[10] = w * kHeim584[9]; pw[11] = w * kHeim584[10];
+        pd[6] = kHeim584[11]; pd[7] = kHeim584[11]; pd[8] = kHeim584[12]; pd[9] = kHeim584[12];
+        pd[10] = kHeim584[13]; pd[11] = kHeim584[14];
+        pvx584[6] = ext584 * kHeim584[15]; pvx584[7] = -ext584 * kHeim584[15];
+        pvx584[8] = ext584 * kHeim584[16]; pvx584[9] = ext584 * kHeim584[16];
+        pvx584[10] = ext584 * kHeim584[17]; pvx584[11] = ext584 * kHeim584[18];
     }
     for (int p = 0; p < 12; p++) {
         if (p >= 6 && !heim584) { d->cpu[p] = -1; continue; }
@@ -13312,7 +13313,7 @@ static PortBusAdapter g_portBusHost;
 // Achsen mitdrehen. Erkennung ueber die festen Tabellen-Hoehen
 // (Solar 6,60/6,73, Luefter 6,89, Antenne 8,14) im Hallenbereich;
 // geparkte Boxen (cz<0) und geerdete Hof-Boxen bleiben unveraendert.
-static int portLabRoof584(float cx, float cy, float cz, float *wx, float *wy) {
+static __attribute__((noinline)) int portLabRoof584(float cx, float cy, float cz, float *wx, float *wy) { // 582lit noinline: eine Literal-Kopie
     if (!(cz >= 6.5f && cz <= 8.5f)) return 0;
     if (cx < -13.5f || cx > 13.5f || cy < -6.5f || cy > 6.5f) return 0;
     *wx = kLab522HCx + kLab522C * cx - kLab522S * cy;
@@ -20994,8 +20995,7 @@ static void buildRoom() {
     lab522.box(-7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
     lab522.box(7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
     // 584: dunkler Fundament-Abschluss aussen (Tuerluecke frei).
-    lab522.box(-7.9f, -8.42f, 0.0f, 12.4f, 0.18f, 0.22f, makeColor(110, 104, 92), -1, -1, 9, makeColor(110, 104, 92), 0);
-    lab522.box(7.9f, -8.42f, 0.0f, 12.4f, 0.18f, 0.22f, makeColor(110, 104, 92), -1, -1, 9, makeColor(110, 104, 92), 0);
+    { static const float kTor584[2] = {-7.9f, 7.9f}; for (int ti584 = 0; ti584 < 2; ti584++) lab522.box(kTor584[ti584], -8.42f, 0.0f, 12.4f, 0.18f, 0.22f, makeColor(110, 104, 92), -1, -1, 9, makeColor(110, 104, 92), 0); } // 582lit Tor-Sockel
     { int nj = lab522.box(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
       if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
     { int nj = lab522.box(1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
