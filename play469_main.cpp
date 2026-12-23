@@ -39337,19 +39337,19 @@ static void tex502RegisterBase(void) {
                       kFig550Idx, GS_PSM_32, 1); // 550b: Figur-Atlas Expand-32 gepinnt (128 Seiten; PSMT8+Bilinear filtert im Index-Raum = Konfetti, s. 539a)
     tex502RegisterPal(TEX_FIG557F, 256, 256, (const unsigned char *)kFig557FPal, 256, 3,
                       kFig557FIdx, GS_PSM_8, 1); // 557b: weibliche Figur, PSMT8 mit luminanz-sortierter Palette gepinnt (33 Seiten)
-    tex502RegisterPal(TEX_FIG557A, 256, 128, (const unsigned char *)kFig557APal, 256, 3,
+    tex502RegisterPal(TEX_FIG557A, 256, 256, (const unsigned char *)kFig557APal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Maenner-A (Male_Adult_08, MIT) PSMT8 gepinnt (17 Seiten)
-    tex502RegisterPal(TEX_FIG557B, 256, 128, (const unsigned char *)kFig557BPal, 256, 3,
+    tex502RegisterPal(TEX_FIG557B, 256, 256, (const unsigned char *)kFig557BPal, 256, 3,
                       kFig557BIdx, GS_PSM_8, 1); // 557c: Maenner-B (Male_Adult_03, MIT) PSMT8 gepinnt (17 Seiten)
-    tex502RegisterPal(TEX_FIG557G, 256, 128, (const unsigned char *)kFig557GPal, 256, 3,
+    tex502RegisterPal(TEX_FIG557G, 256, 256, (const unsigned char *)kFig557GPal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Wache-Uniform (Marineblau-CLUT auf A-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIG557G].shareTex = TEX_FIG557A;
-    tex502RegisterPal(TEX_FIG557S, 256, 128, (const unsigned char *)kFig557SPal, 256, 3,
+    tex502RegisterPal(TEX_FIG557S, 256, 256, (const unsigned char *)kFig557SPal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Security-Uniform (Anthrazit-CLUT auf A-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIG557S].shareTex = TEX_FIG557A;
-    tex502RegisterPal(TEX_FIGBEAM, 256, 128, (const unsigned char *)kFig574BeamPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Beamter (Anzug-CLUT auf B-Indexdaten, +1 Seite)
+    tex502RegisterPal(TEX_FIGBEAM, 256, 256, (const unsigned char *)kFig574BeamPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Beamter (Anzug-CLUT auf B-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIGBEAM].shareTex = TEX_FIG557B;
-    tex502RegisterPal(TEX_FIGWORK, 256, 128, (const unsigned char *)kFig574WorkPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Arbeiter (Warn-CLUT auf B-Indexdaten, +1 Seite)
+    tex502RegisterPal(TEX_FIGWORK, 256, 256, (const unsigned char *)kFig574WorkPal, 256, 3, kFig557BIdx, GS_PSM_8, 1); // 574b Arbeiter (Warn-CLUT auf B-Indexdaten, +1 Seite)
     tex502Desc[TEX_FIGWORK].shareTex = TEX_FIG557B;
 #endif
 }
@@ -39382,8 +39382,14 @@ static void tex502Init(unsigned int fbAddrWords) {
         printf("tex502 WARN warmup FONT fehlgeschlagen\n");
     if (tex502UploadNow(TEX_WAND) < 0)
         printf("tex502 WARN warmup WAND fehlgeschlagen\n");
+    // 574b-v3: TEX_FX (64 KiB) ebenfalls vorwaermen, solange der Cache
+    // noch leer ist. In der numerischen Schleife scheitert sein Upload an
+    // fragmentierten Luecken; er wurde dann erst beim ersten Zug im
+    // Messfenster geladen (tcUp=65536, gemessen 574b-v2-Ship-ABBA).
+    if (tex502UploadNow(TEX_FX) < 0)
+        printf("tex502 WARN warmup FX fehlgeschlagen\n");
     for (int t = 0; t < TEX_COUNT; t++) {
-        if (t == TEX_FONT || t == TEX_WAND || t == TEX_FELT) continue;
+        if (t == TEX_FONT || t == TEX_WAND || t == TEX_FELT || t == TEX_FX) continue;
         if (tex502UploadNow(t) < 0)
             printf("tex502 WARN warmup tex=%d fehlgeschlagen\n", t);
     }
