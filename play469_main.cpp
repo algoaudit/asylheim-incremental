@@ -31710,7 +31710,7 @@ static void fillBands569r() {
     for (int b = 0; b < 56; b++)
         skyColor578(((float)b + 0.5f) / 56.0f, &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]);
 }
-static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
+__attribute__((noinline)) static void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) { // 580P: nicht in Emit-Koerper inlinen
     int key580M = horR * 16777619 ^ horG * 31 ^ horB * 131 ^ skyZenR * 17 ^ skyZenG * 13 ^ skyZenB * 7
         ^ sunColR * 5 ^ sunColG * 11 ^ sunColB * 19 ^ weatherState * 3 ^ (int)(nightAmt * 4096.0f);
     if (key580M != s_bandKey569) fillBands569r(); // 580M: Inline-Key nur ints; Pitch-Invalidierung in updateDayLighting
