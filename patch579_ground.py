@@ -13,7 +13,7 @@ import glob, pathlib, sys
 TILE1_OLD = "2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig"
 TILE1_NEW = "2.0f, 2.4f, 4.0f, 1.8f, // 579: Gras-Kachel 4 m (390: 5 m) feineres Korn, Weltphase bleibt"
 TILE2_OLD = "1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f,"
-TILE2_NEW = "1.2f, 1.2f, 1.2f, 5.0f, 4.0f, 1.0f, 1.6f, // 579: ROAD478-Kachel 9->5 m (Laengsstreckung)"
+TILE2_NEW = "1.2f, 1.2f, 1.2f, 5.0f, 4.0f, 1.0f, 1.6f,"
 TOP_ANCHOR = "        if (f == 0 && b->texTop >= 0) {\r\n            float tile = texTileWorld[b->texTop];"
 TOP_NEW = ("        if (f == 0 && b->texTop >= 0) {\r\n"
            "            if (b->texTop == TEX_ASPHALT || b->texTop == TEX_ROAD478) { r=(int)(r*0.90f); g=(int)(g*0.90f); bl=(int)(bl*0.90f); } // 579: Asphalt dunkler gegen Verge\r\n"
