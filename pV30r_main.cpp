@@ -32766,7 +32766,7 @@ struct House493 {
             shade=dayAmb+daySunI*.42f*clampf(.55f*daySunDir[2]+.8f*sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
             int roof=kind==HALL493?TEX_METAL:TEX_ROOF;
             int rc=seed%4?0x978073:0x555f70;
-            if(eye<=F && viewEye[2]<=E && !open && dist>12*12 && fabsf(side<2?ex:ey)<=(side<2?W:D))continue; // 572: Dachflaeche nur bei achsbuendig verdeckter Seite cullen (Schraegsicht unten sonst Spalte)
+            // 572p: Kit-Dach-Cull entfernt (Fernhang bei Schraegsicht sichtbar -> Loch)
             if(side<2){
                 float L=sqrtf(Y*Y+(T-E)*(T-E));
                 face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),rc,roof,0,L*.5f,X,0,(X-R)*.5f);
@@ -32799,6 +32799,14 @@ struct House493 {
                   float s572=d572+.02f; if(s572<.02f)s572=.02f; if(s572>.14f)s572=.14f;
                   panel(-A,A,H,H+s572,F,tint,mat); } // 572: Hip-Ecke, Wandkopf bis Dachflaeche
             }
+            shade=dayAmb+daySunI*.42f*clampf(sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
+            if(side>=2&&!hip){
+                face(wall(-A,F,H),wall(A,F,H),wall(0,F,T),wall(0,F,T),tint,mat,-A/texTileWorld[mat],-H/texTileWorld[mat],A/texTileWorld[mat],-T/texTileWorld[mat],0,true);
+                { float sxw=side==2?W:-W; float sxx=side==2?X:-X; float sxr=side==2?R:-R;
+                  for(int sgn572=-1;sgn572<=1;sgn572+=2){
+                    Pt493 kA(sxw,sgn572*D,H),kB(sxx,sgn572*Y,E),kC(sxr,0,T),kD(sxw,0,T);
+                    face(kA,kB,kC,kD,0x302a26,-1,0,0,0,0); face(kA,kD,kC,kB,0x302a26,-1,0,0,0,0); } } // 572: Ortgang-Keil geschlossen
+            } // 572p: Giebelschluss VOR den Seiten-Skip (Ferngiebel bei Schraegsicht sichtbar)
             if(eye<=F && !open)continue;
             // Cull off-screen facades before constructing recessed bays.
             if(close && !open){
@@ -32821,13 +32829,6 @@ struct House493 {
                 for(int j=-1;j<=1;j+=2)panel(j*(A-.13f)-.09f,j*(A-.13f)+.09f,0,H,F,0x725542);
                 panel(-A,A,H-.24f,H,F,0x705543);
                 continue;
-            }
-            if(side>=2&&!hip){
-                face(wall(-A,F,H),wall(A,F,H),wall(0,F,T),wall(0,F,T),tint,mat,-A/texTileWorld[mat],-H/texTileWorld[mat],A/texTileWorld[mat],-T/texTileWorld[mat],0,true);
-                { float sxw=side==2?W:-W; float sxx=side==2?X:-X; float sxr=side==2?R:-R;
-                  for(int sgn572=-1;sgn572<=1;sgn572+=2){
-                    Pt493 kA(sxw,sgn572*D,H),kB(sxx,sgn572*Y,E),kC(sxr,0,T),kD(sxw,0,T);
-                    face(kA,kB,kC,kD,0x302a26,-1,0,0,0,0); face(kA,kD,kC,kB,0x302a26,-1,0,0,0,0); } } // 572: Ortgang-Keil geschlossen
             }
             if(timberNear && side>=2 && !hip){
                 panel(-.095f,.095f,H,T-.09f,F+.03f,0x563a2d);
@@ -33308,7 +33309,7 @@ struct Irreg505 {
                                     float dx572=px572-q572.cen[0], dy572=py572-q572.cen[1];
                                     if(dx572>40.0f||dx572<-40.0f||dy572>40.0f||dy572<-40.0f)continue;
                                     float uu572=dx572*q572.ax0[0]+dy572*q572.ax0[1], vv572=dx572*q572.ax1[0]+dy572*q572.ax1[1];
-                                    if(uu572<=q572.hx+0.8f&&uu572>=-q572.hx-0.8f&&vv572<=q572.hy+0.8f&&vv572>=-q572.hy-0.8f){ nach572=true; break; }
+                                    if(uu572<=q572.hx+2.5f&&uu572>=-q572.hx-2.5f&&vv572<=q572.hy+2.5f&&vv572>=-q572.hy-2.5f){ nach572=true; break; } // 572p: Nachbar-Toleranz (Slab-Versatz -> keine Fransen-Schuerzen)
                                 }
                             }
                         }
