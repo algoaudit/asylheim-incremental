@@ -20389,7 +20389,7 @@ static void buildVillage() {
         addSignTextRun(58.0f, -28.82f, 1.82f, 0.045f, "BRAMSCHER STRASSE", makeColor(24, 84, 44), 0);
         addCollisionBox(58.0f, -28.75f, 0.3f, 0.3f);
         // Briefkasten am Torweg, zweiter Hydrant, Tankstellen-Mauern.
-        addMeshInst(MESH_MAILBOX519, 1.9f, -20.2f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 30.0f); // 582 Briefkasten-Mesh statt CPU-Klotz (Front +Y, Schlitz zum Weg)
+        addMeshInst(MESH_MAILBOX519, 1.9f, -20.2f, 0.0f, -1.5708f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 30.0f); // 582 Briefkasten-Mesh statt CPU-Klotz (Front -Y zum Weg; Instanz-Yaw -90deg)
         addCollisionBox(1.9f, -20.2f, 0.6f, 0.5f);
         addMeshInst(MESH_HYDRANT, -48.0f, -19.05f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
         addCollisionBox(-48.0f, -19.05f, 0.5f, 0.5f);
