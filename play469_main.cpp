@@ -42490,7 +42490,7 @@ static void emitCloudPuff578(qword_t **pq, float cx, float cy, float rx, float r
 // Ring-Profil (Alpha 1,0 -> 0,88 -> 0,42 -> 0): der 10er-Fan der
 // Wolken (580a) zeigte an der hellen Sonne Dekagon-Kanten (K1).
 static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
-                           int r, int g, int b, int aC) {
+                           int r, int g, int b, int aC, int segS) { // 580a5: Segmentzahl je Schicht
     prim_t prim;
     prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
     prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
@@ -42499,15 +42499,14 @@ static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
     color_t color;
     color.r = (u8)r; color.g = (u8)g; color.b = (u8)b;
     color.a = (u8)(aC < 0 ? 0 : (aC > 127 ? 127 : aC)); color.q = 1.0f;
-    const float radF[6] = {0.0f, 0.30f, 0.55f, 0.75f, 0.90f, 1.0f}; // 580a4: feiner Aussenabfall (K3-Restring)
-    const float alpF[6] = {1.0f, 0.90f, 0.62f, 0.34f, 0.12f, 0.0f};
-    const int segS = 32;
+    const float radF[10] = {0.0f, 0.18f, 0.34f, 0.50f, 0.64f, 0.76f, 0.85f, 0.92f, 0.97f, 1.0f}; // 580a5: Cosinus-Profil
+    const float alpF[10] = {1.0f, 0.97f, 0.88f, 0.72f, 0.52f, 0.34f, 0.19f, 0.09f, 0.03f, 0.0f};
     float pxS[32], pyS[32];
-    for (int ring = 1; ring < 6; ring++) {
+    for (int ring = 1; ring < 10; ring++) {
         float fr = radF[ring];
         int aRing = (int)(aC * alpF[ring] + 0.5f);
         for (int k = 0; k < segS; k++) {
-            float a0 = (float)k * 0.1963495f, a1 = (float)(k + 1) * 0.1963495f; // 580a3: 32 Segmente
+            float a0 = (float)k * (6.2831853f / (float)segS), a1 = (float)(k + 1) * (6.2831853f / (float)segS); // 580a5
             pxS[k] = cx + cosf(a0) * rx * fr;
             pyS[k] = cy + sinf(a0) * ry * fr;
             float x1 = cx + cosf(a1) * rx * fr, y1 = cy + sinf(a1) * ry * fr;
@@ -42643,14 +42642,12 @@ static void emitSky(qword_t **pq) {
                 sunVis580 *= 1.0f - nightAmt * 0.85f;
                 if (weatherState != 0) sunVis580 *= 0.55f;
                 int aHalo580 = (int)(60.0f * sunVis580);
-                int aMid580 = (int)(78.0f * sunVis580); // 580a4: Mitte/Kern weicher abgestimmt (K3)
+                int aMid580 = (int)(78.0f * sunVis580); // 580a5: 3 Schichten, Cosinus-Profil (K4)
                 int aCore580 = (int)(127.0f * sunVis580);
-                int aCoreSoft580 = (int)(70.0f * sunVis580);
                 if (aHalo580 > 2) {
-                    emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580);
-                    emitSunPuff580(pq, sx, sy, 150.0f, 150.0f, sunColR, sunColG, sunColB, aMid580);
-                    emitSunPuff580(pq, sx, sy, 55.0f, 55.0f, cr, cg, cb, aCoreSoft580);
-                    emitSunPuff580(pq, sx, sy, 18.0f, 18.0f, cr, cg, cb, aCore580);
+                    emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580, 16);
+                    emitSunPuff580(pq, sx, sy, 150.0f, 150.0f, sunColR, sunColG, sunColB, aMid580, 16);
+                    emitSunPuff580(pq, sx, sy, 62.0f, 62.0f, cr, cg, cb, aCore580, 24);
                 }
             }
         }
