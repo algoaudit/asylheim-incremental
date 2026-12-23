@@ -31135,6 +31135,9 @@ static void updateWeather(float dt) {
     weatherCool += (kCool[weatherState] - weatherCool) * k;
     weatherGlowZusatz += (kGlow[weatherState] - weatherGlowZusatz) * k;
 }
+static int s_bandKey569; // 580M: Cache-Key (0=leer), hier deklariert (updateDayLighting setzt ihn)
+static int s_hyI569; // 580M: letzter skyHy578-Key
+static float skyHy578(void); // 580M: vor updateDayLighting deklariert (Def. bei skyColor578)
 static void fillBands569r(); // 580f: vor updateDayLighting deklariert (Def. bei fogSkyRow569r)
 static void updateDayLighting() {
     const int nk = (int)(sizeof(kDayKeys) / sizeof(kDayKeys[0]));
@@ -31207,6 +31210,7 @@ static void updateDayLighting() {
     clearColor.red = (uint8)horR;
     clearColor.green = (uint8)horG;
     clearColor.blue = (uint8)horB;
+    { int hyi580M = (int)(skyHy578() * 16.0f); if (hyi580M != s_hyI569) { s_hyI569 = hyi580M; s_bandKey569 = -2147483647 - 1; } } // 580M: Pitchwechsel invalidiert
     fillBands569r(); // 580e: Bandcache hier fuellen (ausserhalb der Profilfenster)
 }
 
@@ -31446,18 +31450,20 @@ static inline void skyColor578(float y, int *orr, int *ogg, int *obb) {
 // Frame 1 +3,5 ms im DMA-Fenster (steady 73,06); exakter Call (Diagnose)
 // spart das, verliert aber den Median-Vorteil des Lookup (2 Hochmodi-Serien).
 static int s_bandR569[56], s_bandG569[56], s_bandB569[56];
-static int s_bandKey569 = -2147483647 - 1;
+// s_bandKey569: Deklaration vor updateDayLighting (580M)
 static void fillBands569r() {
     int key = horR * 16777619 ^ horG * 31 ^ horB * 131 ^ skyZenR * 17 ^ skyZenG * 13 ^ skyZenB * 7
         ^ sunColR * 5 ^ sunColG * 11 ^ sunColB * 19 ^ weatherState * 3
-        ^ (int)(nightAmt * 4096.0f) ^ (int)(skyHy578() * 16.0f); // 580g: reale Globals
+        ^ (int)(nightAmt * 4096.0f); // 580g/580M: reale Globals, hy-Check in updateDayLighting
     if (key == s_bandKey569) return;
     s_bandKey569 = key;
     for (int b = 0; b < 56; b++)
         skyColor578(((float)b + 0.5f) / 56.0f, &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]);
 }
 static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
-    fillBands569r(); // No-op, wenn updateDayLighting schon gefuellt hat (Key gleich)
+    int key580M = horR * 16777619 ^ horG * 31 ^ horB * 131 ^ skyZenR * 17 ^ skyZenG * 13 ^ skyZenB * 7
+        ^ sunColR * 5 ^ sunColG * 11 ^ sunColB * 19 ^ weatherState * 3 ^ (int)(nightAmt * 4096.0f);
+    if (key580M != s_bandKey569) fillBands569r(); // 580M: Inline-Key nur ints; Pitch-Invalidierung in updateDayLighting
     int bi = (int)(sy * 56.0f);
     if (bi < 0) bi = 0; else if (bi > 55) bi = 55;
     *orr = s_bandR569[bi]; *ogg = s_bandG569[bi]; *obb = s_bandB569[bi];
