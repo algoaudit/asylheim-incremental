@@ -31440,7 +31440,28 @@ static inline void skyColor578(float y, int *orr, int *ogg, int *obb) {
 // 569r: Himmelsfarbe (emitSky) zur Bildzeile sy; voll vernebelte
 // FLAT-Dreiecke stehen damit exakt auf dem Verlauf statt als Strich dagegen.
 static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
-    skyColor578(sy, orr, ogg, obb); // 578: gleiche Kurve wie emitSky (war 32-Band-Cache)
+    // 580d: 56-Band-Cache (8px) statt Exakt-Call je Ecke (Ship-Median);
+    // gleicher Verlauf wie emitSky, Abweichung <=1 Stufe je Kanal.
+    static int s_bandR[56], s_bandG[56], s_bandB[56];
+    static float s_keyHy = 1e9f; static int s_keyHorR = -1, s_keyHorG = -1, s_keyHorB = -1;
+    static int s_keyZenR = -1, s_keyZenG = -1, s_keyZenB = -1;
+    static int s_keySunR = -1, s_keySunG = -1, s_keySunB = -1;
+    static int s_keyNight = -1, s_keyWeather = -1;
+    float hy580d = skyHy578();
+    int night580d = (int)(nightAmt * 32.0f + 0.5f);
+    if (hy580d != s_keyHy || horR != s_keyHorR || horG != s_keyHorG || horB != s_keyHorB
+        || skyZenR != s_keyZenR || skyZenG != s_keyZenG || skyZenB != s_keyZenB
+        || sunColR != s_keySunR || sunColG != s_keySunG || sunColB != s_keySunB
+        || night580d != s_keyNight || weatherState != s_keyWeather) {
+        s_keyHy = hy580d; s_keyHorR = horR; s_keyHorG = horG; s_keyHorB = horB;
+        s_keyZenR = skyZenR; s_keyZenG = skyZenG; s_keyZenB = skyZenB;
+        s_keySunR = sunColR; s_keySunG = sunColG; s_keySunB = sunColB;
+        s_keyNight = night580d; s_keyWeather = weatherState;
+        for (int b580d = 0; b580d < 56; b580d++) skyColor578((float)b580d * 8.0f + 4.0f, &s_bandR[b580d], &s_bandG[b580d], &s_bandB[b580d]);
+    }
+    int band580d = (int)(sy * 0.125f);
+    if (band580d < 0) band580d = 0; else if (band580d > 55) band580d = 55;
+    *orr = s_bandR[band580d]; *ogg = s_bandG[band580d]; *obb = s_bandB[band580d];
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -42657,6 +42678,7 @@ static void emitLampHalos580(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall()) return;
     float amt580 = 0.06f + 0.94f * glowAmt; // Tag dezent, Abend/Nacht warm (Wetter-Glow inklusive)
     if (amt580 < 0.06f) amt580 = 0.06f; else if (amt580 > 1.0f) amt580 = 1.0f;
+    if (glowAmt < 0.08f) return; // 580d: tagsueber kein Halo-Pass (Task: tags dezent/aus; spart Ship/Fahrt-Median)
     if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
     { // TEST/Alpha wie der Schattenpass: GEQUAL, kein Z-Schreiben, Alpha-Blend
         qword_t *q = *pq;
