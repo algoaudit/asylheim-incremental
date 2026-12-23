@@ -42544,12 +42544,27 @@ static void emitSky(qword_t **pq) {
                 int hr2 = (sunColR * 55 + horR * 45) / 100;
                 int hg2 = (sunColG * 55 + horG * 45) / 100;
                 int hb2 = (sunColB * 55 + horB * 45) / 100;
-                emitSkyDisc(pq, sx, sy, 44.0f, hr2, hg2, hb2);
-                emitSkyDisc(pq, sx, sy, 26.0f, sunColR, sunColG, sunColB);
                 int cr = sunColR + 30 > 255 ? 255 : sunColR + 30;
                 int cg = sunColG + 24 > 255 ? 255 : sunColG + 24;
                 int cb = sunColB + 18 > 255 ? 255 : sunColB + 18;
-                emitSkyDisc(pq, sx, sy, 13.0f, cr, cg, cb);
+                // 580a: weiche Sonne statt harter Oktagone - warmer Halo
+                // (Horizont-Glanz in Sonnenrichtung), Mittelschicht und
+                // weiche Kernscheibe als Alpha-Gradienten (emitCloudPuff578),
+                // Staerke mit Sonnenhoehe, nachts aus, bewoelkt schwaecher.
+                float sunVis580 = (daySunDir[2] + 0.06f) * 4.0f;
+                if (sunVis580 > 1.0f) sunVis580 = 1.0f;
+                if (sunVis580 < 0.0f) sunVis580 = 0.0f;
+                sunVis580 *= 1.0f - nightAmt * 0.85f;
+                if (weatherState != 0) sunVis580 *= 0.55f;
+                int aHalo580 = (int)(60.0f * sunVis580);
+                int aMid580 = (int)(100.0f * sunVis580);
+                int aCore580 = (int)(127.0f * sunVis580);
+                if (aHalo580 > 2) {
+                    emitCloudPuff578(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580);
+                    emitCloudPuff578(pq, sx, sy, 120.0f, 120.0f, sunColR, sunColG, sunColB, aMid580);
+                    emitCloudPuff578(pq, sx, sy, 34.0f, 34.0f, cr, cg, cb, aCore580);
+                    emitCloudPuff578(pq, sx, sy, 15.0f, 15.0f, cr, cg, cb, aCore580);
+                }
             }
         }
     }
@@ -42905,6 +42920,129 @@ static void emitContactShadows578(qword_t **pq) {
         shadowBlob578(pq, m.x, m.y, m.z + 0.06f, rr, rr * 0.82f, m.yaw, aTree, 0.85f, hole578);
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
+}
+// ---- 580: warme Laternen-Halos (Strassenlaternen 568) ----------
+// Weiche Billboard-Scheibe am Glaskopf (Kern/Mittel/Saum, Alpha wie
+// Wolken/Schatten): tagsueber nur Glas-Glitzern (glowAmt~0), in der
+// Daemmerung/Nacht warmgoldener Schein. Z-Test GEQUAL gegen die
+// Szene (TEST-Block wie der Schattenpass), Z-Schreiben aus;
+// Okklusion Auge->Kopf und Fade 22->46 m gegen Durchschlaege und
+// Geister-Kugeln; Mittelpunkt = Instanz + 2,50*sz (Glow-Box-Zentrum).
+static void lampTri580(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
+                       float x1, float y1, unsigned int z1, int a1,
+                       float x2, float y2, unsigned int z2, int a2) {
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) return; // Halos entbehrlich, nie als Drop zaehlen
+    prim_t prim;
+    prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
+    prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
+    prim.blending = DRAW_ENABLE; prim.antialiasing = DRAW_DISABLE;
+    prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
+    color_t color;
+    color.r = 255; color.g = 214; color.b = 130;
+    color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = 1.0f;
+    qword_t *pktStart = *pq;
+    u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
+    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a0, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0); // 578c: 3 Reg./Ecke wie emitSkyStrip578
+    *dw++ = GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), (int)z0);
+    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a1, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0);
+    *dw++ = GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), (int)z1);
+    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a2, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0);
+    *dw++ = GIF_SET_XYZ((int)((x2 + 2048.0f) * 16.0f), (int)((y2 + 2048.0f) * 16.0f), (int)z2);
+    if ((unsigned int)dw & 15u) *dw++ = 0;
+    *pq = emitPrimEndDirect(pktStart, dw, 3);
+}
+static void emitLampHalos580(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall()) return;
+    float amt580 = 0.06f + 0.94f * glowAmt; // Tag dezent, Abend/Nacht warm (Wetter-Glow inklusive)
+    if (amt580 < 0.06f) amt580 = 0.06f; else if (amt580 > 1.0f) amt580 = 1.0f;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    { // TEST/Alpha wie der Schattenpass: GEQUAL, kein Z-Schreiben, Alpha-Blend
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        *pq = q;
+    }
+    shOccNBox578 = 0; shOccNTrunk578 = 0; // Okklusionslisten wie im Schattenpass (578t)
+    { float ex580 = viewEye[0], ey580 = viewEye[1];
+      for (int i = 0; i < numCpuBoxes; i++) {
+          CpuBox &b = cpuBoxes[i];
+          if (b.hidden || b.secSt == 2) continue;
+          float dx580 = b.cen[0] - ex580, dy580 = b.cen[1] - ey580;
+          float rr580 = 47.0f + b.rad;
+          if (dx580 * dx580 + dy580 * dy580 > rr580 * rr580) continue;
+          if (shOccNBox578 < 1024) shOccBox578[shOccNBox578++] = i;
+      }
+      for (int i = 0; i < numCpuMeshes; i++) {
+          CpuMeshInst &m = cpuMeshes[i];
+          if (m.hidden || m.secSt == 2) continue;
+          short id = m.meshId;
+          bool tree = (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+                       || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519
+                       || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID));
+          if (!tree) continue;
+          float dx580 = m.x - ex580, dy580 = m.y - ey580;
+          if (dx580 * dx580 + dy580 * dy580 > 2116.0f) continue; // >46 m
+          if (shOccNTrunk578 < 256) { shOccTrunk578[shOccNTrunk578][0] = m.x; shOccTrunk578[shOccNTrunk578][1] = m.y; shOccTrunk578[shOccNTrunk578][2] = 0.18f + 0.16f * m.sx; shOccNTrunk578++; }
+      }
+    }
+    for (int i = 0; i < numCpuMeshes; i++) {
+        CpuMeshInst &m = cpuMeshes[i];
+        if (m.hidden || m.secSt == 2) continue;
+        short id = m.meshId;
+        if (id != MESH_LAMP568 && id != MESH_LAMP568_MID) continue;
+        float hx580 = m.x, hy580 = m.y, hz580 = m.z + 2.50f * m.sz;
+        float dx580 = hx580 - viewEye[0], dy580 = hy580 - viewEye[1];
+        float d580 = sqrtf(dx580 * dx580 + dy580 * dy580);
+        if (d580 > 46.0f || d580 < 1.2f) continue;
+        if (shadowOccluded578(hx580, hy580, hz580)) continue; // hinter Haus/Stamm kein Halo
+        float fade580 = d580 > 22.0f ? (46.0f - d580) / 24.0f : 1.0f;
+        int aCore580 = (int)(118.0f * amt580 * fade580);
+        if (aCore580 < 3) continue;
+        int aMid580 = aCore580 * 36 / 100;
+        float rOut580 = 0.95f * m.sz;
+        if (rOut580 < 0.55f) rOut580 = 0.55f; else if (rOut580 > 1.7f) rOut580 = 1.7f;
+        float rMid580 = rOut580 * 0.62f;
+        float rCore580 = rOut580 * 0.30f;
+        float cw580[3] = {hx580, hy580, hz580};
+        float cv580[3];
+        toView(cw580, cv580);
+        if (cv580[2] < 1.2f) continue;
+        if (fabsf(cv580[0]) > 1.75f * cv580[2] + rOut580 || fabsf(cv580[1]) > 1.25f * cv580[2] + rOut580) continue;
+        float invZ580 = 1.0f / cv580[2];
+        unsigned int gz580 = gsZFromInvZSt524f(invZ580, kGsZScale, 0);
+        unsigned int gzB580 = gz580 > 65407u ? 65535u : gz580 + 128u; // Bias: Glaskopf selbst verdeckt den Kern nicht
+        float cx580 = 320.0f + kFocal * cv580[0] * invZ580;
+        float cy580 = 224.0f - kFocal * cv580[1] * invZ580;
+        const int seg580 = 8;
+        float px580[8], py580[8], mx580[8], my580[8], ox580[8], oy580[8];
+        for (int k = 0; k < seg580; k++) {
+            float a580 = (float)k * 0.7853981f;
+            float ca580 = cosf(a580), sa580 = sinf(a580);
+            float vx580 = cv580[0] + ca580 * rCore580, vy580 = cv580[1] + sa580 * rCore580;
+            px580[k] = 320.0f + kFocal * vx580 * invZ580;
+            py580[k] = 224.0f - kFocal * vy580 * invZ580;
+            vx580 = cv580[0] + ca580 * rMid580; vy580 = cv580[1] + sa580 * rMid580;
+            mx580[k] = 320.0f + kFocal * vx580 * invZ580;
+            my580[k] = 224.0f - kFocal * vy580 * invZ580;
+            vx580 = cv580[0] + ca580 * rOut580; vy580 = cv580[1] + sa580 * rOut580;
+            ox580[k] = 320.0f + kFocal * vx580 * invZ580;
+            oy580[k] = 224.0f - kFocal * vy580 * invZ580;
+        }
+        for (int k = 0; k < seg580; k++) {
+            int k2 = (k + 1) % seg580;
+            lampTri580(pq, cx580, cy580, gzB580, aCore580, px580[k], py580[k], gzB580, aCore580, px580[k2], py580[k2], gzB580, aCore580);
+            lampTri580(pq, px580[k], py580[k], gzB580, aCore580, mx580[k], my580[k], gzB580, aMid580, px580[k2], py580[k2], gzB580, aCore580);
+            lampTri580(pq, mx580[k], my580[k], gzB580, aMid580, mx580[k2], my580[k2], gzB580, aMid580, px580[k2], py580[k2], gzB580, aCore580);
+            lampTri580(pq, mx580[k], my580[k], gzB580, aMid580, ox580[k], oy580[k], gzB580, 0, mx580[k2], my580[k2], gzB580, aMid580);
+            lampTri580(pq, ox580[k], oy580[k], gzB580, 0, ox580[k2], oy580[k2], gzB580, 0, mx580[k2], my580[k2], gzB580, aMid580);
+        }
+    }
+    emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie im Schattenpass
 }
 
 #ifndef ASYLHEIM_WORLD477
@@ -43444,6 +43582,7 @@ s_figTex548 = 0; // 548
 #endif
     emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
+    emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
     lastPktUsed = (int)(q - gifPkt);
     q = draw_finish(q);
