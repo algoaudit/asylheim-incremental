@@ -42243,6 +42243,7 @@ static void emitSky(qword_t **pq) {
 // der Schirm selbst veraendert keine Tiefe. Kern alpha ~50 %, Saum
 // 0 (zwei Ringe, Gouraud-Alpha): weich, kein harter Klotz, kein
 // Flackern (Platte 40 cm + 0,35 m Tiefenvorsprung je Ecke: ueber Dorf-Box-Oberkanten, unter Stammdeckweg).
+static int shR578 = 10, shG578 = 12, shB578 = 16; // 578r-debug Toene
 static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
                          float x1, float y1, unsigned int z1, int a1,
                          float x2, float y2, unsigned int z2, int a2) {
@@ -42259,13 +42260,13 @@ static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int 
     color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = 1.0f;
     qword_t *pktStart = *pq;
     u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
-    *dw++ = GIF_SET_RGBAQ(10, 12, 16, a0, floatBits(1.0f));
+    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a0, floatBits(1.0f)) // 578r-debug;
     *dw++ = GIF_SET_ST(0, 0); // 578c: s. emitSkyStrip578 (3 Reg./Ecke)
     *dw++ = GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), (int)z0);
-    *dw++ = GIF_SET_RGBAQ(10, 12, 16, a1, floatBits(1.0f));
+    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a1, floatBits(1.0f)) // 578r-debug;
     *dw++ = GIF_SET_ST(0, 0);
     *dw++ = GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), (int)z1);
-    *dw++ = GIF_SET_RGBAQ(10, 12, 16, a2, floatBits(1.0f));
+    *dw++ = GIF_SET_RGBAQ(shR578, shG578, shB578, a2, floatBits(1.0f)) // 578r-debug;
     *dw++ = GIF_SET_ST(0, 0);
     *dw++ = GIF_SET_XYZ((int)((x2 + 2048.0f) * 16.0f), (int)((y2 + 2048.0f) * 16.0f), (int)z2);
     if ((unsigned int)dw & 15u) *dw++ = 0;
@@ -42306,10 +42307,10 @@ static void shadowClipTri578(qword_t **pq, float vv[31][3], float va[31], int i0
     }
     if (n < 3) return;
     float X0, Y0, X1, Y1, X2, Y2; unsigned int G0, G1, G2; int A0, A1, A2;
-    { float z = poly[0][2]; float iz = 1.0f / z; X0 = 320.0f + kFocal * poly[0][0] * iz; Y0 = 224.0f - kFocal * poly[0][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 0.35f), kGsZScale, 0); G0 = gz > 65519u ? 65535u : gz + 16u; A0 = (int)(poly[0][3] + 0.5f); }
+    { float z = poly[0][2]; float iz = 1.0f / z; X0 = 320.0f + kFocal * poly[0][0] * iz; Y0 = 224.0f - kFocal * poly[0][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z) // 578r-debug, kGsZScale, 0); G0 = gz > 65519u ? 65535u : gz + 16u; A0 = (int)(poly[0][3] + 0.5f); }
     for (int i = 1; i + 1 < n; i++) {
-        { float z = poly[i][2]; float iz = 1.0f / z; X1 = 320.0f + kFocal * poly[i][0] * iz; Y1 = 224.0f - kFocal * poly[i][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 0.35f), kGsZScale, 0); G1 = gz > 65519u ? 65535u : gz + 16u; A1 = (int)(poly[i][3] + 0.5f); }
-        { float z = poly[i + 1][2]; float iz = 1.0f / z; X2 = 320.0f + kFocal * poly[i + 1][0] * iz; Y2 = 224.0f - kFocal * poly[i + 1][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z - 0.35f), kGsZScale, 0); G2 = gz > 65519u ? 65535u : gz + 16u; A2 = (int)(poly[i + 1][3] + 0.5f); }
+        { float z = poly[i][2]; float iz = 1.0f / z; X1 = 320.0f + kFocal * poly[i][0] * iz; Y1 = 224.0f - kFocal * poly[i][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z) // 578r-debug, kGsZScale, 0); G1 = gz > 65519u ? 65535u : gz + 16u; A1 = (int)(poly[i][3] + 0.5f); }
+        { float z = poly[i + 1][2]; float iz = 1.0f / z; X2 = 320.0f + kFocal * poly[i + 1][0] * iz; Y2 = 224.0f - kFocal * poly[i + 1][1] * iz; unsigned int gz = gsZFromInvZSt524f(1.0f / (z) // 578r-debug, kGsZScale, 0); G2 = gz > 65519u ? 65535u : gz + 16u; A2 = (int)(poly[i + 1][3] + 0.5f); }
         shadowTri578(pq, X0, Y0, G0, A0, X1, Y1, G1, A1, X2, Y2, G2, A2);
     }
 }
@@ -42356,7 +42357,7 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
             float invZ = 1.0f / vz;
             sx[k] = 320.0f + kFocal * vv[k][0] * invZ;
             syv[k] = 224.0f - kFocal * vv[k][1] * invZ;
-            unsigned int gz = gsZFromInvZSt524f(1.0f / (vz - 0.35f), kGsZScale, 0); // 578q: 0,35 m (2,2 m malte ueber Staemme/Waende, Koordinator-K16)
+            unsigned int gz = gsZFromInvZSt524f(1.0f / vz // 578r-debug: Versatz 0, kGsZScale, 0); // 578q: 0,35 m (2,2 m malte ueber Staemme/Waende, Koordinator-K16)
             gv[k] = gz > 65519u ? 65535u : gz + 16u; // 578: Bias gegen Z-Flackern auf ebenem Grund
         } else { sx[k] = 0.0f; syv[k] = 0.0f; gv[k] = 0; }
     }
@@ -42384,6 +42385,7 @@ static void emitContactShadows578(qword_t **pq) {
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
         *pq = q;
     }
+    shR578 = 255; shG578 = 0; shB578 = 0; // 578r-debug Autos rot
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes && !cpuMeshes[bulliMeshIdx].hidden && cpuMeshes[bulliMeshIdx].secSt != 2 && cpuMeshes[bulliMeshIdx].z > -1.0f) shadowBlob578(pq, bulliX, bulliY, 0.40f, 2.50f, 1.18f, bulliYaw, aCar, 0.80f); // 578q: nur sichtbare Bulli-Instanz (kein Garagen-Schatten)
     int nCars = numTrafficCars + parkCount489;
     if (nCars > 52) nCars = 52;
@@ -42399,6 +42401,7 @@ static void emitContactShadows578(qword_t **pq) {
         float dx = trafficCars[stolenCarIdx].x - playerX, dy = trafficCars[stolenCarIdx].y - playerY;
         if (dx * dx + dy * dy < 2.25f) playerInCar578 = true; // sitzt im geklauten Wagen: Wagenschatten traegt
     }
+    shR578 = 0; shG578 = 0; shB578 = 255; // 578r-debug Figuren blau
     if (!playerInCar578)
         shadowBlob578(pq, playerX, playerY, 0.40f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); // 578b: Kern kleiner, Saum absolut
     for (int i = 0; i < numNpcs; i++) {
@@ -42408,6 +42411,7 @@ static void emitContactShadows578(qword_t **pq) {
     }
     for (int i = 0; i < numWalkers; i++)
         shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.40f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f);
+    shR578 = 0; shG578 = 255; shB578 = 0; // 578r-debug Baeume gruen
     for (int i = 0; i < numCpuMeshes; i++) {
         CpuMeshInst &m = cpuMeshes[i];
         if (m.hidden || m.secSt == 2) continue;
