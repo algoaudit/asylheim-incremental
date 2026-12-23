@@ -42499,11 +42499,11 @@ static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
     color_t color;
     color.r = (u8)r; color.g = (u8)g; color.b = (u8)b;
     color.a = (u8)(aC < 0 ? 0 : (aC > 127 ? 127 : aC)); color.q = 1.0f;
-    const float radF[5] = {0.0f, 0.30f, 0.55f, 0.80f, 1.0f}; // 580a3: feineres Profil (K2-Restring)
-    const float alpF[5] = {1.0f, 0.90f, 0.62f, 0.26f, 0.0f};
+    const float radF[6] = {0.0f, 0.30f, 0.55f, 0.75f, 0.90f, 1.0f}; // 580a4: feiner Aussenabfall (K3-Restring)
+    const float alpF[6] = {1.0f, 0.90f, 0.62f, 0.34f, 0.12f, 0.0f};
     const int segS = 32;
     float pxS[32], pyS[32];
-    for (int ring = 1; ring < 5; ring++) {
+    for (int ring = 1; ring < 6; ring++) {
         float fr = radF[ring];
         int aRing = (int)(aC * alpF[ring] + 0.5f);
         for (int k = 0; k < segS; k++) {
@@ -42643,13 +42643,14 @@ static void emitSky(qword_t **pq) {
                 sunVis580 *= 1.0f - nightAmt * 0.85f;
                 if (weatherState != 0) sunVis580 *= 0.55f;
                 int aHalo580 = (int)(60.0f * sunVis580);
-                int aMid580 = (int)(100.0f * sunVis580);
+                int aMid580 = (int)(78.0f * sunVis580); // 580a4: Mitte/Kern weicher abgestimmt (K3)
                 int aCore580 = (int)(127.0f * sunVis580);
+                int aCoreSoft580 = (int)(70.0f * sunVis580);
                 if (aHalo580 > 2) {
                     emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580);
-                    emitSunPuff580(pq, sx, sy, 120.0f, 120.0f, sunColR, sunColG, sunColB, aMid580);
-                    emitSunPuff580(pq, sx, sy, 34.0f, 34.0f, cr, cg, cb, aCore580);
-                    emitSunPuff580(pq, sx, sy, 15.0f, 15.0f, cr, cg, cb, aCore580);
+                    emitSunPuff580(pq, sx, sy, 150.0f, 150.0f, sunColR, sunColG, sunColB, aMid580);
+                    emitSunPuff580(pq, sx, sy, 55.0f, 55.0f, cr, cg, cb, aCoreSoft580);
+                    emitSunPuff580(pq, sx, sy, 18.0f, 18.0f, cr, cg, cb, aCore580);
                 }
             }
         }
