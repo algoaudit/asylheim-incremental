@@ -13,7 +13,7 @@ Aufruf: python -X utf8 patch581_tints.py
 import pathlib, re
 
 WT = pathlib.Path(__file__).parent
-TARGETS = ("BED", "DESK", "CHAIR", "COMPUTER", "SHELF", "BENCH", "TABLE", "POT", "LAMP_FLOOR")
+TARGETS = ("BED", "DESK", "CHAIR", "COMPUTER", "SHELF", "BENCH", "TABLE", "POT", "LAMP_FLOOR", "CRATE")
 PAT = re.compile(r"(MESH_(?:" + "|".join(TARGETS) + r")\b[^;]*?),\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)f\)")
 OLD_BED = "int btr = 64 + (blanket.red >> 1), btg = 64 + (blanket.green >> 1), btb = 64 + (blanket.blue >> 1);"
 NEW_BED = "int btr = 118 + (blanket.red >> 4), btg = 118 + (blanket.green >> 4), btb = 118 + (blanket.blue >> 4); // 581: Tint neutral (Mesh-Vertexfarben echt), Decken-Variation subtil"
@@ -32,7 +32,7 @@ for name in ("play469_main.cpp", "pV30r_main.cpp"):
         n[0] += 1
         return "%s, %d, %d, %d, %sf)" % (m.group(1), neut(int(m.group(2))), neut(int(m.group(3))), neut(int(m.group(4))), m.group(5))
     t2 = PAT.sub(rep, t)
-    assert n[0] == 37, (name, n[0])  # 38 Ziel-Platzierungen je Main, 1x Bett-Variablen-Tint separat
+    assert n[0] == 42, (name, n[0])  # 37 Moebel + 5 Kisten je Main; Bett-Variablen-Tint separat, 4 Hallenpflanzen-Kuebel s. hall_interior.h
     out = t2.encode("utf-8", errors="surrogateescape")
     p.write_bytes(out)
     print("%s: bed-formel 1x, tint-neutralisiert %dx, bytes %d -> %d" % (name, n[0], len(raw), len(out)))

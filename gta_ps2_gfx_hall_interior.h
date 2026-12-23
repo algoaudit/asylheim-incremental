@@ -9,6 +9,10 @@
 //
 // Budget: exakt 46 Boxen (<= 48), 0 wallCols (reine Deko, keine neue
 // Kollision), keine Texturen, keine Meshes.
+// 581: Die 16 Pflanzen-Boxen (Kind 7..10) werden nicht mehr gebaut
+// (Wuerfel-Look); stattdessen 4x MESH_POT-Mesh (Terrakotta + Blattfaecher,
+// gen_furniture581.py) an denselben Ecken, s. Build-Schleife unten. Damit
+// 30 Boxen + 4 Meshes. Tabellen-Eintraege Kind>=7 bleiben Positionsdoku.
 //
 // Hallen-Innenmasse (aus buildRoom() in main_ps2.cpp auf 3dc39e2
 // + scene_tweaks.h):
@@ -152,11 +156,20 @@ static inline void gtaGfxHallInteriorBuild(void) {
     FrameLab522 lab522(kLab522HCx, kLab522HCy, kLab522A); // LAB522: Tabellen lokal, Welt gedreht
     for (i = 0; i < GFX_HALL_INTERIOR_BOX_COUNT; i++) {
         const GtaGfxHallInteriorBox *b = &kGtaGfxHallInteriorBoxes[i];
+        if (b->kind >= GFX_HALL_KIND_PLANT_POT) continue; // 581: Pflanzen als Mesh unten
         if (numCpuBoxes >= MAX_CPU_BOXES - 64) return; // Pool-Wache aktive Linie (24576)
         lab522.box(b->x, b->y, b->z0, b->w, b->d, b->h,
                    makeColor(b->r, b->g, b->b), -1, -1, 0,
                    makeColor(b->r, b->g, b->b), b->glow);
     }
+    // 581: 4 Zimmerpflanzen als MESH_POT (581-Blattfaecher) an den Tabellen-Ecken.
+    // Alt: Topf 0,52 m / Blattstufe1 0,78 m / Gesamthoehe 1,31 m. Neu: Scale
+    // 2.45/2.4 -> Topf-Ø ~0,45 m, Blattreichweite ~0,39 m, Hoehe ~1,22 m
+    // (Fussabdruck wie alt, Wandabstand >= 0,20 m, keine neue Kollision).
+    lab522.mesh(MESH_POT, -13.35f,  7.35f, 0.0f, 0.3f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f);
+    lab522.mesh(MESH_POT,  13.55f,  7.45f, 0.0f, 1.9f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f);
+    lab522.mesh(MESH_POT, -13.35f, -7.35f, 0.0f, 3.8f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f);
+    lab522.mesh(MESH_POT,  13.55f, -7.35f, 0.0f, 5.2f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f);
     printf("gta gfx hall interior built boxes=%d\n", numCpuBoxes - before);
     fflush(stdout);
 }

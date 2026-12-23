@@ -20685,8 +20685,8 @@ static void buildRoom() {
     lab522.mesh(MESH_POT, 8.2f, 5.35f, 1.03f, 0.0f, 1.9f, 1.9f, 1.2f, 141, 141, 141, 30.0f);
     lab522.obst(8, 5.3f, 2.1f);
     lab522.mesh(MESH_FRIDGE, 12.6f, 6.6f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 185, 190, 195, 30.0f);
-    lab522.mesh(MESH_CRATE, 11.1f, 5.7f, 0.0f, 0.3f, 1.7f, 1.7f, 1.5f, 190, 140, 95, 30.0f);
-    lab522.mesh(MESH_CRATE, 11.1f, 5.7f, 0.82f, 0.7f, 1.5f, 1.5f, 1.3f, 190, 150, 105, 30.0f);
+    lab522.mesh(MESH_CRATE, 11.1f, 5.7f, 0.0f, 0.3f, 1.7f, 1.7f, 1.5f, 143, 131, 120, 30.0f);
+    lab522.mesh(MESH_CRATE, 11.1f, 5.7f, 0.82f, 0.7f, 1.5f, 1.5f, 1.3f, 143, 133, 122, 30.0f);
     lab522.obst(11.2f, 5.8f, 0.8f);
     lab522.sign(SIGN_KUECHE, 8.0f, 6.35f, 2.90f, 2.8f, 0.6835f, -1.5708f);
     // Duschen
@@ -20716,13 +20716,13 @@ static void buildRoom() {
     // Werkstatt
     for (int shi = 0; shi < 3; shi++)
         lab522.mesh(MESH_SHELF, -1.15f + (float)shi * 1.15f, 6.55f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 137, 131, 122, 30.0f);
-    lab522.mesh(MESH_CRATE, -0.9f, 6.5f, 0.55f, 0.2f, 1.4f, 1.4f, 1.2f, 195, 120, 100, 30.0f);
-    lab522.mesh(MESH_CRATE, 0.9f, 6.5f, 0.55f, 0.6f, 1.4f, 1.4f, 1.2f, 170, 180, 165, 30.0f);
+    lab522.mesh(MESH_CRATE, -0.9f, 6.5f, 0.55f, 0.2f, 1.4f, 1.4f, 1.2f, 144, 126, 121, 30.0f);
+    lab522.mesh(MESH_CRATE, 0.9f, 6.5f, 0.55f, 0.6f, 1.4f, 1.4f, 1.2f, 138, 141, 137, 30.0f);
     lab522.obst(0, 6.3f, 1.7f);
     lab522.mesh(MESH_TABLE, 0.8f, 5.3f, 0.0f, 0.0f, 1.25f, 1.1f, 1.2f, 139, 134, 126, 30.0f);
     lab522.mesh(MESH_COMPUTER, 1.5f, 5.15f, 0.92f, 0.0f, 1.4f, 1.4f, 1.25f, 142, 144, 143, 30.0f);
     lab522.mesh(MESH_TRASH_BIN, 2.4f, 6.1f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 240, 200, 70, 30.0f);
-    lab522.mesh(MESH_CRATE, -1.9f, 5.4f, 0.0f, 0.4f, 1.7f, 1.7f, 1.5f, 185, 150, 110, 30.0f);
+    lab522.mesh(MESH_CRATE, -1.9f, 5.4f, 0.0f, 0.4f, 1.7f, 1.7f, 1.5f, 142, 133, 123, 30.0f);
     lab522.obst(0.8f, 5.3f, 1.3f);
     lab522.sign(SIGN_WERKSTATT, 0.0f, 6.05f, 2.90f, 2.8f, 0.6835f, -1.5708f);
     // LAB522 B12/B13: Synagogen-Anbau + Tueren gestrichen (Default).
