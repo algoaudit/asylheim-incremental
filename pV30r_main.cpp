@@ -42051,6 +42051,39 @@ static void emitSkyStrip578(qword_t **pq, float y0, float y1,
     if ((unsigned int)dw & 15u) *dw++ = 0;
     *pq = emitPrimEndDirect(pktStart, dw, 3);
 }
+// 578d: weiche Wolken-Scheibe mit Alpha-Gradient (Mitte aC -> Rand 0,
+// REGLIST-Gouraud wie die Schatten): keine Oktagon-Ringkanten wie die
+// cel-Scheiben (3 konzentrische Ringe a 32/58/102, in K3 als UFO-Ringe sichtbar).
+static void emitCloudPuff578(qword_t **pq, float cx, float cy, float rx, float ry,
+                             int r, int g, int b, int aC) {
+    prim_t prim;
+    prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
+    prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
+    prim.blending = DRAW_ENABLE; prim.antialiasing = DRAW_DISABLE;
+    prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
+    color_t color;
+    color.r = (u8)r; color.g = (u8)g; color.b = (u8)b;
+    color.a = (u8)(aC < 0 ? 0 : (aC > 127 ? 127 : aC)); color.q = 1.0f;
+    for (int k = 0; k < 10; k++) {
+        if (*pq + 16 > gifPkt + kGifPktCap - 16) return; // Wolken entbehrlich, nie als Drop zaehlen
+        float a0 = (float)k * 0.6283185f, a1 = (float)(k + 1) * 0.6283185f;
+        float x0 = cx + cosf(a0) * rx, y0 = cy + sinf(a0) * ry;
+        float x1 = cx + cosf(a1) * rx, y1 = cy + sinf(a1) * ry;
+        qword_t *pktStart = *pq;
+        u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
+        *dw++ = GIF_SET_RGBAQ(r, g, b, aC, floatBits(1.0f));
+        *dw++ = GIF_SET_ST(0, 0);
+        *dw++ = GIF_SET_XYZ((int)((cx + 2048.0f) * 16.0f), (int)((cy + 2048.0f) * 16.0f), 0);
+        *dw++ = GIF_SET_RGBAQ(r, g, b, 0, floatBits(1.0f));
+        *dw++ = GIF_SET_ST(0, 0);
+        *dw++ = GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), 0);
+        *dw++ = GIF_SET_RGBAQ(r, g, b, 0, floatBits(1.0f));
+        *dw++ = GIF_SET_ST(0, 0);
+        *dw++ = GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), 0);
+        if ((unsigned int)dw & 15u) *dw++ = 0;
+        *pq = emitPrimEndDirect(pktStart, dw, 3);
+    }
+}
 static void emitSky(qword_t **pq) {
     // 578: Gouraud-Streifen (16 px, Eckenfarben = skyColor578 an den
     // Streifengrenzen): GS interpoliert je Streifen linear -> stufenloser
@@ -42163,7 +42196,7 @@ static void emitSky(qword_t **pq) {
                 cloudR[i] = 16.0f + f3 * 15.0f;  // 578b: groesser, Wolkenradius (m auf der Kuppel)
             }
         }
-        int cA = (weatherState == 0) ? 86 : (weatherState == 1 ? 108 : 112); // 578b: K1 war unsichtbar
+        int cA = (weatherState == 0) ? 74 : (weatherState == 1 ? 96 : 104); // 578d: Gradienten-Scheibe, Kern-alpha statt Ringmax
         int cR = 255, cG = 252, cB = 246;
         if (weatherState == 1) { cR = 206; cG = 213; cB = 223; }
         else if (weatherState >= 2) { cR = 166; cG = 174; cB = 186; }
@@ -42188,10 +42221,10 @@ static void emitSky(qword_t **pq) {
             float crx = kFocal * cloudR[i] / svv[2];
             float cry = crx * 0.42f;
             if (csx < -crx * 2.2f || csx > 640.0f + crx * 2.2f || csy < -cry * 2.2f || csy > 448.0f + cry * 2.2f) continue;
-            emitScreenCelDiscA(pq, csx, csy, crx, cry, cR, cG, cB, cA);
+            emitCloudPuff578(pq, csx, csy, crx, cry, cR, cG, cB, cA); // 578d Gradienten-Scheibe
             float sgn = (i & 1) ? 1.0f : -1.0f;
-            emitScreenCelDiscA(pq, csx + sgn * crx * 0.72f, csy + cry * 0.30f, crx * 0.58f, cry * 0.62f, cR, cG, cB, cA * 3 / 4);
-            emitScreenCelDiscA(pq, csx - sgn * crx * 0.62f, csy + cry * 0.38f, crx * 0.50f, cry * 0.55f, cR, cG, cB, cA * 3 / 5);
+            emitCloudPuff578(pq, csx + sgn * crx * 0.72f, csy + cry * 0.30f, crx * 0.58f, cry * 0.62f, cR, cG, cB, cA * 3 / 4);
+            emitCloudPuff578(pq, csx - sgn * crx * 0.62f, csy + cry * 0.38f, crx * 0.50f, cry * 0.55f, cR, cG, cB, cA * 3 / 5);
         }
     }
     celDrawSky(dayClock,
@@ -42209,7 +42242,7 @@ static void emitSky(qword_t **pq) {
 // Z-Schreiben) - Waende vor dem Schatten verdecken ihn korrekt,
 // der Schirm selbst veraendert keine Tiefe. Kern alpha ~50 %, Saum
 // 0 (zwei Ringe, Gouraud-Alpha): weich, kein harter Klotz, kein
-// Flackern (Platte 3,5 cm ueber Grund + fester GS-Z-Bias +16).
+// Flackern (Platte 13 cm ueber Grund: Box-Oberkanten im Dorf liegen hoeher als 3,5 cm; plus GS-Z-Bias +16).
 static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
                          float x1, float y1, unsigned int z1, int a1,
                          float x2, float y2, unsigned int z2, int a2) {
@@ -42285,9 +42318,9 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
 }
 static void emitContactShadows578(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall()) return;
-    int aCar = (int)(58.0f * (1.0f - nightAmt * 0.45f)); // 578b: K1-Kern war zu hart auf hellem Grund
-    int aFig = (int)(44.0f * (1.0f - nightAmt * 0.45f));
-    int aTree = (int)(40.0f * (1.0f - nightAmt * 0.45f));
+    int aCar = (int)(64.0f * (1.0f - nightAmt * 0.45f)); // 578d: K3 auf Platten/Asphalt zu blass
+    int aFig = (int)(52.0f * (1.0f - nightAmt * 0.45f));
+    int aTree = (int)(48.0f * (1.0f - nightAmt * 0.45f));
     if (aCar < 26) aCar = 26; if (aFig < 22) aFig = 22; if (aTree < 18) aTree = 18;
     if (*pq + 6 > gifPkt + kGifPktCap - 16) return;
     { // GEQUAL gegen Szenen-Z, kein Z-Schreiben, Standard-Alpha-Blending
@@ -42298,14 +42331,14 @@ static void emitContactShadows578(qword_t **pq) {
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
         *pq = q;
     }
-    shadowBlob578(pq, bulliX, bulliY, 0.035f, 2.50f, 1.18f, bulliYaw, aCar, 0.55f); // Heim-Bulli (Mesh-Platz)
+    shadowBlob578(pq, bulliX, bulliY, 0.13f, 2.50f, 1.18f, bulliYaw, aCar, 0.55f); // Heim-Bulli (Mesh-Platz)
     int nCars = numTrafficCars + parkCount489;
     if (nCars > 52) nCars = 52;
     for (int i = 0; i < nCars; i++) {
         TrafficCar &c = trafficCars[i];
         if (c.meshIdx < 0) continue;
         float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f);
-        shadowBlob578(pq, c.x, c.y, 0.035f, 2.50f, 1.18f, yw, aCar, 0.55f);
+        shadowBlob578(pq, c.x, c.y, 0.13f, 2.50f, 1.18f, yw, aCar, 0.55f);
     }
     bool playerInCar578 = drivingBulli != 0;
     if (!playerInCar578 && stolenCarIdx >= 0 && stolenCarIdx < nCars) {
@@ -42313,14 +42346,14 @@ static void emitContactShadows578(qword_t **pq) {
         if (dx * dx + dy * dy < 2.25f) playerInCar578 = true; // sitzt im geklauten Wagen: Wagenschatten traegt
     }
     if (!playerInCar578)
-        shadowBlob578(pq, playerX, playerY, 0.035f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); // 578b: Kern kleiner, Saum absolut
+        shadowBlob578(pq, playerX, playerY, 0.13f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); // 578b: Kern kleiner, Saum absolut
     for (int i = 0; i < numNpcs; i++) {
         Npc &n = npcs[i];
         if (n.dead || n.offStage) continue;
-        shadowBlob578(pq, n.curX, n.curY, 0.035f, 0.46f, 0.38f, n.yaw, aFig, 0.34f);
+        shadowBlob578(pq, n.curX, n.curY, 0.13f, 0.46f, 0.38f, n.yaw, aFig, 0.34f);
     }
     for (int i = 0; i < numWalkers; i++)
-        shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.035f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f);
+        shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.13f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f);
     for (int i = 0; i < numCpuMeshes; i++) {
         CpuMeshInst &m = cpuMeshes[i];
         if (m.hidden || m.secSt == 2) continue;
@@ -42331,7 +42364,7 @@ static void emitContactShadows578(qword_t **pq) {
         if (!tree) continue;
         float rr = 0.82f * m.sx;
         if (rr < 0.55f) rr = 0.55f; else if (rr > 1.9f) rr = 1.9f;
-        shadowBlob578(pq, m.x, m.y, m.z + 0.035f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
+        shadowBlob578(pq, m.x, m.y, m.z + 0.13f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
 }
