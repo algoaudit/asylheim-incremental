@@ -761,7 +761,7 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
 #endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 4.0f, 1.8f, // 579: Gras-Kachel 4 m (390: 5 m) feineres Korn, Weltphase bleibt
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 5.0f, 4.0f, 1.0f, 1.6f, // 579: ROAD478-Kachel 9->5 m (Laengsstreckung) 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f, 1.2f
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 5.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f, 1.2f // 579: ROAD478-Kachel 9->5 m
 #ifdef ASYLHEIM_FIG550
 , 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.2f, 1.0f, 1.0f // 576 Atlas-Kachel (UV direkt, ungenutzt) // 573: TEX_LAB573-Kachel 1,0 (Schildflaeche, ungenutzt)
 #else
