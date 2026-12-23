@@ -42244,9 +42244,9 @@ static void emitSky(qword_t **pq) {
                 int hr2 = (sunColR * 55 + horR * 45) / 100;
                 int hg2 = (sunColG * 55 + horG * 45) / 100;
                 int hb2 = (sunColB * 55 + horB * 45) / 100;
-                int cr = sunColR + 30 > 255 ? 255 : sunColR + 30;
-                int cg = sunColG + 24 > 255 ? 255 : sunColG + 24;
-                int cb = sunColB + 18 > 255 ? 255 : sunColB + 18;
+                int cr = sunColR + 18 > 255 ? 255 : sunColR + 18; // 580a8: Kern-Kontrast gesenkt (K7-Contouren)
+                int cg = sunColG + 14 > 255 ? 255 : sunColG + 14;
+                int cb = sunColB + 10 > 255 ? 255 : sunColB + 10;
                 // 580a: weiche Sonne statt harter Oktagone - warmer Halo
                 // (Horizont-Glanz in Sonnenrichtung), Mittelschicht und
                 // weiche Kernscheibe als Alpha-Gradienten (emitCloudPuff578),
@@ -42257,12 +42257,12 @@ static void emitSky(qword_t **pq) {
                 sunVis580 *= 1.0f - nightAmt * 0.85f;
                 if (weatherState != 0) sunVis580 *= 0.55f;
                 int aHalo580 = (int)(60.0f * sunVis580);
-                int aMid580 = (int)(78.0f * sunVis580); // 580a5: 3 Schichten, Cosinus-Profil (K4)
-                int aCore580 = (int)(127.0f * sunVis580);
+                int aMid580 = (int)(64.0f * sunVis580); // 580a8: Mitte/Kern weicher + groesser (K7)
+                int aCore580 = (int)(96.0f * sunVis580);
                 if (aHalo580 > 2) {
                     emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580, 16, 10);
-                    emitSunPuff580(pq, sx, sy, 150.0f, 150.0f, sunColR, sunColG, sunColB, aMid580, 20, 14); // 580a7
-                    emitSunPuff580(pq, sx, sy, 62.0f, 62.0f, cr, cg, cb, aCore580, 40, 20); // 580a7: Kern 40 Segmente
+                    emitSunPuff580(pq, sx, sy, 170.0f, 170.0f, sunColR, sunColG, sunColB, aMid580, 20, 14);
+                    emitSunPuff580(pq, sx, sy, 78.0f, 78.0f, cr, cg, cb, aCore580, 40, 20);
                 }
             }
         }
