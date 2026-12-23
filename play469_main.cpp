@@ -2923,10 +2923,11 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     d->id = id; d->hx = hx; d->hy = hy; d->dx = dx; d->dy = dy;
     d->ix = ix; d->iy = iy; d->w = w; d->leafH = leafH; d->lockedKind = lockedKind;
     d->angle = 0.0f; d->openSign = 0.0f; d->side = 0; d->wasOpen = false;
-    float pu[12] = {w*.5f,w*.5f,w-.19f,w*.5f,w-.29f,w-.29f, 0,0,0,0,0,0};
-    float pz[12]; { static const float kPzT584[12] = {.04f,0,1.0f,.065f,1.01f,1.01f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pz[q584] = kPzT584[q584]; } pz[1] = leafH*.53f; // 582lit: Vorlage
-    float ph[12]; { static const float kPhT584[12] = {0,0,.08f,.20f,.052f,.052f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) ph[q584] = kPhT584[q584]; } ph[0] = leafH-.04f; ph[1] = leafH*.34f; // 582lit
-    float pw[12]; { static const float kPwT584[12] = {0,0,.08f,0,.25f,.25f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pw[q584] = kPwT584[q584]; } pw[0] = w-.028f; pw[1] = w*.59f; pw[3] = w-.10f; // 582lit
+    static const float kDoorR584[11] = {.5f,.19f,.29f,.53f,.04f,.34f,.028f,.59f,.10f,.09f,.20f}; // 582lit
+    float pu[12]; { static const float kPuT584[12] = {0,0,0,0,0,0,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pu[q584] = kPuT584[q584]; } pu[0] = w*kDoorR584[0]; pu[1] = w*kDoorR584[0]; pu[2] = w-kDoorR584[1]; pu[3] = w*kDoorR584[0]; pu[4] = w-kDoorR584[2]; pu[5] = w-kDoorR584[2]; // 582lit
+    float pz[12]; { static const float kPzT584[12] = {.04f,0,1.0f,.065f,1.01f,1.01f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pz[q584] = kPzT584[q584]; } pz[1] = leafH*kDoorR584[3]; // 582lit: Vorlage
+    float ph[12]; { static const float kPhT584[12] = {0,0,.08f,.20f,.052f,.052f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) ph[q584] = kPhT584[q584]; } ph[0] = leafH-kDoorR584[4]; ph[1] = leafH*kDoorR584[5]; // 582lit
+    float pw[12]; { static const float kPwT584[12] = {0,0,.08f,0,.25f,.25f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pw[q584] = kPwT584[q584]; } pw[0] = w-kDoorR584[6]; pw[1] = w*kDoorR584[7]; pw[3] = w-kDoorR584[8]; // 582lit
     float pd[12]; { static const float kPdT584[12] = {.09f,.112f,.255f,.103f,.052f,.052f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pd[q584] = kPdT584[q584]; } // 582lit
     // 584: nur die LAB-Haupttuer (heim-halle) bekommt Zusatzteile:
     // vertikale Stossgriffstangen aussen/innen, Glas-Sprossen,
@@ -2936,16 +2937,16 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     float pvx584[12]; { static const float kPvT584[12] = {0,0,0,0,.12f,-.12f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pvx584[q584] = kPvT584[q584]; } // 582lit
     if (heim584) {
         float ext584 = (dx * iy - dy * ix >= 0.0f) ? -1.0f : 1.0f;
-        float gw584 = w * .5f, gh584 = leafH * .53f, gH584 = leafH * .34f;
+        float gw584 = w * kDoorR584[0], gh584 = leafH * kDoorR584[3], gH584 = leafH * kDoorR584[5];
         static const float kHeim584[20] = {.30f,.44f,.55f,.0225f,.18f,.045f,.85f,.055f,.59f,.34f,.80f,.05f,.028f,.018f,.022f,.085f,.062f,.058f,.056f,.10f}; // 582lit
         pd[1] = kHeim584[19]; // Glas nur 5 mm vorstehend statt 11 mm
         pu[6] = w - kHeim584[0]; pu[7] = w - kHeim584[0];
         pu[8] = gw584; pu[9] = gw584; pu[10] = w * kHeim584[1]; pu[11] = gw584;
         pz[6] = kHeim584[2]; pz[7] = kHeim584[2];
-        pz[8] = gh584; pz[9] = gh584 + gH584 * .5f - kHeim584[3];
+        pz[8] = gh584; pz[9] = gh584 + gH584 * kDoorR584[0] - kHeim584[3];
         pz[10] = gh584 + gH584 * kHeim584[4]; pz[11] = kHeim584[5];
         ph[6] = kHeim584[6]; ph[7] = kHeim584[6]; ph[8] = gH584; ph[9] = kHeim584[5];
-        ph[10] = .09f; ph[11] = .20f; // .09/.20 bleiben (TU-weit geteilt)
+        ph[10] = kDoorR584[9]; ph[11] = kDoorR584[10];
         pw[6] = kHeim584[7]; pw[7] = kHeim584[7]; pw[8] = kHeim584[5]; pw[9] = w * kHeim584[8];
         pw[10] = w * kHeim584[9]; pw[11] = w * kHeim584[10];
         pd[6] = kHeim584[11]; pd[7] = kHeim584[11]; pd[8] = kHeim584[12]; pd[9] = kHeim584[12];
@@ -2957,7 +2958,7 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     for (int p = 0; p < 12; p++) {
         if (p >= 6 && !heim584) { d->cpu[p] = -1; continue; }
         d->pu[p] = pu[p]; d->pv[p] = pvx584[p];
-        d->pcz[p] = pz[p] + ph[p] * .5f;
+        d->pcz[p] = pz[p] + ph[p] * kDoorR584[0];
         float cx = hx + dx * pu[p], cy = hy + dy * pu[p]; // pv setzt poseDoor
         if (!p) addBoxTex(cx,cy,pz[p],pw[p],pd[p],ph[p],leafCol,-1,TEX_WOOD);
         else if (p == 1) addBox(cx,cy,pz[p],pw[p],pd[p],ph[p],heim584 ? makeColor(96,132,148) : makeColor(78,112,123));
@@ -13314,8 +13315,9 @@ static PortBusAdapter g_portBusHost;
 // (Solar 6,60/6,73, Luefter 6,89, Antenne 8,14) im Hallenbereich;
 // geparkte Boxen (cz<0) und geerdete Hof-Boxen bleiben unveraendert.
 static __attribute__((noinline)) int portLabRoof584(float cx, float cy, float cz, float *wx, float *wy) { // 582lit noinline: eine Literal-Kopie
-    if (!(cz >= 6.5f && cz <= 8.5f)) return 0;
-    if (cx < -13.5f || cx > 13.5f || cy < -6.5f || cy > 6.5f) return 0;
+    static const float kLab584B[7] = {6.5f,8.5f,-13.5f,13.5f,-6.5f,6.5f,0.0f}; // 582lit
+    if (!(cz >= kLab584B[0] && cz <= kLab584B[1])) return 0;
+    if (cx < kLab584B[2] || cx > kLab584B[3] || cy < kLab584B[4] || cy > kLab584B[5]) return 0;
     *wx = kLab522HCx + kLab522C * cx - kLab522S * cy;
     *wy = kLab522HCy + kLab522S * cx + kLab522C * cy;
     return 1;
@@ -13490,8 +13492,9 @@ static int p31HostAddBox(void *ctx, float cx, float cy, float cz,
     (void)ctx;
     // 584: p31-LAB-Oberlichter (Gruppe A, z=4,65 an y=+/-8,15) in den
     // LAB522-Frame holen statt schwebend am Altort; Rest unveraendert.
-    if (fabsf(cz - 4.65f) < 0.02f && cx >= -10.5f && cx <= 10.5f &&
-        (fabsf(cy + 8.15f) < 0.02f || fabsf(cy - 8.15f) < 0.02f)) {
+    static const float kLab584C[5] = {4.65f,0.02f,-10.5f,10.5f,8.15f}; // 582lit
+    if (fabsf(cz - kLab584C[0]) < kLab584C[1] && cx >= kLab584C[2] && cx <= kLab584C[3] &&
+        (fabsf(cy + kLab584C[4]) < kLab584C[1] || fabsf(cy - kLab584C[4]) < kLab584C[1])) {
         float mwx = kLab522HCx + kLab522C * cx - kLab522S * cy;
         float mwy = kLab522HCy + kLab522S * cx + kLab522C * cy;
         cx = mwx; cy = mwy;
@@ -20984,16 +20987,7 @@ static void buildRoom() {
         shC522.box(13.84f, -2.48f, 6.66f, 26.48f, 25.6f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach Ost (LAB-d W5: u 0.6..27.08, keine Ueberlappung)
     }
     // Wandabschluss oben (helle Kante, innen bei 6.20) und Sockel unten.
-    lab522.box(0, 8.15f, 6.20f, 28.5f, 0.45f, 0.07f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(-14.15f, 0, 6.20f, 0.45f, 16.5f, 0.07f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(14.15f, 0, 6.20f, 0.45f, 16.5f, 0.07f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(-7.9f, -8.15f, 6.20f, 12.5f, 0.45f, 0.07f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(7.9f, -8.15f, 6.20f, 12.5f, 0.45f, 0.07f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(0, 8.15f, 0.0f, 28.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
-    lab522.box(-14.15f, 0, 0.0f, 0.42f, 16.5f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
-    lab522.box(14.15f, 0, 0.0f, 0.42f, 16.5f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
-    lab522.box(-7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
-    lab522.box(7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
+    { static const float kLabWand584[10][6] = {{0,8.15f,6.20f,28.5f,0.45f,0.07f},{-14.15f,0,6.20f,0.45f,16.5f,0.07f},{14.15f,0,6.20f,0.45f,16.5f,0.07f},{-7.9f,-8.15f,6.20f,12.5f,0.45f,0.07f},{7.9f,-8.15f,6.20f,12.5f,0.45f,0.07f},{0,8.15f,0,28.5f,0.42f,0.14f},{-14.15f,0,0,0.42f,16.5f,0.14f},{14.15f,0,0,0.42f,16.5f,0.14f},{-7.9f,-8.15f,0,12.5f,0.42f,0.14f},{7.9f,-8.15f,0,12.5f,0.42f,0.14f}}; for (int wi584 = 0; wi584 < 10; wi584++) { RGBA wc584 = (wi584 < 5) ? wallCapCol : wallBaseCol; lab522.box(kLabWand584[wi584][0], kLabWand584[wi584][1], kLabWand584[wi584][2], kLabWand584[wi584][3], kLabWand584[wi584][4], kLabWand584[wi584][5], wc584, -1, -1, 0, wc584, 0); } } // 582lit Wandabschluss/Sockel als Tabelle
     // 584: dunkler Fundament-Abschluss aussen (Tuerluecke frei).
     { static const float kTor584[2] = {-7.9f, 7.9f}; for (int ti584 = 0; ti584 < 2; ti584++) lab522.box(kTor584[ti584], -8.42f, 0.0f, 12.4f, 0.18f, 0.22f, makeColor(110, 104, 92), -1, -1, 9, makeColor(110, 104, 92), 0); } // 582lit Tor-Sockel
     { int nj = lab522.box(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
@@ -21350,11 +21344,11 @@ static void buildRoom() {
         addBox(15, -14.5f, 2.08f, 26, 0.12f, 0.12f, makeColor(70, 80, 72));
         {
             static const float postX[6] = {-27, -15, -3, 3, 15, 27};
+            static const float kPf584[3][5] = {{-14.5f,-0.15f,0.16f,0.16f,2.45f},{-14.5f,2.30f,0.26f,0.26f,0.09f},{-14.5f,2.02f,0.22f,0.22f,0.10f}}; // 582lit
             for (int i = 0; i < 6; i++) {
-                addBox(postX[i], -14.5f, -0.15f, 0.16f, 0.16f, 2.45f, makeColor(80, 88, 80));
-                // 584: Pfostenkappe oben + Kragenband (Pfosten-OK z=2,30).
-                addBox(postX[i], -14.5f, 2.30f, 0.26f, 0.26f, 0.09f, makeColor(62, 64, 66));
-                addBox(postX[i], -14.5f, 2.02f, 0.22f, 0.22f, 0.10f, makeColor(62, 64, 66));
+                for (int pj584 = 0; pj584 < 3; pj584++)
+                    addBox(postX[i], kPf584[pj584][0], kPf584[pj584][1], kPf584[pj584][2], kPf584[pj584][3], kPf584[pj584][4], (pj584 == 0) ? makeColor(80, 88, 80) : makeColor(62, 64, 66));
+                // 584: Pfostenkappe oben + Kragenband (Pfosten-OK z=2,30) stecken in kPf584.
             }
         }
         addBox(-2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 4.05f, makeColor(120, 90, 60));
