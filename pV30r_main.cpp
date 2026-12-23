@@ -31137,6 +31137,7 @@ static void updateWeather(float dt) {
 }
 static int s_bandKey569; // 580j: Cache-Key (0=leer), hier deklariert (updateDayLighting setzt ihn)
 static int s_hyI569; // 580j: letzter skyHy578-Key
+static float skyHy578(void); // 580k: vor updateDayLighting deklariert (Def. bei skyColor578)
 static void fillBands569r(); // 580f: vor updateDayLighting deklariert (Def. bei fogSkyRow569r)
 static void updateDayLighting() {
     const int nk = (int)(sizeof(kDayKeys) / sizeof(kDayKeys[0]));
