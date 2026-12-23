@@ -109,6 +109,40 @@ def main():
             below += 1
             worst_below.append((top - zmin, i))
 
+    # (a2) Ueberstand EIGEN (echt): >=3 Ecken <=0.35m im Schwerpunkt-Home (geometrische
+    # Zugehoerigkeit) und eine Ecke >0,5m draussen. Moved-Duplikate/Grenzfaelle
+    # (2 Ecken eigen / 2 fremd an Duplikat-Grundrissen) zaehlen nicht - (a) global bleibt hart.
+    eigen05 = 0
+    worst_eigen = []
+    for i in np.nonzero(np.isin(pat, [49, 50, 51]))[0]:
+        c = S.Point(cen[i][0], cen[i][1])
+        cand = htree.query(c.buffer(0.35), predicate="intersects")
+        own = None
+        for ci in cand:
+            ci = int(ci)
+            if homes[ci].distance(c) <= 0.35 and (own is None or homes[ci].area < homes[own].area):
+                own = ci
+        if own is None:
+            continue
+        home = homes[own]
+        dmax = 0.0
+        n_eigen = 0
+        for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            x = cen[i][0] + su * ax0[i][0] * hx[i] + sv * ax1[i][0] * hy[i]
+            y = cen[i][1] + su * ax0[i][1] * hx[i] + sv * ax1[i][1] * hy[i]
+            dd = home.distance(S.Point(x, y))
+            if dd <= 0.35: n_eigen += 1
+            dmax = max(dmax, dd)
+        if n_eigen >= 3 and dmax > 0.5:
+            eigen05 += 1
+            worst_eigen.append((round(float(dmax), 2), int(i), own))
+    worst_eigen.sort(reverse=True)
+    # Bekannte Alleindecker-Ausnahmen (2026-12-22, Repair-Beweis: Kappe erzeugt sonst
+    # ein Himmelsloch). Ecken liegen in Fremd-Homes ((a)=0 global), 0,56-0,58 m:
+    #   strip 157303 @home5686 (0,57m), 166414 @home7923 (0,58m), 186207 @home22857 (0,56m)
+    A2_AUSNAHMEN = {157303, 166414, 186207}
+    eigen_unerwartet = [w for w in worst_eigen if w[1] not in A2_AUSNAHMEN]
+
     # Kit-Homes erkennen (Kit-Record-Schwerpunkt im Home) -> keine 49-Deckung noetig
     kit_ids = np.nonzero(kit)[0]
     kit_homes_set = set()
@@ -241,7 +275,11 @@ def main():
         print(f"  holes={nh} cen={cc}")
     for dd, i in sorted(worst_below, reverse=True)[:10]:
         print(f"  below tiefe={dd:.2f} strip=({cen[i][0]:.1f},{cen[i][1]:.1f},{cen[i][2]:.2f}) hx={hx[i]:.2f} hy={hy[i]:.2f} dz={dz[i]:.2f}")
-    ok = (over05 == 0 and holes_total == 0 and below == 0)
+    print(f"(a2) Ecken >0,5m ausserhalb EIGEN-Home (echt): {eigen05} (davon bekannte Alleindecker-Ausnahmen: {eigen05 - len(eigen_unerwartet)}, unerwartet: {len(eigen_unerwartet)})")
+    for dd, i, own in worst_eigen[:10]:
+        mark = " AUSNAHME" if i in A2_AUSNAHMEN else ""
+        print(f"  eigen ab={dd:.2f} strip={i} home@{own} cen=({cen[i][0]:.1f},{cen[i][1]:.1f}){mark}")
+    ok = (over05 == 0 and holes_total == 0 and below == 0 and len(eigen_unerwartet) == 0)
     print("VALIDATOR 572p:", "PASS" if ok else "FAIL", f"({pak})")
 
 if __name__ == "__main__":
