@@ -31837,11 +31837,13 @@ static void fillBands569r() {
     if (key == s_bandKey569) return;
     s_bandKey569 = key;
     for (int b = 0; b < 56; b++)
-        skyColor578(((float)b + 0.5f) / 56.0f, &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]);
+        skyColor578(skyHy578() * (((float)b + 0.5f) * (1.0f / 56.0f)), &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]); // 582fix: Pixelzeile statt [0,1] (Alt: alle Baender = Zenit)
 }
 static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
     fillBands569r(); // No-op, wenn updateDayLighting schon gefuellt hat (Key gleich)
-    int bi = (int)(sy * 56.0f);
+    float hyF = skyHy578(); // 582fix: sy ist Pixelzeile (Horizont = hyF)
+    if (sy >= hyF) { skyColor578(hyF, orr, ogg, obb); return; } // 582fix: Horizont/Boden/Vollnebel = echte Horizontfarbe
+    int bi = (int)(sy * (56.0f / hyF));
     if (bi < 0) bi = 0; else if (bi > 55) bi = 55;
     *orr = s_bandR569[bi]; *ogg = s_bandG569[bi]; *obb = s_bandB569[bi];
 }
