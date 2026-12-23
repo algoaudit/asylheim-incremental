@@ -270,23 +270,24 @@ def limo_bau(name, lack, polizei=False):
         m.box((s * 0.835, -0.18, 1.17), (0.045, 0.075, 0.52), lack_d, name="b-saeule")
         m.box((s * 0.815, -1.25, 1.22), (0.05, 0.62, 0.075), lack, name="c-saeule", rot=(0.54, 0, 0))
         spiegel(m, s * 1.00, 0.98, 1.10, lack)
-        # Tuergriffe + Zierleiste
-        m.box((s * 0.958, 0.42, 0.90), (0.025, 0.17, 0.035), PLASTIK, name="griff")
+        # Tuergriffe + Zierleiste (583-Overlayfix: +2 cm aussen gegen Diagonal-Schnitte)
+        m.box((s * 0.978, 0.42, 0.90), (0.025, 0.17, 0.035), PLASTIK, name="griff")
         if not polizei:
-            m.box((s * 0.958, -0.52, 0.90), (0.025, 0.17, 0.035), PLASTIK, name="griff")
-            m.box((s * 0.955, 0.05, 0.80), (0.020, 3.55, 0.045), CHROM, name="zierleiste")
+            m.box((s * 0.978, -0.52, 0.90), (0.025, 0.17, 0.035), PLASTIK, name="griff")
+            m.box((s * 0.975, 0.05, 0.80), (0.020, 3.55, 0.045), CHROM, name="zierleiste")
         if polizei:
-            m.box((s * 0.960, 0.0, 0.60), (0.025, 4.15, 0.24), POLIBLAU, name="polizei-binde")
-    # Stossstangen, Grill, Leuchten, Kennzeichen
-    m.box((0, 2.31, 0.44), (1.76, 0.15, 0.22), PLASTIK, name="stossstange-v")
-    m.box((0, -2.31, 0.46), (1.78, 0.15, 0.22), PLASTIK, name="stossstange-h")
-    m.box((0, 2.335, 0.64), (0.66, 0.045, 0.15), PLASTIK, name="kuehlergrill")
+            m.box((s * 0.980, 0.0, 0.60), (0.025, 4.15, 0.24), POLIBLAU, name="polizei-binde")
+    # Stossstangen, Grill, Leuchten, Kennzeichen (583-Overlayfix: voellig ausserhalb
+    # der Front-/Heckkappe (Ebene y=+-2,325) mit 5 mm Luft — keine Faecher-Schnitte)
+    m.box((0, 2.405, 0.44), (1.76, 0.15, 0.22), PLASTIK, name="stossstange-v")
+    m.box((0, -2.405, 0.46), (1.78, 0.15, 0.22), PLASTIK, name="stossstange-h")
+    m.box((0, 2.36, 0.64), (0.66, 0.045, 0.15), PLASTIK, name="kuehlergrill")
     for s in (1, -1):
-        m.box((s * 0.62, 2.33, 0.73), (0.36, 0.06, 0.13), SCHEIN, name="scheinwerfer")
-        m.box((s * 0.855, 2.31, 0.71), (0.15, 0.05, 0.10), BLINKER, name="blinker")
-        m.box((s * 0.60, -2.35, 0.81), (0.38, 0.05, 0.12), RUECK, name="ruecklicht")
-    kennzeichen(m, 0, 2.395, 0.44, 1)
-    kennzeichen(m, 0, -2.395, 0.70, -1)
+        m.box((s * 0.62, 2.36, 0.73), (0.36, 0.06, 0.13), SCHEIN, name="scheinwerfer")
+        m.box((s * 0.855, 2.355, 0.71), (0.15, 0.05, 0.10), BLINKER, name="blinker")
+        m.box((s * 0.60, -2.355, 0.81), (0.38, 0.05, 0.12), RUECK, name="ruecklicht")
+    kennzeichen(m, 0, 2.50, 0.44, 1)
+    kennzeichen(m, 0, -2.42, 0.70, -1)
     if polizei:
         # Blaulichtbalken: Basis dunkel, blau-weiss-blau segmentiert
         m.box((0, -0.30, 1.455), (1.32, 0.30, 0.045), PLASTIK, name="balkenbasis")
@@ -321,19 +322,19 @@ def klein_bau(name, lack):
         m.box((s * 0.795, -0.35, 1.20), (0.045, 0.075, 0.50), lack_d, name="b-saeule")
         m.box((s * 0.780, -1.66, 1.24), (0.05, 0.42, 0.075), lack, name="c-saeule", rot=(0.85, 0, 0))
         spiegel(m, s * 0.97, 0.95, 1.12, lack, gross=0.9)
-        m.box((s * 0.935, 0.30, 0.92), (0.025, 0.16, 0.035), PLASTIK, name="griff")
-        m.box((s * 0.935, -0.65, 0.92), (0.025, 0.16, 0.035), PLASTIK, name="griff")
-    # Heck-Spoilerlippe + Leuchten
+        m.box((s * 0.955, 0.30, 0.92), (0.025, 0.16, 0.035), PLASTIK, name="griff")
+        m.box((s * 0.955, -0.65, 0.92), (0.025, 0.16, 0.035), PLASTIK, name="griff")
+    # Heck-Spoilerlippe + Leuchten (583-Overlayfix: +2,5 cm aussen)
     m.box((0, -1.60, 1.44), (1.28, 0.12, 0.05), lack_d, name="heckspoiler", rot=(0.18, 0, 0))
-    m.box((0, 2.07, 0.46), (1.68, 0.14, 0.21), PLASTIK, name="stossstange-v")
-    m.box((0, -2.07, 0.48), (1.70, 0.14, 0.21), PLASTIK, name="stossstange-h")
-    m.box((0, 2.085, 0.66), (0.58, 0.045, 0.14), PLASTIK, name="kuehlergrill")
+    m.box((0, 2.155, 0.46), (1.68, 0.14, 0.21), PLASTIK, name="stossstange-v")
+    m.box((0, -2.155, 0.48), (1.70, 0.14, 0.21), PLASTIK, name="stossstange-h")
+    m.box((0, 2.11, 0.66), (0.58, 0.045, 0.14), PLASTIK, name="kuehlergrill")
     for s in (1, -1):
-        m.box((s * 0.56, 2.09, 0.81), (0.34, 0.06, 0.13), SCHEIN, name="scheinwerfer")
-        m.box((s * 0.80, 2.07, 0.79), (0.13, 0.05, 0.10), BLINKER, name="blinker")
-        m.box((s * 0.60, -2.10, 0.94), (0.20, 0.05, 0.34), RUECK, name="ruecklicht")
-    kennzeichen(m, 0, 2.145, 0.46, 1)
-    kennzeichen(m, 0, -2.115, 0.66, -1, w=0.42)
+        m.box((s * 0.56, 2.115, 0.81), (0.34, 0.06, 0.13), SCHEIN, name="scheinwerfer")
+        m.box((s * 0.80, 2.105, 0.79), (0.13, 0.05, 0.10), BLINKER, name="blinker")
+        m.box((s * 0.60, -2.105, 0.94), (0.20, 0.05, 0.34), RUECK, name="ruecklicht")
+    kennzeichen(m, 0, 2.25, 0.46, 1)
+    kennzeichen(m, 0, -2.14, 0.66, -1, w=0.42)
     add_wheels(m, 1.25, -1.32, 0.30, 0.23, 0.960)
     return m
 
@@ -343,48 +344,53 @@ def bulli_bau(name, lack):
     m = Mesh(name)
     lack_d = dunkler(lack, 0.82)
     lack_u = dunkler(lack, 0.68)  # untere Zweifarb-Zone
-    rings = [-2.475, 0.80, 1.50, 1.95, 2.28, 2.475]
+    # 583-Frontfix: Windschutzbasis vor (1.90->2.20, unten 1.45), kurze flache Haube
+    # (2.20->2.475, Kante 1.25); Glas nur auf den Top-Segmenten (2,3) — die
+    # Seitenfasen (1,4) bleiben Lack = A-Saeulen/Vorderkante in Karosseriefarbe.
+    rings = [-2.475, 0.80, 1.50, 1.90, 2.20, 2.475]
     profs = [hull_profil(0.98, 0.96, 0.24, 2.00, 0.08),
              hull_profil(1.025, 1.00, 0.24, 2.08, 0.08), hull_profil(1.02, 0.99, 0.24, 2.04, 0.08),
-             hull_profil(1.00, 0.94, 0.24, 1.88, 0.07), hull_profil(0.96, 0.88, 0.24, 1.48, 0.07),
-             hull_profil(0.92, 0.84, 0.24, 1.04, 0.07)]
-    # Streifen 3 (1.50->1.95) und 4 (1.95->2.28): Windschutzscheibe geneigt (oben + Fasen = Glas)
+             hull_profil(1.00, 0.94, 0.24, 1.92, 0.07), hull_profil(0.97, 0.90, 0.24, 1.45, 0.07),
+             hull_profil(0.92, 0.84, 0.24, 1.25, 0.07)]
     cols = [[lack_d, lack, lack, lack, lack_u, PLASTIK] for _ in range(2)]
-    cols.append([lack_d, GLAS_HI, GLAS_FRONT, GLAS_FRONT, GLAS_HI, PLASTIK])
-    cols.append([lack_d, GLAS_HI, GLAS_FRONT, GLAS_FRONT, GLAS_HI, PLASTIK])
+    cols.append([lack_d, lack, GLAS_HI, GLAS_FRONT, lack, PLASTIK])
+    cols.append([lack_d, lack, GLAS_HI, GLAS_FRONT, lack, PLASTIK])
     cols.append([lack_d, lack, lack, lack, lack_u, PLASTIK])
     m.loft("huelle", (0, 0, 1.15), rings, profs, cols, lack, lack)
     for s in (1, -1):
-        # Windschutz-Saeulen (in Lack) entlang der Scheibenstaender
-        m.box((s * 0.955, 1.89, 1.76), (0.06, 0.95, 0.09), lack, name="a-saeule", rot=(-0.62, 0, 0))
+        # Windschutz-Saeulen (in Lack) entlang der Scheibenstaender (583-Frontfix)
+        m.box((s * 0.965, 2.02, 1.70), (0.06, 0.62, 0.09), lack, name="a-saeule", rot=(-1.0, 0, 0))
         # Fahrerhaus-Seitenscheibe + Ladefenster-Band (zwei Toene: Himmel oben hell)
-        m.box((s * 1.032, -0.09, 1.55), (0.030, 3.47, 0.32), GLAS_LO, name="seitenfenster-u")
-        m.box((s * 1.032, -0.09, 1.82), (0.030, 3.47, 0.24), GLAS_HI, name="seitenfenster-o")
-        m.box((s * 1.040, -0.20, 1.68), (0.030, 0.10, 0.56), lack, name="fenstersteg")
+        # 583-Overlayfix: +2 cm aussen, Vorderkante vor der Schulterfase gekuerzt
+        m.box((s * 1.052, -0.185, 1.55), (0.030, 3.27, 0.32), GLAS_LO, name="seitenfenster-u")
+        m.box((s * 1.052, -0.185, 1.82), (0.030, 3.27, 0.24), GLAS_HI, name="seitenfenster-o")
+        m.box((s * 1.060, -0.20, 1.68), (0.030, 0.10, 0.56), lack, name="fenstersteg")
         # Tuergriffe vorn + Schaukasten-Schiene (rechte Seite Schiebetuer)
-        m.box((s * 1.032, 0.95, 1.28), (0.025, 0.17, 0.035), PLASTIK, name="griff")
-        m.box((s * 1.032, 0.45, 1.28), (0.025, 0.17, 0.035), PLASTIK, name="griff")
+        m.box((s * 1.052, 0.95, 1.28), (0.025, 0.17, 0.035), PLASTIK, name="griff")
+        m.box((s * 1.052, 0.45, 1.28), (0.025, 0.17, 0.035), PLASTIK, name="griff")
         # Zier-/Sickenleiste unten
-        m.box((s * 1.032, -0.10, 0.66), (0.025, 4.30, 0.09), lack_d, name="sickenleiste")
+        m.box((s * 1.052, -0.10, 0.66), (0.025, 4.30, 0.09), lack_d, name="sickenleiste")
         spiegel(m, s * 1.14, 1.85, 1.62, lack_d, gross=1.25)
         # Dachreling
-    # Front: Grill, Scheinwerfer + Blinker, Stossstange, Kennzeichen
-    m.box((0, 2.485, 0.86), (0.86, 0.05, 0.20), PLASTIK, name="kuehlergrill")
+    # Front: Grill, Scheinwerfer + Blinker, Stossstange, Kennzeichen (583-Overlayfix: +2,5 cm)
+    m.box((0, 2.51, 0.90), (0.86, 0.05, 0.20), PLASTIK, name="kuehlergrill")
     for s in (1, -1):
-        m.box((s * 0.68, 2.47, 0.90), (0.42, 0.06, 0.16), SCHEIN, name="scheinwerfer")
-        m.box((s * 0.945, 2.45, 0.88), (0.13, 0.05, 0.12), BLINKER, name="blinker")
-    m.box((0, 2.46, 0.48), (1.96, 0.16, 0.26), PLASTIK, name="stossstange-v")
-    kennzeichen(m, 0, 2.555, 0.48, 1)
-    # Heck: geschlossene Klappe mit Scheibe (zwei Toene), Mittelnaht, Leuchten senkrecht, Tritt
-    m.box((0, -2.505, 1.86), (1.58, 0.045, 0.30), GLAS_HI, name="heckscheibe-o")
-    m.box((0, -2.505, 1.60), (1.58, 0.045, 0.24), GLAS_LO, name="heckscheibe-u")
-    m.box((0, -2.510, 1.18), (0.035, 0.040, 1.55), dunkler(lack, 0.55), name="klappennaht")
-    m.box((0, -2.520, 1.30), (0.34, 0.035, 0.045), PLASTIK, name="klappengriff")
+        m.box((s * 0.68, 2.51, 0.94), (0.42, 0.06, 0.16), SCHEIN, name="scheinwerfer")
+        m.box((s * 0.945, 2.505, 0.92), (0.13, 0.05, 0.12), BLINKER, name="blinker")
+    m.box((0, 2.56, 0.48), (1.96, 0.16, 0.26), PLASTIK, name="stossstange-v")
+    kennzeichen(m, 0, 2.66, 0.48, 1)
+    # Heck: geschlossene Klappe mit Scheibe (zwei Toene, 2 cm Spalt), Mittelnaht
+    # endet unter der Scheibe, Leuchten senkrecht, Tritt (583-Overlayfix: voellig
+    # ausserhalb der Heckkappe Ebene y=-2,475 mit 5 mm Luft, Scheibe 9 cm tief)
+    m.box((0, -2.525, 1.845), (1.58, 0.09, 0.29), GLAS_HI, name="heckscheibe-o")
+    m.box((0, -2.525, 1.565), (1.58, 0.09, 0.23), GLAS_LO, name="heckscheibe-u")
+    m.box((0, -2.50, 0.92), (0.035, 0.040, 1.03), dunkler(lack, 0.55), name="klappennaht")
+    m.box((0, -2.54, 1.30), (0.34, 0.035, 0.045), PLASTIK, name="klappengriff")
     for s in (1, -1):
-        m.box((s * 0.90, -2.50, 1.02), (0.15, 0.045, 0.34), RUECK, name="ruecklicht")
-        m.box((s * 0.90, -2.50, 0.78), (0.15, 0.045, 0.12), BLINKER, name="rueckblinker")
-    m.box((0, -2.48, 0.46), (1.92, 0.16, 0.24), PLASTIK, name="stossstange-h")
-    kennzeichen(m, 0, -2.515, 0.66, -1)
+        m.box((s * 0.90, -2.525, 1.02), (0.15, 0.045, 0.34), RUECK, name="ruecklicht")
+        m.box((s * 0.90, -2.525, 0.78), (0.15, 0.045, 0.12), BLINKER, name="rueckblinker")
+    m.box((0, -2.56, 0.46), (1.92, 0.16, 0.24), PLASTIK, name="stossstange-h")
+    kennzeichen(m, 0, -2.54, 0.66, -1)
     add_wheels(m, 1.50, -1.55, 0.33, 0.26, 1.060, speichen=False, arch_n=6)
     return m
 
@@ -413,28 +419,28 @@ def bw_bau(name, lack):
     # Spriegel-Gurte: Seiten + Dach je Position
     for yy in (0.55, -2.05):
         for s in (1, -1):
-            m.box((s * 1.028, yy, 1.52), (0.025, 0.09, 1.72), dunkler(lack, 0.58), name="spriegel-seite")
-    # Fahrerhaus-Details
+            m.box((s * 1.048, yy, 1.52), (0.025, 0.09, 1.72), dunkler(lack, 0.58), name="spriegel-seite")
+    # Fahrerhaus-Details (583-Overlayfix: +2 cm aussen)
     for s in (1, -1):
-        m.box((s * 1.032, 1.72, 1.72), (0.030, 0.66, 0.46), GLAS_LO, name="seitenfenster-u")
-        m.box((s * 1.032, 1.72, 1.92), (0.030, 0.66, 0.12), GLAS_HI, name="seitenfenster-o")
+        m.box((s * 1.052, 1.72, 1.72), (0.030, 0.66, 0.46), GLAS_LO, name="seitenfenster-u")
+        m.box((s * 1.052, 1.72, 1.92), (0.030, 0.66, 0.12), GLAS_HI, name="seitenfenster-o")
         m.box((s * 0.945, 2.07, 1.68), (0.06, 0.45, 0.08), lack, name="a-saeule", rot=(-0.91, 0, 0))
         spiegel(m, s * 1.20, 2.08, 1.78, lack_d, gross=1.3)
         # Staukasten/Cantinen unter der Pritsche
     m.box((0.90, 0.42, 1.55), (0.13, 0.13, 1.85), PLASTIK, name="auspuffkamin")
-    # Front: Grill, Scheinwerfer, Blinker, Stossstange
-    m.box((0, 2.345, 1.08), (0.92, 0.05, 0.30), PLASTIK, name="kuehlergrill")
+    # Front: Grill, Scheinwerfer, Blinker, Stossstange (583-Overlayfix: +2,5 cm aussen)
+    m.box((0, 2.37, 1.08), (0.92, 0.05, 0.30), PLASTIK, name="kuehlergrill")
     for s in (1, -1):
-        m.box((s * 0.70, 2.34, 1.02), (0.30, 0.05, 0.18), SCHEIN, name="scheinwerfer")
-        m.box((s * 0.72, 2.34, 0.82), (0.22, 0.05, 0.09), BLINKER, name="blinker")
-    m.box((0, 2.32, 0.62), (1.92, 0.17, 0.26), dunkler(lack, 0.60), name="stossstange-v")
-    kennzeichen(m, 0, 2.425, 0.62, 1)
-    # Heck: Rueckleuchten, Unterfahrschutz, Schmutzfaenger
+        m.box((s * 0.70, 2.365, 1.02), (0.30, 0.05, 0.18), SCHEIN, name="scheinwerfer")
+        m.box((s * 0.72, 2.365, 0.82), (0.22, 0.05, 0.09), BLINKER, name="blinker")
+    m.box((0, 2.41, 0.62), (1.92, 0.17, 0.26), dunkler(lack, 0.60), name="stossstange-v")
+    kennzeichen(m, 0, 2.52, 0.62, 1)
+    # Heck: Rueckleuchten, Unterfahrschutz, Schmutzfaenger (583-Overlayfix: +2,5 cm aussen)
     for s in (1, -1):
-        m.box((s * 0.86, -2.585, 0.98), (0.18, 0.045, 0.26), RUECK, name="ruecklicht")
-        m.box((s * 0.86, -2.585, 0.80), (0.18, 0.045, 0.12), BLINKER, name="rueckblinker")
-    m.box((0, -2.58, 0.48), (1.88, 0.09, 0.17), dunkler(lack, 0.55), name="unterfahrschutz")
-    kennzeichen(m, 0, -2.60, 0.72, -1, w=0.40)
+        m.box((s * 0.86, -2.61, 0.98), (0.18, 0.045, 0.26), RUECK, name="ruecklicht")
+        m.box((s * 0.86, -2.61, 0.80), (0.18, 0.045, 0.12), BLINKER, name="rueckblinker")
+    m.box((0, -2.605, 0.48), (1.88, 0.09, 0.17), dunkler(lack, 0.55), name="unterfahrschutz")
+    kennzeichen(m, 0, -2.625, 0.72, -1, w=0.40)
     add_wheels(m, 1.55, -1.35, 0.42, 0.34, 1.075, speichen=False, n=10)
     return m
 
@@ -499,21 +505,22 @@ def validiere(m):
 
 
 def rendere_vorschau(meshes, pfad):
+    # Z-gepufferte Software-Rasterung wie die GS im Spiel (kein Painter-Undo:
+    # aufgesetzte Boxen vor der Kappe werden sonst von Kappe-Faecher-Dreiecken
+    # uebermalt, obwohl sie davor liegen). Perspektivisch korrektes 1/z.
+    import numpy as np
     from PIL import Image, ImageDraw
     sonne = (-0.42, -0.38, 0.82)
     sl = math.sqrt(vdot(sonne, sonne))
     sonne = (sonne[0] / sl, sonne[1] / sl, sonne[2] / sl)
     ansichten = [("3/4 vorn", (5.2, 6.4, 3.4)), ("Seite", (9.5, 0.0, 2.2)), ("3/4 hinten", (-5.2, -6.4, 3.4))]
     cw, ch = 620, 430
-    img = Image.new("RGB", (cw * 3, ch * len(meshes)), (196, 200, 204))
+    bg = (196, 200, 204)
+    img = Image.new("RGB", (cw * 3, ch * len(meshes)), bg)
     dr = ImageDraw.Draw(img)
     for ri, (enum, label, m) in enumerate(meshes):
         for ci, (vname, eye) in enumerate(ansichten):
             ox, oy = ci * cw, ri * ch
-            # Bodenlinie + Schattenellipse (grob)
-            dr.rectangle([ox, oy, ox + cw - 1, oy + ch - 1], outline=(120, 124, 128))
-            dr.text((ox + 10, oy + 8), "%s - %s" % (label, vname), fill=(30, 30, 30))
-            # Kamera: Blick auf (0,0,0.85), f=760px
             ziel = (0, 0, 0.85)
             fw = vsub(ziel, eye); fl = math.sqrt(vdot(fw, fw)); fw = (fw[0] / fl, fw[1] / fl, fw[2] / fl)
             rt = vcross(fw, (0, 0, 1))
@@ -527,8 +534,9 @@ def rendere_vorschau(meshes, pfad):
                 z = vdot(d, fw)
                 if z < 0.1:
                     return None
-                return (ox + cw / 2 + F * vdot(d, rt) / z, oy + ch / 2 - F * vdot(d, up) / z, z)
-            flaeche = []
+                return (cw / 2 + F * vdot(d, rt) / z, ch / 2 - F * vdot(d, up) / z, z)
+            farb = np.full((ch, cw, 3), bg, dtype=np.uint8)
+            tiefe = np.full((ch, cw), -1.0, dtype=np.float64)  # 1/z, groesser = naeher
             for t in m.tris:
                 n, ln, ctr = tri_geom(m, t)
                 if ln < 1e-12:
@@ -541,13 +549,34 @@ def rendere_vorschau(meshes, pfad):
                 if any(p is None for p in pts):
                     continue
                 licht = 0.58 + 0.50 * max(0.0, vdot(nn, sonne))
-                col = t[3]
-                rgb = tuple(max(0, min(255, int(round(c * licht)))) for c in col)
-                flaeche.append((sum(p[2] for p in pts), pts, rgb))
-            flaeche.sort(key=lambda e: -e[0])
-            for _, pts, rgb in flaeche:
-                dr.polygon([(p[0], p[1]) for p in pts], fill=rgb)
-            # Bodenkontakt-Linie
+                rgb = np.array([max(0, min(255, int(round(c * licht)))) for c in t[3]], dtype=np.uint8)
+                (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = pts
+                den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+                if abs(den) < 1e-9:
+                    continue
+                bx0 = max(0, int(math.floor(min(x0, x1, x2)))); bx1 = min(cw - 1, int(math.ceil(max(x0, x1, x2))))
+                by0 = max(0, int(math.floor(min(y0, y1, y2)))); by1 = min(ch - 1, int(math.ceil(max(y0, y1, y2))))
+                if bx1 < bx0 or by1 < by0:
+                    continue
+                gx, gy = np.meshgrid(np.arange(bx0, bx1 + 1, dtype=np.float64),
+                                     np.arange(by0, by1 + 1, dtype=np.float64))
+                w0 = ((y1 - y2) * (gx - x2) + (x2 - x1) * (gy - y2)) / den
+                w1 = ((y2 - y0) * (gx - x2) + (x0 - x2) * (gy - y2)) / den
+                w2 = 1.0 - w0 - w1
+                mask = (w0 >= -0.002) & (w1 >= -0.002) & (w2 >= -0.002)
+                if not mask.any():
+                    continue
+                winv = w0 / z0 + w1 / z1 + w2 / z2
+                sub_d = tiefe[by0:by1 + 1, bx0:bx1 + 1]
+                neu = mask & (winv >= sub_d)
+                if not neu.any():
+                    continue
+                sub_d[neu] = winv[neu]
+                sub_f = farb[by0:by1 + 1, bx0:bx1 + 1]
+                sub_f[neu] = rgb
+            img.paste(Image.fromarray(farb), (ox, oy))
+            dr.rectangle([ox, oy, ox + cw - 1, oy + ch - 1], outline=(120, 124, 128))
+            dr.text((ox + 10, oy + 8), "%s - %s" % (label, vname), fill=(30, 30, 30))
             dr.line([ox + 60, oy + ch - 42, ox + cw - 60, oy + ch - 42], fill=(110, 114, 118))
     img.save(str(pfad))
     return pfad
