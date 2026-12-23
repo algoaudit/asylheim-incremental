@@ -42242,7 +42242,7 @@ static void emitSky(qword_t **pq) {
 // Z-Schreiben) - Waende vor dem Schatten verdecken ihn korrekt,
 // der Schirm selbst veraendert keine Tiefe. Kern alpha ~50 %, Saum
 // 0 (zwei Ringe, Gouraud-Alpha): weich, kein harter Klotz, kein
-// Flackern (Platte 13 cm ueber Grund: Box-Oberkanten im Dorf liegen hoeher als 3,5 cm; plus GS-Z-Bias +16).
+// Flackern (Platte 26 cm + 0,15 m Tiefenvorsprung je Ecke: Dorf-Bodenboxen liegen ueber 13 cm, K4-Baum/Auto fehlten).
 static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
                          float x1, float y1, unsigned int z1, int a1,
                          float x2, float y2, unsigned int z2, int a2) {
@@ -42304,7 +42304,7 @@ static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
         sx[k] = 320.0f + kFocal * vv[k][0] * invZ;
         syv[k] = 224.0f - kFocal * vv[k][1] * invZ;
         if (sx[k] < -280.0f || sx[k] > 920.0f || syv[k] < -280.0f || syv[k] > 728.0f) return; // 578b Projektionswache
-        unsigned int gz = gsZFromInvZSt524f(invZ, kGsZScale, 0);
+        unsigned int gz = gsZFromInvZSt524f(1.0f / (vv[k][2] - 0.15f), kGsZScale, 0); // 578e Tiefenvorsprung
         gv[k] = gz > 65519u ? 65535u : gz + 16u; // 578: Bias gegen Z-Flackern auf ebenem Grund
     }
     for (int k = 0; k < seg; k++) {
@@ -42331,14 +42331,14 @@ static void emitContactShadows578(qword_t **pq) {
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
         *pq = q;
     }
-    shadowBlob578(pq, bulliX, bulliY, 0.13f, 2.50f, 1.18f, bulliYaw, aCar, 0.55f); // Heim-Bulli (Mesh-Platz)
+    shadowBlob578(pq, bulliX, bulliY, 0.26f, 2.50f, 1.18f, bulliYaw, aCar, 0.55f); // Heim-Bulli (Mesh-Platz)
     int nCars = numTrafficCars + parkCount489;
     if (nCars > 52) nCars = 52;
     for (int i = 0; i < nCars; i++) {
         TrafficCar &c = trafficCars[i];
         if (c.meshIdx < 0) continue;
         float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f);
-        shadowBlob578(pq, c.x, c.y, 0.13f, 2.50f, 1.18f, yw, aCar, 0.55f);
+        shadowBlob578(pq, c.x, c.y, 0.26f, 2.50f, 1.18f, yw, aCar, 0.55f);
     }
     bool playerInCar578 = drivingBulli != 0;
     if (!playerInCar578 && stolenCarIdx >= 0 && stolenCarIdx < nCars) {
@@ -42346,14 +42346,14 @@ static void emitContactShadows578(qword_t **pq) {
         if (dx * dx + dy * dy < 2.25f) playerInCar578 = true; // sitzt im geklauten Wagen: Wagenschatten traegt
     }
     if (!playerInCar578)
-        shadowBlob578(pq, playerX, playerY, 0.13f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); // 578b: Kern kleiner, Saum absolut
+        shadowBlob578(pq, playerX, playerY, 0.26f, 0.46f, 0.38f, playerYaw, aFig, 0.34f); // 578b: Kern kleiner, Saum absolut
     for (int i = 0; i < numNpcs; i++) {
         Npc &n = npcs[i];
         if (n.dead || n.offStage) continue;
-        shadowBlob578(pq, n.curX, n.curY, 0.13f, 0.46f, 0.38f, n.yaw, aFig, 0.34f);
+        shadowBlob578(pq, n.curX, n.curY, 0.26f, 0.46f, 0.38f, n.yaw, aFig, 0.34f);
     }
     for (int i = 0; i < numWalkers; i++)
-        shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.13f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f);
+        shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.26f, 0.46f, 0.38f, walkers[i].yaw, aFig, 0.34f);
     for (int i = 0; i < numCpuMeshes; i++) {
         CpuMeshInst &m = cpuMeshes[i];
         if (m.hidden || m.secSt == 2) continue;
@@ -42364,7 +42364,7 @@ static void emitContactShadows578(qword_t **pq) {
         if (!tree) continue;
         float rr = 0.82f * m.sx;
         if (rr < 0.55f) rr = 0.55f; else if (rr > 1.9f) rr = 1.9f;
-        shadowBlob578(pq, m.x, m.y, m.z + 0.13f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
+        shadowBlob578(pq, m.x, m.y, m.z + 0.26f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
 }
