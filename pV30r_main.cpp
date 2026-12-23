@@ -42421,18 +42421,17 @@ static void emitContactShadows578(qword_t **pq) {
         if (rr < 0.55f) rr = 0.55f; else if (rr > 1.9f) rr = 1.9f;
         shadowBlob578(pq, m.x, m.y, m.z + 0.26f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
     }
-    { // 578i-debug: Ist-Skala + Shift-2-Testblob am naechsten Baum
+    { // 578k-debug: Test-Blobs JEDEN Frame vor dem Spieler (Shift 0,6 links / 2,0 rechts)
+        float tx578 = playerX + viewFwd[0] * 3.0f, ty578 = playerY + viewFwd[1] * 3.0f;
+        shGvShift578 = 0.6f;
+        shadowBlob578(pq, tx578 - 1.2f, ty578, 0.26f, 0.8f, 0.8f, 0.0f, 90, 0.4f);
+        shGvShift578 = 2.0f;
+        shadowBlob578(pq, tx578 + 1.2f, ty578, 0.26f, 0.8f, 0.8f, 0.0f, 90, 0.4f);
+        shGvShift578 = 0.15f;
         static float last578 = -99.0f;
         if (gameClock - last578 > 9.0f) {
             last578 = gameClock;
-            printf("shadow578 scaleNow=%.0f biasNow=%d\n", s_gsZScaleCur, s_gsZBiasCur); fflush(stdout);
-            float tx578 = playerX + viewFwd[0] * 3.0f, ty578 = playerY + viewFwd[1] * 3.0f; // 578j-debug: sichtbare Teststellen vor dem Spieler
-            shGvShift578 = 0.6f;
-            shadowBlob578(pq, tx578 - 1.2f, ty578, 0.26f, 0.8f, 0.8f, 0.0f, 90, 0.4f);
-            shGvShift578 = 2.0f;
-            shadowBlob578(pq, tx578 + 1.2f, ty578, 0.26f, 0.8f, 0.8f, 0.0f, 90, 0.4f);
-            shGvShift578 = 0.15f;
-            printf("shadow578 testblobs shift06/shift20 at %.1f,%.1f\n", tx578, ty578); fflush(stdout);
+            printf("shadow578 scaleNow=%.0f biasNow=%d testAt=%.1f,%.1f\n", s_gsZScaleCur, s_gsZBiasCur, tx578, ty578); fflush(stdout);
         }
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
