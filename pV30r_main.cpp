@@ -31396,24 +31396,42 @@ static inline float fogFactorMeshStark(float depth) { // 569m: gruene Flaechen w
 static inline float fogFactorMeshFarbe(float depth, int r, int g, int b) { // 569m: nur gruene Untexturiert-Flaechen stark
     return (g - (r + b) / 2 > 25) ? fogFactorMeshStark(depth) : fogFactorMesh(depth);
 }
-// 569r: Himmelband-Farbe (emitSky, 32 Baender) zur Bildzeile sy; voll vernebelte
-// FLAT-Dreiecke stehen damit exakt auf dem Himmelsverlauf statt als Strich dagegen.
-static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
-    static float skyPitch569r = 1e9f; static int skyBand569r[32][3]; // 569r-Opt: 32 Baender je Pitch einmal (statt tanf je Vertex)
-    if (viewPitch != skyPitch569r) {
-        skyPitch569r = viewPitch;
-        float hy569r = 224.0f + kFocal * tanf(viewPitch);
-        for (int b569r = 0; b569r < 32; b569r++) {
-            float t569r = hy569r > 1.0f ? (((float)b569r + 0.5f) * 14.0f) / hy569r : 1.0f;
-            if (t569r < 0.0f) t569r = 0.0f; else if (t569r > 1.0f) t569r = 1.0f;
-            skyBand569r[b569r][0] = (int)(skyZenR + (horR - skyZenR) * t569r);
-            skyBand569r[b569r][1] = (int)(skyZenG + (horG - skyZenG) * t569r);
-            skyBand569r[b569r][2] = (int)(skyZenB + (horB - skyZenB) * t569r);
+// 578: Himmelsfarbe zur Bildzeile y (Gouraud-Verlauf in emitSky): lineare
+// Mischung Zenit->Horizont wie bisher (t=y/hy geklemmt) plus warmes
+// Horizontband (Abklingen 1/(1+(dy/48)^2) um die Horizontlinie, nur am
+// Tag, bei Wolken schwaecher). fogSkyRow569r und emitSky teilen dieselbe
+// Kurve: voll vernebelte Flaechen stehen exakt auf dem Verlauf (kein
+// Horizontstrich); nur Himmelspixel warm, Nebel/Fernhauser unveraendert (kein V65-Milch).
+static inline float skyHy578(void) {
+    static float hy578 = 224.0f; static float pitch578 = 1e9f;
+    if (viewPitch != pitch578) { pitch578 = viewPitch; hy578 = 224.0f + kFocal * tanf(viewPitch); }
+    return hy578;
+}
+static inline void skyColor578(float y, int *orr, int *ogg, int *obb) {
+    float hy = skyHy578();
+    float t = hy > 1.0f ? y / hy : 1.0f;
+    if (t < 0.0f) t = 0.0f; else if (t > 1.0f) t = 1.0f;
+    float fr = skyZenR + (float)(horR - skyZenR) * t;
+    float fg = skyZenG + (float)(horG - skyZenG) * t;
+    float fb = skyZenB + (float)(horB - skyZenB) * t;
+    float dy = y - hy;
+    if (dy > -170.0f && dy < 170.0f) {
+        float u = dy * (1.0f / 48.0f);
+        float g = 1.0f / (1.0f + u * u);
+        float amt = 0.30f * (1.0f - nightAmt) * (weatherState == 0 ? 1.0f : 0.45f) * g;
+        if (amt > 0.001f) {
+            float wr = (float)((sunColR + horR) >> 1) + 34.0f; if (wr > 255.0f) wr = 255.0f;
+            float wg = (float)((sunColG + horG) >> 1) + 20.0f; if (wg > 255.0f) wg = 255.0f;
+            float wb = (float)((sunColB + horB) >> 1) + 4.0f; if (wb > 255.0f) wb = 255.0f;
+            fr += (wr - fr) * amt; fg += (wg - fg) * amt; fb += (wb - fb) * amt;
         }
     }
-    int band569r = (int)(sy * (1.0f / 14.0f));
-    if (band569r < 0) band569r = 0; else if (band569r > 31) band569r = 31;
-    *orr = skyBand569r[band569r][0]; *ogg = skyBand569r[band569r][1]; *obb = skyBand569r[band569r][2];
+    *orr = (int)(fr + 0.5f); *ogg = (int)(fg + 0.5f); *obb = (int)(fb + 0.5f);
+}
+// 569r: Himmelsfarbe (emitSky) zur Bildzeile sy; voll vernebelte
+// FLAT-Dreiecke stehen damit exakt auf dem Verlauf statt als Strich dagegen.
+static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
+    skyColor578(sy, orr, ogg, obb); // 578: gleiche Kurve wie emitSky (war 32-Band-Cache)
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -42004,18 +42022,22 @@ static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int 
     }
 }
 static void emitSky(qword_t **pq) {
-    float hy = 224.0f + kFocal * tanf(viewPitch);
-    const int bands = 32;
-    float bh = 448.0f / (float)bands;
-    for (int i = 0; i < bands; i++) {
-        float yb = ((float)i + 0.5f) * bh;
-        float t = hy > 1.0f ? yb / hy : 1.0f;
-        if (t < 0.0f) t = 0.0f;
-        if (t > 1.0f) t = 1.0f;
-        int r = (int)(skyZenR + (horR - skyZenR) * t);
-        int g = (int)(skyZenG + (horG - skyZenG) * t);
-        int b = (int)(skyZenB + (horB - skyZenB) * t);
-        emitScreenQuad(pq, 0.0f, (float)i * bh, 640.0f, bh + 0.5f, r, g, b);
+    // 578: Gouraud-Streifen (16 px, Eckenfarben = skyColor578 an den
+    // Streifengrenzen): GS interpoliert je Streifen linear -> stufenloser
+    // Zenit->Horizont-Verlauf statt 32 flacher Baender. Geteilte
+    // Grenzfarben an jeder Streifenkante = keine Naht, kein Banding.
+    const int strips = 28;
+    const float sh = 448.0f / (float)strips;
+    for (int i = 0; i < strips; i++) {
+        float y0 = (float)i * sh;
+        float y1 = y0 + sh;
+        int r0, g0, b0, r1, g1, b1;
+        skyColor578(y0, &r0, &g0, &b0);
+        skyColor578(y1, &r1, &g1, &b1);
+        emitPacketTriC(pq, 0.0f, y0, 640.0f, y0, 0.0f, y1, 0, 0, 0,
+                       r0, g0, b0, r0, g0, b0, r1, g1, b1);
+        emitPacketTriC(pq, 640.0f, y0, 640.0f, y1, 0.0f, y1, 0, 0, 0,
+                       r0, g0, b0, r1, g1, b1, r1, g1, b1);
     }
     // Sterne: feste Kuppelrichtungen (deterministisch gestreut),
     // nur in der Nacht sichtbar, Helligkeit mit nightAmt.
@@ -42092,12 +42114,179 @@ static void emitSky(qword_t **pq) {
             }
         }
     }
+    // 578: dezente Wolken-Schichten hoch am Himmel (feste Kuppelrichtun-
+    // gen, langsames Driften mit gameClock, alpha-weiche Scheiben wie die
+    // cel-Halos): keine Rechtecke, kein Flackern, nachts fast unsichtbar.
+    // Innenraeume (playerInHall) bleiben wolkenfrei.
+    if (!playerInHall()) {
+        static float cloudAz[12], cloudEl[12], cloudR[12];
+        static bool cloudInit = false;
+        if (!cloudInit) {
+            cloudInit = true;
+            unsigned int seed = 578578u;
+            for (int i = 0; i < 12; i++) {
+                seed = seed * 1664525u + 1013904223u;
+                float f1 = (float)((seed >> 8) & 0xffffffu) / 16777216.0f;
+                seed = seed * 1664525u + 1013904223u;
+                float f2 = (float)((seed >> 8) & 0xffffffu) / 16777216.0f;
+                seed = seed * 1664525u + 1013904223u;
+                float f3 = (float)((seed >> 8) & 0xffffffu) / 16777216.0f;
+                cloudAz[i] = f1 * 6.2831853f;
+                cloudEl[i] = 0.32f + f2 * 0.52f; // Hoehenanteil ueber Horizont
+                cloudR[i] = 13.0f + f3 * 13.0f;  // Wolkenradius (m auf der Kuppel)
+            }
+        }
+        int cA = (weatherState == 0) ? 54 : (weatherState == 1 ? 88 : 96);
+        int cR = 255, cG = 252, cB = 246;
+        if (weatherState == 1) { cR = 206; cG = 213; cB = 223; }
+        else if (weatherState >= 2) { cR = 166; cG = 174; cB = 186; }
+        if (nightAmt > 0.0f) {
+            float om = 1.0f - nightAmt;
+            cR = (int)(cR * om + 52.0f * nightAmt); cG = (int)(cG * om + 60.0f * nightAmt); cB = (int)(cB * om + 80.0f * nightAmt);
+            cA = (int)(cA * (1.0f - nightAmt * 0.75f));
+        }
+        float drift = gameClock * 0.0016f;
+        for (int i = 0; i < 12; i++) {
+            float az = cloudAz[i] + drift;
+            float el = cloudEl[i];
+            float ch = sqrtf(1.0f - el * el);
+            float sp[3] = {viewEye[0] + cosf(az) * ch * 170.0f,
+                           viewEye[1] + sinf(az) * ch * 170.0f,
+                           viewEye[2] + el * 170.0f};
+            float svv[3];
+            toView(sp, svv);
+            if (svv[2] < 10.0f) continue;
+            float csx = 320.0f + kFocal * svv[0] / svv[2];
+            float csy = 224.0f - kFocal * svv[1] / svv[2];
+            float crx = kFocal * cloudR[i] / svv[2];
+            float cry = crx * 0.42f;
+            if (csx < -crx * 2.2f || csx > 640.0f + crx * 2.2f || csy < -cry * 2.2f || csy > 448.0f + cry * 2.2f) continue;
+            emitScreenCelDiscA(pq, csx, csy, crx, cry, cR, cG, cB, cA);
+            float sgn = (i & 1) ? 1.0f : -1.0f;
+            emitScreenCelDiscA(pq, csx + sgn * crx * 0.72f, csy + cry * 0.30f, crx * 0.58f, cry * 0.62f, cR, cG, cB, cA * 3 / 4);
+            emitScreenCelDiscA(pq, csx - sgn * crx * 0.62f, csy + cry * 0.38f, crx * 0.50f, cry * 0.55f, cR, cG, cB, cA * 3 / 5);
+        }
+    }
     celDrawSky(dayClock,
                atan2f(viewFwd[1], viewFwd[0]),
                asinf(clampf(viewFwd[2], -1.0f, 1.0f)),
                weatherState,
                playerInHall() ? 1 : 0,
                gameClock, fxCelQuadSink, (void *)pq); // GTA-ACTIVE-FX-BUNDLE HOOK: Sonnen-/Mond-Halos + Sterne hinter den Scheiben, vor der 3D-Szene (max. 20 Quads)
+}
+
+// ---- 578: weiche Kontakt-Schatten (Ground Contact Shadows) -------
+// Alpha-Dreiecke auf Bodenhoehe unter Autos/Figuren/Baeumen, im
+// HUD-Teil des Pakets direkt nach dem VU1-Flush emittiert (also
+// gegen den kompletten Szenen-Z-Puffer): GEQUAL-Test, ZMSK=1 (kein
+// Z-Schreiben) - Waende vor dem Schatten verdecken ihn korrekt,
+// der Schirm selbst veraendert keine Tiefe. Kern alpha ~50 %, Saum
+// 0 (zwei Ringe, Gouraud-Alpha): weich, kein harter Klotz, kein
+// Flackern (Platte 3,5 cm ueber Grund + fester GS-Z-Bias +16).
+static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
+                         float x1, float y1, unsigned int z1, int a1,
+                         float x2, float y2, unsigned int z2, int a2) {
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return; // Schatten nie als pktDrop zaehlen (entbehrlich)
+    qword_t *q = *pq;
+    PACK_GIFTAG(q, GIF_SET_TAG(7, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 0, 0, 1, 0, 0, 0, 0), GS_REG_PRIM); q++; // ABE=1
+    PACK_GIFTAG(q, GIF_SET_RGBAQ(10, 12, 16, a0, 0x3F800000), GS_REG_RGBAQ); q++;
+    PACK_GIFTAG(q, GIF_SET_RGBAQ(10, 12, 16, a1, 0x3F800000), GS_REG_RGBAQ); q++;
+    PACK_GIFTAG(q, GIF_SET_RGBAQ(10, 12, 16, a2, 0x3F800000), GS_REG_RGBAQ); q++;
+    PACK_GIFTAG(q, GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), (int)z0), GS_REG_XYZ2); q++;
+    PACK_GIFTAG(q, GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), (int)z1), GS_REG_XYZ2); q++;
+    PACK_GIFTAG(q, GIF_SET_XYZ((int)((x2 + 2048.0f) * 16.0f), (int)((y2 + 2048.0f) * 16.0f), (int)z2), GS_REG_XYZ2); q++;
+    *pq = q;
+}
+// Weicher Bodenschatten: Kern-Ellipse (hx/hy Halbmassen, yaw) plus
+// Saumring x1,22 mit Alpha 0. Aus wenn ein Ringpunkt hinter der
+// Nahkante (<0,4 m) oder jenseits 55 m liegt (Nebelgebiet).
+static void shadowBlob578(qword_t **pq, float cx, float cy, float cz,
+                          float hx, float hy, float yaw, int aCore) {
+    float ca = cosf(yaw), sa = sinf(yaw);
+    float fx = ca, fy = sa;   // Laengsachse (Blick-/Fahrtrichtung)
+    float rx = -sa, ry = ca;  // Querachse
+    const int seg = 8;
+    float wv[17][3]; // Mitte + Kernring 8 + Saumring 8
+    float vv[17][3];
+    float sx[17], syv[17];
+    unsigned int gv[17];
+    wv[0][0] = cx; wv[0][1] = cy; wv[0][2] = cz;
+    for (int k = 0; k < seg; k++) {
+        float a = (float)k * 0.7853981f;
+        float ox = cosf(a) * hx, oy = sinf(a) * hy;
+        float px = cx + fx * ox + rx * oy;
+        float py = cy + fy * ox + ry * oy;
+        wv[1 + k][0] = px; wv[1 + k][1] = py; wv[1 + k][2] = cz;
+        wv[9 + k][0] = cx + (px - cx) * 1.22f; wv[9 + k][1] = cy + (py - cy) * 1.22f; wv[9 + k][2] = cz;
+    }
+    for (int k = 0; k < 17; k++) {
+        toView(wv[k], vv[k]);
+        if (vv[k][2] < 0.4f || vv[k][2] > 55.0f) return;
+        float invZ = 1.0f / vv[k][2];
+        sx[k] = 320.0f + kFocal * vv[k][0] * invZ;
+        syv[k] = 224.0f - kFocal * vv[k][1] * invZ;
+        unsigned int gz = gsZFromInvZSt524f(invZ, kGsZScale, 0);
+        gv[k] = gz > 65519u ? 65535u : gz + 16u; // 578: Bias gegen Z-Flackern auf ebenem Grund
+    }
+    for (int k = 0; k < seg; k++) {
+        int k2 = (k + 1) & 7;
+        shadowTri578(pq, sx[0], syv[0], gv[0], aCore, sx[1 + k], syv[1 + k], gv[1 + k], aCore, sx[1 + k2], syv[1 + k2], gv[1 + k2], aCore);
+        shadowTri578(pq, sx[1 + k], syv[1 + k], gv[1 + k], aCore, sx[9 + k], syv[9 + k], gv[9 + k], 0, sx[1 + k2], syv[1 + k2], gv[1 + k2], aCore);
+        shadowTri578(pq, sx[9 + k], syv[9 + k], gv[9 + k], 0, sx[9 + k2], syv[9 + k2], gv[9 + k2], 0, sx[1 + k2], syv[1 + k2], gv[1 + k2], aCore);
+    }
+}
+static void emitContactShadows578(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall()) return;
+    int aCar = (int)(66.0f * (1.0f - nightAmt * 0.45f));
+    int aFig = (int)(58.0f * (1.0f - nightAmt * 0.45f));
+    int aTree = (int)(50.0f * (1.0f - nightAmt * 0.45f));
+    if (aCar < 26) aCar = 26; if (aFig < 22) aFig = 22; if (aTree < 18) aTree = 18;
+    if (*pq + 6 > gifPkt + kGifPktCap - 16) return;
+    { // GEQUAL gegen Szenen-Z, kein Z-Schreiben, Standard-Alpha-Blending
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        *pq = q;
+    }
+    shadowBlob578(pq, bulliX, bulliY, 0.035f, 2.50f, 1.18f, bulliYaw, aCar); // Heim-Bulli (Mesh-Platz)
+    int nCars = numTrafficCars + parkCount489;
+    if (nCars > 52) nCars = 52;
+    for (int i = 0; i < nCars; i++) {
+        TrafficCar &c = trafficCars[i];
+        if (c.meshIdx < 0) continue;
+        float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f);
+        shadowBlob578(pq, c.x, c.y, 0.035f, 2.50f, 1.18f, yw, aCar);
+    }
+    bool playerInCar578 = drivingBulli != 0;
+    if (!playerInCar578 && stolenCarIdx >= 0 && stolenCarIdx < nCars) {
+        float dx = trafficCars[stolenCarIdx].x - playerX, dy = trafficCars[stolenCarIdx].y - playerY;
+        if (dx * dx + dy * dy < 2.25f) playerInCar578 = true; // sitzt im geklauten Wagen: Wagenschatten traegt
+    }
+    if (!playerInCar578)
+        shadowBlob578(pq, playerX, playerY, 0.035f, 0.55f, 0.45f, playerYaw, aFig);
+    for (int i = 0; i < numNpcs; i++) {
+        Npc &n = npcs[i];
+        if (n.dead || n.offStage) continue;
+        shadowBlob578(pq, n.curX, n.curY, 0.035f, 0.55f, 0.45f, n.yaw, aFig);
+    }
+    for (int i = 0; i < numWalkers; i++)
+        shadowBlob578(pq, walkers[i].x, walkers[i].y, 0.035f, 0.55f, 0.45f, walkers[i].yaw, aFig);
+    for (int i = 0; i < numCpuMeshes; i++) {
+        CpuMeshInst &m = cpuMeshes[i];
+        if (m.hidden || m.secSt == 2) continue;
+        short id = m.meshId;
+        bool tree = (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+                     || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519
+                     || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID));
+        if (!tree) continue;
+        float rr = 0.82f * m.sx;
+        if (rr < 0.55f) rr = 0.55f; else if (rr > 1.9f) rr = 1.9f;
+        shadowBlob578(pq, m.x, m.y, m.z + 0.035f, rr, rr * 0.82f, m.yaw, aTree);
+    }
+    emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
 }
 
 #ifndef ASYLHEIM_WORLD477
@@ -42615,6 +42804,7 @@ s_figTex548 = 0; // 548
     qword_t *hudStart551 = q; // 551c: Kick-Grenze Welt/HUD
 #endif
     emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
+    emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     drawHud(&q);
     lastPktUsed = (int)(q - gifPkt);
     q = draw_finish(q);
