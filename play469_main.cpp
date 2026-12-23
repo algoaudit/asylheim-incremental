@@ -42499,15 +42499,15 @@ static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
     color_t color;
     color.r = (u8)r; color.g = (u8)g; color.b = (u8)b;
     color.a = (u8)(aC < 0 ? 0 : (aC > 127 ? 127 : aC)); color.q = 1.0f;
-    const float radF[4] = {0.0f, 0.40f, 0.78f, 1.0f};
-    const float alpF[4] = {1.0f, 0.88f, 0.42f, 0.0f};
-    const int segS = 24;
-    float pxS[24], pyS[24];
-    for (int ring = 1; ring < 4; ring++) {
+    const float radF[5] = {0.0f, 0.30f, 0.55f, 0.80f, 1.0f}; // 580a3: feineres Profil (K2-Restring)
+    const float alpF[5] = {1.0f, 0.90f, 0.62f, 0.26f, 0.0f};
+    const int segS = 32;
+    float pxS[32], pyS[32];
+    for (int ring = 1; ring < 5; ring++) {
         float fr = radF[ring];
         int aRing = (int)(aC * alpF[ring] + 0.5f);
         for (int k = 0; k < segS; k++) {
-            float a0 = (float)k * 0.2617994f, a1 = (float)(k + 1) * 0.2617994f;
+            float a0 = (float)k * 0.1963495f, a1 = (float)(k + 1) * 0.1963495f; // 580a3: 32 Segmente
             pxS[k] = cx + cosf(a0) * rx * fr;
             pyS[k] = cy + sinf(a0) * ry * fr;
             float x1 = cx + cosf(a1) * rx * fr, y1 = cy + sinf(a1) * ry * fr;
