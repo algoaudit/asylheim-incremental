@@ -31707,7 +31707,7 @@ static void fillBands569r() {
         skyColor578(((float)b + 0.5f) / 56.0f, &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]);
 }
 static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
-    fillBands569r(); // No-op, wenn updateDayLighting schon gefuellt hat (Key gleich)
+    if (s_bandKey569 == -2147483647 - 1) fillBands569r(); // 580h: Fill nur in updateDayLighting (1x/Frame), kein Key je Vertex
     int bi = (int)(sy * 56.0f);
     if (bi < 0) bi = 0; else if (bi > 55) bi = 55;
     *orr = s_bandR569[bi]; *ogg = s_bandG569[bi]; *obb = s_bandB569[bi];
