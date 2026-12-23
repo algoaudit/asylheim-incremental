@@ -42330,7 +42330,7 @@ static void emitContactShadows578(qword_t **pq) {
     { // GEQUAL gegen Szenen-Z, kein Z-Schreiben, Standard-Alpha-Blending
         qword_t *q = *pq;
         PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
-        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 1) | ((u64)1 << 19), GS_REG_TEST_1); q++; // 578g-debug ZTST=ALWAYS
         PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
         *pq = q;
@@ -42372,6 +42372,26 @@ static void emitContactShadows578(qword_t **pq) {
     }
     if (gameClock - shLastPrint578 > 9.0f) { // 578f-debug
         shLastPrint578 = gameClock;
+        { // 578g-debug: naechste Baum-/Auto-Instanz zum Spieler + Blob-Grund (Extra-Aufruf emittiert doppelt, nur Debug)
+            float bd2 = 1e18f; int bid = -1, bsec = -1, bhid = -1, brs = -1; float bsx = 0.0f, bz = 0.0f, brr = 0.0f;
+            for (int i = 0; i < numCpuMeshes; i++) {
+                CpuMeshInst &m = cpuMeshes[i];
+                short id = m.meshId;
+                bool tree = (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID));
+                if (!tree) continue;
+                float dx = m.x - playerX, dy = m.y - playerY, d2 = dx * dx + dy * dy;
+                if (d2 < bd2) { bd2 = d2; bid = id; bsx = m.sx; bz = m.z; bsec = m.secSt; bhid = m.hidden; float rr2 = 0.82f * m.sx; if (rr2 < 0.55f) rr2 = 0.55f; else if (rr2 > 1.9f) rr2 = 1.9f; brr = rr2; brs = shadowBlob578(pq, m.x, m.y, m.z + 0.26f, rr2, rr2 * 0.82f, m.yaw, aTree, 0.65f); }
+            }
+            printf("shadow578 nearTree d2=%.1f id=%d sx=%.2f z=%.2f sec=%d hid=%d rr=%.2f reason=%d\n", bd2, bid, bsx, bz, bsec, bhid, brr, brs);
+            float cd2 = 1e18f; int cidx = -1, crs = -1;
+            for (int i = 0; i < nCars; i++) {
+                TrafficCar &c = trafficCars[i];
+                if (c.meshIdx < 0) continue;
+                float dx = c.x - playerX, dy = c.y - playerY, d2 = dx * dx + dy * dy;
+                if (d2 < cd2) { cd2 = d2; cidx = i; float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f); crs = shadowBlob578(pq, c.x, c.y, 0.26f, 2.50f, 1.18f, yw, aCar, 0.55f); }
+            }
+            printf("shadow578 nearCar d2=%.1f idx=%d reason=%d\n", cd2, cidx, crs);
+        }
         printf("shadow578 cars ok=%d skip=%d fig ok=%d skip=%d trees ok=%d skip=%d seen=%d hidsec=%d reasons near=%d far=%d bounds=%d\n", shOk578[0], shSkip578[0], shOk578[1], shSkip578[1], shOk578[2], shSkip578[2], shTreeSeen578, shTreeHid578, shReason578[1], shReason578[2], shReason578[3]);
         fflush(stdout);
         shOk578[0] = shOk578[1] = shOk578[2] = shSkip578[0] = shSkip578[1] = shSkip578[2] = shReason578[1] = shReason578[2] = shReason578[3] = shTreeSeen578 = shTreeHid578 = 0;
