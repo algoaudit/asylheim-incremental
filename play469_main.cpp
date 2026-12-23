@@ -42813,6 +42813,38 @@ static void emitContactShadows578(qword_t **pq) {
         if (rr < 0.55f) rr = 0.55f; else if (rr > 1.9f) rr = 1.9f;
         shadowBlob578(pq, m.x, m.y, m.z + 0.40f, rr, rr * 0.82f, m.yaw, aTree, 0.65f);
     }
+    { // 578o-debug: Alpha-90-Blob an naechstem Baum/Auto vor der Kamera (jede Frame)
+        float bd2 = 1e18f; CpuMeshInst *bm = 0; float brr = 0.0f;
+        for (int i = 0; i < numCpuMeshes; i++) {
+            CpuMeshInst &m = cpuMeshes[i];
+            if (m.hidden || m.secSt == 2) continue;
+            short id = m.meshId;
+            bool tree = (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID));
+            if (!tree) continue;
+            float dx = m.x - playerX, dy = m.y - playerY;
+            if (dx * viewFwd[0] + dy * viewFwd[1] <= 0.0f) continue;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < bd2) { bd2 = d2; bm = &m; float rr2 = 0.82f * m.sx; if (rr2 < 0.55f) rr2 = 0.55f; else if (rr2 > 1.9f) rr2 = 1.9f; brr = rr2; }
+        }
+        float cd2 = 1e18f; int cidx = -1;
+        for (int i = 0; i < nCars; i++) {
+            TrafficCar &c = trafficCars[i];
+            if (c.meshIdx < 0) continue;
+            float dx = c.x - playerX, dy = c.y - playerY;
+            if (dx * viewFwd[0] + dy * viewFwd[1] <= 0.0f) continue;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < cd2) { cd2 = d2; cidx = i; }
+        }
+        if (bm != 0) shadowBlob578(pq, bm->x, bm->y, bm->z + 0.40f, brr, brr * 0.82f, bm->yaw, 90, 0.65f);
+        if (cidx >= 0) { TrafficCar &c = trafficCars[cidx]; float yw2 = (c.stolen || cidx >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f); shadowBlob578(pq, c.x, c.y, 0.40f, 2.50f, 1.18f, yw2, 90, 0.55f); }
+        static float last578 = -99.0f;
+        if (gameClock - last578 > 9.0f) {
+            last578 = gameClock;
+            if (bm != 0) printf("shadow578o frontTree id=%d d2=%.1f x=%.1f y=%.1f z=%.2f sx=%.2f rr=%.2f sec=%d\n", bm->meshId, bd2, bm->x, bm->y, bm->z, bm->sx, brr, bm->secSt); else printf("shadow578o frontTree none\n");
+            if (cidx >= 0) printf("shadow578o frontCar idx=%d d2=%.1f x=%.1f y=%.1f mesh=%d\n", cidx, cd2, trafficCars[cidx].x, trafficCars[cidx].y, trafficCars[cidx].meshIdx); else printf("shadow578o frontCar none\n");
+            fflush(stdout);
+        }
+    }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
 }
 
