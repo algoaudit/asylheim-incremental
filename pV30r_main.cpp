@@ -36586,16 +36586,24 @@ static float fx500RndR(float lo, float hi) { return lo + (hi - lo) * fx500Rnd();
 static void tex502RegisterCustom(int, int, int, void (*)(Tex502Desc *, unsigned int *), int); // 502: Definition weiter unten in der Datei
 static int tex502UploadNow(int); // 500-A3-Guard (Integrator-Shim): Definition weiter unten
 #endif
+static bool fxReady500 = false;
+// 574b-v3: TEX_FX-Registrierung als Ensure-Funktion, damit tex502Init sie
+// im Warmup vorwaermen kann (vorher Lazy-Block in fx500New: der Upload im
+// Init lief ins Leere, FX wurde erst bei Frame 1 geladen -> tcUp=65536).
+static void fx500EnsureTex() {
+#ifndef FX500_HOST_TEST
+    if (!fxReady500) {
+        fxReady500 = true;
+        tex502RegisterCustom(TEX_FX, 64, 64, fx500Fill502, 0);
+    }
+#endif
+}
 static Fx500P *fx500New(int kind) {
 #ifndef FX500_HOST_TEST
     {   // Lazy-Init: TEX_FX erst beim ersten Spawn registrieren.
         // Boot/Warmup bleibt frei von Atlas-Upload und Cache-Belegung;
         // ohne aktiven Effekt kostet 500 damit 0 ms.
-        static bool fxReady500 = false;
-        if (!fxReady500) {
-            fxReady500 = true;
-            tex502RegisterCustom(TEX_FX, 64, 64, fx500Fill502, 0);
-        }
+        fx500EnsureTex();
     }
 #endif
     Fx500P *p;
@@ -38992,6 +39000,7 @@ static void tex502Init(unsigned int fbAddrWords) {
     // noch leer ist. In der numerischen Schleife scheitert sein Upload an
     // fragmentierten Luecken; er wurde dann erst beim ersten Zug im
     // Messfenster geladen (tcUp=65536, gemessen 574b-v2-Ship-ABBA).
+    fx500EnsureTex(); // TEX_FX sonst erst lazy beim ersten Spawn registriert
     if (tex502UploadNow(TEX_FX) < 0)
         printf("tex502 WARN warmup FX fehlgeschlagen\n");
     for (int t = 0; t < TEX_COUNT; t++) {
