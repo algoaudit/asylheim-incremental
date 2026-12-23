@@ -42242,7 +42242,7 @@ static void emitSky(qword_t **pq) {
 // Z-Schreiben) - Waende vor dem Schatten verdecken ihn korrekt,
 // der Schirm selbst veraendert keine Tiefe. Kern alpha ~50 %, Saum
 // 0 (zwei Ringe, Gouraud-Alpha): weich, kein harter Klotz, kein
-// Flackern (Platte 40 cm + 0,35 m Tiefenvorsprung je Ecke: ueber Dorf-Box-Oberkanten, unter Stammdeckweg).
+// Flackern (Platte 6 cm ueber lokalem Grund: kaum Parallaxe an Staemmen, 578u).
 static void shadowTri578(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
                          float x1, float y1, unsigned int z1, int a1,
                          float x2, float y2, unsigned int z2, int a2) {
@@ -42469,18 +42469,18 @@ static void emitContactShadows578(qword_t **pq) {
       }
     }
     { float bdx578 = bulliX - playerX, bdy578 = bulliY - playerY; float bd578 = sqrtf(bdx578 * bdx578 + bdy578 * bdy578); // 578s: Auto-Fade (Geister-Oval, K18)
-      if (bd578 < 22.0f && !shadowOccluded578(bulliX, bulliY, 0.40f) && bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes && !cpuMeshes[bulliMeshIdx].hidden && cpuMeshes[bulliMeshIdx].secSt != 2 && cpuMeshes[bulliMeshIdx].z > -1.0f) { int aB578 = (bd578 > 10.0f) ? (int)(aCar * (22.0f - bd578) / 12.0f) : aCar; shadowBlob578(pq, bulliX, bulliY, 0.40f, 2.50f, 1.18f, bulliYaw, aB578, 0.80f, 0.0f); } } // 578q-Guard + 578s-Fade
+      if (bd578 < 15.0f && bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes && !cpuMeshes[bulliMeshIdx].hidden && cpuMeshes[bulliMeshIdx].secSt != 2 && cpuMeshes[bulliMeshIdx].z > -1.0f && !shadowOccluded578(bulliX, bulliY, cpuMeshes[bulliMeshIdx].z + 0.06f)) { int aB578 = (bd578 > 7.0f) ? (int)(aCar * (15.0f - bd578) / 8.0f) : aCar; shadowBlob578(pq, bulliX, bulliY, cpuMeshes[bulliMeshIdx].z + 0.06f, 2.50f, 1.18f, bulliYaw, aB578, 0.80f, 0.0f); } } // 578q-Guard + 578u-Fade/Platte
     int nCars = numTrafficCars + parkCount489;
     if (nCars > 52) nCars = 52;
     for (int i = 0; i < nCars; i++) {
         TrafficCar &c = trafficCars[i];
         if (c.meshIdx < 0) continue;
-        { CpuMeshInst &mi578 = cpuMeshes[c.meshIdx]; if (mi578.hidden || mi578.secSt == 2 || mi578.z < -1.0f) continue; } // 578q: nur sichtbare Wagen-Instanz
+        CpuMeshInst &mi578 = cpuMeshes[c.meshIdx]; if (mi578.hidden || mi578.secSt == 2 || mi578.z < -1.0f) continue; // 578q: nur sichtbare Wagen-Instanz
         float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f);
         float cdx578 = c.x - playerX, cdy578 = c.y - playerY; float cd578 = sqrtf(cdx578 * cdx578 + cdy578 * cdy578); // 578s: Auto-Fade
-        if (cd578 >= 22.0f || shadowOccluded578(c.x, c.y, 0.40f)) continue; // 578t: hinter Haus/Stamm kein Schatten
-        int aC578 = (cd578 > 10.0f) ? (int)(aCar * (22.0f - cd578) / 12.0f) : aCar;
-        shadowBlob578(pq, c.x, c.y, 0.40f, 2.50f, 1.18f, yw, aC578, 0.80f, 0.0f);
+        if (cd578 >= 15.0f || shadowOccluded578(c.x, c.y, mi578.z + 0.06f)) continue; // 578t/u: hinter Haus/Stamm bzw. >15 m kein Schatten
+        int aC578 = (cd578 > 7.0f) ? (int)(aCar * (15.0f - cd578) / 8.0f) : aCar;
+        shadowBlob578(pq, c.x, c.y, mi578.z + 0.06f, 2.50f, 1.18f, yw, aC578, 0.80f, 0.0f);
     }
     bool playerInCar578 = drivingBulli != 0;
     if (!playerInCar578 && stolenCarIdx >= 0 && stolenCarIdx < nCars) {
@@ -42507,8 +42507,8 @@ static void emitContactShadows578(qword_t **pq) {
         float rr = 1.15f * m.sx; // 578p: Kronen-Fussabdruck statt Stammradius
         if (rr < 0.70f) rr = 0.70f; else if (rr > 2.6f) rr = 2.6f;
         float hole578 = rr * 0.5f; if (hole578 < 0.22f) hole578 = 0.22f; else if (hole578 > 0.55f) hole578 = 0.55f; // 578s: Ringloch > Stammradius (K18)
-        if (shadowOccluded578(m.x, m.y, m.z + 0.40f)) continue; // 578t: hinter Haus/Stamm verdeckt
-        shadowBlob578(pq, m.x, m.y, m.z + 0.40f, rr, rr * 0.82f, m.yaw, aTree, 0.85f, hole578);
+        if (shadowOccluded578(m.x, m.y, m.z + 0.06f)) continue; // 578t: hinter Haus/Stamm verdeckt
+        shadowBlob578(pq, m.x, m.y, m.z + 0.06f, rr, rr * 0.82f, m.yaw, aTree, 0.85f, hole578);
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck (drawHud setzt UI-Zustand danach selbst)
 }
