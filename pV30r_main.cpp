@@ -42116,7 +42116,7 @@ static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
     color.a = (u8)(aC < 0 ? 0 : (aC > 127 ? 127 : aC)); color.q = 1.0f;
     float radF[20], alpF[20]; // 580a6: Cosinus-Profil je Aufruf fein gesampelt (keine Stufen-Knicke)
     for (int k580 = 0; k580 < ringN; k580++) { float f580 = (float)k580 / (float)(ringN - 1); radF[k580] = f580; alpF[k580] = powf(0.5f + 0.5f * cosf(3.14159265f * f580), 1.25f); }
-    float pxS[32], pyS[32];
+    float pxS[48], pyS[48]; // 580a7: Puffer fuer bis 40 Segmente
     for (int ring = 1; ring < ringN; ring++) {
         float fr = radF[ring];
         int aRing = (int)(aC * alpF[ring] + 0.5f);
@@ -42261,8 +42261,8 @@ static void emitSky(qword_t **pq) {
                 int aCore580 = (int)(127.0f * sunVis580);
                 if (aHalo580 > 2) {
                     emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580, 16, 10);
-                    emitSunPuff580(pq, sx, sy, 150.0f, 150.0f, sunColR, sunColG, sunColB, aMid580, 16, 14);
-                    emitSunPuff580(pq, sx, sy, 62.0f, 62.0f, cr, cg, cb, aCore580, 28, 20); // 580a6: Kern fein gesampelt
+                    emitSunPuff580(pq, sx, sy, 150.0f, 150.0f, sunColR, sunColG, sunColB, aMid580, 20, 14); // 580a7
+                    emitSunPuff580(pq, sx, sy, 62.0f, 62.0f, cr, cg, cb, aCore580, 40, 20); // 580a7: Kern 40 Segmente
                 }
             }
         }
