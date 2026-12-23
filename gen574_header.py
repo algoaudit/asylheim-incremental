@@ -29,7 +29,7 @@ def load_fig(tag):
         for (u, vv), slot in zip(uvs, slots):
             va = vv * 0.5 + (0.5 if slot in hsl else 0.0)
             gs.append([max(0, min(255, round(u * 255))), max(0, min(255, round((1.0 - va) * 255)))])
-        out[key] = {"verts": verts, "normals": norms, "bones": bones, "uv": gs, "tris": tris}
+        out[key] = {"verts": verts, "normals": norms, "bones": bones, "uv": gs, "tris": tris, "slots": slots}
     return out
 
 
@@ -54,24 +54,38 @@ def orient(tris, verts, norms):
     return out
 
 
-def cap_extra(verts, bones):
-    hi = [i for i, bn in enumerate(bones) if bn == 4]
+def cap_extra(verts, bones, slots=None):
+    # Box ueber Kopf- UND Haar-Verts (Slot 2): Seiten-/Rueckenhaare haben
+    # teils Knochen 3/5 statt 4 und ragten sonst durch die Kappe.
+    hi = [i for i, bn in enumerate(bones) if bn == 4 or (slots is not None and slots[i] == 2)]
     xs = [verts[i][0] for i in hi]; ys = [verts[i][1] for i in hi]; zs = [verts[i][2] for i in hi]
     cx = (min(xs) + max(xs)) / 2.0; cy = (min(ys) + max(ys)) / 2.0; cz = (min(zs) + max(zs)) / 2.0
-    rx = (max(xs) - min(xs)) / 2.0 + 7.0; ry = (max(ys) - min(ys)) / 2.0 + 7.0; rz = (max(zs) - min(zs)) / 2.0 + 5.0
+    # 574b-v3: groessere Margen + feinere Facetten (Haare ragten sonst
+    # durch die Kappe: 14 Segmente/5 Ringe +7/+5 zu knapp ueber Krone).
+    rx = (max(xs) - min(xs)) / 2.0 + 11.0; ry = (max(ys) - min(ys)) / 2.0 + 11.0; rz = (max(zs) - min(zs)) / 2.0 + 9.0
     ev, en, eb, et = [], [], [], []
     def addv(p, n):
         ev.append(p); en.append(norm_i8(n)); eb.append(4)
         return len(ev) - 1
     top = addv([cx, cy, cz + rz], [0.0, 0.0, 1.0])
     rings = []
-    SEG = 14
+    SEG = 20
+    # 574b-v3: Superellipsoid n=3 statt Ellipsoid. Die flache Krone des
+    # Kopfes (Vert x=+-73 bei z=1775) lag mit e=1,24-1,36 AUSSERHALB des
+    # Ellipsoids -> Haarspitzen durch die Kappe (K10: schwarzer Stachel).
+    # Offline geprueft: n=3, Margen +11/+11/+9 -> 0 Pokes (lod0+lod1).
+    _e = 2.0 / 3.0
     for a in (0.30, 0.62, 0.92, 1.18, 1.40):
         ring = []
         for j in range(SEG):
             t = j * 2.0 * math.pi / SEG
-            p = [cx + rx * math.sin(a) * math.cos(t), cy + ry * math.sin(a) * math.sin(t), cz + rz * math.cos(a)]
-            n = [(p[0] - cx) / (rx * rx), (p[1] - cy) / (ry * ry), (p[2] - cz) / (rz * rz)]
+            sx = math.sin(a) * math.cos(t); sy = math.sin(a) * math.sin(t); sz = math.cos(a)
+            p = [cx + rx * (1 if sx >= 0 else -1) * abs(sx) ** _e,
+                 cy + ry * (1 if sy >= 0 else -1) * abs(sy) ** _e,
+                 cz + rz * (1 if sz >= 0 else -1) * abs(sz) ** _e]
+            n = [(1 if sx >= 0 else -1) * abs(sx) ** (2.0 - _e) / rx,
+                 (1 if sy >= 0 else -1) * abs(sy) ** (2.0 - _e) / ry,
+                 (1 if sz >= 0 else -1) * abs(sz) ** (2.0 - _e) / rz]
             ring.append(addv(p, n))
         rings.append(ring)
     for j in range(SEG):
@@ -81,7 +95,7 @@ def cap_extra(verts, bones):
             j2 = (j + 1) % SEG
             et.append([rings[r][j], rings[r + 1][j], rings[r + 1][j2]])
             et.append([rings[r][j], rings[r + 1][j2], rings[r][j2]])
-    rim_y = cy + ry * math.sin(1.40); rim_z = cz + rz * math.cos(1.40)
+    rim_y = cy + ry * math.sin(1.40) ** _e; rim_z = cz + rz * math.cos(1.40) ** _e
     bL = addv([cx - 34, rim_y - 6, rim_z + 2], [0.0, 0.15, 1.0])
     bR = addv([cx + 34, rim_y - 6, rim_z + 2], [0.0, 0.15, 1.0])
     tL = addv([cx - 27, rim_y + 54, rim_z - 4], [0.0, 0.15, 1.0])
@@ -252,7 +266,7 @@ def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks, atl, hair_mode)
     nmain_t = len(tris)
     if tag == "A":
         for name, fn, blk in (("CAP", cap_extra, atlas_blocks["cap"]), ("BADGE", badge_extra, atlas_blocks["badge"])):
-            ev, en, eb, et = fn(mesh["verts"], mesh["bones"])
+            ev, en, eb, et = fn(mesh["verts"], mesh["bones"], mesh["slots"]) if name == "CAP" else fn(mesh["verts"], mesh["bones"])
             off_v = len(verts)
             off_t = len(tris)
             verts += [[round(v[0]), round(v[1]), round(v[2])] for v in ev]

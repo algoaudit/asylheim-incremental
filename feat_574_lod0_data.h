@@ -22,24 +22,24 @@ extern const signed char kFig574AHdNorm[];
 extern const unsigned char kFig574AHdBone[];
 extern const unsigned char kFig574AHdUv[];
 extern const unsigned short kFig574AHdTri[][3];
-#define FIG574A_HD_VERTS 2003
-#define FIG574A_HD_TRIS 1486
+#define FIG574A_HD_VERTS 2033
+#define FIG574A_HD_TRIS 1540
 #define FIG574A_HD_MAINTRIS 1348
 #define FIG574A_HD_CAP_OFF 1348
-#define FIG574A_HD_CAP_N 136
-#define FIG574A_HD_BADGE_OFF 1484
+#define FIG574A_HD_CAP_N 190
+#define FIG574A_HD_BADGE_OFF 1538
 #define FIG574A_HD_BADGE_N 2
 extern const short kFig574AMidVert[][3];
 extern const signed char kFig574AMidNorm[];
 extern const unsigned char kFig574AMidBone[];
 extern const unsigned char kFig574AMidUv[];
 extern const unsigned short kFig574AMidTri[][3];
-#define FIG574A_MID_VERTS 1498
-#define FIG574A_MID_TRIS 1038
+#define FIG574A_MID_VERTS 1528
+#define FIG574A_MID_TRIS 1092
 #define FIG574A_MID_MAINTRIS 900
 #define FIG574A_MID_CAP_OFF 900
-#define FIG574A_MID_CAP_N 136
-#define FIG574A_MID_BADGE_OFF 1036
+#define FIG574A_MID_CAP_N 190
+#define FIG574A_MID_BADGE_OFF 1090
 #define FIG574A_MID_BADGE_N 2
 extern const short kFig574BHdVert[][3];
 extern const signed char kFig574BHdNorm[];

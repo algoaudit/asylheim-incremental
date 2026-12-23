@@ -146,6 +146,34 @@ for ti in range(AW * AH):
     tex_class.append(bestk)
 print("Texel-Klassen:", Counter(tex_class), round(time.time() - t0, 1), "s")
 
+# 574b-v3 Farb-Override (Koerper-Haelfte): Die Knochen-Stimmen luegen an
+# UV-Ueberlappungen der Quell-TGA (Hals-/Hand-Inseln ueber Torso-Texeln,
+# nackte Unterarme unter Hemd-Knochen). Gemessen A: clav/chest-Texel zu
+# 100 % blau, werden aber als Haut gestimmt -> Uniform-Texel landen auf
+# Haut-Eintraege (beige Flecken an Schulter/Aermel); Unterarme 40 % haut-
+# farben, als Hemd gestimmt -> Hautfarben-Eintraege in der Hemd-Palette.
+# Wahrheit ist die Quellfarbe: hautfarben -> skin, blau -> shirt/pants.
+_ov_means = {}
+for _nm in ("shirt", "pants"):
+    _cpx = [all_px[i] for i in range(AW * AH) if tex_class[i] == _nm and votes[i] and (i // AW) < HH]
+    if _cpx:
+        _ov_means[_nm] = tuple(sum(p[ch] for p in _cpx) / len(_cpx) for ch in range(3))
+def _is_tan(c):
+    r, g, bb = c
+    return r > 95 and r > g + 12 and g > bb + 4 and bb < 170 and (r - bb) > 25
+_ov_n = 0
+for i in range(AW * HH):
+    if not votes[i]:
+        continue
+    r, g, bb = all_px[i]
+    if _is_tan(all_px[i]) and tex_class[i] != "skin":
+        tex_class[i] = "skin"; _ov_n += 1
+    elif tex_class[i] == "skin" and bb > r + 15 and len(_ov_means) == 2:
+        ds = sum((all_px[i][ch] - _ov_means["shirt"][ch]) ** 2 for ch in range(3))
+        dp = sum((all_px[i][ch] - _ov_means["pants"][ch]) ** 2 for ch in range(3))
+        tex_class[i] = "shirt" if ds <= dp else "pants"; _ov_n += 1
+print("Farb-Override Texel:", _ov_n, round(time.time() - t0, 1), "s")
+
 idx = [-1] * (AW * AH)
 # 574b-v3: GLOBALE Luminanz-Rampe aus REINEN Klassen-Eintr��gen. Grund
 # (gemessen + Code-Kommentar 550b): GS TEX1 LINEAR mittelt Index-Werte
@@ -202,25 +230,66 @@ for name, _b in SEGMENTS:
     print(name, "Texel", len(cpx), "Mittel", class_mean.get(name))
 segments = {"entry_class": entry_class, "class_mean": class_mean, "w": AW, "h": AH}
 
-# Farb-Bleed: bg-Texel schrittweise vom Nachbarn (gleiche Haelfte, gleiche
-# Voronoi-Klasse) fuellen - keine Fremdinsel-Farben in Naehten.
-for _ in range(300):  # volle Bleed-Fuellung bis keine Luecke bleibt
+# 574b-v3 Insel-Padding: Seeds = FG-Texel ohne fremdklassige FG-Nachbarn
+# (Insel um 1 Texel geschrumpft). Alle uebrigen Texel per Label-Dilatation
+# (gleiche Haelfte) mit klassenreinen Eintraegen fuellen. GS TEX1 LINEAR
+# mittelt Index-Werte numerisch: an der Inselgrenze bleibt die Mischung
+# dann Insel<->Ring derselben Klasse; die Klassen-Mischzone faellt in den
+# ungenutzten Puffer (keine beigen Fremd-Flecken auf Uniform/Hose mehr).
+_seed = [False] * (AW * AH)
+for yy in range(AH):
+    for xx in range(AW):
+        i = yy * W + xx
+        if not votes[i]:
+            continue
+        ok = True
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx2, ny2 = xx + dx, yy + dy
+            if 0 <= nx2 < AW and 0 <= ny2 < AH and (ny2 // HH) == (yy // HH):
+                j = ny2 * W + nx2
+                if votes[j] and tex_class[j] != tex_class[i]:
+                    ok = False
+                    break
+        _seed[i] = ok
+_label = [tex_class[i] if _seed[i] else None for i in range(AW * AH)]
+for _ in range(400):
     changed = 0
-    nxt = idx[:]
+    nxt = _label[:]
     for yy in range(AH):
         for xx in range(AW):
             i = yy * W + xx
-            if idx[i] >= 0:
+            if _label[i] is not None:
                 continue
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 nx2, ny2 = xx + dx, yy + dy
-                if 0 <= nx2 < AW and 0 <= ny2 < AH and (ny2 // HH) == (yy // HH) and idx[ny2 * W + nx2] >= 0 and tex_class[ny2 * W + nx2] == tex_class[i]:
-                    nxt[i] = idx[ny2 * W + nx2]
+                if 0 <= nx2 < AW and 0 <= ny2 < AH and (ny2 // HH) == (yy // HH) and _label[ny2 * W + nx2] is not None:
+                    nxt[i] = _label[ny2 * W + nx2]
                     changed += 1
                     break
-    idx = nxt
+    _label = nxt
     if not changed:
         break
+_idx2 = [idx[i] if _seed[i] else -1 for i in range(AW * AH)]
+for _ in range(400):
+    changed = 0
+    nxt = _idx2[:]
+    for yy in range(AH):
+        for xx in range(AW):
+            i = yy * W + xx
+            if _idx2[i] >= 0:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx2, ny2 = xx + dx, yy + dy
+                if 0 <= nx2 < AW and 0 <= ny2 < AH and (ny2 // HH) == (yy // HH):
+                    j = ny2 * W + nx2
+                    if _idx2[j] >= 0 and _label[j] == _label[i]:
+                        nxt[i] = _idx2[j]
+                        changed += 1
+                        break
+    _idx2 = nxt
+    if not changed:
+        break
+idx = _idx2
 idx = [0 if v < 0 else v for v in idx]
 print("Bleed fertig", round(time.time() - t0, 1), "s")
 
