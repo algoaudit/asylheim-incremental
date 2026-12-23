@@ -36725,7 +36725,12 @@ static int vuClassOn551(int id) {
     if (vuIsCar551(id)) return ASYLHEIM_VU1_551_AUTO;
     if (id == MESH_CHAR_FULL) return 0; // Figuren: eigener Schritt (Skinning/548-Atlas)
     // 551f-c: 566-Kit laeuft ueber WELT (Kit-Material-Paesse 3..6 im VU-Strom)
-    if (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) return 0; // 576: Alpha-Test-Bucket, kein VU-Pfad
+    // 577 Fix2 (Pass 7 unten vorbereitet, NICHT aktiviert): 576-Baeume bleiben CPU wie V76.
+    // 577e-Befund (Beweis K2/K3/K4 + Bisekt E1/E3): VU1-Cull ist einseitig (Keep-Faktor, vu551e.dsm),
+    // Baum-Karten sind CPU-doppelseitig (dopp559 + flip559 shade x0,55). Ergebnis auf VU1: Laubkrone
+    // ausgeduennet/zu hell (Pixel-Diff 14-18 % statt pixelgleich), NADEL-Stufen flach, Wand in
+    // strasse_kreuzung. Gedoppelte Rueckseiten-Soup (577c/d) brachte keine Pixelgleichheit -> verworfen.
+    if (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) return 0;
     return ASYLHEIM_VU1_551_WELT;
 }
 static void vu1551Init(void);
@@ -37026,7 +37031,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         if (vuQueueFig551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK, figTex548 ? 1 : 0)) {
             return; // 574b: VU ohne CPU-Bucket-Slots, kein DegFill noetig
         }
-    } else if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !texBase576 && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
+    } else if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
         if (vuQueue551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK)) {
             // 574b: VU-Dreiecke ohne CPU-Bucket-Slots (Bucket-Listen je Bild aus numCpuTris neu aufgebaut; kein Vorruecken, keine Alt-Eintraege gelesen)
             return;
@@ -38679,19 +38684,21 @@ static const float kVuGain539d551[7] = {0.0f, 0.728f, 0.627f, 0.627f, 0.904f, 0.
 static const Ps2MeshVert *vuSbv551 = 0; static const Ps2MeshTri *vuSbt551 = 0;
 static const unsigned char *vuSfc551 = 0, *vuScls551 = 0, *vuSuv551 = 0; static int vuSvOff551 = 0;
 static const unsigned char *vuSm566_551 = 0; static const short *vuSu566_551 = 0; // 551f-c: Kit-Material/UV je Dreieck
+static int vuS576_551 = 0; // 577 Fix2: Soup ist ein 576-Baum (Pass 7, Farbe x0.90)
 static int vuSoupBuild551(int id) {
     const Ps2MeshDef *d = &g_ps2Meshes[id];
     if (d->tCount > kVuMaxTri551) return 0;
     vuSbv551 = &g_ps2MeshVerts[d->vOff]; vuSbt551 = &g_ps2MeshTris[d->tOff]; vuSvOff551 = d->vOff;
     vuSfc551 = vuIsCar551(id) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 551e: Welt-Meshes ohne Prelight-Faktor (CPU: Flaechenfarbe x Schatten)
-    vuScls551 = 0; vuSuv551 = 0; vuSm566_551 = 0; vuSu566_551 = 0;
+    vuScls551 = 0; vuSuv551 = 0; vuSm566_551 = 0; vuSu566_551 = 0; vuS576_551 = 0;
     if ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID)) { int o566 = g_house566TriOff[id >= MESH_HOUSE_C_HD ? id - MESH_HOUSE_C_HD + 4 : id - MESH_HOUSE566_A]; vuSm566_551 = &g_house566Tex[o566]; vuSu566_551 = &g_house566Uv[o566 * 6]; } // 551f-c: Offset wie Call-Site 36236
+    if (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID) { int o576 = g_tree576TriOff[id - MESH_TREE576_A]; vuSm566_551 = &g_tree576Tex[o576]; vuSu566_551 = &g_tree576Uv[o576 * 6]; vuS576_551 = 1; } // 577 Fix2: Baum-Soup wie Kit (Material/UV je Dreieck)
     if (vuHasDetail551(id)) { unsigned int off551 = g_auto539Off[id]; vuSuv551 = &g_auto539UV[off551 * 6]; vuScls551 = &g_auto539Cls[off551]; }
     return 1;
 }
 static inline int vuSCls551(int ti) { return vuScls551 ? (int)vuScls551[ti] : 0; }
-static const int kVuKitTex551[7] = {-1, TEX_AUTO539, -1, TEX_BRICK, TEX_PLASTER, TEX_ROOF, TEX_SIGN}; // 551f-c: Pass->Textur (1/3..6)
-static inline int vuSPass551(int ti) { int mt = vuSm566_551[ti]; if (mt == 255) return 0; for (int p2 = 3; p2 < 7; p2++) if (kVuKitTex551[p2] == mt) return p2; return 0; } // 551f-c
+static const int kVuKitTex551[8] = {-1, TEX_AUTO539, -1, TEX_BRICK, TEX_PLASTER, TEX_ROOF, TEX_SIGN, TEX_TREE576}; // 551f-c: Pass->Textur (1/3..6); 577 Fix2: Pass 7 = Baum-Atlas
+static inline int vuSPass551(int ti) { int mt = vuSm566_551[ti]; if (mt == 255) return 0; for (int p2 = 3; p2 < 8; p2++) if (kVuKitTex551[p2] == mt) return p2; return 0; } // 551f-c; 577 Fix2: auch Pass 7
 static inline int vuSVi551(int ti, int k) { const Ps2MeshTri *t = &vuSbt551[ti]; return (int)(k == 0 ? t->a : (k == 1 ? t->b : t->c)); } // 574a: u16-lokal
 static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
     const Ps2MeshTri *t = &vuSbt551[ti];
@@ -38700,8 +38707,8 @@ static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
     int bcR551 = t->r, bcG551 = t->g, bcB551 = t->b_col;
     if (cls551 == 3) { bcR551 = 188; bcG551 = 34; bcB551 = 30; }
     else if (cls551 == 2 && t->r < 170) { bcR551 = 238; bcG551 = 240; bcB551 = 242; }
-    if (vuSm566_551) { int mt566 = vuSm566_551[ti]; float gn566 = 1.0f; int bR566 = bcR551, bG566 = bcG551, bB566 = bcB551;
-        if (mt566 != 255) { gn566 = (mt566 == TEX_PLASTER) ? 0.73f : 0.54f; bR566 = 255; bG566 = 255; bB566 = 255;
+    if (vuSm566_551) { int mt566 = vuSm566_551[ti]; float gn566 = vuS576_551 ? 0.90f : 1.0f; int bR566 = bcR551, bG566 = bcG551, bB566 = bcB551; // 577 Fix2: Baum = Dreieckfarbe x 0.90 wie CPU-Bucket (37185/37269)
+        if (mt566 != 255 && !vuS576_551) { gn566 = (mt566 == TEX_PLASTER) ? 0.73f : 0.54f; bR566 = 255; bG566 = 255; bB566 = 255;
             if (mt566 == TEX_BRICK) { bR566 = 130; bG566 = 121; bB566 = 115; } else if (mt566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; } else if (mt566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; } else if (mt566 == TEX_SIGN) { bR566 = 146; bG566 = 146; bB566 = 146; } }
         c[0] = (unsigned short)((float)bR566 * 255.0f * gn566); c[1] = (unsigned short)((float)bG566 * 255.0f * gn566); c[2] = (unsigned short)((float)bB566 * 255.0f * gn566); return; }
     float f551 = vuSfc551 ? (float)vuSfc551[vuSVi551(ti, k)] : 255.0f;
@@ -38721,14 +38728,14 @@ static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
 #endif
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
 static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
-struct VuList551 { int off[7]; int qwc[7]; int epoch; }; // 551f-c: 0 flach / 1 AUTO539 / 2 Glas / 3..6 Kit-Materialien
+struct VuList551 { int off[8]; int qwc[8]; int epoch; }; // 551f-c: 0 flach / 1 AUTO539 / 2 Glas / 3..6 Kit-Materialien; 577 Fix2: 7 = TEX_TREE576 (Alpha-Test)
 static VuList551 vuList551[256];
 static int vuListBuild551(int id) {
     if (!vuSoupBuild551(id)) return 0;
     const Ps2MeshDef *d = &g_ps2Meshes[id];
     VuList551 *Ls = &vuList551[id];
     unsigned int *end = &vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256];
-    for (int pass = 0; pass < 7; pass++) {
+    for (int pass = 0; pass < 8; pass++) { // 577 Fix2: Pass 7 Baum-Atlas
         unsigned int *p0 = &vuPool551[vuPoolUsed551], *p = p0;
         int idx[kVuBatch551];
         int ti = 0;
@@ -38822,7 +38829,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     uu[9][3] = dayAmb;
     uu[10][0] = scaleR; uu[10][1] = scaleG; uu[10][2] = scaleB; // 551e: Liste traegt Farbe/255 als V4-8
     uu[11][0] = (float)horR; uu[11][1] = (float)horG; uu[11][2] = (float)horB;
-    uu[12][0] = 3.0f; uu[12][1] = 2.0f; uu[12][2] = ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID)) ? (1.0f / 256.0f) : (1.0f / 255.0f); // 551f-c: Kit-UV /256, sonst /255
+    uu[12][0] = 3.0f; uu[12][1] = 2.0f; uu[12][2] = ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID) || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID)) ? (1.0f / 256.0f) : (1.0f / 255.0f); // 551f-c: Kit-UV /256, sonst /255; 577 Fix2: Baum-UV /256
     uu[13][0] = 255.0f; uu[13][1] = 255.0f; uu[13][2] = 255.0f; uu[13][3] = 255.0f;
     uu[14][0] = 37888.0f; uu[14][1] = 36384.0f; uu[14][2] = 80.0f; uu[14][3] = 1.0f / 60.0f; // 551c: V64-Nebel 80..140 m
     uu[15][0] = sunK; uu[15][1] = 65535.0f; uu[15][2] = s_gsZScaleCur; uu[15][3] = 1.0f; // 551e: XYZF2-Z liegt in Bit 68..91 -> FTOI4 (x16) passt ohne /16
@@ -39011,12 +39018,13 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
     // 551e: eine VIF1-Kette je Segment: je Instanz REF (FLUSHE + 32 Uniform-Quads)
     // und REF auf die Display-Listen (flach, Detail); END. Die EE baut nur
     // ~36 Quads je Instanz, VU1 arbeitet die Listen allein ab.
-    static unsigned long long vuChain551[8][2 * (160 * (1 + ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16))); // 551h-e: ein Kettenpuffer je Segment (551c/551h: einer fuer alle - naechstes Segment ueberschreibt, waehrend DMAC/VIF die vorige Kette noch liest; Wartezeit 551h-c allein traegt unter Emulator-Last nicht)
+    static unsigned long long vuChain551[9][2 * (160 * (1 + ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16))); // 551h-e: ein Kettenpuffer je Segment (551c/551h: einer fuer alle - naechstes Segment ueberschreibt, waehrend DMAC/VIF die vorige Kette noch liest; Wartezeit 551h-c allein traegt unter Emulator-Last nicht); 577 Fix2: +1 Segment Baum
     static unsigned char seen551[160];
     for (int i551 = 0; i551 < 160; i551++) seen551[i551] = 0;
-    static const int segPass551[8] = {0, 1, 2, -1, 3, 4, 5, 6};
-    static const int segTex551[8] = {-1, -1, -1, TEX_FIGUR548, TEX_BRICK, TEX_PLASTER, TEX_ROOF, TEX_SIGN};
-    for (int segIdx = 0; segIdx < 8 && !vuBroken551; segIdx++) {
+    int seg7Sent551 = 0; // 577 Fix2: Baum-Segment gesendet (TEST-Restore am Kick-Ende)
+    static const int segPass551[9] = {0, 1, 2, -1, 3, 4, 5, 6, 7}; // 577 Fix2: Segment 8 = Baum-Pass 7 (letzte, Alpha-Test)
+    static const int segTex551[9] = {-1, -1, -1, TEX_FIGUR548, TEX_BRICK, TEX_PLASTER, TEX_ROOF, TEX_SIGN, TEX_TREE576};
+    for (int segIdx = 0; segIdx < 9 && !vuBroken551; segIdx++) { // 577 Fix2: 9 Segmente
         int segPass = segPass551[segIdx];
         int segN551 = 0;
         for (int oi = 0; oi < qn551; oi++) { int qi551 = ord551[oi];
@@ -39025,11 +39033,12 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
         if (!segN551) continue;
         if (segTex551[segIdx] >= 0) {
             if (!vuDrain551()) { vuBroken551 = 1; printf("vu551e figseg drain timeout\n"); fflush(stdout); break; }
-            static qword_t preTx551[4] __attribute__((aligned(16)));
+            static qword_t preTx551[6] __attribute__((aligned(16))); // 577 Fix2: +2 Alpha-Test-Paket
             qword_t *qt = preTx551;
             PACK_GIFTAG(qt, GIF_SET_TAG(2, 1, 0, 0, 0, 1), GIF_REG_AD); qt++;
             PACK_GIFTAG(qt, vuEnsureTex0_551(segTex551[segIdx]), GS_REG_TEX0_1); qt++;
             PACK_GIFTAG(qt, GS_SET_TEXFLUSH(0), GS_REG_TEXFLUSH); qt++;
+            if (segPass == 7) { seg7Sent551 = 1; PACK_GIFTAG(qt, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); qt++; PACK_GIFTAG(qt, GS_SET_TEST(1, 6, 4, 0, 0, 0, 1, 2), GS_REG_TEST_1); qt++; } // 577 Fix2: Alpha-Test wie CPU-Bucket (ATE=1 ATST=6 AREF=4)
             unsigned int tTx551 = cpu_ticks(); FlushCache(0);
             dma_channel_send_normal(DMA_CHANNEL_GIF, preTx551, (int)(qt - preTx551), 0, 0);
             gifWaitDone(); vuPhPre551 += cpu_ticks() - tTx551;
@@ -39070,6 +39079,13 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
         vuTicks551 += cpu_ticks() - t0d;
     }
 #endif
+    if (seg7Sent551 && !vuBroken551) { // 577 Fix2: Szenen-TEST zurueck (wie CPU) - Baum-Segment war das letzte; Restore-Paket per GIF-FIFO vor HUD
+        static qword_t preRs551[3] __attribute__((aligned(16)));
+        qword_t *qr = preRs551;
+        PACK_GIFTAG(qr, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); qr++;
+        PACK_GIFTAG(qr, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2), GS_REG_TEST_1); qr++;
+        FlushCache(0); dma_channel_send_normal(DMA_CHANNEL_GIF, preRs551, (int)(qr - preRs551), 0, 0);
+        gifWaitDone(); }
     vuKicks551++;
     return !vuBroken551;
 }
@@ -42858,8 +42874,10 @@ s_figTex548 = 0; // 548
         emitFarHouses510e(); // 510e: Fernhaeuser 224-300 m (billig, eigener Durchlauf)
     }
     effects488();
-    emitSignQuads();
-    emitOrts558Quads(); // 558c DIN-Ortsschilder
+    { int triCapSave577 = s_triSoftCap; s_triSoftCap = kTriBudget; // 577 Fix1: Schilder gegen 576-Baumdruck absichern (wenige Tris aus der 2048er-Reserve; IM-REHHAGEN-Aufdruck fiel sonst an s_triSoftCap)
+      emitSignQuads();
+      emitOrts558Quads(); // 558c DIN-Ortsschilder
+      s_triSoftCap = triCapSave577; }
     fx500ApplyFlashes500();
     unsigned int profMesh1 = cpu_ticks();
     // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
