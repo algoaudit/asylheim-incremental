@@ -31532,7 +31532,7 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
             float hz = hzA569r[k]; // 569m (569r-Opt: aus Schlitz-Pruefung)
             int fr, fg, fb;
             if (hz >= 1.0f) fogSkyRow569r(sy569r, &fr, &fg, &fb); // 569r: kein Horizontstrich
-            else { float omh = 1.0f - hz; fr = (int)(r * omh + horR * hz); fg = (int)(g * omh + horG * hz); fb = (int)(bl * omh + horB * hz); }
+            else { float omh = 1.0f - hz; int hzr580, hzg580, hzb580; fogSkyRow569r(sy569r, &hzr580, &hzg580, &hzb580); fr = (int)(r * omh + hzr580 * hz); fg = (int)(g * omh + hzg580 * hz); fb = (int)(bl * omh + hzb580 * hz); } // 580b: Fernziel = Himmelszeile
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -31614,7 +31614,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
             float hz = hzA569r[k]; // 569m (569r-Opt: aus Schlitz-Pruefung)
             int fr, fg, fb;
             if (hz >= 1.0f) fogSkyRow569r(sy569r, &fr, &fg, &fb); // 569r: kein Horizontstrich
-            else { float omh = 1.0f - hz; fr = (int)(r * omh + horR * hz); fg = (int)(g * omh + horG * hz); fb = (int)(bl * omh + horB * hz); }
+            else { float omh = 1.0f - hz; int hzr580, hzg580, hzb580; fogSkyRow569r(sy569r, &hzr580, &hzg580, &hzb580); fr = (int)(r * omh + hzr580 * hz); fg = (int)(g * omh + hzg580 * hz); fb = (int)(bl * omh + hzb580 * hz); } // 580b: Fernziel = Himmelszeile
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -31741,19 +31741,21 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                     lim569 = 255;
                 } else {
                     float omh = 1.0f - hz;
-                    float hr = r * omh + horR * hz;
-                    float hg = g * omh + horG * hz;
-                    float hb = bl * omh + horB * hz;
+                    int hzr580, hzg580, hzb580; fogSkyRow569r(((float)t->py[k] - 32768.0f) * (1.0f / 16.0f), &hzr580, &hzg580, &hzb580); // 580b: Fernziel = Himmelszeile
+                    float hr = r * omh + hzr580 * hz;
+                    float hg = g * omh + hzg580 * hz;
+                    float hb = bl * omh + hzb580 * hz;
                     mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
                     mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
                     mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
                 }
-                if (gold > 0.02f) {
+                if (gold > 0.02f && hz < 1.0f) { // 580b: Vollnebel exakt Himmelszeile (kein Lift)
                     mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
                     mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                     mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
                 }
-                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > lim569 ? lim569 : mr)); // 569: Adapter-Pfad 255, sonst 160
+                if (hz >= 1.0f) lim569 = 255; // 580b: Vollnebel-Klemme 0..255 wie FLAT-Pfad
+                t->cv[k][0] = (uint8)(mr < (hz >= 1.0f ? 0 : 20) ? (hz >= 1.0f ? 0 : 20) : (mr > lim569 ? lim569 : mr)); // 569: Adapter-Pfad 255, sonst 160
                 t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > lim569 ? lim569 : mg));
                 t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > lim569 ? lim569 : mb));
             }
@@ -32274,19 +32276,21 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
                 lim569 = 255;
             } else {
                 float omh = 1.0f - hz;
-                float hr = r * omh + horR * hz;
-                float hg = g * omh + horG * hz;
-                float hb = bl * omh + horB * hz;
+                int hzr580, hzg580, hzb580; fogSkyRow569r(((float)bpy[bi] - 32768.0f) * (1.0f / 16.0f), &hzr580, &hzg580, &hzb580); // 580b: Fernziel = Himmelszeile
+                float hr = r * omh + hzr580 * hz;
+                float hg = g * omh + hzg580 * hz;
+                float hb = bl * omh + hzb580 * hz;
                 mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
                 mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
                 mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
             }
-            if (gold > 0.02f) {
+            if (gold > 0.02f && hz < 1.0f) { // 580b: Vollnebel exakt Himmelszeile (kein Lift)
                 mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
                 mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                 mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
             }
-            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > lim569 ? lim569 : mr)); // 569: s. Klemme oben
+            if (hz >= 1.0f) lim569 = 255; // 580b: Vollnebel-Klemme 0..255 wie FLAT-Pfad
+            ccv[k][0] = (uint8)(mr < (hz >= 1.0f ? 0 : 20) ? (hz >= 1.0f ? 0 : 20) : (mr > lim569 ? lim569 : mr)); // 569: s. Klemme oben
             ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > lim569 ? lim569 : mg));
             ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > lim569 ? lim569 : mb));
         }
@@ -32385,9 +32389,10 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
                 t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
             } else {
                 float omh = 1.0f - hz;
-                int fr = (int)(cr456 * omh + horR * hz);
-                int fg = (int)(cg456 * omh + horG * hz);
-                int fb = (int)(cb456 * omh + horB * hz);
+                int hzr580, hzg580, hzb580; fogSkyRow569r(((float)bpy[bi] - 32768.0f) * (1.0f / 16.0f), &hzr580, &hzg580, &hzb580); // 580b: Fernziel = Himmelszeile
+                int fr = (int)(cr456 * omh + hzr580 * hz);
+                int fg = (int)(cg456 * omh + hzg580 * hz);
+                int fb = (int)(cb456 * omh + hzb580 * hz);
                 t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
                 t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
                 t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -33970,9 +33975,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                             ct->cv[k][0] = (uint8)cr; ct->cv[k][1] = (uint8)cg; ct->cv[k][2] = (uint8)cb;
                         } else {
                             float omh = 1.0f - hz;
-                            ct->cv[k][0] = (uint8)(int)(cr * omh + horR * hz);
-                            ct->cv[k][1] = (uint8)(int)(cg * omh + horG * hz);
-                            ct->cv[k][2] = (uint8)(int)(cb * omh + horB * hz);
+                            int hzr580, hzg580, hzb580; fogSkyRow569r(((float)ct->py[k] - 32768.0f) * (1.0f / 16.0f), &hzr580, &hzg580, &hzb580); // 580b: Fernziel = Himmelszeile
+                            ct->cv[k][0] = (uint8)(int)(cr * omh + hzr580 * hz);
+                            ct->cv[k][1] = (uint8)(int)(cg * omh + hzg580 * hz);
+                            ct->cv[k][2] = (uint8)(int)(cb * omh + hzb580 * hz);
                         }
                     }
                 }
@@ -35820,9 +35826,10 @@ static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vc
             ct->cv[k][0] = (uint8)vr; ct->cv[k][1] = (uint8)vg; ct->cv[k][2] = (uint8)vb;
         } else {
             float omh = 1.0f - hz;
-            ct->cv[k][0] = (uint8)(int)(vr * omh + horR * hz);
-            ct->cv[k][1] = (uint8)(int)(vg * omh + horG * hz);
-            ct->cv[k][2] = (uint8)(int)(vb * omh + horB * hz);
+            int hzr580, hzg580, hzb580; fogSkyRow569r(((float)ct->py[k] - 32768.0f) * (1.0f / 16.0f), &hzr580, &hzg580, &hzb580); // 580b: Fernziel = Himmelszeile
+            ct->cv[k][0] = (uint8)(int)(vr * omh + hzr580 * hz);
+            ct->cv[k][1] = (uint8)(int)(vg * omh + hzg580 * hz);
+            ct->cv[k][2] = (uint8)(int)(vb * omh + hzb580 * hz);
         }
     }
 }
@@ -36782,9 +36789,10 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                         ct->cv[k][0] = (uint8)r; ct->cv[k][1] = (uint8)g; ct->cv[k][2] = (uint8)bl;
                     } else {
                         float omh = 1.0f - hz;
-                        ct->cv[k][0] = (uint8)(int)(r * omh + horR * hz);
-                        ct->cv[k][1] = (uint8)(int)(g * omh + horG * hz);
-                        ct->cv[k][2] = (uint8)(int)(bl * omh + horB * hz);
+                        int hzr580, hzg580, hzb580; fogSkyRow569r(((float)ct->py[k] - 32768.0f) * (1.0f / 16.0f), &hzr580, &hzg580, &hzb580); // 580b: Fernziel = Himmelszeile
+                        ct->cv[k][0] = (uint8)(int)(r * omh + hzr580 * hz);
+                        ct->cv[k][1] = (uint8)(int)(g * omh + hzg580 * hz);
+                        ct->cv[k][2] = (uint8)(int)(bl * omh + hzb580 * hz);
                     }
                 }
             }
@@ -42093,6 +42101,84 @@ static void emitCloudPuff578(qword_t **pq, float cx, float cy, float rx, float r
         *pq = emitPrimEndDirect(pktStart, dw, 3);
     }
 }
+// 580a2: Sonnen-Glow-Scheibe mit 24 Segmenten und weichem
+// Ring-Profil (Alpha 1,0 -> 0,88 -> 0,42 -> 0): der 10er-Fan der
+// Wolken (580a) zeigte an der hellen Sonne Dekagon-Kanten (K1).
+static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
+                           int r, int g, int b, int aC) {
+    prim_t prim;
+    prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
+    prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
+    prim.blending = DRAW_ENABLE; prim.antialiasing = DRAW_DISABLE;
+    prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
+    color_t color;
+    color.r = (u8)r; color.g = (u8)g; color.b = (u8)b;
+    color.a = (u8)(aC < 0 ? 0 : (aC > 127 ? 127 : aC)); color.q = 1.0f;
+    const float radF[4] = {0.0f, 0.40f, 0.78f, 1.0f};
+    const float alpF[4] = {1.0f, 0.88f, 0.42f, 0.0f};
+    const int segS = 24;
+    float pxS[24], pyS[24];
+    for (int ring = 1; ring < 4; ring++) {
+        float fr = radF[ring];
+        int aRing = (int)(aC * alpF[ring] + 0.5f);
+        for (int k = 0; k < segS; k++) {
+            float a0 = (float)k * 0.2617994f, a1 = (float)(k + 1) * 0.2617994f;
+            pxS[k] = cx + cosf(a0) * rx * fr;
+            pyS[k] = cy + sinf(a0) * ry * fr;
+            float x1 = cx + cosf(a1) * rx * fr, y1 = cy + sinf(a1) * ry * fr;
+            int aPrev = (int)(aC * alpF[ring - 1] + 0.5f);
+            float frP = radF[ring - 1];
+            float ix0, iy0, ix1, iy1;
+            if (ring == 1) { ix0 = cx; iy0 = cy; ix1 = cx; iy1 = cy; }
+            else {
+                ix0 = cx + cosf(a0) * rx * frP; iy0 = cy + sinf(a0) * ry * frP;
+                ix1 = cx + cosf(a1) * rx * frP; iy1 = cy + sinf(a1) * ry * frP;
+            }
+            if (*pq + 16 > gifPkt + kGifPktCap - 16) return; // Sonne entbehrlich, nie als Drop zaehlen
+            qword_t *pktStart = *pq;
+            u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
+            if (ring == 1) {
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aC, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((cx + 2048.0f) * 16.0f), (int)((cy + 2048.0f) * 16.0f), 0);
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aRing, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((pxS[k] + 2048.0f) * 16.0f), (int)((pyS[k] + 2048.0f) * 16.0f), 0);
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aRing, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), 0);
+            } else {
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aPrev, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((ix0 + 2048.0f) * 16.0f), (int)((iy0 + 2048.0f) * 16.0f), 0);
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aRing, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((pxS[k] + 2048.0f) * 16.0f), (int)((pyS[k] + 2048.0f) * 16.0f), 0);
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aPrev, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((ix1 + 2048.0f) * 16.0f), (int)((iy1 + 2048.0f) * 16.0f), 0);
+            }
+            if ((unsigned int)dw & 15u) *dw++ = 0;
+            *pq = emitPrimEndDirect(pktStart, dw, 3);
+            if (ring > 1) {
+                if (*pq + 16 > gifPkt + kGifPktCap - 16) return;
+                pktStart = *pq;
+                dw = emitPrimStartDirect(*pq, &prim, &color);
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aRing, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((pxS[k] + 2048.0f) * 16.0f), (int)((pyS[k] + 2048.0f) * 16.0f), 0);
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aRing, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), 0);
+                *dw++ = GIF_SET_RGBAQ(r, g, b, aPrev, floatBits(1.0f));
+                *dw++ = GIF_SET_ST(0, 0);
+                *dw++ = GIF_SET_XYZ((int)((ix1 + 2048.0f) * 16.0f), (int)((iy1 + 2048.0f) * 16.0f), 0);
+                if ((unsigned int)dw & 15u) *dw++ = 0;
+                *pq = emitPrimEndDirect(pktStart, dw, 3);
+            }
+        }
+    }
+}
 static void emitSky(qword_t **pq) {
     // 578: Gouraud-Streifen (16 px, Eckenfarben = skyColor578 an den
     // Streifengrenzen): GS interpoliert je Streifen linear -> stufenloser
@@ -42175,10 +42261,10 @@ static void emitSky(qword_t **pq) {
                 int aMid580 = (int)(100.0f * sunVis580);
                 int aCore580 = (int)(127.0f * sunVis580);
                 if (aHalo580 > 2) {
-                    emitCloudPuff578(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580);
-                    emitCloudPuff578(pq, sx, sy, 120.0f, 120.0f, sunColR, sunColG, sunColB, aMid580);
-                    emitCloudPuff578(pq, sx, sy, 34.0f, 34.0f, cr, cg, cb, aCore580);
-                    emitCloudPuff578(pq, sx, sy, 15.0f, 15.0f, cr, cg, cb, aCore580);
+                    emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580);
+                    emitSunPuff580(pq, sx, sy, 120.0f, 120.0f, sunColR, sunColG, sunColB, aMid580);
+                    emitSunPuff580(pq, sx, sy, 34.0f, 34.0f, cr, cg, cb, aCore580);
+                    emitSunPuff580(pq, sx, sy, 15.0f, 15.0f, cr, cg, cb, aCore580);
                 }
             }
         }
