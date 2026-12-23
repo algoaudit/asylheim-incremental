@@ -42105,7 +42105,7 @@ static void emitCloudPuff578(qword_t **pq, float cx, float cy, float rx, float r
 // Ring-Profil (Alpha 1,0 -> 0,88 -> 0,42 -> 0): der 10er-Fan der
 // Wolken (580a) zeigte an der hellen Sonne Dekagon-Kanten (K1).
 static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
-                           int r, int g, int b, int aC, int segS) { // 580a5: Segmentzahl je Schicht
+                           int r, int g, int b, int aC, int segS, int ringN) { // 580a5/580a6: Segmente + Ringe je Schicht
     prim_t prim;
     prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
     prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
@@ -42114,10 +42114,10 @@ static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
     color_t color;
     color.r = (u8)r; color.g = (u8)g; color.b = (u8)b;
     color.a = (u8)(aC < 0 ? 0 : (aC > 127 ? 127 : aC)); color.q = 1.0f;
-    const float radF[10] = {0.0f, 0.18f, 0.34f, 0.50f, 0.64f, 0.76f, 0.85f, 0.92f, 0.97f, 1.0f}; // 580a5: Cosinus-Profil
-    const float alpF[10] = {1.0f, 0.97f, 0.88f, 0.72f, 0.52f, 0.34f, 0.19f, 0.09f, 0.03f, 0.0f};
+    float radF[20], alpF[20]; // 580a6: Cosinus-Profil je Aufruf fein gesampelt (keine Stufen-Knicke)
+    for (int k580 = 0; k580 < ringN; k580++) { float f580 = (float)k580 / (float)(ringN - 1); radF[k580] = f580; alpF[k580] = powf(0.5f + 0.5f * cosf(3.14159265f * f580), 1.25f); }
     float pxS[32], pyS[32];
-    for (int ring = 1; ring < 10; ring++) {
+    for (int ring = 1; ring < ringN; ring++) {
         float fr = radF[ring];
         int aRing = (int)(aC * alpF[ring] + 0.5f);
         for (int k = 0; k < segS; k++) {
@@ -42260,9 +42260,9 @@ static void emitSky(qword_t **pq) {
                 int aMid580 = (int)(78.0f * sunVis580); // 580a5: 3 Schichten, Cosinus-Profil (K4)
                 int aCore580 = (int)(127.0f * sunVis580);
                 if (aHalo580 > 2) {
-                    emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580, 16);
-                    emitSunPuff580(pq, sx, sy, 150.0f, 150.0f, sunColR, sunColG, sunColB, aMid580, 16);
-                    emitSunPuff580(pq, sx, sy, 62.0f, 62.0f, cr, cg, cb, aCore580, 24);
+                    emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580, 16, 10);
+                    emitSunPuff580(pq, sx, sy, 150.0f, 150.0f, sunColR, sunColG, sunColB, aMid580, 16, 14);
+                    emitSunPuff580(pq, sx, sy, 62.0f, 62.0f, cr, cg, cb, aCore580, 28, 20); // 580a6: Kern fein gesampelt
                 }
             }
         }
