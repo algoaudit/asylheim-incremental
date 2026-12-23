@@ -42688,7 +42688,7 @@ static void emitSky(qword_t **pq) {
                 if (aHalo580 > 2) {
                     emitSunPuff580(pq, sx, sy, 330.0f, 225.0f, hr2, hg2, hb2, aHalo580, 16, 10);
                     emitSunPuff580(pq, sx, sy, 170.0f, 170.0f, sunColR, sunColG, sunColB, aMid580, 20, 14);
-                    emitSunPuff580(pq, sx, sy, 78.0f, 78.0f, cr, cg, cb, aCore580, 32, 20); // 580R: Kern-Segmente 40->32 (Median-Crossing)
+                    emitSunPuff580(pq, sx, sy, 78.0f, 78.0f, cr, cg, cb, aCore580, 40, 20);
                 }
             }
         }
