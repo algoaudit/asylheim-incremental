@@ -191,7 +191,21 @@ for _nm, _budget in SEGMENTS:
     _seg_spal[_nm] = _sp
     for _p in _sp:
         _seg_entries.append((tuple(_p), _nm))
-_order = sorted(range(256), key=lambda i: 0.299 * _seg_entries[i][0][0] + 0.587 * _seg_entries[i][0][1] + 0.114 * _seg_entries[i][0][2])
+# 574b-v3b: KLASSEN-BLOECKE statt globaler Rampe. Gemessen an K11
+# (Polizist 4x-Crop): globale Luminanz-Rampe mischt die Klassen im
+# Index-Raum - GS-Mipmap/Bilinear mittelt INDICES, der Mittelwert einer
+# Hemd-Insel landet auf Haut-Eintraege gleicher Luminanz (beige/h braune
+# Sprenkel auf Uniform UND Gesicht, abhaengig von der Distanz/Mipstufe).
+# Mit reinen Klassen-Paletten (Farb-Override) bleiben Index-Mittelwerte
+# innerhalb des contiguous Klassenblocks plausibel; Inselraender faengt
+# das 2px-Padding ab. Innerhalb des Blocks Luminanz-Sortierung lassen.
+_order = []
+_off = 0
+for _nm, _budget in SEGMENTS:
+    _seg_idx = list(range(_off, _off + _budget))
+    _seg_idx.sort(key=lambda i: 0.299 * _seg_entries[i][0][0] + 0.587 * _seg_entries[i][0][1] + 0.114 * _seg_entries[i][0][2])
+    _order += _seg_idx
+    _off += _budget
 pal = [list(_seg_entries[i][0]) for i in _order]
 entry_class = [_seg_entries[i][1] for i in _order]
 assert len(pal) == 256
@@ -251,6 +265,21 @@ for yy in range(AH):
                     ok = False
                     break
         _seed[i] = ok
+# 574b-v3b: zweite Schrumpf-Runde (Seed nur, wenn alle FG-Nachbarn Seeds
+# sind) -> >=2 px Abstand zur fremdklassigen Insel (Mip1-Footprint).
+_seed1 = _seed[:]
+for yy in range(AH):
+    for xx in range(AW):
+        i = yy * W + xx
+        if not _seed1[i]:
+            continue
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx2, ny2 = xx + dx, yy + dy
+            if 0 <= nx2 < AW and 0 <= ny2 < AH and (ny2 // HH) == (yy // HH):
+                j = ny2 * W + nx2
+                if votes[j] and not _seed1[j]:
+                    _seed[i] = False
+                    break
 _label = [tex_class[i] if _seed[i] else None for i in range(AW * AH)]
 for _ in range(400):
     changed = 0
