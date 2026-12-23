@@ -31365,9 +31365,6 @@ static void updateWeather(float dt) {
     weatherCool += (kCool[weatherState] - weatherCool) * k;
     weatherGlowZusatz += (kGlow[weatherState] - weatherGlowZusatz) * k;
 }
-static int s_bandKey569; // 580j: Cache-Key (0=leer), hier deklariert (updateDayLighting setzt ihn)
-static int s_hyI569; // 580j: letzter skyHy578-Key
-static float skyHy578(void); // 580k: vor updateDayLighting deklariert (Def. bei skyColor578)
 static void fillBands569r(); // 580f: vor updateDayLighting deklariert (Def. bei fogSkyRow569r)
 static void updateDayLighting() {
     const int nk = (int)(sizeof(kDayKeys) / sizeof(kDayKeys[0]));
@@ -31440,7 +31437,6 @@ static void updateDayLighting() {
     clearColor.red = (uint8)horR;
     clearColor.green = (uint8)horG;
     clearColor.blue = (uint8)horB;
-    { int hyi580j = (int)(skyHy578() * 16.0f); if (hyi580j != s_hyI569) { s_hyI569 = hyi580j; s_bandKey569 = -2147483647 - 1; } } // 580j: Pitchwechsel invalidiert
     fillBands569r(); // 580e: Bandcache hier fuellen (ausserhalb der Profilfenster)
 }
 
@@ -31700,18 +31696,18 @@ static inline void skyColor578(float y, int *orr, int *ogg, int *obb) {
 // Frame 1 +3,5 ms im DMA-Fenster (steady 73,06); exakter Call (Diagnose)
 // spart das, verliert aber den Median-Vorteil des Lookup (2 Hochmodi-Serien).
 static int s_bandR569[56], s_bandG569[56], s_bandB569[56];
-// s_bandKey569/s_hyI569: Deklaration vor updateDayLighting (580j)
+static int s_bandKey569 = -2147483647 - 1;
 static void fillBands569r() {
     int key = horR * 16777619 ^ horG * 31 ^ horB * 131 ^ skyZenR * 17 ^ skyZenG * 13 ^ skyZenB * 7
         ^ sunColR * 5 ^ sunColG * 11 ^ sunColB * 19 ^ weatherState * 3
-        ^ (int)(nightAmt * 4096.0f); // 580g/580i: reale Globals, hy separat oben
+        ^ (int)(nightAmt * 4096.0f) ^ (int)(skyHy578() * 16.0f); // 580g: reale Globals
     if (key == s_bandKey569) return;
     s_bandKey569 = key;
     for (int b = 0; b < 56; b++)
         skyColor578(((float)b + 0.5f) / 56.0f, &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]);
 }
 static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
-    fillBands569r(); // 580j: wie 580g, aber Key nur ints (hy-Check in updateDayLighting)
+    fillBands569r(); // No-op, wenn updateDayLighting schon gefuellt hat (Key gleich)
     int bi = (int)(sy * 56.0f);
     if (bi < 0) bi = 0; else if (bi > 55) bi = 55;
     *orr = s_bandR569[bi]; *ogg = s_bandG569[bi]; *obb = s_bandB569[bi];
@@ -42524,23 +42520,44 @@ static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
     color.r = (u8)r; color.g = (u8)g; color.b = (u8)b;
     color.a = (u8)(aC < 0 ? 0 : (aC > 127 ? 127 : aC)); color.q = 1.0f;
     float radF[20], alpF[20]; // 580a6: Cosinus-Profil je Aufruf fein gesampelt (keine Stufen-Knicke)
-    for (int k580 = 0; k580 < ringN; k580++) { float f580 = (float)k580 / (float)(ringN - 1); radF[k580] = f580; alpF[k580] = powf(0.5f + 0.5f * cosf(3.14159265f * f580), 1.25f); }
+    { // 580L: Profil je ringN einmalig cachen (frameunabhaengig, spart cosf/powf je Frame)
+        static float s_radC[21][20], s_alpC[21][20];
+        static int s_radDone[21];
+        if (ringN >= 2 && ringN <= 20) {
+            if (!s_radDone[ringN]) {
+                for (int k580 = 0; k580 < ringN; k580++) { float f580 = (float)k580 / (float)(ringN - 1); s_radC[ringN][k580] = f580; s_alpC[ringN][k580] = powf(0.5f + 0.5f * cosf(3.14159265f * f580), 1.25f); }
+                s_radDone[ringN] = 1;
+            }
+            for (int k580 = 0; k580 < ringN; k580++) { radF[k580] = s_radC[ringN][k580]; alpF[k580] = s_alpC[ringN][k580]; }
+        } else {
+            for (int k580 = 0; k580 < ringN; k580++) { float f580 = (float)k580 / (float)(ringN - 1); radF[k580] = f580; alpF[k580] = powf(0.5f + 0.5f * cosf(3.14159265f * f580), 1.25f); }
+        }
+    }
     float pxS[48], pyS[48]; // 580a7: Puffer fuer bis 40 Segmente
+    static float s_cosT580[41][40], s_sinT580[41][40];
+    static int s_trigDone580[41];
+    int useTrig580 = (segS >= 1 && segS <= 40);
+    if (useTrig580 && !s_trigDone580[segS]) {
+        for (int kk = 0; kk < segS; kk++) { float aa = (float)kk * (6.2831853f / (float)segS); s_cosT580[segS][kk] = cosf(aa); s_sinT580[segS][kk] = sinf(aa); }
+        s_trigDone580[segS] = 1;
+    } // 580L: Segment-cos/sin je segS einmalig cachen
     for (int ring = 1; ring < ringN; ring++) {
         float fr = radF[ring];
         int aRing = (int)(aC * alpF[ring] + 0.5f);
         for (int k = 0; k < segS; k++) {
-            float a0 = (float)k * (6.2831853f / (float)segS), a1 = (float)(k + 1) * (6.2831853f / (float)segS); // 580a5
-            pxS[k] = cx + cosf(a0) * rx * fr;
-            pyS[k] = cy + sinf(a0) * ry * fr;
-            float x1 = cx + cosf(a1) * rx * fr, y1 = cy + sinf(a1) * ry * fr;
+            float c0v580, s0v580, c1v580, s1v580;
+            if (useTrig580) { int k1v = (k + 1 == segS) ? 0 : k + 1; c0v580 = s_cosT580[segS][k]; s0v580 = s_sinT580[segS][k]; c1v580 = s_cosT580[segS][k1v]; s1v580 = s_sinT580[segS][k1v]; }
+            else { float a0 = (float)k * (6.2831853f / (float)segS), a1 = (float)(k + 1) * (6.2831853f / (float)segS); c0v580 = cosf(a0); s0v580 = sinf(a0); c1v580 = cosf(a1); s1v580 = sinf(a1); } // 580L
+            pxS[k] = cx + c0v580 * rx * fr;
+            pyS[k] = cy + s0v580 * ry * fr;
+            float x1 = cx + c1v580 * rx * fr, y1 = cy + s1v580 * ry * fr;
             int aPrev = (int)(aC * alpF[ring - 1] + 0.5f);
             float frP = radF[ring - 1];
             float ix0, iy0, ix1, iy1;
             if (ring == 1) { ix0 = cx; iy0 = cy; ix1 = cx; iy1 = cy; }
             else {
-                ix0 = cx + cosf(a0) * rx * frP; iy0 = cy + sinf(a0) * ry * frP;
-                ix1 = cx + cosf(a1) * rx * frP; iy1 = cy + sinf(a1) * ry * frP;
+                ix0 = cx + c0v580 * rx * frP; iy0 = cy + s0v580 * ry * frP;
+                ix1 = cx + c1v580 * rx * frP; iy1 = cy + s1v580 * ry * frP; // 580L
             }
             if (*pq + 16 > gifPkt + kGifPktCap - 16) return; // Sonne entbehrlich, nie als Drop zaehlen
             qword_t *pktStart = *pq;
