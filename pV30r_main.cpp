@@ -31306,6 +31306,15 @@ static inline unsigned int gsZFromInvZ(float invZ) {
     else if (z16 > 65535) z16 = 65535;
     return (unsigned int)z16;
 }
+// 578v: 524f-Formel mit Parametern auch im r-Main (Schatten-Clip/Blob
+// rufen gsZFromInvZSt524f mit kGsZScale/0 auf = gsZFromInvZ hier; ohne
+// Definition Fahrt-Build pV76r.mk undeclared, s. 578c-fahrtK1/K2).
+static inline unsigned int gsZFromInvZSt524f(float invZ, float zScale524f, int zBias524f) {
+    int z16 = (int)(zScale524f * invZ) + zBias524f;
+    if (z16 < 1) z16 = 1;
+    else if (z16 > 65535) z16 = 65535;
+    return (unsigned int)z16;
+}
 static inline unsigned int gsZFromDepth(float depth) {
     if (depth < kNearZ) depth = kNearZ;
     return gsZFromInvZ(1.0f / depth);
