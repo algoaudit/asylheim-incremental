@@ -2936,13 +2936,14 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     float pvx584[12] = {0,0,0,0,.12f,-.12f, 0,0,0,0,0,0};
     if (heim584) {
         float ext584 = (dx * iy - dy * ix >= 0.0f) ? -1.0f : 1.0f;
+        float gw584 = w * .5f, gh584 = leafH * .53f, gH584 = leafH * .34f;
         pd[1] = .10f; // Glas nur 5 mm vorstehend statt 11 mm
         pu[6] = w - .30f; pu[7] = w - .30f;
-        pu[8] = w * .5f; pu[9] = w * .5f; pu[10] = w * .44f; pu[11] = w * .5f;
+        pu[8] = gw584; pu[9] = gw584; pu[10] = w * .44f; pu[11] = gw584;
         pz[6] = .55f; pz[7] = .55f;
-        pz[8] = leafH * .53f; pz[9] = leafH * .53f + leafH * .34f * .5f - .0225f;
-        pz[10] = leafH * .53f + leafH * .34f * .18f; pz[11] = .045f;
-        ph[6] = .85f; ph[7] = .85f; ph[8] = leafH * .34f; ph[9] = .045f;
+        pz[8] = gh584; pz[9] = gh584 + gH584 * .5f - .0225f;
+        pz[10] = gh584 + gH584 * .18f; pz[11] = .045f;
+        ph[6] = .85f; ph[7] = .85f; ph[8] = gH584; ph[9] = .045f;
         ph[10] = .09f; ph[11] = .20f;
         pw[6] = .055f; pw[7] = .055f; pw[8] = .045f; pw[9] = w * .59f;
         pw[10] = w * .34f; pw[11] = w * .80f;
@@ -19924,25 +19925,37 @@ static void buildVillage() {
             addBoxTex(mx, -31.1f, -0.035f, 0.85f, 0.85f, 0.02f, makeColor(105, 108, 112), TEX_METAL, -1); // 508 Kanaldeckel
             addBoxTex(mx + 10.0f, -32.9f, -0.035f, 0.85f, 0.85f, 0.02f, makeColor(105, 108, 112), TEX_METAL, -1); // 508
             addBoxTex(mx + 5.0f, -29.45f, -0.02f, 1.1f, 0.35f, 0.03f, makeColor(110, 113, 117), TEX_METAL, -1); // 508 Ablaufgitter
-// 584: eingelassene Gullys mit Rahmen + Rost am Bordstein
-// (Asphalt-OK -0,04; Platte 5 mm darueber, kein Z-Fighting).
-addBoxTex(4.4f, -29.91f, -0.035f, 0.72f, 0.48f, 0.018f, makeColor(52, 54, 58), TEX_METAL, -1); // 584 Gully Nord
-addBoxTex(4.4f, -30.12f, -0.017f, 0.72f, 0.06f, 0.012f, makeColor(110, 113, 117), TEX_METAL, -1); // 584 Rahmen
-addBoxTex(4.4f, -29.70f, -0.017f, 0.72f, 0.06f, 0.012f, makeColor(110, 113, 117), TEX_METAL, -1); // 584 Rahmen
-addBoxTex(4.07f, -29.91f, -0.017f, 0.06f, 0.36f, 0.012f, makeColor(110, 113, 117), TEX_METAL, -1); // 584 Rahmen
-addBoxTex(4.73f, -29.91f, -0.017f, 0.06f, 0.36f, 0.012f, makeColor(110, 113, 117), TEX_METAL, -1); // 584 Rahmen
-addBoxTex(4.4f, -30.03f, -0.017f, 0.60f, 0.05f, 0.010f, makeColor(86, 89, 93), TEX_METAL, -1); // 584 Rost
-addBoxTex(4.4f, -29.91f, -0.017f, 0.60f, 0.05f, 0.010f, makeColor(86, 89, 93), TEX_METAL, -1); // 584 Rost
-addBoxTex(4.4f, -29.79f, -0.017f, 0.60f, 0.05f, 0.010f, makeColor(86, 89, 93), TEX_METAL, -1); // 584 Rost
-addBoxTex(-3.8f, -34.09f, -0.035f, 0.72f, 0.48f, 0.018f, makeColor(52, 54, 58), TEX_METAL, -1); // 584 Gully Sued
-addBoxTex(-3.8f, -34.30f, -0.017f, 0.72f, 0.06f, 0.012f, makeColor(110, 113, 117), TEX_METAL, -1); // 584 Rahmen
-addBoxTex(-3.8f, -33.88f, -0.017f, 0.72f, 0.06f, 0.012f, makeColor(110, 113, 117), TEX_METAL, -1); // 584 Rahmen
-addBoxTex(-4.13f, -34.09f, -0.017f, 0.06f, 0.36f, 0.012f, makeColor(110, 113, 117), TEX_METAL, -1); // 584 Rahmen
-addBoxTex(-3.47f, -34.09f, -0.017f, 0.06f, 0.36f, 0.012f, makeColor(110, 113, 117), TEX_METAL, -1); // 584 Rahmen
-addBoxTex(-3.8f, -34.21f, -0.017f, 0.60f, 0.05f, 0.010f, makeColor(86, 89, 93), TEX_METAL, -1); // 584 Rost
-addBoxTex(-3.8f, -34.09f, -0.017f, 0.60f, 0.05f, 0.010f, makeColor(86, 89, 93), TEX_METAL, -1); // 584 Rost
-addBoxTex(-3.8f, -33.97f, -0.017f, 0.60f, 0.05f, 0.010f, makeColor(86, 89, 93), TEX_METAL, -1); // 584 Rost
             if (mx < 140.0f) addBoxTex(mx + 15.0f, -34.55f, -0.02f, 1.1f, 0.35f, 0.03f, makeColor(110, 113, 117), TEX_METAL, -1); // 508
+        }
+        // 584: eingelassene Gullys mit Rahmen + Rost am Bordstein
+        // (Asphalt-OK -0,04; Platte 5 mm darueber). Tabelle statt
+        // Einzelliterale (lit4-neutral), einmalig statt je Schleife.
+        {
+            static const float kGul584[16][6] = {
+                {4.4f,-29.91f,-0.035f, 0.72f,0.48f,0.018f},
+                {4.4f,-30.12f,-0.017f, 0.72f,0.06f,0.012f},
+                {4.4f,-29.70f,-0.017f, 0.72f,0.06f,0.012f},
+                {4.07f,-29.91f,-0.017f, 0.06f,0.36f,0.012f},
+                {4.73f,-29.91f,-0.017f, 0.06f,0.36f,0.012f},
+                {4.4f,-30.03f,-0.017f, 0.60f,0.05f,0.010f},
+                {4.4f,-29.91f,-0.017f, 0.60f,0.05f,0.010f},
+                {4.4f,-29.79f,-0.017f, 0.60f,0.05f,0.010f},
+                {-3.8f,-34.09f,-0.035f, 0.72f,0.48f,0.018f},
+                {-3.8f,-34.30f,-0.017f, 0.72f,0.06f,0.012f},
+                {-3.8f,-33.88f,-0.017f, 0.72f,0.06f,0.012f},
+                {-4.13f,-34.09f,-0.017f, 0.06f,0.36f,0.012f},
+                {-3.47f,-34.09f,-0.017f, 0.06f,0.36f,0.012f},
+                {-3.8f,-34.21f,-0.017f, 0.60f,0.05f,0.010f},
+                {-3.8f,-34.09f,-0.017f, 0.60f,0.05f,0.010f},
+                {-3.8f,-33.97f,-0.017f, 0.60f,0.05f,0.010f}};
+            static const int kGul584C[16][3] = {
+                {52,54,58},{110,113,117},{110,113,117},{110,113,117},{110,113,117},
+                {86,89,93},{86,89,93},{86,89,93},{52,54,58},{110,113,117},
+                {110,113,117},{110,113,117},{110,113,117},{86,89,93},{86,89,93},{86,89,93}};
+            for (int i584 = 0; i584 < 16; i584++)
+                addBoxTex(kGul584[i584][0], kGul584[i584][1], kGul584[i584][2],
+                          kGul584[i584][3], kGul584[i584][4], kGul584[i584][5],
+                          makeColor(kGul584C[i584][0], kGul584C[i584][1], kGul584C[i584][2]), TEX_METAL, -1);
         }
         // 536a: Ortsenden-Zebrastreifen (x=+/-102) entfallen - Markierung auf
         // dem leeren Strassenstueck jenseits der letzten Haeuser (s. BERICHT_536).
@@ -20375,23 +20388,34 @@ addBoxTex(-3.8f, -33.97f, -0.017f, 0.60f, 0.05f, 0.010f, makeColor(86, 89, 93), 
         addBox(1.9f, -20.2f, 0.0f, 0.14f, 0.14f, 1.1f, makeColor(70, 74, 78));
         addBox(1.9f, -20.2f, 0.85f, 0.55f, 0.4f, 0.45f, makeColor(190, 40, 36));
 // 584: verglaster Behoerden-Aushangkasten an der Suedwand des
-// Pfoertnerhauses (p29, Wandflaeche y=-20,10) statt blankem Brett:
+// Pfoertnerhauses (p29, Wandflaeche y=-20,10) als Box-Tabelle:
 // dunkler Metallrahmen, weisser Aushang mit Kopfzeile, Wappen-
 // Akzent und Textzeilen hinter Verglasungs-Leisten.
-addBox(8.0f, -20.13f, 0.80f, 1.0f, 0.12f, 1.30f, makeColor(52, 55, 60)); // 584 Rahmen
-addBox(8.0f, -20.185f, 0.89f, 0.86f, 0.03f, 1.12f, makeColor(238, 236, 228)); // 584 Blatt
-addBox(8.0f, -20.2025f, 1.915f, 0.86f, 0.01f, 0.095f, makeColor(60, 64, 70)); // 584 Kopfzeile
-addBox(7.72f, -20.2075f, 1.88f, 0.16f, 0.012f, 0.14f, makeColor(180, 60, 50)); // 584 Wappen
-addBox(8.08f, -20.2025f, 1.775f, 0.54f, 0.01f, 0.035f, makeColor(70, 74, 80)); // 584 Zeile
-addBox(8.0f, -20.2025f, 1.595f, 0.70f, 0.01f, 0.035f, makeColor(70, 74, 80)); // 584 Zeile
-addBox(7.96f, -20.2025f, 1.415f, 0.62f, 0.01f, 0.035f, makeColor(70, 74, 80)); // 584 Zeile
-addBox(8.03f, -20.2025f, 1.235f, 0.66f, 0.01f, 0.035f, makeColor(70, 74, 80)); // 584 Zeile
-addBox(7.84f, -20.2025f, 1.055f, 0.34f, 0.01f, 0.035f, makeColor(70, 74, 80)); // 584 Zeile
-addBox(8.0f, -20.21f, 0.83f, 0.94f, 0.015f, 0.05f, makeColor(170, 200, 215)); // 584 Glasleiste
-addBox(8.0f, -20.21f, 2.02f, 0.94f, 0.015f, 0.05f, makeColor(170, 200, 215)); // 584 Glasleiste
-addBox(7.56f, -20.21f, 0.89f, 0.05f, 0.015f, 1.12f, makeColor(170, 200, 215)); // 584 Glasleiste
-addBox(8.44f, -20.21f, 0.89f, 0.05f, 0.015f, 1.12f, makeColor(170, 200, 215)); // 584 Glasleiste
-addBox(8.22f, -20.21f, 1.83f, 0.40f, 0.015f, 0.045f, makeColor(190, 215, 228)); // 584 Reflex
+{
+    static const float kAus584[14][6] = {
+        {8.0f,-20.13f,0.80f, 1.0f,0.12f,1.30f},
+        {8.0f,-20.185f,0.89f, 0.86f,0.03f,1.12f},
+        {8.0f,-20.2025f,1.915f, 0.86f,0.01f,0.095f},
+        {7.72f,-20.2075f,1.88f, 0.16f,0.012f,0.14f},
+        {8.08f,-20.2025f,1.775f, 0.54f,0.01f,0.035f},
+        {8.0f,-20.2025f,1.595f, 0.70f,0.01f,0.035f},
+        {7.96f,-20.2025f,1.415f, 0.62f,0.01f,0.035f},
+        {8.03f,-20.2025f,1.235f, 0.66f,0.01f,0.035f},
+        {7.84f,-20.2025f,1.055f, 0.34f,0.01f,0.035f},
+        {8.0f,-20.21f,0.83f, 0.94f,0.015f,0.05f},
+        {8.0f,-20.21f,2.02f, 0.94f,0.015f,0.05f},
+        {7.56f,-20.21f,0.89f, 0.05f,0.015f,1.12f},
+        {8.44f,-20.21f,0.89f, 0.05f,0.015f,1.12f},
+        {8.22f,-20.21f,1.83f, 0.40f,0.015f,0.045f}};
+    static const int kAus584C[14][3] = {
+        {52,55,60},{238,236,228},{60,64,70},{180,60,50},{70,74,80},
+        {70,74,80},{70,74,80},{70,74,80},{70,74,80},{170,200,215},
+        {170,200,215},{170,200,215},{170,200,215},{190,215,228}};
+    for (int i584 = 0; i584 < 14; i584++)
+        addBox(kAus584[i584][0], kAus584[i584][1], kAus584[i584][2],
+               kAus584[i584][3], kAus584[i584][4], kAus584[i584][5],
+               makeColor(kAus584C[i584][0], kAus584C[i584][1], kAus584C[i584][2]));
+}
         addBox(1.9f, -20.42f, 1.12f, 0.4f, 0.06f, 0.07f, makeColor(30, 30, 32));
         addCollisionBox(1.9f, -20.2f, 0.6f, 0.5f);
         addMeshInst(MESH_HYDRANT, -48.0f, -19.05f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 200, 150, 145, 58.0f);
@@ -20990,32 +21014,44 @@ static void buildRoom() {
         lab522.box(-2.0f, -8.9f, -0.04f, 0.14f, 0.14f, 2.74f, woodCol, -1, -1, 0, woodCol, 0);
         lab522.box(2.0f, -8.9f, -0.04f, 0.14f, 0.14f, 2.74f, woodCol, -1, -1, 0, woodCol, 0);
         lab522.box(0, -8.7f, 2.70f, 4.6f, 1.3f, 0.14f, makeColor(150, 95, 70), -1, -1, 0, makeColor(150, 95, 70), 0);
-    // 584 Behoerdeneingang: Regenleiste an der Vordach-Vorderkante,
-    // Unterzuege unter der Platte auf den Pfosten, Wand-Aufhaenger.
-    lab522.box(0, -9.36f, 2.62f, 4.7f, 0.12f, 0.22f, makeColor(70, 72, 70), -1, -1, 6, makeColor(70, 72, 70), 0);
-    lab522.box(-2.0f, -8.7f, 2.52f, 0.12f, 1.25f, 0.18f, makeColor(96, 68, 44), -1, -1, 0, makeColor(96, 68, 44), 0);
-    lab522.box(2.0f, -8.7f, 2.52f, 0.12f, 1.25f, 0.18f, makeColor(96, 68, 44), -1, -1, 0, makeColor(96, 68, 44), 0);
-    lab522.box(-2.0f, -8.28f, 2.20f, 0.10f, 0.08f, 0.50f, makeColor(70, 72, 70), -1, -1, 6, makeColor(70, 72, 70), 0);
-    lab522.box(2.0f, -8.28f, 2.20f, 0.10f, 0.08f, 0.50f, makeColor(70, 72, 70), -1, -1, 6, makeColor(70, 72, 70), 0);
-    // 584: Pfosten-Fussplatten + Betonsockel (Pfosten laufen durch).
-    lab522.box(-2.0f, -8.9f, 0.0f, 0.44f, 0.44f, 0.07f, makeColor(62, 64, 66), -1, -1, 6, makeColor(62, 64, 66), 0);
-    lab522.box(2.0f, -8.9f, 0.0f, 0.44f, 0.44f, 0.07f, makeColor(62, 64, 66), -1, -1, 6, makeColor(62, 64, 66), 0);
-    lab522.box(-2.0f, -8.9f, 0.07f, 0.30f, 0.30f, 0.18f, makeColor(150, 146, 136), -1, -1, 9, makeColor(150, 146, 136), 0);
-    lab522.box(2.0f, -8.9f, 0.07f, 0.30f, 0.30f, 0.18f, makeColor(150, 146, 136), -1, -1, 9, makeColor(150, 146, 136), 0);
-    // 584: Eingangsstufe + Matte vor der Tuer (ausserhalb des Durchgangs).
-    lab522.box(0, -9.15f, 0.0f, 4.2f, 0.85f, 0.13f, makeColor(158, 152, 140), -1, -1, 9, makeColor(158, 152, 140), 0);
-    lab522.box(0, -9.30f, 0.13f, 2.8f, 0.50f, 0.025f, makeColor(45, 45, 48), -1, -1, -1, makeColor(45, 45, 48), 0);
-    // 584: mehrstufiger Aussen-Tuerrahmen + Sturzkante (Luecke u +/-1,7 frei).
-    lab522.box(-1.86f, -8.38f, 0.0f, 0.26f, 0.14f, 2.62f, makeColor(58, 60, 62), -1, -1, 6, makeColor(58, 60, 62), 0);
-    lab522.box(1.86f, -8.38f, 0.0f, 0.26f, 0.14f, 2.62f, makeColor(58, 60, 62), -1, -1, 6, makeColor(58, 60, 62), 0);
-    lab522.box(-1.78f, -8.36f, 0.0f, 0.12f, 0.10f, 2.55f, makeColor(120, 90, 60), -1, -1, 0, makeColor(120, 90, 60), 0);
-    lab522.box(1.78f, -8.36f, 0.0f, 0.12f, 0.10f, 2.55f, makeColor(120, 90, 60), -1, -1, 0, makeColor(120, 90, 60), 0);
-    lab522.box(0, -8.38f, 2.55f, 4.0f, 0.12f, 0.18f, makeColor(58, 60, 62), -1, -1, 6, makeColor(58, 60, 62), 0);
-    // 584: Klingel-/Namensschild rechts neben der Tuer.
-    lab522.box(2.32f, -8.35f, 1.28f, 0.30f, 0.05f, 0.42f, makeColor(165, 168, 170), -1, -1, 6, makeColor(165, 168, 170), 0);
-    lab522.box(2.32f, -8.39f, 1.42f, 0.08f, 0.04f, 0.08f, makeColor(40, 42, 44), -1, -1, -1, makeColor(40, 42, 44), 0);
-    lab522.box(2.32f, -8.385f, 1.335f, 0.20f, 0.015f, 0.025f, makeColor(50, 52, 54), -1, -1, -1, makeColor(50, 52, 54), 0);
-    lab522.box(2.32f, -8.385f, 1.285f, 0.16f, 0.015f, 0.025f, makeColor(50, 52, 54), -1, -1, -1, makeColor(50, 52, 54), 0);
+        // 584 Behoerdeneingang als Box-Tabelle (lit4-neutral):
+        // Regenleiste, Unterzuege, Wand-Aufhaenger, Pfosten-Fuss-
+        // platten/-sockel, Stufe+Matte, Aussenrahmen-Stufen,
+        // Klingel-/Namensschild. Spalten: u,v,z0,w,d,h | r,g,b,Pattern
+        {
+            static const float kLab584[20][6] = {
+                {0,-9.36f,2.62f, 4.7f,0.12f,0.22f},
+                {-2.0f,-8.7f,2.52f, 0.12f,1.25f,0.18f},
+                {2.0f,-8.7f,2.52f, 0.12f,1.25f,0.18f},
+                {-2.0f,-8.28f,2.20f, 0.10f,0.08f,0.50f},
+                {2.0f,-8.28f,2.20f, 0.10f,0.08f,0.50f},
+                {-2.0f,-8.9f,0.0f, 0.44f,0.44f,0.07f},
+                {2.0f,-8.9f,0.0f, 0.44f,0.44f,0.07f},
+                {-2.0f,-8.9f,0.07f, 0.30f,0.30f,0.18f},
+                {2.0f,-8.9f,0.07f, 0.30f,0.30f,0.18f},
+                {0,-9.15f,0.0f, 4.2f,0.85f,0.13f},
+                {0,-9.30f,0.13f, 2.8f,0.50f,0.025f},
+                {-1.86f,-8.38f,0.0f, 0.26f,0.14f,2.62f},
+                {1.86f,-8.38f,0.0f, 0.26f,0.14f,2.62f},
+                {-1.78f,-8.36f,0.0f, 0.12f,0.10f,2.55f},
+                {1.78f,-8.36f,0.0f, 0.12f,0.10f,2.55f},
+                {0,-8.38f,2.55f, 4.0f,0.12f,0.18f},
+                {2.32f,-8.35f,1.28f, 0.30f,0.05f,0.42f},
+                {2.32f,-8.39f,1.42f, 0.08f,0.04f,0.08f},
+                {2.32f,-8.385f,1.335f, 0.20f,0.015f,0.025f},
+                {2.32f,-8.385f,1.285f, 0.16f,0.015f,0.025f}};
+            static const int kLab584C[20][4] = {
+                {70,72,70,6},{96,68,44,0},{96,68,44,0},{70,72,70,6},{70,72,70,6},
+                {62,64,66,6},{62,64,66,6},{150,146,136,9},{150,146,136,9},{158,152,140,9},
+                {45,45,48,-1},{58,60,62,6},{58,60,62,6},{120,90,60,0},{120,90,60,0},
+                {58,60,62,6},{165,168,170,6},{40,42,44,-1},{50,52,54,-1},{50,52,54,-1}};
+            for (int i584 = 0; i584 < 20; i584++) {
+                RGBA c584 = makeColor(kLab584C[i584][0], kLab584C[i584][1], kLab584C[i584][2]);
+                lab522.box(kLab584[i584][0], kLab584[i584][1], kLab584[i584][2],
+                           kLab584[i584][3], kLab584[i584][4], kLab584[i584][5],
+                           c584, -1, -1, kLab584C[i584][3], c584, 0);
+            }
+        }
         // Zaunlinie mit Torluecke am Hauptweg (nur Ansicht, s. o.):
         // echte Hofzaun-Hoehe 2,20 m (vorher nur 0,90 m Oberkante).
         addBoxPTex(-15, -14.5f, -0.15f, 26, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // Zaun: Bretter-CC0
@@ -21027,28 +21063,37 @@ static void buildRoom() {
             for (int i = 0; i < 6; i++) {
                 addBox(postX[i], -14.5f, -0.15f, 0.16f, 0.16f, 2.45f, makeColor(80, 88, 80));
                 // 584: Pfostenkappe oben + Kragenband (Pfosten-OK z=2,30).
-                addBox(postX[i], -14.5f, 2.30f, 0.26f, 0.26f, 0.09f, makeColor(62, 64, 66)); // 584 Kappe
-                addBox(postX[i], -14.5f, 2.02f, 0.22f, 0.22f, 0.10f, makeColor(62, 64, 66)); // 584 Band
+                addBox(postX[i], -14.5f, 2.30f, 0.26f, 0.26f, 0.09f, makeColor(62, 64, 66));
+                addBox(postX[i], -14.5f, 2.02f, 0.22f, 0.22f, 0.10f, makeColor(62, 64, 66));
             }
         }
-        // 584: Stein-Fussleiste entlang der Zaun-Suedseite (Torluecke frei).
-        addBox(-15.0f, -14.68f, -0.15f, 26.0f, 0.28f, 0.16f, makeColor(140, 134, 122)); // 584 Fussleiste
-        addBox(15.0f, -14.68f, -0.15f, 26.0f, 0.28f, 0.16f, makeColor(140, 134, 122)); // 584 Fussleiste
         addBox(-2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 4.05f, makeColor(120, 90, 60));
         addBox(2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 4.05f, makeColor(120, 90, 60));
-        // 584: Torpfosten mit Metall-Fussplatten, Kragen am Balken,
-        // Konsolen unter dem Balken und Balken-Endkappen.
-        addBox(-2.1f, -14.5f, -0.15f, 0.58f, 0.58f, 0.07f, makeColor(62, 64, 66)); // 584 Fussplatte
-        addBox(2.1f, -14.5f, -0.15f, 0.58f, 0.58f, 0.07f, makeColor(62, 64, 66)); // 584 Fussplatte
-        addBox(-2.1f, -14.5f, 3.86f, 0.40f, 0.44f, 0.20f, makeColor(62, 64, 66)); // 584 Kragen
-        addBox(2.1f, -14.5f, 3.86f, 0.40f, 0.44f, 0.20f, makeColor(62, 64, 66)); // 584 Kragen
-        addBox(-1.92f, -14.5f, 3.45f, 0.18f, 0.26f, 0.45f, makeColor(120, 90, 60)); // 584 Konsole
-        addBox(1.92f, -14.5f, 3.45f, 0.18f, 0.26f, 0.45f, makeColor(120, 90, 60)); // 584 Konsole
+        // 584: Tor/Zaun-Details als Tabelle (lit4-neutral): Fuss-
+        // platten, Kragen, Konsolen, Balken-Endkappen, Fussleisten.
+        {
+            static const float kTor584[10][6] = {
+                {-2.1f,-14.5f,-0.15f, 0.58f,0.58f,0.07f},
+                {2.1f,-14.5f,-0.15f, 0.58f,0.58f,0.07f},
+                {-2.1f,-14.5f,3.86f, 0.40f,0.44f,0.20f},
+                {2.1f,-14.5f,3.86f, 0.40f,0.44f,0.20f},
+                {-1.92f,-14.5f,3.45f, 0.18f,0.26f,0.45f},
+                {1.92f,-14.5f,3.45f, 0.18f,0.26f,0.45f},
+                {-2.52f,-14.5f,3.86f, 0.12f,0.40f,0.93f},
+                {2.52f,-14.5f,3.86f, 0.12f,0.40f,0.93f},
+                {-15.0f,-14.68f,-0.15f, 26.0f,0.28f,0.16f},
+                {15.0f,-14.68f,-0.15f, 26.0f,0.28f,0.16f}};
+            static const int kTor584C[10][3] = {
+                {62,64,66},{62,64,66},{62,64,66},{62,64,66},{120,90,60},
+                {120,90,60},{62,64,66},{62,64,66},{140,134,122},{140,134,122}};
+            for (int i584 = 0; i584 < 10; i584++)
+                addBox(kTor584[i584][0], kTor584[i584][1], kTor584[i584][2],
+                       kTor584[i584][3], kTor584[i584][4], kTor584[i584][5],
+                       makeColor(kTor584C[i584][0], kTor584C[i584][1], kTor584C[i584][2]));
+        }
         // Torbogen: Querbalken mit lesbarem TOR-HESEPE-Schild (beidseitig).
         // Durchfahrtshoehe 3,90 m (Lampe unten 3,63 m), Bulli passt durch.
         addBox(0, -14.5f, 3.90f, 5.0f, 0.34f, 0.85f, makeColor(96, 74, 48));
-        addBox(-2.52f, -14.5f, 3.86f, 0.12f, 0.40f, 0.93f, makeColor(62, 64, 66)); // 584 Balkenkappe
-        addBox(2.52f, -14.5f, 3.86f, 0.12f, 0.40f, 0.93f, makeColor(62, 64, 66)); // 584 Balkenkappe
         addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.70f, 4.33f, 3.0f, 0.7323f, -1.5708f); // 386
         addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.30f, 4.33f, 3.0f, 0.7323f, 1.5708f); // 386
         addBox(0, -14.5f, 3.76f, 0.06f, 0.06f, 0.14f, makeColor(60, 62, 58));

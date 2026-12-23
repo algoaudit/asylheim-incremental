@@ -70,7 +70,7 @@ def run(tag, arm):
 
 def main():
     if sys.argv[1] == "build":
-        pins = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else PINS584
+        pins = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None
         return build(sys.argv[2], pins)
     return run(sys.argv[2], sys.argv[3])
 
