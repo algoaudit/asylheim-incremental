@@ -31436,6 +31436,7 @@ static void updateDayLighting() {
     clearColor.red = (uint8)horR;
     clearColor.green = (uint8)horG;
     clearColor.blue = (uint8)horB;
+    fillBands569r(); // 580e: Bandcache hier fuellen (ausserhalb der Profilfenster)
 }
 
 // ---- CPU renderer over direct GIF DMA (PATH1) -------------------
@@ -31689,8 +31690,25 @@ static inline void skyColor578(float y, int *orr, int *ogg, int *obb) {
 }
 // 569r: Himmelsfarbe (emitSky) zur Bildzeile sy; voll vernebelte
 // FLAT-Dreiecke stehen damit exakt auf dem Verlauf statt als Strich dagegen.
+// 580e: Bandcache wird in updateDayLighting gefuellt (vor profBox0);
+// fogSkyRow569r = reiner Lookup. 580d-Lazy-Fill im Emit-Pfad kostete
+// Frame 1 +3,5 ms im DMA-Fenster (steady 73,06); exakter Call (Diagnose)
+// spart das, verliert aber den Median-Vorteil des Lookup (2 Hochmodi-Serien).
+static int s_bandR569[56], s_bandG569[56], s_bandB569[56];
+static int s_bandKey569 = -2147483647 - 1;
+static void fillBands569r() {
+    int key = horR * 16777619 ^ horG * 31 ^ horB * 131 ^ skyZenR * 17 ^ skyZenG * 13 ^ skyZenB * 7
+        ^ (int)(gs_skyWarmF * 4096.0f) ^ (int)(gs_skyDuskF * 4096.0f) * 3 ^ (int)(gs_skyTwilightF * 4096.0f) * 5;
+    if (key == s_bandKey569) return;
+    s_bandKey569 = key;
+    for (int b = 0; b < 56; b++)
+        skyColor578(((float)b + 0.5f) / 56.0f, &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]);
+}
 static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
-    skyColor578(sy, orr, ogg, obb); // DIAG580B exakt
+    fillBands569r(); // No-op, wenn updateDayLighting schon gefuellt hat (Key gleich)
+    int bi = (int)(sy * 56.0f);
+    if (bi < 0) bi = 0; else if (bi > 55) bi = 55;
+    *orr = s_bandR569[bi]; *ogg = s_bandG569[bi]; *obb = s_bandB569[bi];
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
