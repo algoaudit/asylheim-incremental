@@ -14110,6 +14110,7 @@ static void p37BootHook() {
 static int p38HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
+    if (cy > -12.0f && cy < -10.0f && cx <= -15.0f) cx -= 30.0f; // 596: Altglas-Insel (P38-Altstand) von der neuen Bankfront auf die West-Verge
     float cen[3];
     float ax0[3] = {1.0f, 0.0f, 0.0f};
     float ax1[3] = {0.0f, 1.0f, 0.0f};
