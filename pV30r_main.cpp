@@ -895,6 +895,7 @@ static void figureReaction481(int meshIdx, float hit, float fall) {
     a->fall = fall < 0 ? 0 : (fall > 1 ? 1 : fall);
 }
 static float sat481(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+static const volatile float kStride595[3] __attribute__((section(".rodata"))) = {290.0f, 32.0f, 520.0f}; // 595e: halbe Schrittlange Basis/Aufbau/Deckel mm (FIG550-Clip: Walk-Step ~0,66 m, Run ~0,68 m Knöchelhub)
 static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
                        float dt, float run, bool ground, float gesture) {
     if (!a || dt <= 0) return;
@@ -916,8 +917,8 @@ static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
         a->localY = (dx*c+dy*sn)/dist;
     }
     // Half-stride in mm. The support foot moves linearly against root travel.
-    a->stride = 260.0f + 90.0f*speed; // 527: halbe Schrittlange waechst mit dem Tempo (Gehen ~395 mm, Sprint ~780 mm)
-    if (a->stride > 780.0f) a->stride = 780.0f; // 527: Deckel
+    a->stride = kStride595[0] + kStride595[1]*speed; // 595e: an FIG550-Clip angepasst (vorher 260+90/s -> Walk-Step 0,92 m statt Clip 0,66 m = Skaten)
+    if (a->stride > kStride595[2]) a->stride = kStride595[2]; // 595e: Deckel
     a->stride *= sat481(a->amp*1.6f); // 527: im Stand (amp=0) Fuesse zusammen statt gespreizt
     if (ground && dist > 0.0003f) {
         float step = dist*1570.79633f/(a->stride < 200 ? 200 : a->stride);
@@ -1319,6 +1320,7 @@ static void addCollisionBox(float x, float y, float w, float d) {
 }
 #include "feat_519.h" // 519a Natur-Platzierung (Baum/Hecke/Gras)
 #include "feat_519b.h"
+static void register568Parked595(int mesh, int wall, float yaw, const int lights[4]); // 595c: 568 Hof/Lot als Park-TrafficCar registrieren (Def. bei Park489)
 #include "feat_568.h" // 568: Parkauto-Beweis // 519b Strassenmoebel (Laterne/Bank/Zaun/Poller/...)
 
 // Player figure atomics, skipped when rendering (invisible in FP).
@@ -3818,6 +3820,7 @@ static int cfgBulliMotorCost[3] = {110, 220, 380};
 static const int kBulliCargoBase[4] = {3, 5, 7, 10};
 static const float kBulliTankMax[4] = {100.0f, 130.0f, 170.0f, 220.0f};
 static const float kBulliFuelMult[4] = {1.0f, 0.75f, 0.55f, 0.40f};
+static const volatile float kFuel595Rate[6] __attribute__((section(".rodata"))) = {0.012f, 0.10f, 0.18f, 0.03f, 0.30f, 1.55f}; // 595d/a: Sprit je s (Basis 100) [0]Leerlauf [1]Gas-Basis [2]Gas-Tacho [3]Rollen [4]Roll-Mindesttempo; [5]595a Dachbox-Hoehengrenze
 static const float kBulliMotorTop[4] = {1.0f, 1.18f, 1.35f, 1.52f}; // RONNIE58-V58: Basis 165 km/h x Stufen = 165..251 km/h
 static const float kStolenKindTopKmh[7] = {200.0f, 170.0f, 150.0f, 250.0f, 190.0f, 175.0f, 165.0f}; // RONNIE58-V58: je Art wie tune489-Spitzen unten (Streife 250, Limo 200)
 static const float kBulliMotorAccel[4] = {1.0f, 1.15f, 1.30f, 1.45f};
@@ -11346,6 +11349,13 @@ static bool movable489(int mesh) {
     for(int i=0;i<parkCount489;i++) if(park489[i].mesh==mesh) return true;
     return false;
 }
+static void register568Parked595(int mesh, int wall, float yaw, const int lights[4]) { // 595c: 568 Hof/Lot wie makeCar-Parker einsteigbar (initTrafficWalkers uebernimmt)
+    if (mesh < 0 || parkCount489 >= 48) return;
+    Park489 &p595 = park489[parkCount489++];
+    p595.mesh = mesh; p595.wall = wall; p595.kind = 7; p595.yaw = yaw;
+    for (int i595 = 0; i595 < 4; i595++) p595.lights[i595] = lights[i595];
+    for (int i595 = 0; i595 < 10; i595++) p595.part[i595] = -1;
+}
 // ---- 509 Fahrzeugmodelle: Typ-Tabellen (CC0-Modelle, s. LIZENZEN.md) ----
 struct Car509Dim {
     float len, wid, hgt, axleF, axleR, trackH, wheelR, hingeYL, hingeYR, headZ, cabFrac, cabOff; // 559f: hingeY = Tuer-Vorderkante aus Schnitt 559f (Tuer-Ursprung)
@@ -17184,6 +17194,7 @@ static void portBulliFrame(float dt) {
     in.bulliCargo = bulliCargo;
     in.contractActive = 0;
     bulliUpTick(&g_portBulliState, &g_portBulliHost, &in, dt);
+    for (i = 0; i < BU_BOX_COUNT; i++) { int h595 = g_portBulliState.handle[i]; if (h595 >= 0 && h595 < numCpuBoxes && cpuBoxes[h595].cen[2] > kFuel595Rate[5]) cpuBoxes[h595].hidden = 1; } // 595a: Dach-Ladungsboxen (Butterklotz) aus; Aufbau unten bleibt, Ladung nur im HUD
 }
 
 // Echter Hesepe-Ring (OSM, 1 Einheit = 1 m): Grasplatten 250 m ueber
@@ -26311,8 +26322,12 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float bStepY482 = sinf(bulliYaw) * bulliSpeed * dt;
     bulliX += bStepX482;
     bulliY += bStepY482;
-    if (sf > 0.3f && bulliTank > 0.0f) {
-        bulliTank -= dt * (0.30f + sf * 0.030f) * bulliFuelMultForLv(bulliTankLv); // RONNIE58-V58: Verbrauch bei Tempo gedeckelt (vorher x0,055; ersetzt 558b-kubisch der Parallel-Linie)
+    if (bulliTank > 0.0f && !bulliCrashWreck561) { // 595d: Sprit lastabhaengig (Vollgas >=5 Min, Teillast ~8 Min, Leerlauf 0.012/s, Wrack 0)
+        float spdFrac595 = top > 0.0f ? clampf(sf / top, 0.0f, 1.0f) : 0.0f;
+        float rate595 = kFuel595Rate[0];
+        if (gas && !brake) rate595 += kFuel595Rate[1] + kFuel595Rate[2] * spdFrac595;
+        else if (sf > kFuel595Rate[4]) rate595 += kFuel595Rate[3] * spdFrac595;
+        bulliTank -= dt * rate595 * bulliFuelMultForLv(bulliTankLv); // 595d: ersetzt 558b/RONNIE58 tempo% (0.30+sf*0.030)
         if (bulliTank < 0.0f) bulliTank = 0.0f;
     }
     bulliX = clampf(bulliX, kWorldMinX, kWorldMaxX);
@@ -36026,7 +36041,7 @@ static void gait388Begin(const CpuMeshInst *m, int meshId) {
         return;
     }
     float psiPi = psi + 3.14159265f;
-    float thLeg = (0.42f + 0.08f * run) * ampN;
+    float thLeg = (0.50f + 0.30f * run) * ampN; // 595e: Bein-Hub an Schrittlange (Legacy-Fernfigur)
     float phiL = thLeg * sinf(psi)*a->localY;
     float phiR = thLeg * sinf(psiPi)*a->localY;
     float flexL = gait388KneeFlex(psi, run, ampN);
@@ -36041,7 +36056,7 @@ static void gait388Begin(const CpuMeshInst *m, int meshId) {
     float brace = 0.39f*crouch + 0.57f*recoil + 0.32f*falling;
     float aphiL = -pump - 0.55f*tuck + brace + 0.036f*idle;
     float aphiR = pump + 0.61f*tuck + brace + 0.71f*a->board - 0.036f*idle;
-    float bend = 0.13f + (0.16f+0.63f*run)*ampN + 0.55f*tuck + 0.43f*recoil;
+    float bend = 0.13f + (0.20f+1.05f*run)*ampN + 0.55f*tuck + 0.43f*recoil; // 595e: Ellbogen Lauf ~70 Grad statt Brett
     float elbL = bend - 0.22f*work, elbR = bend + 0.22f*work;
     float drop = (36+19*run)*ampN*sinf(psi)*sinf(psi)+112*crouch*crouch;
     float shoeExL = flexL-phiL-0.31f*tuck;
@@ -36188,7 +36203,7 @@ static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
     float pump = (0.82f + 0.42f * run) * work * (1.0f - ampN + ampN * (a ? a->localY : 1.0f));
     float brace = 0.39f * crouch + 0.57f * recoil + 0.32f * falling;
     float aphiR = pump + 0.61f * tuck + brace + (a ? 0.71f * a->board : 0.0f) - 0.036f * idle;
-    float bend = 0.13f + (0.16f + 0.63f * run) * ampN + 0.55f * tuck + 0.43f * recoil;
+    float bend = 0.13f + (0.20f + 1.05f * run) * ampN + 0.55f * tuck + 0.43f * recoil; // 595e: wie gait388Begin
     float elbR = bend + 0.22f * work;
     float wrist = work * 0.17f + 0.13f * (a ? a->air : 0.0f) + 0.28f * (a ? a->board : 0.0f);
     float leanTan = (0.058f + 0.12f * run) * ampN * (a ? a->localY : 1.0f) + 0.21f * crouch - 0.32f * recoil + 0.09f * tuck;
@@ -36441,6 +36456,7 @@ static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
     q[2] = w * s + z * c;
     q[3] = w * c - z * s;
 }
+static const volatile float kFig595Jump[20] __attribute__((section(".rodata"))) = {0.55f, -0.30f, 0.30f, -0.80f, 0.25f, -0.50f, 0.30f, 0.25f, 0.12f, 0.06f, 0.28f, 0.10f, -0.50f, 0.15f, -0.40f, -0.15f, 1.05f, 0.98f, 1.04f, 45.0f}; // 595e: [0]Oberschenkel Flug [1]Absprung [2]Landung [3]Unterschenkel Flug [4]Absprung-Streck [5]Landung-Beuge [6]Lauf-Kniehub [7]Fuss Flug [8]Brust Laufneige [9]Ruecken Laufneige [10]Brust Landung [11]Brust Flug [12]Oberarm Flug [13]Oberarm Landung [14]Unterarm Flug [15]Unterarm Landung [16]Schulter-Breite [17]Taille [18]Oberarm-Umfang [19]Landungs-Senkung mm
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1; int tier574 = 2; // 574b Stufe: 0 HD, 1 MID, 2 LOD1
@@ -36571,6 +36587,23 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             }
         }
         if (b == 1 && a->hit > 0.001f) fig560PostMulZ(q, a->hit * 0.42f); // 571: Spieler-Trefferzucken in 3rd Person (hurt488 -> a->hit)
+        { // 595e: Sprung-3-Phasen + Laufneige/Kniehub (nur Spieler; 594 punch/weapon unberuehrt). Vorzeichen aus FIG550-FK-Probe: PostMulZ+ = Schenkel vor/Brust vor, Unterschenkel-Beuge = -Z
+            float airW595 = a->air; if (airW595 < 0.0f) airW595 = 0.0f; else if (airW595 > 1.0f) airW595 = 1.0f;
+            float landW595 = a->land; if (landW595 < 0.0f) landW595 = 0.0f; else if (landW595 > 1.0f) landW595 = 1.0f;
+            float takeoffW595 = (airW595 > 0.05f && playerJumpVel > 2.5f && playerJumpZ < 0.45f) ? airW595 : 0.0f;
+            if (b == 13 || b == 17) fig560PostMulZ(q, kFig595Jump[0] * airW595 + kFig595Jump[1] * takeoffW595 + kFig595Jump[2] * landW595);
+            if (b == 14 || b == 18) {
+                float sw595 = sinf(a->phase - 0.9f + (b == 18 ? 3.14159265f : 0.0f));
+                float boost595 = sw595 > 0.0f ? kFig595Jump[6] * runF * amp * sw595 * sw595 : 0.0f;
+                fig560PostMulZ(q, kFig595Jump[3] * airW595 + kFig595Jump[4] * takeoffW595 + kFig595Jump[5] * landW595 - boost595);
+            }
+            if (b == 15 || b == 19) fig560PostMulZ(q, kFig595Jump[7] * airW595);
+            if (b == 1) fig560PostMulZ(q, kFig595Jump[9] * runF * amp);
+            if (b == 2) fig560PostMulZ(q, kFig595Jump[8] * runF * amp + kFig595Jump[10] * landW595 + kFig595Jump[11] * airW595);
+            if (b == 6 || b == 10) fig560PostMulZ(q, kFig595Jump[12] * airW595 + kFig595Jump[13] * landW595 + 0.05f * (1.0f - amp));
+            if (b == 7 || b == 11) fig560PostMulZ(q, kFig595Jump[14] * airW595 + kFig595Jump[15] * landW595);
+            if (b == 0) p[2] -= kFig595Jump[19] * landW595;
+        }
         if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen (Mocap-Wurzel z klemmt)
         float loc[12];
         fig550LocalMat(p, q, loc);
@@ -36742,6 +36775,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     for (int i = 0; i < nv; i++) {
         const float *S = skin[bones[i]];
         float bx = (float)verts[i][0], by = (float)verts[i][1], bz = (float)verts[i][2];
+        if (isPlayer) { int bn595 = bones[i]; if (bn595 == 2 || bn595 == 3) bx *= kFig595Jump[16]; else if (bn595 == 1) bx *= kFig595Jump[17]; else if (bn595 == 6 || bn595 == 10) { bx *= kFig595Jump[18]; by *= kFig595Jump[18]; } } // 595e: Spieler-Ruheform (Schulter breiter, Taille schmaler, Oberarm runder)
         float mx = S[0] * bx + S[1] * by + S[2] * bz + S[3];
         float my = S[4] * bx + S[5] * by + S[6] * bz + S[7];
         float mz = S[8] * bx + S[9] * by + S[10] * bz + S[11];
@@ -36967,11 +37001,12 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     }
     if (id == MESH_CAR568 || id == MESH_CAR568_MID || id == MESH_LAMP568 || id == MESH_LAMP568_MID) { // 568: CC0-Modelle, Nahstufe nur Qualitaetsstufe 0
         bool istLampe568 = (id >= MESH_LAMP568);
-        float nah568 = istLampe568 ? 14.0f : 17.0f;
-        float mid568 = istLampe568 ? 45.0f : 25.0f;
+        float nah568 = istLampe568 ? 14.0f : 25.0f; // 595c: PKW-Baender wie 509/574 (vorher 17/25 -> beim Fahren ab 25 m Proxy = "weg")
+        float mid568 = istLampe568 ? 45.0f : 60.0f; // 595c
         if (s_qualityLevel == 1) { nah568 *= 0.70f; mid568 *= 0.70f; }
         else if (s_qualityLevel == 2) { nah568 *= 0.45f; mid568 *= 0.45f; }
         else if (s_qualityLevel >= 3) { nah568 *= 0.30f; mid568 *= 0.30f; }
+        if (!istLampe568) { if (mid568 < 34.0f) mid568 = 34.0f; if (nah568 < 14.0f) nah568 = 14.0f; } // 595c: PKW-Untergrenzen wie Dispatch-Schutz (nie Proxy-Nahbereich)
         int tier568 = m->lodProxy;
         if (tier568 > 2) tier568 = 0;
         if (tier568 == 0) { if (vz > nah568 || s_qualityLevel > 0) tier568 = 1; }
@@ -37885,12 +37920,12 @@ static void fx500Tick(float dt) {
             }
         }
     }
-    // Bulli: Staub an den Hinterraedern + Abgas am Auspuff (rechts hinten).
+    // Bulli: Staub/Abgas-Abgabe 595b AUS (grobe Block-Quads fragmentierten das Heck beim Fahren; Crash-Rauch unten bleibt).
     if (drivingBulli && bulliTank > 0.0f) {
         float fwdx = cosf(bulliYaw), fwdy = sinf(bulliYaw);
         float rgtx = -fwdy, rgty = fwdx;
         float spd = fabsf(bulliSpeed);
-        fx500DustAcc += dt * spd * 2.0f;
+        fx500DustAcc += 0.0f; // 595b: keine Staub-Bloecke mehr
         while (fx500DustAcc >= 1.0f) {
             fx500DustAcc -= 1.0f;
             float side = fx500Rnd() < 0.5f ? -0.8f : 0.8f;
@@ -37904,7 +37939,7 @@ static void fx500Tick(float dt) {
             p->alpha = 138; p->blend = 1; p->drag = 1.1f; p->rise = 0.15f;
             p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-0.7f, 0.7f);
         }
-        fx500ExhAcc += dt * (spd > 0.3f ? 9.0f : 2.5f);
+        fx500ExhAcc += 0.0f; // 595b: kein Auspuff-Blockquad mehr
         while (fx500ExhAcc >= 1.0f) {
             fx500ExhAcc -= 1.0f;
             Fx500P *p = fx500New(FX500_PUFF);
