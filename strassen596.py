@@ -132,6 +132,20 @@ if lm:
     hit('tank_limo', 'auto', S.Polygon(_pts))
     print(f"  Tank-Limo geprueft bei ({lm.group(1)},{lm.group(2)}) yaw={_yaw}")
 
+print("== Heimzaun (y=-14.5) gegen Gebaeude ==")
+fences = []
+for m in re.finditer(r'addBoxPTex\((-?[\d.]+)(?:f)?,\s*(-?[\d.]+)f?,\s*-0\.15f,\s*([\d.]+)(?:f)?,\s*0\.08f,\s*2\.35f,\s*fenceCol', main):
+    fences.append((float(m.group(1)), float(m.group(2)), float(m.group(3))))
+print(f"  Zaunsegmente gefunden: {len(fences)}")
+for bid, typ, x, y, w, dd, tn in blds:
+    if typ == 7: continue
+    bpoly = rot_poly(x, y, w, dd, yaw_of.get(bid, 0.0))
+    for fx, fy, fw in fences:
+        fpoly = S.box(fx-fw/2, fy-0.04, fx+fw/2, fy+0.04)
+        inter = bpoly.intersection(fpoly).area
+        if inter > 0.05:
+            fails.append((f'zaun_{bid}', 'zaun', round(inter, 2))); print(f"  ZAUN durch Gebaeude {bid}: {inter:.2f} m2")
+
 print("== 596-Tuer-/Schaufenster-Zonen: Laternen vor Shop-Fronten ==")
 shops = [(b[0],b[2],b[3],b[4],b[5],b[6]) for b in blds if b[1] < 4]
 for bid,x,y,w,dd,tn in shops:

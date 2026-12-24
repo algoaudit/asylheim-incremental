@@ -17214,6 +17214,10 @@ static const float t349RoadW[6] = {7.5f, 6.0f, 5.5f, 3.5f, 2.5f, 1.8f};
 // handgebaute Bloecke/Heim/Schuppen als Gebaeude-Ersatz (exp 0.8).
 static const T349Rect t349Rects[] = {
     {0.0f, -27.0f, 1.8f, 5.0f, 0.8f},      // Torweg (Ueberlappung ok)
+    {-19.0f, -13.8f, 6.5f, 5.6f, 0.8f},  // 596: Sparkasse + Vorhof baumfrei
+    {-7.0f, -6.9f, 7.0f, 6.0f, 0.8f},    // 596: Baumarkt + Vorhof
+    {8.0f, 1.3f, 6.5f, 5.6f, 0.8f},     // 596: Markt + Vorhof
+    {20.0f, 23.4f, 8.0f, 6.5f, 0.8f},   // 596: Tankstelle + Vorhof
     // 536a-Fix A5: Suedring-t349-Rechteck gestrichen
     {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
     /*522d2+522d3: alte Kirchenweg-/Schulweg-t349-Rechtecke entfallen*/
@@ -21199,14 +21203,16 @@ static void buildRoom() {
         }
         // Zaunlinie mit Torluecke am Hauptweg (nur Ansicht, s. o.):
         // echte Hofzaun-Hoehe 2,20 m (vorher nur 0,90 m Oberkante).
-        addBoxPTex(-15, -14.5f, -0.15f, 26, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // Zaun: Bretter-CC0
-        addBoxPTex(15, -14.5f, -0.15f, 26, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD);
-        addBox(-15, -14.5f, 2.08f, 26, 0.12f, 0.12f, makeColor(70, 80, 72));
-        addBox(15, -14.5f, 2.08f, 26, 0.12f, 0.12f, makeColor(70, 80, 72));
+        addBoxPTex(-26.5f, -14.5f, -0.15f, 3, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Weststummel vor Bank-Luecke
+        addBoxPTex(-6.5f, -14.5f, -0.15f, 13, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: ab Bank-Ostwand
+        addBoxPTex(13, -14.5f, -0.15f, 22, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Ende vor haus42
+        addBox(-26.5f, -14.5f, 2.08f, 3, 0.12f, 0.12f, makeColor(70, 80, 72));
+        addBox(-6.5f, -14.5f, 2.08f, 13, 0.12f, 0.12f, makeColor(70, 80, 72));
+        addBox(13, -14.5f, 2.08f, 22, 0.12f, 0.12f, makeColor(70, 80, 72)); // 596
         {
-            static const float postX[6] = {-27, -15, -3, 3, 15, 27};
+            static const float postX[7] = {-27, -25, -13, -3, 3, 15, 23.5f}; // 596: Ostpfosten vor haus42 // 596: Ecken an der Bank statt -15 in der Bank
             static const float kPf584[3][5] = {{-14.5f,-0.15f,0.16f,0.16f,2.45f},{-14.5f,2.30f,0.26f,0.26f,0.09f},{-14.5f,2.02f,0.22f,0.22f,0.10f}}; // 582lit
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 7; i++) { // 596
                 for (int pj584 = 0; pj584 < 3; pj584++)
                     addBox(postX[i], kPf584[pj584][0], kPf584[pj584][1], kPf584[pj584][2], kPf584[pj584][3], kPf584[pj584][4], (pj584 == 0) ? makeColor(80, 88, 80) : makeColor(62, 64, 66));
                 // 584: Pfostenkappe oben + Kragenband (Pfosten-OK z=2,30) stecken in kPf584.
@@ -21217,7 +21223,7 @@ static void buildRoom() {
         // 584: Tor/Zaun-Details als Tabelle (lit4-neutral): Fuss-
         // platten, Kragen, Konsolen, Balken-Endkappen, Fussleisten.
         {
-            static const float kTor584[10][6] = {
+            static const float kTor584[11][6] = { // 596: West-Fussleiste geteilt
                 {-2.1f,-14.5f,-0.15f, 0.58f,0.58f,0.07f},
                 {2.1f,-14.5f,-0.15f, 0.58f,0.58f,0.07f},
                 {-2.1f,-14.5f,3.86f, 0.40f,0.44f,0.20f},
@@ -21226,12 +21232,13 @@ static void buildRoom() {
                 {1.92f,-14.5f,3.45f, 0.18f,0.26f,0.45f},
                 {-2.52f,-14.5f,3.86f, 0.12f,0.40f,0.93f},
                 {2.52f,-14.5f,3.86f, 0.12f,0.40f,0.93f},
-                {-15.0f,-14.68f,-0.15f, 26.0f,0.28f,0.16f},
-                {15.0f,-14.68f,-0.15f, 26.0f,0.28f,0.16f}};
-            static const int kTor584C[10][3] = {
+                {-26.5f,-14.68f,-0.15f, 3.0f,0.28f,0.16f},
+                {-6.5f,-14.68f,-0.15f, 13.0f,0.28f,0.16f},
+                {13.0f,-14.68f,-0.15f, 22.0f,0.28f,0.16f}}; // 596: Ost-Fussleiste vor haus42
+            static const int kTor584C[11][3] = { // 596
                 {62,64,66},{62,64,66},{62,64,66},{62,64,66},{120,90,60},
-                {120,90,60},{62,64,66},{62,64,66},{140,134,122},{140,134,122}};
-            for (int i584 = 0; i584 < 10; i584++)
+                {120,90,60},{62,64,66},{62,64,66},{140,134,122},{140,134,122},{140,134,122}}; // 596
+            for (int i584 = 0; i584 < 11; i584++) // 596
                 addBox(kTor584[i584][0], kTor584[i584][1], kTor584[i584][2],
                        kTor584[i584][3], kTor584[i584][4], kTor584[i584][5],
                        makeColor(kTor584C[i584][0], kTor584C[i584][1], kTor584C[i584][2]));
