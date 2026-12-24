@@ -23356,8 +23356,8 @@ static void engineAudioStart(void) {
     th.stack = audioStack;
     th.stack_size = sizeof(audioStack);
     th.gp_reg = getGpFast();
-    th.initial_priority = 0x11; // 593f: unter Hauptfaden 0x10 (0x0C verdrangte ihn in Frame-Fenstern: Ship p99/steady vs V82)
-    th.current_priority = 0x11;
+    th.initial_priority = 0x10; // 593g: wie Hauptfaden (0x11 verhungerte EE100; 0x0C verdrangte Hauptfaden)
+    th.current_priority = 0x10;
     int tid = CreateThread(&th);
     if (tid < 0) {
         audioDead = true;
