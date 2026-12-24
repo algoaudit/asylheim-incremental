@@ -118,12 +118,12 @@ typedef struct DaState {
 
 // Ziel-Tabelle: Standpunkt, Wegart, Grundpause (s), Pausenblick.
 static const float kDaDestX[DA_DEST_COUNT] = {
-    -19.0f, -5.5f, 8.0f, 20.0f, -16.5f, 127.63f, 326.0f, -2.4f, // 522d2+522d3+522d4: SCHULE HES-10, KIRCHE HES-01, BAHNHOF Westtuer HES-03
+    -19.0f, -7.0f, 8.0f, 20.0f, -16.5f, 127.63f, 326.0f, -2.4f, // 522d2+522d3+522d4: SCHULE HES-10, KIRCHE HES-01, BAHNHOF Westtuer HES-03
     -30.0f, 18.5f, 28.0f, -39.0f, -48.0f, 35.5f, 47.0f, 56.0f,
     -12.0f, 8.0f, 32.0f, -24.0f, -36.0f, 44.0f, 52.0f
 };
 static const float kDaDestY[DA_DEST_COUNT] = {
-    -35.55f, -35.55f, -35.55f, -28.80f, -283.0f, -215.10f, -409.0f, -21.50f, // 522d2+522d3+522d4: s. DestX
+    -8.6f, -1.9f, 6.0f, 21.2f, -283.0f, -215.10f, -409.0f, -21.50f, // 522d2+522d3+522d4: s. DestX
     -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f,
     -28.70f, -28.70f, -28.70f, -28.70f, -28.70f, -28.70f, -28.70f
 };

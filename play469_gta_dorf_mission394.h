@@ -70,7 +70,7 @@ static const float kDorf394HeimR = 2.6f;
 // Bankfiliale Hesepe, Person des BERATER (village_data.h bank):
 // (-19,-42.9); Radius faengt den Schalterbereich im Laden ab.
 static const float kDorf394BankX = -19.0f;
-static const float kDorf394BankY = -35.55f; // 479: Abholfenster
+static const float kDorf394BankY = -8.6f; // 596: Bank an Regerstrasse // 479: Abholfenster
 static const float kDorf394BankR = 3.5f;
 
 // ---- Zeiten und Belohnungen (Basis, Meilenstein-Faktor extra) --------
