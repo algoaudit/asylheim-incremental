@@ -22658,6 +22658,7 @@ struct MixSfxChan {
 };
 #include "p485_mixer.h"
 static short audioMixBuf[1024] __attribute__((aligned(64)));
+static short audioFeedBuf593[2048] __attribute__((aligned(64))); // 593d: 2 Bloecke Sammelpuffer (4096 B je RPC)
 
 static int audioWait593 = 1; // 593: 1 = audsrv_wait_audio nutzbar (HW-getaktet), 0 = Alarm-Fallback
 static int audioFeedChunk(const short *buf, int bytes) {
@@ -23185,8 +23186,11 @@ static void audioWorkerMain(void *arg) {
             audioMixBuf[i*2+1]=limit485(acc+((r>>8)*spatialGain485)/100);
         }
 
-        // 3. Gemischten Block an audsrv schicken; kurze 10-ms-Pause fuer Grafik-Vorrang
-        int sent = audioFeedChunk(audioMixBuf, sizeof(audioMixBuf));
+        // 3. Gemischte Bloecke an audsrv schicken (593d: je 2 Bloecke = 4096 B per wait_audio+play_audio,
+        // halbiert die RPC-Kosten je Block; der Produzent erreicht so bei EE100 die Drain-Rate).
+        memcpy(audioFeedBuf593 + (blockCount & 1) * 1024, audioMixBuf, sizeof(audioMixBuf));
+        int sent = (int)sizeof(audioMixBuf);
+        if (blockCount & 1) sent = audioFeedChunk(audioFeedBuf593, (int)sizeof(audioFeedBuf593));
         if (sent < 0) {
             printf("audio stats sent=%d dropped=%d partial=%d\n",
                    audioSent, audioDropped, audioPartial);
