@@ -75,10 +75,10 @@ static void eemixAmbOpen495(int sender) {
 }
 static void eemixFill495(void) {
     unsigned t0 = cpu_ticks();
-    if (emix495.rplay && emix495.rcount < EEMIX_RAD_FRAMES - 15000) {
+    if (emix495.rplay && emix495.rcount < EEMIX_RAD_FRAMES - 15000 && ((g495block & 3) == 0 || emix495.rcount < 4096)) { // 593h
         for (int c = 0; c < 2 && emix495.rpos < emix495.rframes; c++) {
             long long left = (emix495.rframes - emix495.rpos) * 32;
-            int want = left < 8192 ? (int)left : 8192;
+            int want = left < 2048 ? (int)left : 2048; // 593h: kleine CDVD-Haeeppchen statt 8192 (Frame-Spikes)
             int got = (int)fread(emix495.rraw, 1, want, emix495.rf);
             if (got <= 0) break;
             short tmpL[28], tmpR[28];
@@ -95,13 +95,13 @@ static void eemixFill495(void) {
             emix495.rpos += got / 32;
         }
     }
-    if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 29000) {
+    if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 29000 && ((g495block & 3) == 0 || emix495.acount < 4096)) { // 593h
         for (int c = 0; c < 2; c++) {
             if (emix495.apos >= emix495.aframes) {
                 fseek(emix495.af, 16, SEEK_SET); emix495.apos = 0; emix495.adec.reset(); g495eemixAmbWraps++;
             }
             long long left = (emix495.aframes - emix495.apos) * 16;
-            int want = left < 8192 ? (int)left : 8192;
+            int want = left < 2048 ? (int)left : 2048; // 593h
             int got = (int)fread(emix495.araw, 1, want, emix495.af);
             if (got <= 0) break;
             short tmp[28];
