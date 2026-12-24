@@ -6853,7 +6853,7 @@ static void updateDoors(float dt) {
         float relx = playerX - midx, rely = playerY - midy;
         float dist2 = relx * relx + rely * rely;
         bool locked = d->lockedKind == 2 || (d->lockedKind == 1 && privHausStufe < 1);
-        if (d->lockedKind != 2 && dist2 < 5.76f && dist2 < hintD2) { hintD2 = dist2; doorHintIdx = i; }
+        if (d->lockedKind != 2 && dist2 < 10.24f && dist2 < hintD2) { hintD2 = dist2; doorHintIdx = i; } // 593: HUD-Tuerhinweis ab 3,2 m (vorher 2,4 m: Anzeige kam erst beim Anstossen)
         float sideF = relx * d->ix + rely * d->iy;
         int sideNow = sideF >= 0.0f ? 1 : -1;
         float along = (playerX - d->hx) * d->dx + (playerY - d->hy) * d->dy;
