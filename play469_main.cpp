@@ -13211,15 +13211,15 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addCollisionBox(17.2f, 26.2f, 2.8f, 0.8f);
         gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Tankstellen-Vorplatz bleibt aussen
         // Vorplatz, Saeulen, Dach, zwei Zapfsaeulen, Preisschild, Auto.
-        addBoxPTex(20, 19.9f, -0.04f, 13.0f, 7.0f, 0.06f, // 596: Vorhof bis zur Regerstrasse makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
+        addBoxPTex(20, 19.9f, -0.04f, 13.0f, 7.0f, 0.06f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // 596: Vorhof bis zur Regerstrasse // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
         { int s488=numCpuBoxes; pumpFirst488[0]=s488+4; pumpFirst488[1]=s488+11;
         Shop476(20,21.35f,0).pumps(12.4f,3.0f,false); // 586/W7.17: Reihe noerdlich, Koerper/Sockel/Kollision frei von der Hauptstrasse (Kante -29,5)
         pumpEnd488[0]=pumpFirst488[0]+7<numCpuBoxes?pumpFirst488[0]+7:numCpuBoxes; // V22 R3-H7
         pumpEnd488[1]=pumpFirst488[1]+7<numCpuBoxes?pumpFirst488[1]+7:numCpuBoxes; // V22 R3-H7
         pumpX488[0]=18.0f+gBuildOffX; pumpY488[0]=21.35f+gBuildOffY; // 596
         pumpX488[1]=22.0f+gBuildOffX; pumpY488[1]=21.35f+gBuildOffY; // 596
-        pumpWall488[0]=addWallCol(18.0f,21.35f,1.1f,.62f) // 596; // 586: Tiefe = Koerper (.62), Suedkante -29,36 frei
-        pumpWall488[1]=addWallCol(22.0f,21.35f,1.1f,.62f) // 596;
+        pumpWall488[0]=addWallCol(18.0f,21.35f,1.1f,.62f); // 596 // 586: Tiefe = Koerper (.62), Suedkante -29,36 frei
+        pumpWall488[1]=addWallCol(22.0f,21.35f,1.1f,.62f); // 596
         for(int p=0;p<2;p++) for(int j=pumpFirst488[p];j<pumpEnd488[p];j++) paint488[p][j-pumpFirst488[p]]=cpuBoxes[j].col;
         } // 496: 488-Tracking an Shop476-Pumpen
         // 586: Tankstellen-Applique (Tabelle, achsgleich): Dach-
@@ -13267,7 +13267,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
               td509[wi509] = addMeshInst(wi509 ? kCar559DoorR[0] : kCar559DoorL[0], 20.0f, 19.6f, 0.0f, 0.394f, 1.0f, 1.0f, 1.0f, 116, 121, 131, 100.0f); // 559
           float ta509[2] = {0.0f, 0.0f};
           car509Extras(0, 20.0f, 19.6f, 0.0f, 0.394f, 0.0f, tw509, td509, ta509, true, 0); } // 509u: statisch, keine Kopplung
-        addCollisionBox(20.0f, 19.6f, 5.2f, 3.7f) // 596: AABB zum gedrehten Wagen; // 509r: Kasten an neue Masse (586: Hofgasse, laengs X)
+        addCollisionBox(20.0f, 19.6f, 5.2f, 3.7f); // 596: AABB zum gedrehten Wagen // 509r: Kasten an neue Masse (586: Hofgasse, laengs X)
     }
     gBuildOffX = 0.0f; gBuildOffY = 0.0f;
 }
@@ -20547,7 +20547,7 @@ static void buildVillage() {
         // Schuppen Mittelstreifen (4). 586/W7.17: die 2 Hofgassen-
         // Schuppen entfallen (Gasse nur 3,5 m zwischen den Reihen:
         // sie standen mitten auf der Fahrbahn, kein Platz daneben).
-        static const float shedXY2[4][2] = {{-28.5f, -15.9f}, // 596: westlich der neuen Bank {-10.5f, -15.9f},
+        static const float shedXY2[4][2] = {{-28.5f, -15.9f}, {-10.5f, -15.9f}, // 596: erster Schuppen westlich der neuen Bank
                                             {10.5f, -15.9f}, {25.5f, -15.9f}};
         for (int si3 = 0; si3 < 4; si3++) {
             float sx2 = shedXY2[si3][0], sy2 = shedXY2[si3][1];
@@ -20592,7 +20592,7 @@ static void buildVillage() {
         }
         // Laternen dichter: Ringstrassen, Rueckgasse, Plaetze.
         static const float lampXY3[9][3] = {
-            {-42.5f, -22.7f, 1.0f}, // 596: von Regerstrasse auf den Verge {-52.0f, -19.05f, 1.0f},
+            {-42.5f, -22.7f, 1.0f}, {-52.0f, -19.05f, 1.0f}, // 596: Verge statt Reger-Mitte
             {36.0f, -19.05f, 1.0f}, {52.0f, -19.05f, 1.0f},
             {-20.0f, -55.8f, -1.0f}, {18.0f, -55.8f, -1.0f}, // 586/W7.17: suedlicher Verge statt Fahrbahn-Suedkante (-55,3)
             {42.3f, -41.7f, -1.0f}, {-41.2f, -27.2f, -1.0f},
@@ -20702,9 +20702,9 @@ static void buildVillage() {
         // 536a: Verge-Streifen an den Suedring-Enden (+/-125) mit dem Suedring weg.
         // Laternen Hauptstrasse Ortsenden (10); Suedring(11)/Ring(4) s. 536a unten
         static const float lampX4[10][3] = {
-            {-105, -29.05f, -1}, {-114.5f, -26.8f, -1}, // 596 {-135, -29.05f, -1},
+            {-105, -29.05f, -1}, {-114.5f, -26.8f, -1}, {-135, -29.05f, -1}, // 596
             {105, -29.05f, -1}, {120, -29.05f, -1}, {135, -29.05f, -1},
-            {-115.7f, -36.3f, 1}, // 596 {-128, -34.75f, 1}, {112, -34.75f, 1}, {128, -34.75f, 1}};
+            {-115.7f, -36.3f, 1}, {-128, -34.75f, 1}, {112, -34.75f, 1}, {128, -34.75f, 1}};
         for (int i = 0; i < 10; i++) {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
             addMeshInst(MESH_LAMP568, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f, // 568
@@ -21354,7 +21354,7 @@ static void buildRoom() {
             }
         }
         // Parkplatz (West) mit drei Fahrzeugen (echte 3D-Autos) und Linien.
-        addBoxPTex(-22, -14.0f, -0.12f, 11, 6, 0.08f, // 596: Bucht suedlich der Regerstrasse makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1);
+        addBoxPTex(-22, -14.0f, -0.12f, 11, 6, 0.08f, makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1); // 596: Bucht suedlich der Regerstrasse
         addBox(-24.0f, -14.0f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
         addBox(-20.0f, -14.0f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
         makeCar(-25.5f, -14.0f, makeColor(150, 152, 158), 1.5708f); // 596 // 509r: laengs in der Bucht (Markierungslinien quer)
