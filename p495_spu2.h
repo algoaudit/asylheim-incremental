@@ -67,7 +67,7 @@ static void voiceParam495(int v) {
     int vc = SD_VOICE(1, v);
     sceSdSetParam((u16)(SD_VPARAM_VOLL | vc), 0);
     sceSdSetParam((u16)(SD_VPARAM_VOLR | vc), 0);
-    sceSdSetParam((u16)(SD_VPARAM_PITCH | vc), 0x800); // Bank 22050 Hz -> 2048
+    sceSdSetParam((u16)(SD_VPARAM_PITCH | vc), 0x75A); // 593: Bank 22050 Hz -> Pitch 1882 (vorher 2048 = 24000 Hz, 9% zu hoch)
     sceSdSetParam((u16)(SD_VPARAM_ADSR1 | vc), SD_SET_ADSR1(1, 31, 0, 15));
     sceSdSetParam((u16)(SD_VPARAM_ADSR2 | vc), SD_SET_ADSR2(0, 0, 1, 31));
     sceSdSetSwitch((u16)(SD_SWITCH_VMIXL | vc), 0x3FFF);

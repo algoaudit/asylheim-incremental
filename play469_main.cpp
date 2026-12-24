@@ -2914,6 +2914,13 @@ static void poseDoor(int i) {
         b->ax2[0] = 0.0f; b->ax2[1] = 0.0f; b->ax2[2] = 1.0f;
     }
 }
+static void doorTrimPose593(float dx, float dy) { // 593: zuletzt erzeugte Laibungs-Box in die Tuerframe drehen
+    if (lastCpuBoxIdx < 0 || lastCpuBoxIdx >= numCpuBoxes) return;
+    CpuBox *tb = &cpuBoxes[lastCpuBoxIdx];
+    tb->ax0[0] = dx; tb->ax0[1] = dy; tb->ax0[2] = 0.0f;
+    tb->ax1[0] = -dy; tb->ax1[1] = dx; tb->ax1[2] = 0.0f;
+    tb->ax2[0] = 0.0f; tb->ax2[1] = 0.0f; tb->ax2[2] = 1.0f;
+}
 static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
                          float ix, float iy, float w, float leafH, int lockedKind,
                          RGBA leafCol, RGBA glassCol) {
@@ -2938,7 +2945,7 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     if (heim584) {
         float ext584 = (dx * iy - dy * ix >= 0.0f) ? -1.0f : 1.0f;
         float gw584 = w * kDoorR584[0], gh584 = leafH * kDoorR584[3], gH584 = leafH * kDoorR584[5];
-        static const float kHeim584[20] = {.30f,.44f,.55f,.0225f,.18f,.045f,.85f,.055f,.59f,.34f,.80f,.05f,.028f,.018f,.022f,.085f,.062f,.058f,.056f,.10f}; // 582lit
+        static const float kHeim584[20] = {.30f,.44f,.55f,.0225f,.18f,.045f,.85f,.055f,.59f,.34f,.80f,.05f,.028f,.018f,.022f,.070f,.062f,.058f,.056f,.10f}; // 582lit // 593: [15] .085->.070 Stossgriffe buendig am Blatt
         pd[1] = kHeim584[19]; // Glas nur 5 mm vorstehend statt 11 mm
         pu[6] = w - kHeim584[0]; pu[7] = w - kHeim584[0];
         pu[8] = gw584; pu[9] = gw584; pu[10] = w * kHeim584[1]; pu[11] = gw584;
@@ -2971,10 +2978,16 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     }
     // Durchgehende Laibung. An der Doppeltuer bleibt die Mitte frei.
     RGBA trim = makeColor(64,55,43);
-    addBoxTex(hx-dx*.053f,hy,0,.104f,.414f,leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
-    if (strcmp(id,"heim-halle"))
-        addBoxTex(hx+dx*(w+.053f),hy,0,.104f,.414f,leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
-    addBoxTex(hx+dx*w*.5f,hy,leafH,w,.414f,.075f,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+    // 593: Laibung in der Tuerframe (vorher fehlte dy -> bei gedrehten Tueren
+    // wie der LAB-Tuer um 45 Grad schwebten Zarge/Sturz versetzt daneben).
+    addBoxTex(hx-dx*.053f,hy-dy*.053f,0,.104f,.414f,leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+    doorTrimPose593(dx,dy);
+    if (strcmp(id,"heim-halle")) {
+        addBoxTex(hx+dx*(w+.053f),hy+dy*(w+.053f),0,.104f,.414f,leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+        doorTrimPose593(dx,dy);
+    }
+    addBoxTex(hx+dx*w*.5f,hy+dy*w*.5f,leafH,w,.414f,.075f,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+    doorTrimPose593(dx,dy);
     d->col = addWallCol(hx + dx * w * 0.5f, hy + dy * w * 0.5f, w + 0.1f, 0.44f);
     poseDoor(numDoors);
     numDoors++;
@@ -22745,10 +22758,22 @@ struct MixSfxChan {
 #include "p495_eemix.h"
 static short audioMixBuf[1024] __attribute__((aligned(64)));
 
+static int audioWait593 = 1; // 593: 1 = audsrv_wait_audio nutzbar (HW-getaktet), 0 = Alarm-Fallback
 static int audioFeedChunk(const short *buf, int bytes) {
-    int off = 0, stalls = 0;
+    // 593 P0: Der Takt kommt vom audsrv-IOP-Ring (echte Sample-Rate), NIE von
+    // cpu_ticks(). 574i-5 (pacTick574 += 4718592 je 512-Frame-Block) war bei
+    // 22050 Hz schon 1,45x zu schnell (512 Frames = 23,2 ms statt 16 ms) und
+    // bei EE 300 % noch einmal 3x (cpu_ticks laeuft im EE-Takt): Der Ring lief
+    // staendig leer/voll, der IOP wiederholte den letzten Puffer = Echo auf
+    // Musik und allen Toenen. Dazu machte max_count=65535 jedes WaitSema
+    // wirkungslos, die Retry-Schleife drehte sofort und warf Reste weg.
+    int off = 0;
     while (off < bytes) {
         int req = bytes - off;
+        if (audioWait593 > 0) {
+            int wrc = audsrv_wait_audio(req); // blockiert, bis der Ring Platz hat (ohne sifLock)
+            if (wrc < 0) { audioWait593 = 0; printf("audio593 wait_audio rc=%d err=%s\n", wrc, audsrv_get_error_string()); fflush(stdout); }
+        }
         if (sifLockSema >= 0) WaitSema(sifLockSema);
         int sent = audsrv_play_audio((const char *)buf + off, req);
         if (sifLockSema >= 0) SignalSema(sifLockSema);
@@ -22763,15 +22788,14 @@ static int audioFeedChunk(const short *buf, int bytes) {
             return -1;
         }
         if (sent == 0) {
+            // Ring trotz Wartens voll (Rundung): echten Alarm-Tick abwarten.
             if (audioPauseSema >= 0) WaitSema(audioPauseSema);
-            if (++stalls > 120) { audioPartial++; break; }
             continue;
         }
-        stalls = 0;
         off += sent;
         if (off < bytes) {
             audioPartial++;
-            if (audioPauseSema >= 0) WaitSema(audioPauseSema);
+            if (audioWait593 == 0 && audioPauseSema >= 0) { WaitSema(audioPauseSema); WaitSema(audioPauseSema); } // Fallback: V81-Takt
         }
     }
     return off;
@@ -22897,7 +22921,7 @@ static void audioWorkerMain(void *arg) {
                 if(v.left && v.priority>pr)continue;
                 v.src=kVoicePcm+kVoiceClipOff[clip];v.left=kVoiceClipLen[clip];v.priority=pr;
                 audioVoiceSent++;
-            } else if(kind<18 && p485data[kind] && kind!=11){
+            } else if(kind<18 && p485data[kind] && kind!=11 && kind!=13){ // 593: Schuss kind13 via synth. EE-Mix-Cache (sfxCh unten), nicht Bank-ADPCM
                 if(optVolSfx){
                     int gv495=optVolSfx*76/100;
                     if(kind==5||kind==14||kind==15){ if(play485(kind,gv495)<0)place485(kind,160,160); }
@@ -23258,7 +23282,7 @@ static void audioWorkerMain(void *arg) {
             }
             for (int c = 0; c < 6; c++) {
                 if (sfxCh[c].pcm && sfxCh[c].pos < sfxCh[c].len) {
-                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * sfxGain497) >> 16; // 350-audio: SFX-Headroom x0,72 (497: Festkomma statt /10000)
+                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * (sfxCh[c].kind == 13 ? sfxGain497 * 2 : sfxGain497)) >> 16; // 593: Schuss-Knall x2 (Bank13 RMS50 -24 dB, synth. Cache -13 dB) // 350-audio: SFX-Headroom x0,72
                 }
             }
             int erl495,err495,eamb495; eemixNext495(&erl495,&err495,&eamb495);
@@ -23288,7 +23312,7 @@ static void audioWorkerMain(void *arg) {
             printf("audio stats sent=%d dropped=%d partial=%d\n",
                    audioSent, audioDropped, audioPartial);
         }
-        { static unsigned int pacTick574 = 0; unsigned int now574 = cpu_ticks(); if (!pacTick574) pacTick574 = now574; pacTick574 += 4718592u; while ((int)(pacTick574 - cpu_ticks()) > 0) { if (audioPauseSema >= 0) WaitSema(audioPauseSema); else break; } if ((int)(pacTick574 - cpu_ticks()) < 0) pacTick574 = cpu_ticks(); } // 574i-5: Takt per EE-Ticks (512 Samples @32kHz = 16 ms) statt Alarm-Zaehler
+        // 593: kein cpu_ticks-Takt mehr (574i-5 entfernt). Der Blocktakt entsteht im audioFeedChunk hardware-seitig per audsrv_wait_audio.
     }
 }
 static void engineAudioStart(void) {
@@ -23308,7 +23332,7 @@ static void engineAudioStart(void) {
     sema.init_count = 0;
     audioWorkSema = CreateSema(&sema);
     memset(&sema, 0, sizeof(sema));
-    sema.max_count = 65535; // 574i-7: Alarm-Zaehler (1er-Saettigung liess 574i-5-Takt spinnen)
+    sema.max_count = 1; // 593: echtes Warten je Alarm-Tick (65535 aus 574i-7 liess jedes WaitSema sofort durch -> Spin + Discard)
     sema.init_count = 0;
     audioPauseSema = CreateSema(&sema);
     memset(&sema, 0, sizeof(sema));
@@ -23328,8 +23352,8 @@ static void engineAudioStart(void) {
     th.stack = audioStack;
     th.stack_size = sizeof(audioStack);
     th.gp_reg = getGpFast();
-    th.initial_priority = 0x10; // 574i-5: unter Worker473 (0x0D)
-    th.current_priority = 0x10;
+    th.initial_priority = 0x0C; // 593: V81-Prio zurueck (0x10 aus 574i-5 fiel hinter Worker473 0x0D)
+    th.current_priority = 0x0C;
     int tid = CreateThread(&th);
     if (tid < 0) {
         audioDead = true;
@@ -30678,7 +30702,10 @@ static void updateGame(float dt, float elapsed) {
     else if (doorHintIdx >= 0 && doors[doorHintIdx].lockedKind == 1 && privHausStufe < 1) {
         snprintf(hintText, sizeof(hintText), "TUER PRIVATHAUS: KREUZ = KAUFEN %d EUR",
                  cfgHausPreis[privHausStufe + 1]);
-    } else if (rouletteScuffleActive) {
+    }
+    else if (doorHintIdx >= 0) // 593: normale Tuer direkt anzeigen (vorher Waffen-/Story-Text an der Tuer)
+        strcpy(hintText, fabsf(doors[doorHintIdx].angle) > 0.05f ? "TUER OFFEN - DURCHGEHEN" : "TUER: REINLAUFEN = OEFFNEN");
+    else if (rouletteScuffleActive) {
         snprintf(hintText, sizeof(hintText), "ABWEHR %d/%d %.1fs KREUZ/KREIS TAPPEN",
                  rouletteScuffleTaps, cfgRouletteAbwehrTaps,
                  rouletteScuffleT > 0.0f ? rouletteScuffleT : 0.0f);
