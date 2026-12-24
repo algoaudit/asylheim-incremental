@@ -22661,7 +22661,8 @@ static short audioMixBuf[1024] __attribute__((aligned(64)));
 static short audioFeedBuf593[2048] __attribute__((aligned(64))); // 593d: 2 Bloecke Sammelpuffer (4096 B je RPC)
 
 static int audioWait593 = 1;
-static volatile int g495quietLeft593 = 0; // 593k: >0 = Topup-Ruhe (Spawn-Ladeframes); pV30r ohne Eemix-Include // 593: 1 = audsrv_wait_audio nutzbar (HW-getaktet), 0 = Alarm-Fallback
+static volatile int g495quietLeft593 = 0; // 593k: >0 = Topup-Ruhe (Spawn-Ladeframes); pV30r ohne Eemix-Include
+static volatile int mainIdleFrames593 = 0; // 593o: gerenderte Frames (Hauptfaden) // 593: 1 = audsrv_wait_audio nutzbar (HW-getaktet), 0 = Alarm-Fallback
 static int audioFeedChunk(const short *buf, int bytes) {
     // 593 P0: Der Takt kommt vom audsrv-IOP-Ring (echte Sample-Rate), NIE von
     // cpu_ticks(). 574i-5 (pacTick574 += 4718592 je 512-Frame-Block) war bei
@@ -22910,7 +22911,7 @@ static void audioWorkerMain(void *arg) {
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
                         fseek(pakAFR, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 2048; // 534b // 497-AUDIO: 1 Block Startfuellung // 593: 131072er-fread blockierte Produzenten laenger als Ringdauer -> Loop-Echo bei Spielstart/Senderwechsel; Topup fuellt mit 2x8192/Block nach
+                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 65536; // 534b // 497-AUDIO: 1 Block Startfuellung // 593: 131072er-fread blockierte Produzenten laenger als Ringdauer -> Loop-Echo bei Spielstart/Senderwechsel; Topup fuellt mit 2x8192/Block nach
                         int fillSpl = (int)pakDirSamples[found] < initial448 ? (int)pakDirSamples[found] : initial448;
                         fade485=pakPlaying?pakLen-pakPos:0;
                         if(fade485<0)fade485=0; // V22 R3-H5
@@ -22954,14 +22955,15 @@ static void audioWorkerMain(void *arg) {
                     // 350-audio: Ring in Haeppchen nachfuellen statt 2,65-MB-Vollzugriff
                     // (der den audsrv-Ring leerlaufen liess). Max. 2x16 KB je Block.
                     int chunks = 0;
-                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768) && ((blockCount & 3) == 0 || pakLen - pakPos < 8192) && (g495quietLeft593 <= 0 || pakLen - pakPos < 8192)) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
+                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768) && ((blockCount & 3) == 0 || pakLen - pakPos < 8192) && mainIdleFrames593 > 6 && (g495quietLeft593 <= 0 || pakLen - pakPos < 8192)) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
                         if (pakLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakPos <= 0) break;
                             memmove(pakAudioBuf, pakAudioBuf + pakPos, (size_t)(pakLen - pakPos) * 2);
                             pakLen -= pakPos;
                             pakPos = 0;
                         }
-                        int chunk = pakFileLeft < 2048 ? pakFileLeft : 2048;
+                        int chunkMax593 = (pakLen - pakPos < 8192) ? 8192 : 2048; // 593o: Notfall groesser (Aufholen nach Sperre)
+                        int chunk = pakFileLeft < chunkMax593 ? pakFileLeft : chunkMax593;
                         int room = PAK_RING_SPL - pakLen;
                         if (chunk > room) chunk = room;
                         if (chunk <= 0) break;
@@ -23059,7 +23061,7 @@ static void audioWorkerMain(void *arg) {
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
                         fseek(pakAFA, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 2048; // 534b // 497-AUDIO: 1 Block Startfuellung // 593: 131072er-fread blockierte Produzenten laenger als Ringdauer -> Loop-Echo bei Spielstart/Senderwechsel; Topup fuellt mit 2x8192/Block nach
+                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 65536; // 534b // 497-AUDIO: 1 Block Startfuellung // 593: 131072er-fread blockierte Produzenten laenger als Ringdauer -> Loop-Echo bei Spielstart/Senderwechsel; Topup fuellt mit 2x8192/Block nach
                         int fillSpl = (int)pakDirSamples[found] < initial448 ? (int)pakDirSamples[found] : initial448;
                         pakAmbLen = 0;
                         if (s_pakCodec397) { // 397-CODEC: HPC1-Bloecke dekodieren statt roh lesen
@@ -23093,14 +23095,15 @@ static void audioWorkerMain(void *arg) {
                 if (pakAmbPlaying && pakAmbFileLeft > 0 && pakAFA) {
                     // 350-audio: Ambiente wie Radio streamen (Haeppchen statt Vollzugriff)
                     int chunks = 0;
-                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768) && ((blockCount & 3) == 2 || pakAmbLen - pakAmbPos < 8192) && (g495quietLeft593 <= 0 || pakAmbLen - pakAmbPos < 8192)) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
+                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768) && ((blockCount & 3) == 2 || pakAmbLen - pakAmbPos < 8192) && mainIdleFrames593 > 6 && (g495quietLeft593 <= 0 || pakAmbLen - pakAmbPos < 8192)) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
                         if (pakAmbLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakAmbPos <= 0) break;
                             memmove(pakAmbBuf, pakAmbBuf + pakAmbPos, (size_t)(pakAmbLen - pakAmbPos) * 2);
                             pakAmbLen -= pakAmbPos;
                             pakAmbPos = 0;
                         }
-                        int chunk = pakAmbFileLeft < 2048 ? pakAmbFileLeft : 2048;
+                        int chunkMax593 = (pakAmbLen - pakAmbPos < 8192) ? 8192 : 2048; // 593o
+                        int chunk = pakAmbFileLeft < chunkMax593 ? pakAmbFileLeft : chunkMax593;
                         int room = PAK_RING_SPL - pakAmbLen;
                         if (chunk > room) chunk = room;
                         if (chunk <= 0) break;
@@ -44094,6 +44097,7 @@ AppEventHandler(sk::Event e, void *param)
         }
         static int dbgFrames = 0; // 528: je IDLE-Aufruf (auch ohne Render), wie Baseline
         dbgFrames++;
+        mainIdleFrames593 = dbgFrames; // 593o: Audio-Topup-Sperre fuer Ladeframes 1-6
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
         // 528: Gesperrte 30 fps mit festem Schritt 1/30 s, gezaehlt

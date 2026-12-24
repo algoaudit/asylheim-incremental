@@ -15,6 +15,7 @@
 static unsigned g495eemixTicks = 0, g495eemixBlocks = 0;
 static unsigned g495eemixAmbWraps = 0; // 495e: Umgebungs-Wraps (QA-Beleg)
 static volatile int g495quietLeft593 = 0; // 593k: >0 = Topup-Ruhe (Spawn-Ladeframes)
+static volatile int mainIdleFrames593 = 0; // 593o: gerenderte Frames (Hauptfaden setzt bei dbgFrames++)
 
 struct AdpDec495 {
     int a, b;
@@ -76,7 +77,7 @@ static void eemixAmbOpen495(int sender) {
 }
 static void eemixFill495(void) {
     unsigned t0 = cpu_ticks();
-    if (emix495.rplay && emix495.rcount < EEMIX_RAD_FRAMES - 15000 && (g495quietLeft593 <= 0 || emix495.rcount < 2048) && ((g495block & 3) == 1 || emix495.rcount < 4096)) { // 593h/593k/593l
+    if (emix495.rplay && emix495.rcount < EEMIX_RAD_FRAMES - 15000 && (mainIdleFrames593 > 6 && (g495quietLeft593 <= 0 || emix495.rcount < 2048)) && ((g495block & 3) == 1 || emix495.rcount < 4096)) { // 593h/593k/593l
         for (int c = 0; c < 1 && emix495.rpos < emix495.rframes; c++) { // 593j: 1 Haeppchen je Tick
             long long left = (emix495.rframes - emix495.rpos) * 32;
             int want = left < 2048 ? (int)left : 2048; // 593h: kleine CDVD-Haeeppchen statt 8192 (Frame-Spikes)
@@ -96,7 +97,7 @@ static void eemixFill495(void) {
             emix495.rpos += got / 32;
         }
     }
-    if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 29000 && (g495quietLeft593 <= 0 || emix495.acount < 2048) && ((g495block & 3) == 3 || emix495.acount < 4096)) { // 593h/593k/593l
+    if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 29000 && (mainIdleFrames593 > 6 && (g495quietLeft593 <= 0 || emix495.acount < 2048)) && ((g495block & 3) == 3 || emix495.acount < 4096)) { // 593h/593k/593l
         for (int c = 0; c < 1; c++) { // 593j
             if (emix495.apos >= emix495.aframes) {
                 fseek(emix495.af, 16, SEEK_SET); emix495.apos = 0; emix495.adec.reset(); g495eemixAmbWraps++;
