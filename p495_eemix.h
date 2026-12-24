@@ -14,6 +14,7 @@
 // Nur der Audio-Faden ruft diese Funktionen (wie 485/495).
 static unsigned g495eemixTicks = 0, g495eemixBlocks = 0;
 static unsigned g495eemixAmbWraps = 0; // 495e: Umgebungs-Wraps (QA-Beleg)
+static volatile int g495quietLeft593 = 0; // 593k: >0 = Topup-Ruhe (Spawn-Ladeframes)
 
 struct AdpDec495 {
     int a, b;
@@ -75,7 +76,7 @@ static void eemixAmbOpen495(int sender) {
 }
 static void eemixFill495(void) {
     unsigned t0 = cpu_ticks();
-    if (emix495.rplay && emix495.rcount < EEMIX_RAD_FRAMES - 15000 && ((g495block & 3) == 0 || emix495.rcount < 4096)) { // 593h
+    if (emix495.rplay && emix495.rcount < EEMIX_RAD_FRAMES - 15000 && g495quietLeft593 <= 0 && ((g495block & 3) == 1 || emix495.rcount < 4096)) { // 593h/593k
         for (int c = 0; c < 1 && emix495.rpos < emix495.rframes; c++) { // 593j: 1 Haeppchen je Tick
             long long left = (emix495.rframes - emix495.rpos) * 32;
             int want = left < 2048 ? (int)left : 2048; // 593h: kleine CDVD-Haeeppchen statt 8192 (Frame-Spikes)
@@ -95,7 +96,7 @@ static void eemixFill495(void) {
             emix495.rpos += got / 32;
         }
     }
-    if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 29000 && ((g495block & 3) == 0 || emix495.acount < 4096)) { // 593h
+    if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 29000 && g495quietLeft593 <= 0 && ((g495block & 3) == 3 || emix495.acount < 4096)) { // 593h/593k
         for (int c = 0; c < 1; c++) { // 593j
             if (emix495.apos >= emix495.aframes) {
                 fseek(emix495.af, 16, SEEK_SET); emix495.apos = 0; emix495.adec.reset(); g495eemixAmbWraps++;
@@ -135,8 +136,10 @@ static void eemixTick495(void) {
         emix495.rplay = false;
         if (emix495.rf) { fclose(emix495.rf); emix495.rf = NULL; }
     }
-    bool indoors = insideEnterableBuilding(playerX, playerY, 0) ||
-        (fabsf(playerX) < 14.15f && playerY > -8.15f && playerY < 8.15f);
+    static int cacheBlk593 = -100; static int cacheIn593 = 0; // 593k: Indoors nur alle 32 Bloecke pruefen (ticktopup-Basis)
+    if (g495block - cacheBlk593 >= 32) { cacheBlk593 = g495block; cacheIn593 = (insideEnterableBuilding(playerX, playerY, 0) ||
+        (fabsf(playerX) < 14.15f && playerY > -8.15f && playerY < 8.15f)) ? 1 : 0; }
+    bool indoors = cacheIn593 != 0;
     int awant = 0, again = 0;
     if (!indoors) {
         if (weatherState == 2) awant = 4;

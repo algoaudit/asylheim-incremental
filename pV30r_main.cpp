@@ -22660,7 +22660,8 @@ struct MixSfxChan {
 static short audioMixBuf[1024] __attribute__((aligned(64)));
 static short audioFeedBuf593[2048] __attribute__((aligned(64))); // 593d: 2 Bloecke Sammelpuffer (4096 B je RPC)
 
-static int audioWait593 = 1; // 593: 1 = audsrv_wait_audio nutzbar (HW-getaktet), 0 = Alarm-Fallback
+static int audioWait593 = 1;
+static volatile int g495quietLeft593 = 0; // 593k: >0 = Topup-Ruhe (Spawn-Ladeframes); pV30r ohne Eemix-Include // 593: 1 = audsrv_wait_audio nutzbar (HW-getaktet), 0 = Alarm-Fallback
 static int audioFeedChunk(const short *buf, int bytes) {
     // 593 P0: Der Takt kommt vom audsrv-IOP-Ring (echte Sample-Rate), NIE von
     // cpu_ticks(). 574i-5 (pacTick574 += 4718592 je 512-Frame-Block) war bei
@@ -22857,6 +22858,7 @@ static void audioWorkerMain(void *arg) {
         }
 
         // Mix 512 stereo frames. Duck radio during dialogue.
+        if (g495quietLeft593 > 0) g495quietLeft593--; // 593k
         // R15 Disc-Radio: Senderwechsel/Trackende -> naechsten Track laden
         {
             int want = (gameState==GS_MENU && gPakTrackCount>0) ? 1 : pakRadioMode;
@@ -22952,7 +22954,7 @@ static void audioWorkerMain(void *arg) {
                     // 350-audio: Ring in Haeppchen nachfuellen statt 2,65-MB-Vollzugriff
                     // (der den audsrv-Ring leerlaufen liess). Max. 2x16 KB je Block.
                     int chunks = 0;
-                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768) && ((blockCount & 3) == 0 || pakLen - pakPos < 8192)) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
+                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768) && ((blockCount & 3) == 0 || pakLen - pakPos < 8192) && g495quietLeft593 <= 0) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
                         if (pakLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakPos <= 0) break;
                             memmove(pakAudioBuf, pakAudioBuf + pakPos, (size_t)(pakLen - pakPos) * 2);
@@ -23090,7 +23092,7 @@ static void audioWorkerMain(void *arg) {
                 if (pakAmbPlaying && pakAmbFileLeft > 0 && pakAFA) {
                     // 350-audio: Ambiente wie Radio streamen (Haeppchen statt Vollzugriff)
                     int chunks = 0;
-                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768) && ((blockCount & 3) == 0 || pakAmbLen - pakAmbPos < 8192)) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
+                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768) && ((blockCount & 3) == 2 || pakAmbLen - pakAmbPos < 8192) && g495quietLeft593 <= 0) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
                         if (pakAmbLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakAmbPos <= 0) break;
                             memmove(pakAmbBuf, pakAmbBuf + pakAmbPos, (size_t)(pakAmbLen - pakAmbPos) * 2);
@@ -26522,6 +26524,7 @@ static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
     bulliTank=bulliTankMax(); drivingBulli=true;
     menuSessionStarted = true;
     gameState = GS_PLAY;
+    g495quietLeft593 = 24; // 593k: Spawn-Ladeframes ohne Topup-freads (Ship Frame1 pkt)
     pauseOpen = false;
     msgModal = false;
     printf("mainmenu start mode=%s music=%d sfx=%d voice=%d third=%d\n",
