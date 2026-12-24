@@ -42907,8 +42907,8 @@ static void fxRenderTickHook() {
     g_fxLastDt = 0.0f; // verbraucht wie beim PORT-BULLI-dt
     if (g_fxGpEnabled) {
         // Abend-Gluehwuermchen ruhig ueber der LAB-Hofwiese statt direkt vor der Kameralinse
-        gpTick(&g_fxGpState, &g_fxGpHost, dt, drivingBulli ? 1 : 0,
-               bulliX, bulliY, bulliYaw, bulliSpeed, 0.0f, -18.5f,
+        gpTick(&g_fxGpState, &g_fxGpHost, dt, 0, // 595b: GP-Auspuff/Staub am Bulli aus (Block-Wuerfel am Heck); Gluehwuermchen bleiben
+               bulliX, bulliY, bulliYaw, 0.0f, 0.0f, -18.5f,
                glowAmt, indoors); // GTA-ACTIVE-FX-BUNDLE HOOK
     }
     if (g_fxRpEnabled) {
