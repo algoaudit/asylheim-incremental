@@ -13585,7 +13585,7 @@ static void ccRenderTickHook(float dt) {
 static int p19HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
-    { union { float f; unsigned u; } uc; uc.f = cx; unsigned ux = uc.u; uc.f = cy; if (ux == 0xC189999Au && uc.u == 0xC11CCCCDu) { uc.u = 0xC1D80000u; cx = uc.f; uc.u = 0xC1580000u; cy = uc.f; } } // V84: Hofbox (P19-Yard) von der Bankfront am Geldautomaten an die Westseite der Sparkasse versetzt (Front komplett frei)
+    { union { float f; unsigned u; } uc; uc.f = cx; unsigned ux = uc.u; uc.f = cy; if (ux == 0xC189999Au && uc.u == 0xC11CCCCDu) { uc.u = 0xC1300000u; cx = uc.f; uc.u = 0xC1780000u; cy = uc.f; } } // V84: Hofbox (P19-Yard) von der Bankfront am Geldautomaten an die Westseite der Sparkasse versetzt (Front komplett frei)
     float cen[3];
     float ax0[3] = {1.0f, 0.0f, 0.0f};
     float ax1[3] = {0.0f, 1.0f, 0.0f};
