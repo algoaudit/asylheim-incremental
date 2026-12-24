@@ -22965,7 +22965,7 @@ static void audioWorkerMain(void *arg) {
 
         // Mix 512 stereo frames. Duck radio during dialogue.
         if (g495quietLeft593 > 0) g495quietLeft593--; // 593k
-        eemixTick495();
+        if (g495quietLeft593 <= 0 || emix495.rcount < 8192 || emix495.acount < 8192) eemixTick495(); // 593m: Ruhe-Tick nur bei Notfall
         // R15 Disc-Radio: Senderwechsel/Trackende -> naechsten Track laden (495: nur ohne ADP-Stream)
         if(!g495skipRadio) {
             int want = (gameState==GS_MENU && gPakTrackCount>0) ? 1 : pakRadioMode;
