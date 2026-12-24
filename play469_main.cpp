@@ -23102,8 +23102,9 @@ static void audioWorkerMain(void *arg) {
         }
         // R16 Ambiente von Disc: Auswahl nach Wetter/Tageszeit, innen aus (495: nur ohne ADP-Stream)
         if(!g495skipAmb) {
-            bool indoors = insideEnterableBuilding(playerX, playerY, 0) ||
-                playerInHall(); // LAB522 B17: Hallenframe statt Altort-Box
+            static int cacheBlkAmb593 = -100; static int cacheInAmb593 = 0; // 593n: indoors alle 32 Bloecke
+            if (blockCount - cacheBlkAmb593 >= 32) { cacheBlkAmb593 = blockCount; cacheInAmb593 = (insideEnterableBuilding(playerX, playerY, 0) || playerInHall()) ? 1 : 0; }
+            bool indoors = cacheInAmb593 != 0; // LAB522 B17: Hallenframe statt Altort-Box
             int ambWant = 0;
             if (!indoors) {
                 if (weatherState == 2) ambWant = 4;       // Regen
