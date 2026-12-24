@@ -132,6 +132,17 @@ if lm:
     hit('tank_limo', 'auto', S.Polygon(_pts))
     print(f"  Tank-Limo geprueft bei ({lm.group(1)},{lm.group(2)}) yaw={_yaw}")
 
+print("== Gebaeude gegen Gebaeude (Ueberlappung) ==")
+_core = [(bid, typ, x, y, w, dd) for bid, typ, x, y, w, dd, tn in blds if typ != 7]
+for _i in range(len(_core)):
+    for _j in range(_i + 1, len(_core)):
+        (b1, _t1, x1, y1, w1, d1), (b2, _t2, x2, y2, w2, d2) = _core[_i], _core[_j]
+        if abs(x1 - x2) > (w1 + w2) / 2 + 1 or abs(y1 - y2) > (d1 + d2) / 2 + 1: continue
+        _a = rot_poly(x1, y1, w1, d1, yaw_of.get(b1, 0.0)); _b = rot_poly(x2, y2, w2, d2, yaw_of.get(b2, 0.0))
+        _inter = _a.intersection(_b).area
+        if _inter > 0.05:
+            fails.append((f'geb_{b1}Xgeb_{b2}', 'ueberlapp', round(_inter, 2))); print(f"  UEBERLAPP {b1} x {b2}: {_inter:.2f} m2")
+
 print("== Heimzaun (y=-14.5) gegen Gebaeude ==")
 fences = []
 for m in re.finditer(r'addBoxPTex\((-?[\d.]+)(?:f)?,\s*(-?[\d.]+)f?,\s*-0\.15f,\s*([\d.]+)(?:f)?,\s*0\.08f,\s*2\.35f,\s*fenceCol', main):

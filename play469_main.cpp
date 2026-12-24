@@ -13157,8 +13157,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Einrichtung am Ort (absolute Gebaeude-Koordinaten)
     // Empfang und Kassen an den vorhandenen Theken, Laufwege frei.
     if (b->typ == 0 || b->typ == 1 || b->typ == 3) {
-        float tx = b->typ == 0 ? -21.15f : b->typ == 1 ? -4.05f : 19.05f; // 596
-        float ty = b->typ == 0 ? -16.7f : b->typ == 1 ? -11.2f : 25.8f; // 596
+        float tx = b->typ == 0 ? -21.15f : b->typ == 1 ? -2.55f : 19.05f; // 596
+        float ty = b->typ == 0 ? -16.7f : b->typ == 1 ? -10.3f : 25.8f; // 596
         float face = b->tuerNord ? 1.f : -1.f;
         RGBA graphite = makeColor(43,50,53);
         addBox(tx,ty,1.10f,.42f,.29f,.055f,graphite);
@@ -13182,12 +13182,12 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBoxP(-19.0f, -18.4f, 0.55f, 3.4f, 0.1f, 0.8f, makeColor(214, 208, 186), 2, makeColor(120, 130, 120));
     } else if (b->typ == 1) { // Baumarkt: zwei Regalreihen + Theke
         static const RGBA goodsA[4] = {{178, 58, 46}, {198, 152, 64}, {61, 107, 122}, {120, 120, 125}};
-        villageShelf(-8.5f, -8.0f, wood, goodsA, 3);
-        villageShelf(-8.5f, -10.4f, wood, goodsA + 1, 3);
-        addBoxTex(-3.5f, -11.2f, 0, 3.4f, 1.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD);
-        addBoxTex(-3.5f, -11.2f, 1.0f, 3.6f, 1.15f, 0.1f, makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Thekenplatte
-        addCollisionBox(-3.5f, -11.2f, 3.6f, 1.15f);
-        addBoxTex(-11.5f, -12.2f, 0, 1.4f, 0.8f, 0.8f, makeColor(215, 180, 130), TEX_WOOD, TEX_WOOD); // 508 Kiste
+        villageShelf(-7.0f, -7.1f, wood, goodsA, 3);
+        villageShelf(-7.0f, -9.5f, wood, goodsA + 1, 3);
+        addBoxTex(-2.0f, -10.3f, 0, 3.4f, 1.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD);
+        addBoxTex(-2.0f, -10.3f, 1.0f, 3.6f, 1.15f, 0.1f, makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Thekenplatte
+        addCollisionBox(-2.0f, -10.3f, 3.6f, 1.15f);
+        addBoxTex(-10.0f, -11.3f, 0, 1.4f, 0.8f, 0.8f, makeColor(215, 180, 130), TEX_WOOD, TEX_WOOD); // 508 Kiste
     } else if (b->typ == 2) { // Nahversorger: Regale + Kasse
         static const RGBA goodsB[4] = {{70, 150, 80}, {220, 160, 70}, {200, 90, 70}, {120, 170, 200}};
         villageShelf(5.8f, 0.7f, wood, goodsB, 3);
@@ -21302,10 +21302,10 @@ static void buildRoom() {
         // Zaunlinie mit Torluecke am Hauptweg (nur Ansicht, s. o.):
         // echte Hofzaun-Hoehe 2,20 m (vorher nur 0,90 m Oberkante).
         addBoxPTex(-26.5f, -14.5f, -0.15f, 3, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Weststummel vor Bank-Luecke
-        addBoxPTex(-6.5f, -14.5f, -0.15f, 13, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: ab Bank-Ostwand
+        addBoxPTex(-3, -14.5f, -0.15f, 6, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: hinter Baumarkt-Ostteil
         addBoxPTex(13, -14.5f, -0.15f, 22, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Ende vor haus42
-        addBox(-26.5f, -14.5f, 2.08f, 3, 0.12f, 0.12f, makeColor(70, 80, 72));
-        addBox(-6.5f, -14.5f, 2.08f, 13, 0.12f, 0.12f, makeColor(70, 80, 72));
+        addBox(-26.5f, -14.5f, 2.08f, 3, 0.12f, 0.12f, makeColor(70, 80, 72)); // 596
+        addBox(-3, -14.5f, 2.08f, 6, 0.12f, 0.12f, makeColor(70, 80, 72)); // 596
         addBox(13, -14.5f, 2.08f, 22, 0.12f, 0.12f, makeColor(70, 80, 72)); // 596
         {
             static const float postX[7] = {-27, -25, -13, -3, 3, 15, 23.5f}; // 596: Ostpfosten vor haus42 // 596: Ecken an der Bank statt -15 in der Bank
@@ -21330,8 +21330,8 @@ static void buildRoom() {
                 {1.92f,-14.5f,3.45f, 0.18f,0.26f,0.45f},
                 {-2.52f,-14.5f,3.86f, 0.12f,0.40f,0.93f},
                 {2.52f,-14.5f,3.86f, 0.12f,0.40f,0.93f},
-                {-26.5f,-14.68f,-0.15f, 3.0f,0.28f,0.16f},
-                {-6.5f,-14.68f,-0.15f, 13.0f,0.28f,0.16f},
+                {-26.5f,-14.68f,-0.15f, 3.0f,0.28f,0.16f}, // 596
+                {-3.0f,-14.68f,-0.15f, 6.0f,0.28f,0.16f}, // 596
                 {13.0f,-14.68f,-0.15f, 22.0f,0.28f,0.16f}}; // 596: Ost-Fussleiste vor haus42
             static const int kTor584C[11][3] = { // 596
                 {62,64,66},{62,64,66},{62,64,66},{62,64,66},{120,90,60},
