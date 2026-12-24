@@ -22789,7 +22789,7 @@ static void audioWorkerMain(void *arg) {
             if(pakAFA) { fclose(pakAFA); pakAFA=nil; }
         }
         // 1. Alle wartenden Ausloeser sofort (non-blocking) auf freie Kanaele verteilen
-        while (phoneTrigger485 || audioQTail < audioQHead) {
+        while (g495quietLeft593 <= 0 && (phoneTrigger485 || audioQTail < audioQHead)) { // 593l: Drain in Spawn-Ruhe aussetzen
             int kind;
             if(phoneTrigger485){phoneTrigger485=0;kind=4;}
             else {
@@ -22954,7 +22954,7 @@ static void audioWorkerMain(void *arg) {
                     // 350-audio: Ring in Haeppchen nachfuellen statt 2,65-MB-Vollzugriff
                     // (der den audsrv-Ring leerlaufen liess). Max. 2x16 KB je Block.
                     int chunks = 0;
-                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768) && ((blockCount & 3) == 0 || pakLen - pakPos < 8192) && g495quietLeft593 <= 0) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
+                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768) && ((blockCount & 3) == 0 || pakLen - pakPos < 8192) && (g495quietLeft593 <= 0 || pakLen - pakPos < 8192)) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
                         if (pakLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakPos <= 0) break;
                             memmove(pakAudioBuf, pakAudioBuf + pakPos, (size_t)(pakLen - pakPos) * 2);
@@ -23092,7 +23092,7 @@ static void audioWorkerMain(void *arg) {
                 if (pakAmbPlaying && pakAmbFileLeft > 0 && pakAFA) {
                     // 350-audio: Ambiente wie Radio streamen (Haeppchen statt Vollzugriff)
                     int chunks = 0;
-                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768) && ((blockCount & 3) == 2 || pakAmbLen - pakAmbPos < 8192) && g495quietLeft593 <= 0) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
+                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < 1 && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768) && ((blockCount & 3) == 2 || pakAmbLen - pakAmbPos < 8192) && (g495quietLeft593 <= 0 || pakAmbLen - pakAmbPos < 8192)) { // 534b v6 // 593: Topup-Drossel gegen fread-Stall im Produzenten (Loop-Echo EE100)
                         if (pakAmbLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakAmbPos <= 0) break;
                             memmove(pakAmbBuf, pakAmbBuf + pakAmbPos, (size_t)(pakAmbLen - pakAmbPos) * 2);
@@ -26524,7 +26524,7 @@ static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
     bulliTank=bulliTankMax(); drivingBulli=true;
     menuSessionStarted = true;
     gameState = GS_PLAY;
-    g495quietLeft593 = 24; // 593k: Spawn-Ladeframes ohne Topup-freads (Ship Frame1 pkt)
+    g495quietLeft593 = 65; // 593k/l: Spawn-Ladeframes ohne Topup-freads (Ship Frame1 pkt)
     pauseOpen = false;
     msgModal = false;
     printf("mainmenu start mode=%s music=%d sfx=%d voice=%d third=%d\n",
