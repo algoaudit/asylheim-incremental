@@ -22907,7 +22907,7 @@ static void audioWorkerMain(void *arg) {
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
                         fseek(pakAFR, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 131072; // 534b // 497-AUDIO: 1 Block Startfuellung
+                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 16384; // 534b // 497-AUDIO: 1 Block Startfuellung // 593: 131072er-fread blockierte Produzenten laenger als Ringdauer -> Loop-Echo bei Spielstart/Senderwechsel; Topup fuellt mit 2x8192/Block nach
                         int fillSpl = (int)pakDirSamples[found] < initial448 ? (int)pakDirSamples[found] : initial448;
                         fade485=pakPlaying?pakLen-pakPos:0;
                         if(fade485<0)fade485=0; // V22 R3-H5
@@ -23055,7 +23055,7 @@ static void audioWorkerMain(void *arg) {
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
                         fseek(pakAFA, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 131072; // 534b // 497-AUDIO: 1 Block Startfuellung
+                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 16384; // 534b // 497-AUDIO: 1 Block Startfuellung // 593: 131072er-fread blockierte Produzenten laenger als Ringdauer -> Loop-Echo bei Spielstart/Senderwechsel; Topup fuellt mit 2x8192/Block nach
                         int fillSpl = (int)pakDirSamples[found] < initial448 ? (int)pakDirSamples[found] : initial448;
                         pakAmbLen = 0;
                         if (s_pakCodec397) { // 397-CODEC: HPC1-Bloecke dekodieren statt roh lesen
