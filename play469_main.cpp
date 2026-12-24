@@ -26513,7 +26513,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     bool brake = ((buttons & (uint32)sk::PADL2) != 0) || ((buttons & (uint32)sk::PADSQUARE) != 0);
     brake509Light = brake ? 1.0f : 0.0f; // 509: Bremslicht-Zustand
     // Limousine, Kleinwagen, Transporter, Streife. SI-Einheiten, Spitze in km/h.
-    static const float tune489[][4]={{11.0f,9.2f,200,1.58f},{10.0f,9.6f,170,1.84f},{8.0f,7.8f,150,1.36f},{13.0f,10.2f,250,1.65f},{10.5f,8.8f,190,1.55f},{9.5f,8.6f,175,1.45f},{9.0f,8.2f,165,1.40f}}; // 509 + RONNIE58-V58 Spitzen/Beschleunigung je Art 150..250 km/h (Vorlage V58-Paket)
+    static const float tune489[][4]={{11.0f,9.2f,200,1.58f},{10.0f,9.6f,170,1.84f},{8.0f,7.8f,150,1.36f},{13.0f,10.2f,250,1.65f},{10.5f,8.8f,190,1.55f},{9.5f,8.6f,175,1.45f},{9.0f,8.2f,165,1.40f},{9.8f,9.0f,175,1.70f}}; // 595c kind7 Kompakt (568) + 509 + RONNIE58-V58 Spitzen/Beschleunigung je Art 150..250 km/h (Vorlage V58-Paket)
     const float *tune=stolenCarIdx>=0?tune489[trafficCars[stolenCarIdx].kind]:0;
     float accel=tune?tune[0]:7.5f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)]; // RONNIE58-V58 Tempo
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
@@ -42559,7 +42559,7 @@ static void drawHud(qword_t **q) {
         if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal && !(hud480ObjText[0] && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil)) {
             int kmh = (int)(ahMpsToKmh(fabsf(bulliSpeed)) + 0.5f); // 351-tempo: Anzeige via ahMpsToKmh
             if(stolenCarIdx>=0) {
-                static const char *names489[]={"Limousine","Kleinwagen","Transporter","Streife","Kombi","Bundeswehr","Bulli"}; // 509
+                static const char *names489[]={"Limousine","Kleinwagen","Transporter","Streife","Kombi","Bundeswehr","Bulli","Kompakt"}; // 509 + 595c kind7
                 snprintf(pbuf,sizeof(pbuf),"%s %d km/h . Tank %d%% . R1 Radio",
                          names489[trafficCars[stolenCarIdx].kind],kmh,(int)(bulliFuelPercent()+.5f));
             } else snprintf(pbuf, sizeof(pbuf),
