@@ -959,6 +959,7 @@ static void tree349Relocate(float *px, float *py); // 349-FAHRBAHN
 static void tree383PakFix(int sec, int ord, float *px, float *py); // 383-PAKBAUM
 static void tree383PakColAppend(float x, float y); // 383-PAKBAUM
 static void t383PakReset383(void); // 383-PAKBAUM
+static int hydrant614[2]={-1,-1};
 static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float sx, float sy, float sz, int tr, int tg, int tb,
                        float maxDist) {
@@ -20638,7 +20639,7 @@ static void buildVillage() {
             }
         }
         // Hydrant + Stromkasten auf dem Nord-Gruenstreifen.
-        addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
+        hydrant614[0] = addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
         addCollisionBox(6.5f, -28.85f, 0.5f, 0.5f);
         addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, 1.2f, 1.2f, 1.0f, 128, 128, 128, 58.0f);
         addCollisionBox(-24.0f, -28.85f, 0.55f, 0.45f);
@@ -20961,7 +20962,7 @@ static void buildVillage() {
                makeColor(kAus584C[i584][0], kAus584C[i584][1], kAus584C[i584][2]));
 }
         addCollisionBox(1.9f, -20.2f, 0.6f, 0.5f);
-        addMeshInst(MESH_HYDRANT, -48.9f, -17.7f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
+        hydrant614[1] = addMeshInst(MESH_HYDRANT, -48.9f, -17.7f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
         addCollisionBox(-48.9f, -17.7f, 0.5f, 0.5f);
         // 586/W7.17: Tankmauern kuerzer + noerdlich (Suedende -28,6
         // statt -30,2 auf der Hauptstrasse).
@@ -25427,7 +25428,27 @@ static void hunt490Damage(int which,float dmg,float fromX,float fromY) {
         hunt490Down(which,fromX,fromY); // + Down-Bonus OFFICER in hunt490Down
     } else wanted490Event(W490_OFFICER,fromX,fromY); // 525b: Ueberlebender +2
 }
+// 614: Werkstatt und Hydranten. GP-Fenster schonen, Konstanten in .data.
+static volatile float k614[] = {0.03f, 16.65f, -1.0f, 2.0f, 12.0f, 6.0f, 2.65f, 1.26f,
+    2025.0f, 0.26179939f, 1.55f, 0.25f, 2.4f, 0.5f, 16.0f, 0.78f,
+    85.0f, 0.32f, 0.17f, 0.85f, 0.58f, 22.0f, 42.0f, 0.035f,
+    0.8f, 0.4f, 1.2f, 0.22f, 0.06f, 105.0f, 0.75f, 190.0f};
+static struct Service614 {
+    float mist, x, y, yaw, water[2];
+    unsigned char coat[53];
+} service614;
+static const unsigned char enamel614[6][3] = {
+    {139,142,146},{56,60,65},{41,65,112},{129,43,52},{42,87,68},{155,138,109}
+};
+static void coat614(CpuMeshInst &m,int i) {
+    const unsigned char *c=enamel614[service614.coat[i]-1];
+    m.tr=c[0]; m.tg=c[1]; m.tb=c[2];
+}
+static void mist614() {
+    service614.mist=k614[3]; service614.x=bulliX; service614.y=bulliY; service614.yaw=bulliYaw;
+}
 static void reset490() {
+    memset(&service614,0,sizeof(service614));
     for(int i=0;i<53;i++) if(hunt490.paintSlot[i]>0 && hunt490.paintSlot[i]<=numCpuMeshes) {
         CpuMeshInst &m=cpuMeshes[hunt490.paintSlot[i]-1];
         m.tr=hunt490.paint[i][0]; m.tg=hunt490.paint[i][1]; m.tb=hunt490.paint[i][2];
@@ -25436,7 +25457,7 @@ static void reset490() {
 }
 static bool wanted490Repaint() {
     Hunt490 &h=hunt490;
-    if(!drivingBulli || !notorietyStars || h.seen || notorietyQuietT<1 || fabsf(bulliSpeed)>0.5f) return false;
+    if(!drivingBulli || (notorietyStars && (h.seen || notorietyQuietT<1)) || fabsf(bulliSpeed)>0.5f) return false;
     int i=stolenCarIdx+1;
     if(i<0 || i>(int)(sizeof(trafficCars)/sizeof(trafficCars[0])) || i>52) return false;
     int idx=i ? trafficCars[i-1].meshIdx : bulliMeshIdx;
@@ -25445,12 +25466,14 @@ static bool wanted490Repaint() {
     if(!h.paintSlot[i]) {
         h.paintSlot[i]=idx+1; h.paint[i][0]=m.tr; h.paint[i][1]=m.tg; h.paint[i][2]=m.tb;
     }
-    bool blue=m.tr!=54;
-    m.tr=blue?54:188; m.tg=blue?120:88; m.tb=blue?198:46;
-    notorietyStars=notorietyStars>2?notorietyStars-2:0;
+    unsigned char &coat=service614.coat[i];
+    coat=coat ? coat%6+1 : 4;
+    coat614(m,i);
+    mist614();
+    notorietyStars=0;
     if(!notorietyStars) h.officerDown=false; // 525
     notorietyQuietT=0; h.hold=0;
-    showMsg("UMLACKIERT","NEUE FARBE - SPUR VERWISCHT","","",130,240,200,2,false);
+    showMsg("NEU LACKIERT","FAHNDUNG WEG","","",130,240,200,2,false);
     return true;
 }
 static void tick490(float dt,bool stationary) {
@@ -27856,7 +27879,11 @@ static void crash561Msg(int alt, int neu) { // 561b Stufen-Rueckmeldung (Texte w
 static void crash561TintWreckIdx(int meshIdx) { // 561b ausgebrannt = dunkles Wrack (kein Mesh-Eingriff)
     if (meshIdx >= 0 && meshIdx < numCpuMeshes) { CpuMeshInst &m = cpuMeshes[meshIdx]; m.tr = 20; m.tg = 18; m.tb = 16; } // 561c verrusst
 }
-static void crash561TintRestore() { // 561b Reparatur: Original-Lack zurueck
+static void crash561TintRestore() {
+    int i=stolenCarIdx+1;
+    if(i>=0 && i<53 && service614.coat[i] && hunt490.paintSlot[i]>0 && hunt490.paintSlot[i]<=numCpuMeshes) {
+        coat614(cpuMeshes[hunt490.paintSlot[i]-1],i); return;
+    } // 561b Reparatur: Original-Lack zurueck
     if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) {
         TrafficCar &c = trafficCars[stolenCarIdx];
         if (c.meshIdx >= 0 && c.meshIdx < numCpuMeshes) { CpuMeshInst &m = cpuMeshes[c.meshIdx]; m.tr = (uint8)c.tintR; m.tg = (uint8)c.tintG; m.tb = (uint8)c.tintB; }
@@ -27959,8 +27986,8 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         printf("bulli radio mode=%d name=%s\n", ahpRadioMode, rebStationName(ahpRadioMode));
         fflush(stdout);
     }
-    { float hdx560 = bulliX - 20.0f, hdy560 = bulliY + 25.2f;
-      bool hornBlock560 = (hdx560 * hdx560 + hdy560 * hdy560 < 14.44f) && notorietyStars > 0; // 560 F6: R3 an der Tankstelle = Lackieren statt Hupe
+    { float hdx560 = bulliX - 20.0f, hdy560 = bulliY - k614[1];
+      bool hornBlock560 = (hdx560 * hdx560 + hdy560 * hdy560 < 14.44f); // 560 F6: R3 an der Tankstelle = Lackieren statt Hupe
       if (!hornBlock560 && ((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
         bulliHornCd = 0.4f;
         sfxPlay(8); // Hupe
@@ -28001,12 +28028,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     // Tanken an der Tankstelle: KREUZ, 10 EUR voll (Vorrang vor Laden).
     bool driveAct560 = false; // 560 F6: Tanken/Einladen/Lackieren sperrt Gas in diesem Bild
     {
-        float tdx = bulliX - 20.0f, tdy = bulliY + 27.0f;
+        float tdx = bulliX - 20.0f, tdy = bulliY - k614[1];
         float pd = sqrtf(tdx * tdx + tdy * tdy);
-        float pdx = bulliX - 20.0f, pdy = bulliY + 25.2f;
-        float pd2 = sqrtf(pdx * pdx + pdy * pdy);
-        if (pd2 < pd) pd = pd2;
-        if (pd<3.8f && notorietyStars && (pressed & (uint32)sk::PADR3)) {
+        if (pd<3.8f && (pressed & (uint32)sk::PADR3)) {
             driveAct560 = true; // 560 F6
             if(!wanted490Repaint()) showMsg("LACKIEREREI","ANHALTEN UND SICHTKONTAKT VERLIEREN","","",255,195,90,2,false);
         } else if ((pressed & (uint32)sk::PADCROSS) && pd < 3.8f && (bulliTank < bulliTankMax() - 0.5f || bulliCrashDmg > 0.0f)) { // 558g Reparatur auch bei vollem Tank
@@ -28021,7 +28045,8 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) { TrafficCar &rc561 = trafficCars[stolenCarIdx]; rc561.pull561 = 0.0f; rc561.fuse561 = 0.0f; rc561.wreck561 = 0; } // 561b
                 crash561TintRestore(); // 561b Lack zurueck (Wrack-Farbe weg)
                 sfxPlay(6);
-                showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
+                mist614();
+                showMsg("REPARIERT & VOLLGETANKT", "10 EUR", "", "",
                         120, 255, 140, 2.5f, false);
                 printf("bulli refuel tank=%.0f geld=%d\n", (double)bulliTank, geld);
                 fflush(stdout);
@@ -28032,9 +28057,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         } else if (pressed & (uint32)sk::PADCROSS) {
             driveAct560 = true; // 560 F6
             // Einladen: Baumarkt (Reinigung) oder Markt (Essen), je Kiste.
-            float mdx = bulliX + 2.0f, mdy = bulliY + 41.8f;
+            float mdx = bulliX + 2.0f, mdy = bulliY - k614[2];
             float bd = sqrtf(mdx * mdx + mdy * mdy);
-            float ndx = bulliX - 11.0f, ndy = bulliY + 41.4f;
+            float ndx = bulliX - 11.0f, ndy = bulliY - k614[5];
             float nd = sqrtf(ndx * ndx + ndy * ndy);
             int loaded = 0;
             if (bd < 3.2f && bd <= nd) {
@@ -28130,6 +28155,16 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float turn = turnRate * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
     bulliYaw = wrapYaw(bulliYaw - bulliSteer * turn * dt);
     float bFromX482 = bulliX, bFromY482 = bulliY; // 482-KOLLISION: Schritt fuer Teilschritte unten
+    // Vor der Kollisionsantwort, die die Geschwindigkeit auf null setzen kann.
+    if (fabsf(bulliSpeed)>k614[5]) for(int i=0;i<2;i++) {
+        int id=hydrant614[i];
+        if(id<0 || id>=numCpuMeshes || service614.water[i]>0) continue;
+        const CpuMeshInst &h=cpuMeshes[id];
+        float dx=h.x-bulliX,dy=h.y-bulliY;
+        if(dx*dx+dy*dy>k614[14]) continue;
+        float c=cosf(bulliYaw),sn=sinf(bulliYaw);
+        if(fabsf(dx*c+dy*sn)<k614[6] && fabsf(dy*c-dx*sn)<k614[7]) service614.water[i]=k614[4];
+    }
     float bStepX482 = cosf(bulliYaw) * bulliSpeed * dt;
     float bStepY482 = sinf(bulliYaw) * bulliSpeed * dt;
     bulliX += bStepX482;
@@ -32596,6 +32631,8 @@ static void updateGame(float dt, float elapsed) {
     if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
     neben499HintOverride(); // 499-NEBENAKTIVITAETEN
 
+    if(service614.mist>0) service614.mist-=dt;
+    for(int i=0;i<2;i++) if(service614.water[i]>0) service614.water[i]-=dt;
     tick490(dt,fabsf(sk::pad.leftx)+fabsf(sk::pad.lefty)<.15f && !(buttons & (sk::PADUP|sk::PADDOWN|sk::PADLEFT|sk::PADRIGHT)));
     if(gameState==GS_FAIL) return;
     if (!drivingBulli && gameState == GS_PLAY) {
@@ -44269,7 +44306,7 @@ static void drawHud(qword_t **q) {
                         emitPacketTri(q,x,y,x+pts[j][0],y+pts[j][1],x+pts[j+1][0],y+pts[j+1][1],r,g,b);
                 }
                 const char *label=h.hold>0?"FESTNAHME":quiet?"FLUCHT":notorietyStars>5?"STUFE 6":h.seen?"IM BLICK":"GESUCHT";
-                if(drivingBulli && range490(bulliX,bulliY,20,-25.2)<14.44f && h.hold==0) label="R3 LACKIEREN";
+                if(drivingBulli && range490(bulliX,bulliY,20,k614[1])<14.44f /* V22 R3-H8 */ && h.hold==0) label="R3 LACKIEREN";
                 drawUiTextFit(q,track,kH512WantY+2,label,255,235,184,99,cockpit613[13]);
                 emitScreenQuad(q,track,kH512WantY+19,96,4,58,70,85);
                 if(h.hold>0) emitScreenQuad(q,track,kH512WantY+19,32*h.hold,4,255,85,58);
@@ -46177,6 +46214,73 @@ static float nightF590of(void) {
     if (n590b < NL590(40)) n590b = NL590(40);
     float dk590b = NL590(0) - NL590(4) * n590b; return dk590b * dk590b;
 }
+// 614: Ringstreifen im Sichtraum, pro Segment zwei weich auslaufende Flanken.
+static void __attribute__((noinline)) ring614(qword_t **pq,float x,float y,int r,int g,int b) {
+    float v[6][3],a[6]={};
+    a[1]=a[4]=k614[16]+k614[21]*sinf(gameClock*k614[12]);
+    for(int j=0;j<=24;j++) {
+        float t=(j%24)*k614[9],c=cosf(t),s=sinf(t);
+        int h=(j&1)*3,l=3-h;
+        for(int k=0;k<3;k++) {
+            float radius=k614[10]+(k-1)*k614[11];
+            float w[3]={x+c*radius,y+s*radius,k614[0]};
+            toView(w,v[h+k]);
+        }
+        if(j) for(int k=0;k<2;k++) {
+            nightClipTri590(pq,v,a,l+k,h+k,l+k+1,r,g,b);
+            nightClipTri590(pq,v,a,h+k,h+k+1,l+k+1,r,g,b);
+        }
+    }
+}
+// Kameraparallele Gouraud-Faecher, Szenentiefe am Mittelpunkt, Rand transparent.
+static void __attribute__((noinline)) puff614(qword_t **pq,float x,float y,float z,float size,float stretch,int alpha,int blue) {
+    float w[3]={x,y,z},v[3]; toView(w,v);
+    if(v[2]<NL590(2) || fabsf(v[0])>v[2]*NL590(3)+size || fabsf(v[1])>v[2]*NL590(4)+size) return;
+    float f=NL590(41)/v[2],cx=NL590(5)+v[0]*f,cy=NL590(6)-v[1]*f;
+    unsigned int depth=gsZFromInvZSt524f(NL590(0)/v[2],NL590(42),0);
+    float rx=f*size,ry=rx*stretch,px=cx+rx,py=cy;
+    for(int i=1;i<=8;i++) {
+        float t=(i%8)*k614[9]*3,nx=cx+rx*cosf(t),ny=cy+ry*sinf(t);
+        nightTri590(pq,cx,cy,depth,alpha,px,py,depth,0,nx,ny,depth,0,blue?179:240,blue?222:241,blue?255:242);
+        px=nx; py=ny;
+    }
+}
+static void __attribute__((noinline)) emitService614(qword_t **pq) {
+    if(gameState!=GS_PLAY || playerInHall() || *pq+8>gifPkt+kGifPktCap-16) return;
+    Service614 &s=service614;
+    float x[]={20,-2,kNb499DeliverStartX,kNb499RaceStartX},y[]={k614[1],k614[2],kNb499DeliverStartY,kNb499RaceStartY};
+    int mask=0;
+    for(int i=0;i<4;i++) {
+        float dx=x[i]-playerX,dy=y[i]-playerY;
+        if(dx*dx+dy*dy<=k614[8]) mask|=1<<i;
+    }
+    if(!mask && s.mist<=0 && s.water[0]<=0 && s.water[1]<=0) return;
+    emitTest1(pq,1,2,1); fx500SetAlpha500(pq,0);
+    for(int i=0;i<4;i++) if(mask&(1<<i))
+        ring614(pq,x[i],y[i],i==3?255:52,i==3?190:236,i==0?255:i==3?36:116);
+    for(int i=0;i<2;i++) if(s.water[i]>0 && hydrant614[i]>=0) {
+        const CpuMeshInst &m=cpuMeshes[hydrant614[i]];
+        float fade=s.water[i]<1?s.water[i]:NL590(0);
+        nightBlob590(pq,m.x,m.y,k614[0],k614[25],k614[11],0,(int)(k614[22]*fade),101,177,221,k614[19]);
+        for(int j=0;j<52;j++) {
+            float t=(k614[4]-s.water[i])*k614[20]+j*k614[18];
+            t-=floorf(t);
+            float angle=j*k614[12],rad=t*(k614[24]+(j%7)*k614[27]);
+            float z=k614[15]*(1-t)+t*(1-t)*(10+j%5);
+            puff614(pq,m.x+rad*cosf(angle),m.y+rad*sinf(angle),z,k614[28]+(j%4)*k614[23],j%3? k614[26]:k614[12],(int)(k614[29]*fade),1);
+        }
+    }
+    if(s.mist>0) {
+        float c=cosf(s.yaw),sn=sinf(s.yaw),fade=s.mist<1?s.mist:NL590(0);
+        for(int j=0;j<26;j++) {
+            float t=(2-s.mist)*k614[30]+j*k614[18]; t-=floorf(t);
+            float u=2*cosf(j*k614[12]),v=(1+t*k614[13])*sinf(j*k614[12]);
+            puff614(pq,s.x+c*u-sn*v,s.y+sn*u+c*v,k614[17]+2*t,k614[25]+t*k614[20],NL590(0),(int)(k614[31]*t*(1-t)*fade),0);
+        }
+    }
+    emitTest1(pq,0,0,1);
+}
+
 static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     float nightF590 = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
     if (nightF590 > NL590(0)) nightF590 = NL590(0);
@@ -46894,6 +46998,7 @@ s_figTex548 = 0; // 548
     emitWetRoad608(&q); // 608 nasser Asphalt: vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitNight590(&q); // 590c Nacht-Lichtinseln ZUERST: warme Inseln auf Asphalt, Schatten legt sich weich drueber (keine Zehneck-Stanze)
     emitRain608(&q); // 608 Regenstreifen: vor Kontaktschatten (Interior-Guard)
+    emitService614(&q);
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
