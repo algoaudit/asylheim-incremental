@@ -38504,7 +38504,6 @@ static void emitSignQuads() {
         nv[2] = ca * viewFwd[0] + sa * viewFwd[1];
         const float *uv = kSignUv[sq->slot];
         float uLeft = uv[0], uRight = uv[2];
-        if (sq->slot == 20) { float uTmp = uLeft; uLeft = uRight; uRight = uTmp; } // 600: BAHNHOF-HESEPE-Zelle gespiegelt -> U tauschen
         float uvBL[2] = {uLeft, uv[3]}, uvBR[2] = {uRight, uv[3]};
         float uvTR[2] = {uRight, uv[1]}, uvTL[2] = {uLeft, uv[1]};
         int signTex = TEX_SIGN; // 428-logoqualitaet: Bank/Baumarkt eigene 256x64-Texturen
