@@ -20929,7 +20929,7 @@ static void buildVillage() {
         build519Furniture(); // 519b Strassenmoebel
         build568Parked(); // 568 Parkauto CC0
         // Geparkte Autos an den neuen Strassen (6)
-        makeCar(58.0f, -53.85f, makeColor(150, 90, 70)); // 509r: war jenseits des Pflasters (Gras)
+        makeCar(54.0f, -53.85f, makeColor(150, 90, 70)); // 599: Luecke vor haus45 (war in Footprint); 509r: war jenseits des Pflasters (Gras)
         // 536a: Parkwagen auf entfernter Rueckgasse-West (-100,-53,9) gestrichen.
         // 536a: Parkwagen auf Nordring-Aussen (+/-80) und Suedring (+/-112) gestrichen.
         // Bushaltestellen an den Ortsenden (2 Unterstaende)
@@ -25921,8 +25921,8 @@ static int lb494LosBlockedCached(int i, float x, float y) {
 static int lb494ParkMesh[8]; // Mesh-Indizes der Zusatz-Parker (-1: keine)
 static const struct { float x, y; int r, g, b; } lb494NewParked[8] = {
     {-24.0f, -53.85f, 96, 130, 80}, {40.0f, -53.85f, 170, 150, 90}, // 536a-Fix A2: Abstand >=6 m zu jedem Bestandswagen
-    {-46.0f, -16.2f, 120, 110, 160}, {54.0f, -17.3f, 185, 62, 52}, // 536a-Fix A2 (B1: 6 m zu Ride-Bestand 48)
-    {-44.0f, -53.85f, 82, 165, 92}, {30.0f, -53.85f, 62, 95, 185}, // 536a-Fix A2: 8 m zur Rennsaeule (-52)
+    {-46.24f, -15.83f, 120, 110, 160}, {54.0f, -17.3f, 185, 62, 52}, // 599 Verge d3,8 + 536a-Fix A2 (B1: 6 m zu Ride-Bestand 48)
+    {-44.0f, -53.85f, 82, 165, 92}, {36.0f, -53.85f, 62, 95, 185}, // 599: Luecke vor haus46 (war in Footprint) + 536a-Fix A2: 8 m zur Rennsaeule (-52)
     {-58.0f, -44.3f, 224, 198, 64}, {26.0f, -44.3f, 150, 110, 170}
 };
 
@@ -41308,7 +41308,7 @@ static void drawRadar(qword_t **q) {
             if (vb->typ == 7) {
                 float cs = cosf(vb->yaw), sn = sinf(vb->yaw);
                 const float ox4[4] = {-0.5f, 0.5f, 0.5f, -0.5f};
-                const float oy4[4] = {-0.5f, -0.5f, 0.5f, -0.5f};
+                const float oy4[4] = {-0.5f, -0.5f, 0.5f, 0.5f}; // 599: Ecke 4 war -0,5 (Dreieck statt Rechteck, Zacken auf Minimap)
                 for (int k4 = 0; k4 < 4; k4++) {
                     float lx4 = ox4[k4] * vb->w, ly4 = oy4[k4] * vb->d;
                     corn[k4][0] = vb->x + lx4 * cs - ly4 * sn;

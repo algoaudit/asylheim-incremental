@@ -1557,7 +1557,9 @@ static int lb494BuildGraphFromSegs(const Lb494Seg *segs, int nSegs,
 
 // ---- Kernnetz der Hand-Karte (469) ----------------------------------
 // Knoten/Kanten aus den gebauten Strassen in buildVillage:
-// Hauptstrasse (y=-32, Gebaeudefronten/Gehwege wie 396-alltag),
+// 599: Fahrzeug-Slots 0..9 auf echter Regerstrasse (roads596, s-geordnet mit
+// Bank/Thomas/Tank-Snaps); Fuss/Rad-Netz darunter unveraendert (Torweg x=0 etc.).
+// Alt: Hauptstrasse (y=-32, Gebaeudefronten/Gehwege wie 396-alltag),
 // Torweg/Heimweg (x=0), Nordverbinder x=-30/x=38 zum Ring Nord
 // (y=-16.5), Gartenweg y=-20.6, Kirchenweg x=40, Bahnhofsweg
 // x=50, Ostweg ueber x=46.25 (daRoute 396), Hofgasse (y=-53.8),
@@ -1571,10 +1573,11 @@ static int lb494BuildGraphFromSegs(const Lb494Seg *segs, int nSegs,
 #define LB494_N_SCHOOL 8
 
 static const Lb494Node kLb494CoreNodes[44] = {
-    {-150.0f, -32.0f, 0}, {-102.0f, -32.0f, 0}, {-47.0f, -32.0f, 0},
-    {-30.0f, -32.0f, LB494_N_SHOP}, {0.0f, -32.0f, LB494_N_SHOP},
-    {38.0f, -32.0f, 0}, {40.0f, -32.0f, 0}, {50.0f, -32.0f, 0},
-    {102.0f, -32.0f, 0}, {150.0f, -32.0f, 0},
+    {-88.7f, -50.1f, 0}, {-81.8f, -42.5f, 0}, {-66.4f, -33.4f, 0}, // 599: Hauptstrassen-Slots 0..9 = Regerstrasse (roads596) West->Ost
+    {-31.6f, -10.9f, 0}, {-24.0f, -6.6f, LB494_N_SHOP}, // Bank-Snap (596-Zentrum -19/-15,6 auf Linie projiziert)
+    {-10.8f, 0.8f, LB494_N_SHOP}, {-0.5f, 6.6f, 0}, // Thomas-Snap (599 SHOP-Ziel)
+    {23.6f, 16.6f, 0}, {65.9f, 34.2f, 0}, // Tank-Snap
+    {145.1f, 61.0f, 0},
     {0.0f, -26.0f, 0}, {0.0f, -22.0f, LB494_N_PUB}, {0.0f, -20.6f, 0},
     {0.0f, -14.0f, 0},
     {-30.0f, -16.5f, 0}, {-84.0f, -16.5f, 0}, {38.0f, -16.5f, 0},
@@ -1588,7 +1591,7 @@ static const Lb494Node kLb494CoreNodes[44] = {
     {-66.0f, -44.3f, 0}, {34.0f, -44.3f, 0}, {36.0f, -43.2f, 0},
     {-56.0f, -20.6f, 0}, {-30.0f, -20.6f, 0}, {-8.0f, -20.6f, 0},
     {38.0f, -20.6f, 0}, {56.0f, -20.6f, 0},
-    {-137.89f, -104.26f, 0}, {-143.78f, -126.14f, 0}, {-150.92f, -156.15f, 0}
+    {-127.0f, -23.0f, 0}, {-107.9f, -36.6f, 0}, {-88.7f, -50.1f, 0} // 599: Feldweg-Slots = West-Anschluss (OSM, wie Navi598)
 };
 // Kanten: Hauptstrasse(9) Torweg(4) Verbinder(4: je 2 Teilstuecke
 // ueber die Gartenweg-Knoten) Ring(2) Hofgasse(2) Kirchenweg(1)
@@ -1604,23 +1607,23 @@ static const Lb494Node kLb494CoreNodes[44] = {
 // Kirchenweg/Ostweg (daRoute-396-Spuren x=40/x=46.25) und
 // Hofgasse-Ost ab x=50 (Haus bei (60,-55.5) an der Nordspur).
 static const Lb494Edge kLb494CoreEdges[36] = {
-    {0, 1, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
-    {1, 2, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
-    {2, 3, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
-    {3, 4, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
-    {4, 5, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
-    {5, 6, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
-    {6, 7, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
-    {7, 8, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
-    {8, 9, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {0, 1, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
+    {1, 2, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
+    {2, 3, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
+    {3, 4, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
+    {4, 5, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
+    {5, 6, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
+    {6, 7, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
+    {7, 8, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
+    {8, 9, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
     {4, 10, 1.8f, LB494_E_PED | LB494_E_RAD},
     {10, 11, 1.8f, LB494_E_PED | LB494_E_RAD},
     {11, 12, 1.8f, LB494_E_PED | LB494_E_RAD},
     {12, 13, 1.8f, LB494_E_PED | LB494_E_RAD},
     {3, 37, 1.8f, LB494_E_PED | LB494_E_RAD},
     {37, 14, 1.8f, LB494_E_PED | LB494_E_RAD},
-    {5, 39, 1.8f, LB494_E_PED | LB494_E_RAD},
-    {39, 16, 1.8f, LB494_E_PED | LB494_E_RAD},
+    {5, 39, 1.8f, 0}, // 599: Ost-Verbinder aus (Diagonal 47 m ueber Markt-Grundstueck; Ost-Komponente wandert lokal)
+    {39, 16, 1.8f, 0}, // 599: s.o. (536a-Muster)
     {15, 14, 1.8f, 0}, // 536a-Fix: Nordring-Aussen gestrichen
     {16, 17, 1.8f, 0}, // 536a-Fix: Nordring-Aussen gestrichen
     {18, 19, 1.8f, 0}, // 536a-Fix: Suedring gestrichen
@@ -1631,7 +1634,7 @@ static const Lb494Edge kLb494CoreEdges[36] = {
     {20, 25, 1.8f, 0}, // 536a-Fix: Sued-Link gestrichen
     {23, 24, 1.1f, 0}, // 536a-Fix: Rueckgasse-West gestrichen
     {24, 25, 1.1f, LB494_E_PED | LB494_E_RAD | LB494_E_NORTHSIDE},
-    {6, 29, 1.0f, LB494_E_PED | LB494_E_RAD},
+    {6, 29, 1.0f, 0}, // 599: Hofgasse-Anschluss aus (Diagonal 64 m ab Reger; Suedost-Komponente wandert lokal)
     {29, 30, 0.55f, LB494_E_PED},
     {30, 31, 0.75f, LB494_E_PED},
     {31, 27, 0.75f, LB494_E_PED},
@@ -1654,16 +1657,16 @@ static const Lb494Graph kLb494CoreGraph = {kLb494CoreNodes, 44, kLb494CoreEdges,
 static const Lb494Obstacle kLb494CoreParked[LB494_CORE_PARKED_N] = { // 509r: Koordinaten an makeCar-Standorte angeglichen
     {-23.5f, -10.5f, 1.5f}, {-19.5f, -10.5f, 1.5f}, {-16.0f, -10.5f, 1.5f},
     {27.5f, -44.3f, 2.3f}, // 586: Tankstellen-Wagen an der Hofgasse (W7.17, war 23.9/-29.0 Vorplatz)
-    {-40.0f, -17.3f, 1.5f}, {33.0f, -17.15f, 1.5f}, {39.6f, -17.15f, 1.5f},
+    {-38.60f, -19.47f, 1.5f}, {33.0f, -17.15f, 1.5f}, {39.6f, -17.15f, 1.5f}, // 599 P4: von Fahrbahn (d0,8) auf suedl. Verge (d3,4)
     {-52.0f, -16.2f, 1.5f}, {46.1f, -17.15f, 1.5f},
-    {-46.0f, -16.2f, 1.5f}, {54.0f, -17.3f, 1.5f}, // 536a-Fix: neue 494-Plaetze
+    {-46.24f, -15.83f, 1.5f}, {54.0f, -17.3f, 1.5f}, // 599 P9: noerdl. Verge d3,8 (+536a-Fix: neue 494-Plaetze)
     {51.0f, -53.9f, 1.5f}, {-30.0f, -53.85f, 1.5f}, {8.0f, -53.85f, 1.5f},
-    {58.0f, -53.85f, 1.5f}, {-44.0f, -53.85f, 1.5f}, // 536a-Fix (Rennsaeule -52 frei)
+    {54.0f, -53.85f, 1.5f}, {-44.0f, -53.85f, 1.5f}, // 599: Luecke vor haus45 (war in Footprint) + 536a-Fix (Rennsaeule -52 frei)
     {-44.0f, -44.3f, 1.5f}, {16.0f, -44.3f, 1.5f},
     {-24.0f, -53.85f, 1.5f}, {40.0f, -53.85f, 1.5f}, // 536a-Fix
     {-22.6f, -53.85f, 1.5f}, {41.4f, -53.85f, 1.5f}, // 536a-Fix: Wagenenden
-    {-44.6f, -16.2f, 1.5f}, {54.4f, -17.3f, 1.5f}, // 536a-Fix: Wagenenden
-    {-42.6f, -53.85f, 1.5f}, {30.0f, -53.85f, 1.5f}, // 536a-Fix: Wagenende zu (-44)
+    {-45.03f, -15.53f, 1.5f}, {54.4f, -17.3f, 1.5f}, // 599 P22: noerdl. Verge d3,4 (+536a-Fix: Wagenenden)
+    {-42.6f, -53.85f, 1.5f}, {36.0f, -53.85f, 1.5f}, // 536a-Fix: Wagenende zu (-44)
     {-58.0f, -44.3f, 1.5f}, {26.0f, -44.3f, 1.5f}
 };
 
