@@ -20525,7 +20525,7 @@ static void buildVillage() {
         // Baeume als echte 3D-Modelle (Eiche/Tanne im Wechsel).
         {
             static const float treeXY[8][2] = {{-33, -30.5f}, {33, -30.5f}, {-3.2f, -28.4f}, {27.5f, -29.0f},
-                                               {-44, -30.5f}, {44, -30.5f}, {-52, -34.9f}, {52, -34.9f}};
+                                               {-44, -30.5f}, {44, -30.5f}, {-52, -34.9f}, {50.5f, -44.5f} /* 606: zweite Sichtachse Ost, hinter Haus 12 */};
             static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
             for (int i = 0; i < 8; i++) {
                 float tx = treeXY[i][0], ty = treeXY[i][1];
@@ -20710,7 +20710,7 @@ static void buildVillage() {
             addCollisionBox(tx, ty, 0.6f, 0.6f);
         }
         static const float lampXY2[8][3] = {
-            {-52, -29.05f, -1}, {-8, -29.05f, -1}, {8, -29.05f, -1}, {52, -29.05f, -1},
+            {-49.5f, -29.05f, -1} /* 606: Mast aus dem Schriftzug */, {-8, -29.05f, -1}, {8, -29.05f, -1}, {52, -29.05f, -1},
             {-52, -34.75f, 1}, {-38, -34.75f, 1}, {8, -34.75f, 1}, {52, -34.75f, 1}};
         for (int i = 0; i < 8; i++) {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
@@ -20787,7 +20787,7 @@ static void buildVillage() {
         makeCar(46.1f, -17.15f, makeColor(100, 130, 150)); // 509r: Nordring-Oststaffel
         // Baumreihen in den Frontluecken und Vergebereichen.
         static const float treeXY3[6][2] = {{-40.0f, -35.95f}, {24.0f, -35.95f},
-                                            {58.0f, -35.95f}, {58.0f, -24.5f},
+                                            {58.0f, -44.5f} /* 606: hinter Haus 13, Osttafel frei */, {58.0f, -24.5f},
                                             {-20.0f, -20.8f}, {20.0f, -20.8f}};
         static const RGBA leafPal3[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
         for (int ti3 = 0; ti3 < 6; ti3++) {
@@ -40845,7 +40845,7 @@ static int vuBuildFig551(const Ps2MeshDef *d, int tex548, int *offOut, int *qwcO
         { short *s551 = (short *)p;
           for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
               const Ps2MeshTri *tt551 = &bt551[t0 + i];
-              int vi551fg = (int)(k == 0 ? tt551->a : (k == 1 ? tt551->b : tt551->c)) - d->vOff;
+              int vi551fg = (int)(k == 0 ? tt551->a : (k == 1 ? tt551->b : tt551->c)); // 606: lokale Indizes, bv551 und UVs sind schon meshrelativ
               const Ps2MeshVert *vv551 = &bv551[vi551fg];
               float lx551 = (float)vv551->x, ly551 = (float)vv551->y, lz551 = (float)vv551->z;
               if (gait388On) gait388DeformVert(vi551fg, &lx551, &ly551, &lz551);
@@ -40868,7 +40868,7 @@ static int vuBuildFig551(const Ps2MeshDef *d, int tex548, int *offOut, int *qwcO
         p[wUv - 1] = 0u;
         { unsigned char *u551 = (unsigned char *)p;
           for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
-              if (tex548) { const Ps2MeshTri *tt551 = &bt551[t0 + i]; int vi551fg = (int)(k == 0 ? tt551->a : (k == 1 ? tt551->b : tt551->c)) - d->vOff;
+              if (tex548) { const Ps2MeshTri *tt551 = &bt551[t0 + i]; int vi551fg = (int)(k == 0 ? tt551->a : (k == 1 ? tt551->b : tt551->c)); // 606: lokale Indizes, bv551 und UVs sind schon meshrelativ
                   *u551++ = (unsigned char)(g_figUvF548[vi551fg][0] * 255.0f + 0.5f); *u551++ = (unsigned char)(g_figUvF548[vi551fg][1] * 255.0f + 0.5f); }
               else { *u551++ = 0; *u551++ = 0; }
           } }
