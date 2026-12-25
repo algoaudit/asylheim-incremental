@@ -36457,7 +36457,15 @@ static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
     q[2] = w * s + z * c;
     q[3] = w * c - z * s;
 }
-static const volatile float kFig595Jump[20] __attribute__((section(".rodata"))) = {0.55f, -0.30f, 0.30f, -0.80f, 0.25f, -0.50f, 0.30f, 0.25f, 0.12f, 0.06f, 0.28f, 0.10f, -0.50f, 0.15f, -0.40f, -0.15f, 1.05f, 0.98f, 1.04f, 45.0f}; // 595e: [0]Oberschenkel Flug [1]Absprung [2]Landung [3]Unterschenkel Flug [4]Absprung-Streck [5]Landung-Beuge [6]Lauf-Kniehub [7]Fuss Flug [8]Brust Laufneige [9]Ruecken Laufneige [10]Brust Landung [11]Brust Flug [12]Oberarm Flug [13]Oberarm Landung [14]Unterarm Flug [15]Unterarm Landung [16]Schulter-Breite [17]Taille [18]Oberarm-Umfang [19]Landungs-Senkung mm
+static void fig560PostMulY(float q[4], float ang) { // q = q * AxisY(ang) (597: Hueft-/Schulter-Gegendrehung)
+    float s = sinf(ang * 0.5f), c = cosf(ang * 0.5f);
+    float x = q[0], y = q[1], z = q[2], w = q[3];
+    q[0] = x * c - z * s;
+    q[1] = w * s + y * c;
+    q[2] = x * s + z * c;
+    q[3] = w * c - y * s;
+}
+static const volatile float kFig595Jump[45] __attribute__((section(".rodata"))) = {0.95f, -0.50f, 0.55f, -1.25f, 0.40f, -0.90f, 0.38f, 0.35f, 0.24f, 0.12f, 0.40f, 0.20f, -0.95f, 0.35f, -0.85f, -0.30f, 1.05f, 0.98f, 1.04f, 75.0f, 0.30f, 0.34f, 0.20f, 0.18f, 0.14f, 0.24f, 0.22f, 0.30f, 0.10f, 0.12f, 0.13f, 0.16f, 0.34f, 0.30f, 0.06f, 0.65f, -0.75f, 35.0f, 1.5f, 0.72f, -2.39f, -0.75f, 0.12f, 20.0f, 32.0f}; // 595e/597: [0]Oberschenkel Flug [1]Absprung-Streck [2]Landung [3]Unterschenkel Flug [4]Absprung-Streck [5]Landung-Beuge [6]Lauf-Kniehub [7]Fuss Flug [8]Brust Laufneige [9]Ruecken Laufneige [10]Brust Landung [11]Brust Flug [12]Oberarm Flug [13]Oberarm Landung [14]Unterarm Flug [15]Unterarm Landung [16]Schulter-Breite [17]Taille [18]Oberarm-Umfang [19]Landungs-Senkung mm [20]Geh-Armhub [21]Lauf-Armhub [22]Geh-Ellbogen-Basis [23]Lauf-Ellbogen-Basis [24]Geh-Ellbogen-Pumpe [25]Lauf-Ellbogen-Pumpe [26]Geh-Fussrolle [27]Lauf-Fussrolle [28]Geh-Hueftgier [29]Geh-Schultergier [30]Lauf-Hueftgier [31]Lauf-Schultergier [32]Lauf-Oberschenkelhub [33]Lauf-Abdrueck [34]Geh-Brustneige [35]Absprung-Kauern Oberschenkel [36]Absprung-Kauern Unterschenkel [37]Absprung-Senkung mm [38]Flug-Schaerfung [39]Armphase links [40]Armphase rechts [41]Fussphasen-Versatz [42]Kauer-Schwelle m [43]Geh-Wippen mm [44]Lauf-Wippen mm
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1; int tier574 = 2; // 574b Stufe: 0 HD, 1 MID, 2 LOD1
@@ -36588,24 +36596,57 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             }
         }
         if (b == 1 && a->hit > 0.001f) fig560PostMulZ(q, a->hit * 0.42f); // 571: Spieler-Trefferzucken in 3rd Person (hurt488 -> a->hit)
-        { // 595e: Sprung-3-Phasen + Laufneige/Kniehub (nur Spieler; 594 punch/weapon unberuehrt). Vorzeichen aus FIG550-FK-Probe: PostMulZ+ = Schenkel vor/Brust vor, Unterschenkel-Beuge = -Z
-            float airW595 = a->air; if (airW595 < 0.0f) airW595 = 0.0f; else if (airW595 > 1.0f) airW595 = 1.0f;
-            float landW595 = a->land; if (landW595 < 0.0f) landW595 = 0.0f; else if (landW595 > 1.0f) landW595 = 1.0f;
-            float takeoffW595 = (airW595 > 0.05f && playerJumpVel > 2.5f && playerJumpZ < 0.45f) ? airW595 : 0.0f;
-            if (b == 13 || b == 17) fig560PostMulZ(q, kFig595Jump[0] * airW595 + kFig595Jump[1] * takeoffW595 + kFig595Jump[2] * landW595);
-            if (b == 14 || b == 18) {
-                float sw595 = sinf(a->phase - 0.9f + (b == 18 ? 3.14159265f : 0.0f));
-                float boost595 = sw595 > 0.0f ? kFig595Jump[6] * runF * amp * sw595 * sw595 : 0.0f;
-                fig560PostMulZ(q, kFig595Jump[3] * airW595 + kFig595Jump[4] * takeoffW595 + kFig595Jump[5] * landW595 - boost595);
+        { // 597: Spieler-Bewegung bei 1x deutlich sichtbar (nur Spieler; 594 punch/weapon unberuehrt).
+            // Basis: FIG550-FK-Probe (597): PostMulZ+ = Schenkel/Brust vor, Unterarm-Beuge = -Z, PostMulY = Gieren (Huefte vs Schulter gegen).
+            float airRaw597 = a->air; if (airRaw597 < 0.0f) airRaw597 = 0.0f; else if (airRaw597 > 1.0f) airRaw597 = 1.0f;
+            float airW597 = airRaw597 * kFig595Jump[38]; if (airW597 > 1.0f) airW597 = 1.0f;
+            float landW597 = a->land; if (landW597 < 0.0f) landW597 = 0.0f; else if (landW597 > 1.0f) landW597 = 1.0f;
+            float groundW597 = 1.0f - airRaw597;
+            float upBody597 = 1.0f - ovW560;
+            bool rising597 = playerJumpVel > 2.5f;
+            float crouchW597 = (airRaw597 > 0.05f && rising597 && playerJumpZ < kFig595Jump[42]) ? airRaw597 : 0.0f;
+            float takeoffW597 = (airRaw597 > 0.05f && rising597 && playerJumpZ >= kFig595Jump[42] && playerJumpZ < 0.45f) ? airRaw597 : 0.0f;
+            float ph597 = a->phase;
+            float legOff597 = (b == 17 || b == 18 || b == 19) ? 3.14159265f : 0.0f;
+            if (b == 13 || b == 17) {
+                float sw597 = sinf(ph597 - 0.9f + legOff597);
+                float lift597 = sw597 > 0.0f ? kFig595Jump[32] * runF * amp * sw597 * sw597 : 0.0f;
+                fig560PostMulZ(q, kFig595Jump[0] * airW597 + kFig595Jump[1] * takeoffW597 + kFig595Jump[2] * landW597 + kFig595Jump[35] * crouchW597 + lift597 * groundW597);
             }
-            if (b == 15 || b == 19) fig560PostMulZ(q, kFig595Jump[7] * airW595);
-            if (b == 1) fig560PostMulZ(q, kFig595Jump[9] * runF * amp);
-            if (b == 2) fig560PostMulZ(q, kFig595Jump[8] * runF * amp + kFig595Jump[10] * landW595 + kFig595Jump[11] * airW595);
-            if (b == 6 || b == 10) fig560PostMulZ(q, kFig595Jump[12] * airW595 + kFig595Jump[13] * landW595 + 0.05f * (1.0f - amp));
-            if (b == 7 || b == 11) fig560PostMulZ(q, kFig595Jump[14] * airW595 + kFig595Jump[15] * landW595);
-            if (b == 0) p[2] -= kFig595Jump[19] * landW595;
+            if (b == 14 || b == 18) {
+                float sw597 = sinf(ph597 - 0.9f + legOff597);
+                float flex597 = sw597 > 0.0f ? kFig595Jump[6] * runF * amp * sw597 * sw597 : 0.0f;
+                float push597 = sw597 < 0.0f ? -kFig595Jump[33] * runF * amp * sw597 * sw597 : 0.0f;
+                fig560PostMulZ(q, kFig595Jump[3] * airW597 + kFig595Jump[4] * takeoffW597 + kFig595Jump[5] * landW597 + kFig595Jump[36] * crouchW597 - flex597 * groundW597 + push597 * groundW597);
+            }
+            if (b == 15 || b == 19) {
+                float roll597 = (kFig595Jump[26] * (1.0f - runF) + kFig595Jump[27] * runF) * amp * groundW597;
+                fig560PostMulZ(q, kFig595Jump[7] * airW597 + roll597 * sinf(ph597 + kFig595Jump[41] + legOff597));
+            }
+            if (b == 1) {
+                float yaw597 = (kFig595Jump[28] * (1.0f - runF) + kFig595Jump[30] * runF) * amp * groundW597;
+                fig560PostMulY(q, -yaw597 * sinf(ph597 + kFig595Jump[39]) * upBody597);
+                fig560PostMulZ(q, (kFig595Jump[9] * runF + kFig595Jump[34] * (1.0f - runF)) * amp * upBody597);
+            }
+            if (b == 2) {
+                float yaw597 = (kFig595Jump[29] * (1.0f - runF) + kFig595Jump[31] * runF) * amp * groundW597;
+                fig560PostMulY(q, yaw597 * sinf(ph597 + kFig595Jump[39]) * upBody597);
+                fig560PostMulZ(q, (kFig595Jump[8] * runF + kFig595Jump[34] * (1.0f - runF)) * amp * upBody597 + kFig595Jump[10] * landW597 * upBody597 + kFig595Jump[11] * airW597 * upBody597);
+            }
+            if (b == 6 || b == 10) {
+                float off597 = (b == 10) ? kFig595Jump[40] : kFig595Jump[39];
+                float swing597 = (kFig595Jump[20] * (1.0f - runF) + kFig595Jump[21] * runF) * amp * groundW597;
+                fig560PostMulZ(q, (kFig595Jump[12] * airW597 + kFig595Jump[13] * landW597) * upBody597 - swing597 * sinf(ph597 + off597) * upBody597 + 0.05f * (1.0f - amp) * upBody597);
+            }
+            if (b == 7 || b == 11) {
+                float off597 = (b == 11) ? kFig595Jump[40] : kFig595Jump[39];
+                float base597 = (kFig595Jump[22] * (1.0f - runF) + kFig595Jump[23] * runF) * amp * groundW597;
+                float pump597 = (kFig595Jump[24] * (1.0f - runF) + kFig595Jump[25] * runF) * amp * groundW597;
+                fig560PostMulZ(q, (kFig595Jump[14] * airW597 + kFig595Jump[15] * landW597 - base597 - pump597 * sinf(ph597 + off597)) * upBody597);
+            }
+            if (b == 0) p[2] -= kFig595Jump[19] * landW597 + kFig595Jump[37] * crouchW597;
         }
-        if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen (Mocap-Wurzel z klemmt)
+        if (b == 0) p[2] += amp * (kFig595Jump[43] * (1.0f - runF) + kFig595Jump[44] * runF) * sinf(a->phase * 2.0f); // 597: Gangwippen deutlicher (Mocap-Wurzel z klemmt)
         float loc[12];
         fig550LocalMat(p, q, loc);
         int par = kFig550Parent[b];
