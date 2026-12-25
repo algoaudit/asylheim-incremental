@@ -96,6 +96,7 @@ static int hpcmReadFile(void *ctx, unsigned char *buf, int want) {
     return got;
 }
 
+static const float kLit594[] = {0.0f,0.015f,0.005f,0.25f,0.31f,0.06f,0.55f,0.38f,0.12f,0.85f,1.45f,0.02f,0.03f,1.0f,2.0f,0.004f,7.0f,0.012f,9.0f,0.008f,1.4f,0.0028f,0.95f,0.0022f,0.32f,3.14159265f,0.35f,0.18f,0.64f,0.04f,0.16f,0.055f,0.255f,0.145f,0.075f,0.07f,0.095f,0.065f,0.025f,0.63f,0.265f,0.325f,0.7f,0.070f,0.8f,0.51f,0.335f,0.345f,0.045f,0.115f,0.112f,0.10f,0.17f,0.13f,0.100f,0.033f,0.031f,0.42f,0.5f,0.4f,0.45f,0.028f,0.058f,0.024f,0.029f,0.027f,0.046f,0.041f,0.035f,0.020f,0.20f,0.030f,0.014f,0.011f,0.010f,0.034f,0.022f,0.006f,0.013f,0.65f,0.50f,0.350f,0.110f,0.05f,0.036f,0.3f,0.30f,1.1f,1.5f,0.6f,0.032f,0.040f,0.026f,0.038f,0.15f,0.018f,0.021f,0.60f,0.355f,0.052f,0.017f,0.24f,0.75f,0.016f,0.155f,0.078f,0.238f,0.044f,0.074f,0.003f,0.08f,0.92f,0.28f,0.056f,0.068f,0.105f,0.175f,0.023f,0.050f,0.240f,0.80f,0.22f,0.40f,0.060f,0.300f,0.190f,0.150f,0.260f,0.140f,0.34f,0.185f,0.085f,0.09f,0.11f,0.002f,0.064f,0.072f,0.009f,0.126f,0.062f,0.178f,0.195f,0.200f,0.113f,0.220f,0.58f,0.66f,1.30f,6.2831853f,1.35f,15.0f,5.0f,0.9f,0.001f,12.0f,900.0f,1450.0f,320.0f,224.0f,128.0f,0.68f,255.0f,127.0f,220.0f,16.0f,32768.0f,3.0f,256.0f,1000.0f,0.08727f,28.0f,160.0f,3.5f,100.0f,80.0f,1.6f,0.27f,0.0001f,99.0f,4.5f,0.01f,13.2f,7.2f,6.0f,10.0f,13.0f,343.9851f,642.7164f,352.9963f,647.7899f,362.3342f,655.1446f,372.3727f,663.4450f,385.1725f,675.4507f,396.4219f,687.4564f,442.8084f,748.5094f,455.4934f,763.9755f,481.4686f,791.9700f,504.5396f,815.2911f,530.9982f,843.3075f,545.0641f,857.1820f,623.3467f,937.9254f,656.0782f,972.8394f,671.0092f,990.9976f,683.0224f,1008.0322f,696.3966f,1029.8181f,711.2551f,1061.6519f,716.9233f,1080.6792f,721.2385f,1102.1770f,722.8725f,1114.0944f,724.2358f,1134.4465f,723.9881f,1161.2194f,721.7333f,1183.8977f,718.7437f,1204.0391f,713.7886f,1225.7496f,705.6243f,1255.7062f,683.9174f,1330.2750f,676.2981f,1369.4673f,671.3247f,1408.7482f,669.3778f,1446.9939f,671.4506f,1484.0150f,684.0255f,1569.6954f,697.7563f,1649.0440f,717.0820f,1749.0333f,741.7740f,1884.6633f,805.3171f,2103.8993f,830.1823f,2192.3368f,839.5850f,2239.1822f,843.9635f,2264.1850f,865.9052f,2431.6840f,871.8465f,2481.7568f,880.3744f,2539.0176f,883.6448f,2565.9568f,885.6704f,2594.0089f,886.0550f,2614.0718f,885.6305f,2636.6941f,880.8506f,2691.0975f,870.8157f,2769.4593f,870.5379f,2775.8800f,871.0507f,2790.0897f,3.2f,7.84f,4.6f,11.0f,7.5f,41.4f,20.0f,25.2f,3.61f,0.70f,4.4f,0.98f,0.00000001f,640.0f,448.0f,4.8f,0.2f,14.2f,6.2f,6.8f,7.1f,8.2f,11.7f,35.4f,28.6f,2.2f,32.0f,26.0f,14.0f,16.5f,58.0f,22.0f,53.8f,124.0f,4.0f,21.5f,334.0f,409.5f,40.0f,44.0f,21.4f,19.8f,56.0f,45.2f,43.4f,66.0f,35.0f,54.0f,29.7f,26.3f,35.7f,45.7f,45.0f,41.0f,2.6f,8.0f,7.8f,6.76f,12.25f,2.5f,30.0f,18.0f,2.1f,1.7f,90.0f,39.8f,1.9f,4.9f,8.6f,2.4f,1.69f,180.0f,50.0f,5.76f,1.2f,3.6f,4.84f,1.3f,19.5f,2.3f,0.999f,830.4351f,562.8288f,825.0780f,567.6559f,1.8f,5.5f,2.8f,5.2f,1.36f,1.13f,1.57f,1.705f,0.82f,1.40f,9.817477f,10.47198f,60.0f,4.2f,3.1f,0.0025f,0.0005f,8.72665f,9999.0f,9000.0f,1.25f,1.12f,0.76f,0.36f,1.00f,0.14f,2.18f,0.27712813f,1.52f,1.17f,0.48f,1.37f,1.05f,0.90f,1.14f,0.26f,1.09f,1.22f,0.94f,1.18f,0.52f,1.34f,1.10f,0.62f,0.44f,1.20f,1.28f,1.16f,0.72f,1.08f,1.15f,0.0003f,3.25f,0.85f,0.6f}; // 594 GP-Kur: Literale der 594-Funktionen tabelliert (GP-Fenster der Ship-ELF, wie V82-lit4)
 static void hpcmInit(HpcmDec *d, HpcmReadFn fn, void *ctx) {
     d->read = fn;
     d->ctx = ctx;
@@ -862,6 +863,8 @@ static int playerMeshIdx = -1;
 #ifdef ASYLHEIM_FIG550
 static float s_fig550Hand[3]; // 550: Spieler-Handanker (Welt) fuer 526a/c
 static bool s_fig550HandOk = false;
+static float s_fig550ForeP[3]; // 594d: Spieler-Unterarmrichtung (Ellbogen->Hand, Vorframe)
+static bool s_fig550ForeOk = false;
 #endif
 static int pistolMesh526 = -1, pistolEgo526 = -1; // 526a: CC0-M1911 (Quaternius Ultimate Guns, CC0 1.0, MESH_PISTOL526) in der Hand
 static int knifeMesh526 = -1, knifeEgo526 = -1; // 526c: CC0-Messer (Quaternius Knife, CC0 1.0, MESH_KNIFE526) in der Hand
@@ -11157,42 +11160,42 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     float F[3], R[3], U[3];
     for (int k = 0; k < 3; k++) F[k] = tgt[k] - eye[k];
     float fl = sqrtf(F[0] * F[0] + F[1] * F[1] + F[2] * F[2]);
-    if (fl < 1e-6f) { F[0] = 1.0f; F[1] = 0.0f; F[2] = 0.0f; fl = 1.0f; }
+    if (fl < 1e-6f) { F[0] = kLit594[13]; F[1] = kLit594[0]; F[2] = kLit594[0]; fl = kLit594[13]; }
     for (int k = 0; k < 3; k++) F[k] /= fl;
     float rl = sqrtf(F[0] * F[0] + F[1] * F[1]);
-    if (rl < 1e-6f) { R[0] = 0.0f; R[1] = -1.0f; R[2] = 0.0f; }
-    else { R[0] = F[1] / rl; R[1] = -F[0] / rl; R[2] = 0.0f; } // = viewRight
+    if (rl < 1e-6f) { R[0] = kLit594[0]; R[1] = -kLit594[13]; R[2] = kLit594[0]; }
+    else { R[0] = F[1] / rl; R[1] = -F[0] / rl; R[2] = kLit594[0]; } // = viewRight
     U[0] = R[1] * F[2] - R[2] * F[1];
     U[1] = R[2] * F[0] - R[0] * F[2];
     U[2] = R[0] * F[1] - R[1] * F[0];
     hideViewModels();
 
-    float bobU = sinf(walkPhase * 2.0f) * 0.005f * swingAmp * cfgKopfwippen; // 527: Viewmodel-Wippen kleiner; 527b: CFG-Schalter
-    float bobR = cosf(walkPhase) * 0.004f * swingAmp * cfgKopfwippen; // 527/527b
+    float bobU = sinf(walkPhase * kLit594[14]) * kLit594[2] * swingAmp * cfgKopfwippen; // 527: Viewmodel-Wippen kleiner; 527b: CFG-Schalter
+    float bobR = cosf(walkPhase) * kLit594[15] * swingAmp * cfgKopfwippen; // 527/527b
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0) {
-        bobU += sinf(elapsed * 7.0f) * 0.012f; // Arbeits-Hueftschwung am Kanal
-        bobR += cosf(elapsed * 9.0f) * 0.008f;
+        bobU += sinf(elapsed * kLit594[16]) * kLit594[17]; // Arbeits-Hueftschwung am Kanal
+        bobR += cosf(elapsed * kLit594[18]) * kLit594[19];
     }
-    float swayU = sinf(elapsed * 1.4f) * 0.0028f;
-    float swayR = sinf(elapsed * 0.95f) * 0.0022f;
-    float swingP = 0.0f;
-    if (weaponSwingT > 0.0f) {
-        swingP = 1.0f - weaponSwingT / 0.32f;
-        if (swingP < 0.0f) swingP = 0.0f;
-        if (swingP > 1.0f) swingP = 1.0f;
-        swingP = sinf(swingP * 3.14159265f);
+    float swayU = sinf(elapsed * kLit594[20]) * kLit594[21];
+    float swayR = sinf(elapsed * kLit594[22]) * kLit594[23];
+    float swingP = kLit594[0];
+    if (weaponSwingT > kLit594[0]) {
+        swingP = kLit594[13] - weaponSwingT / kLit594[24];
+        if (swingP < kLit594[0]) swingP = kLit594[0];
+        if (swingP > kLit594[13]) swingP = kLit594[13];
+        swingP = sinf(swingP * kLit594[25]);
     }
-    if (actionAnimT > 0.0f) { // kurze Aktions-Animation (Kauf/Aufheben/Ausrüsten)
-        float actP = 1.0f - actionAnimT / 0.35f;
-        if (actP < 0.0f) actP = 0.0f;
-        if (actP > 1.0f) actP = 1.0f;
-        actP = sinf(actP * 3.14159265f);
-        if (actP * 0.85f > swingP) swingP = actP * 0.85f;
+    if (actionAnimT > kLit594[0]) { // kurze Aktions-Animation (Kauf/Aufheben/Ausrüsten)
+        float actP = kLit594[13] - actionAnimT / kLit594[26];
+        if (actP < kLit594[0]) actP = kLit594[0];
+        if (actP > kLit594[13]) actP = kLit594[13];
+        actP = sinf(actP * kLit594[25]);
+        if (actP * kLit594[9] > swingP) swingP = actP * kLit594[9];
     }
-    float rec = 0.0f;
-    if (vmRecoilT > 0.0f) {
-        rec = vmRecoilT / 0.18f;
-        if (rec > 1.0f) rec = 1.0f;
+    float rec = kLit594[0];
+    if (vmRecoilT > kLit594[0]) {
+        rec = vmRecoilT / kLit594[27];
+        if (rec > kLit594[13]) rec = kLit594[13];
     }
     float aim = vmAimBlend;
 
@@ -11204,24 +11207,24 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     // Schlanke, sauber proportionierte Ego-Haende weit vor der Near-Plane
     // (z >= 0.56 m), tief in den unteren Ecken, sodass HUD-Leiste und
     // Sichtfeld in der Mitte komplett frei bleiben.
-    float rF = 0.64f + aim * 0.04f + swingP * 0.16f - rec * 0.055f;
-    float rR = 0.255f - aim * 0.145f + bobR + swayR - swingP * 0.075f;
-    float relDip = 0.0f; // Nachlade-Senken der Waffe waehrend reloadTimer laeuft
+    float rF = kLit594[28] + aim * kLit594[29] + swingP * kLit594[30] - rec * kLit594[31];
+    float rR = kLit594[32] - aim * kLit594[33] + bobR + swayR - swingP * kLit594[34];
+    float relDip = kLit594[0]; // Nachlade-Senken der Waffe waehrend reloadTimer laeuft
     if (reloading) {
-        float rp2 = 1.0f - reloadTimer / 1.4f;
-        if (rp2 < 0.0f) rp2 = 0.0f;
-        if (rp2 > 1.0f) rp2 = 1.0f;
-        relDip = -sinf(rp2 * 3.14159265f) * 0.07f;
+        float rp2 = kLit594[13] - reloadTimer / kLit594[20];
+        if (rp2 < kLit594[0]) rp2 = kLit594[0];
+        if (rp2 > kLit594[13]) rp2 = kLit594[13];
+        relDip = -sinf(rp2 * kLit594[25]) * kLit594[35];
     }
-    float rU = -0.255f + aim * 0.095f + bobU + swayU + swingP * 0.065f + rec * 0.025f + relDip;
+    float rU = -kLit594[32] + aim * kLit594[36] + bobU + swayU + swingP * kLit594[37] + rec * kLit594[38] + relDip;
 
-    float lF = 0.63f + aim * 0.03f - swingP * 0.02f;
-    float lR = -0.265f + aim * 0.325f - bobR * 0.7f - swayR;
-    float lU = -0.265f + aim * 0.070f + bobU * 0.8f + swayU;
+    float lF = kLit594[39] + aim * kLit594[12] - swingP * kLit594[11];
+    float lR = -kLit594[40] + aim * kLit594[41] - bobR * kLit594[42] - swayR;
+    float lU = -kLit594[40] + aim * kLit594[43] + bobU * kLit594[44] + swayU;
 
-    float sF = 0.51f + swingP * 0.06f - rec * 0.03f;
-    float sR = 0.335f - aim * 0.12f + bobR * 0.8f;
-    float sU = -0.345f + aim * 0.06f + bobU * 0.8f;
+    float sF = kLit594[45] + swingP * kLit594[5] - rec * kLit594[12];
+    float sR = kLit594[46] - aim * kLit594[8] + bobR * kLit594[44];
+    float sU = -kLit594[47] + aim * kLit594[5] + bobU * kLit594[44];
 
     if (razorChanActive) { // RAZOR: Ritz-Pose ueber der Waffe (gta_weapons_vfx.h)
         wvmPoseRazor(eye, F, R, U, rF, rR, rU, lF, lR, lU, sF, sR, sU,
@@ -11231,261 +11234,263 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         // Filz+Naht), Ausholen hoch-zurueck, Nachlauf vor-abwaerts
         // ueber den Koerper; linke Hand als Gegengewicht unten.
         TennisPose tpose = tennisThrowPose(tennisThrowT);
-        float bF = rF + 0.015f - aim * 0.02f;
-        float bR = rR - 0.045f - aim * 0.115f; // Huefte mittiger: Ball ueber der HUD-Leiste sichtbar
-        float bU = rU + 0.112f;                 // Ball hoeher getragen; im Ziel knapp unter dem Fadenkreuz
-        bF -= 0.10f * tpose.back;  bU += 0.17f * tpose.back;  bR += 0.07f * tpose.back;
-        bF += 0.16f * tpose.follow; bU -= 0.13f * tpose.follow; bR -= 0.13f * tpose.follow;
+        float bF = rF + kLit594[1] - aim * kLit594[11];
+        float bR = rR - kLit594[48] - aim * kLit594[49]; // Huefte mittiger: Ball ueber der HUD-Leiste sichtbar
+        float bU = rU + kLit594[50];                 // Ball hoeher getragen; im Ziel knapp unter dem Fadenkreuz
+        bF -= kLit594[51] * tpose.back;  bU += kLit594[52] * tpose.back;  bR += kLit594[35] * tpose.back;
+        bF += kLit594[30] * tpose.follow; bU -= kLit594[53] * tpose.follow; bR -= kLit594[53] * tpose.follow;
         int ballInHand = (tennisBallCount > 0 && tennisThrowT < kTennisWindupSec) ? 1 : 0;
-        vmBoxSet(vmCpu[0], eye, F, R, U, bF - 0.12f, bR + 0.055f, bU - 0.100f, 0.115f, 0.033f, 0.031f,
-                 sleeve, 0.42f + tpose.back * 0.5f - tpose.follow * 0.4f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, bF - 0.055f, bR + 0.028f, bU - 0.058f,
-                 0.024f, 0.029f, 0.027f, cuff, 0.42f + tpose.back * 0.5f - tpose.follow * 0.4f, -0.45f, true);
+        vmBoxSet(vmCpu[0], eye, F, R, U, bF - kLit594[8], bR + kLit594[31], bU - kLit594[54], kLit594[49], kLit594[55], kLit594[56],
+                 sleeve, kLit594[57] + tpose.back * kLit594[58] - tpose.follow * kLit594[59], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, bF - kLit594[31], bR + kLit594[61], bU - kLit594[62],
+                 kLit594[63], kLit594[64], kLit594[65], cuff, kLit594[57] + tpose.back * kLit594[58] - tpose.follow * kLit594[59], -kLit594[60], true);
         // Handflaechen-Backen direkt unter/hinter dem Ball + Finger
-        vmBoxSet(vmCpu[2], eye, F, R, U, bF - 0.012f, bR + 0.004f, bU - 0.046f,
-                 0.041f, 0.035f, 0.020f, skin, -0.10f + tpose.back * 0.55f + tpose.follow * 0.45f, -0.20f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, bF + 0.030f, bR - 0.020f, bU - 0.008f,
-                 0.014f, 0.011f, 0.024f, skinD, -0.10f + tpose.back * 0.55f, -0.20f, ballInHand != 0);
-        vmBoxSet(vmCpu[6], eye, F, R, U, bF + 0.010f, bR - 0.034f, bU - 0.004f,
-                 0.012f, 0.010f, 0.022f, skinD, -0.10f + tpose.back * 0.55f, -0.20f, ballInHand != 0);
-        vmBoxSet(vmCpu[7], eye, F, R, U, bF - 0.012f, bR + 0.034f, bU - 0.006f,
-                 0.013f, 0.010f, 0.022f, skin, -0.10f + tpose.back * 0.55f, -0.20f, ballInHand != 0);
-        vmBoxSet(vmCpu[8], eye, F, R, U, bF - 0.030f, bR + 0.012f, bU + 0.004f,
-                 0.020f, 0.011f, 0.012f, skin, 0.25f + tpose.back * 0.4f, -0.65f, ballInHand != 0);
+        vmBoxSet(vmCpu[2], eye, F, R, U, bF - kLit594[17], bR + kLit594[15], bU - kLit594[66],
+                 kLit594[67], kLit594[68], kLit594[69], skin, -kLit594[51] + tpose.back * kLit594[6] + tpose.follow * kLit594[60], -kLit594[70], true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, bF + kLit594[71], bR - kLit594[69], bU - kLit594[19],
+                 kLit594[72], kLit594[73], kLit594[63], skinD, -kLit594[51] + tpose.back * kLit594[6], -kLit594[70], ballInHand != 0);
+        vmBoxSet(vmCpu[6], eye, F, R, U, bF + kLit594[74], bR - kLit594[75], bU - kLit594[15],
+                 kLit594[17], kLit594[74], kLit594[76], skinD, -kLit594[51] + tpose.back * kLit594[6], -kLit594[70], ballInHand != 0);
+        vmBoxSet(vmCpu[7], eye, F, R, U, bF - kLit594[17], bR + kLit594[75], bU - kLit594[77],
+                 kLit594[78], kLit594[74], kLit594[76], skin, -kLit594[51] + tpose.back * kLit594[6], -kLit594[70], ballInHand != 0);
+        vmBoxSet(vmCpu[8], eye, F, R, U, bF - kLit594[71], bR + kLit594[17], bU + kLit594[15],
+                 kLit594[69], kLit594[73], kLit594[17], skin, kLit594[3] + tpose.back * kLit594[59], -kLit594[79], ballInHand != 0);
         // Linke Hand unten als Gegengewicht (Aermel + Faust)
-        vmBoxSet(vmCpu[3], eye, F, R, U, 0.50f, -0.335f - bobR * 0.5f, -0.350f + bobU * 0.7f,
-                 0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
-        vmBoxSet(vmCpu[4], eye, F, R, U, lF - 0.05f, -0.265f - bobR * 0.7f, lU - 0.075f,
-                 0.036f, 0.028f, 0.025f, skin, -0.12f - tpose.back * 0.3f, 0.30f, true);
+        vmBoxSet(vmCpu[3], eye, F, R, U, kLit594[80], -kLit594[46] - bobR * kLit594[58], -kLit594[81] + bobU * kLit594[42],
+                 kLit594[82], kLit594[56], kLit594[64], sleeve, kLit594[57], kLit594[60], true);
+        vmBoxSet(vmCpu[4], eye, F, R, U, lF - kLit594[83], -kLit594[40] - bobR * kLit594[42], lU - kLit594[34],
+                 kLit594[84], kLit594[61], kLit594[38], skin, -kLit594[8] - tpose.back * kLit594[85], kLit594[86], true);
         if (ballInHand) {
             float cx = eye[0] + F[0] * bF + R[0] * bR + U[0] * bU;
             float cy = eye[1] + F[1] * bF + R[1] * bR + U[1] * bU;
             float cz = eye[2] + F[2] * bF + R[2] * bR + U[2] * bU;
-            tennisHeldRoll = sinf(elapsed * 0.8f) * 0.18f;
+            tennisHeldRoll = sinf(elapsed * kLit594[44]) * kLit594[27];
             tennisMeshSet(tennisHeldMesh, cx, cy, cz - kTennisRadius,
-                          atan2f(F[1], F[0]), -0.45f - tpose.back * 1.1f + tpose.follow * 1.5f,
-                          tennisHeldRoll + tpose.back * 0.6f, 1);
+                          atan2f(F[1], F[0]), -kLit594[60] - tpose.back * kLit594[87] + tpose.follow * kLit594[88],
+                          tennisHeldRoll + tpose.back * kLit594[89], 1);
             if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
                 CpuMeshInst *mi = &cpuMeshes[tennisHeldMesh];
-                mi->sx = 1.0f; mi->sy = 1.0f; mi->sz = 1.0f; mi->secSt = 0; // 571: wie Ego-Waffenmeshes, kein Abschnitt-Cull in der Hand
+                mi->sx = kLit594[13]; mi->sy = kLit594[13]; mi->sz = kLit594[13]; mi->secSt = 0; // 571: wie Ego-Waffenmeshes, kein Abschnitt-Cull in der Hand
             }
         } else if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
             cpuMeshes[tennisHeldMesh].hidden = 1;
         }
     } else if (equippedSlot == 0) {
+        float prog594 = weaponSwingT > kLit594[0] ? kLit594[13] - weaponSwingT / kLit594[24] : kLit594[0]; float wind594594 = prog594 < kLit594[70] ? prog594 / kLit594[70] : kLit594[0]; // 594d: Windup->Stoss (Ego, Fahrt-Main)
+        float fF594 = rF - kLit594[8] - wind594594 * kLit594[5] + swingP * kLit594[70], fR594 = rR - swingP * kLit594[48] + wind594594 * kLit594[11], fU594 = rU - wind594594 * kLit594[12] + swingP * kLit594[68];
         // Rechte Hand: Jackenaermel + weisse Manschette + schlanke Faust + Finger + Daumen
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.055f, rR + 0.032f, rU - 0.040f,
-                 0.024f, 0.028f, 0.026f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.038f, 0.030f, 0.026f,
-                 skin, -0.15f + swingP * 0.65f, -0.30f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, rF + 0.032f, rR - 0.006f, rU + 0.008f,
-                 0.018f, 0.028f, 0.021f, skinD, -0.15f + swingP * 0.65f, -0.30f, true);
-        vmBoxSet(vmCpu[4], eye, F, R, U, rF + 0.012f, rR - 0.028f, rU + 0.015f,
-                 0.022f, 0.011f, 0.012f, skin, 0.10f + swingP * 0.45f, -0.60f, true);
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, kLit594[49], kLit594[90], kLit594[71],
+                 sleeve, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - kLit594[31], rR + kLit594[90], rU - kLit594[91],
+                 kLit594[63], kLit594[61], kLit594[92], cuff, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, fF594, fR594, fU594, kLit594[93], kLit594[71], kLit594[92],
+                 skin, -kLit594[94] - wind594594 * kLit594[26] + swingP * kLit594[79], -kLit594[86] - swingP * kLit594[26] + wind594594 * kLit594[70], true); // 594d
+        vmBoxSet(vmCpu[3], eye, F, R, U, fF594 + kLit594[90], fR594 - kLit594[77], fU594 + kLit594[19],
+                 kLit594[95], kLit594[61], kLit594[96], skinD, -kLit594[94] - wind594594 * kLit594[26] + swingP * kLit594[79], -kLit594[86] - swingP * kLit594[26] + wind594594 * kLit594[70], true); // 594d
+        vmBoxSet(vmCpu[4], eye, F, R, U, rF + kLit594[17], rR - kLit594[61], rU + kLit594[1],
+                 kLit594[76], kLit594[73], kLit594[17], skin, kLit594[51] + swingP * kLit594[60], -kLit594[97], true);
         // Linke Hand: Jackenaermel + Manschette + schlanke Deckungsfaust
-        vmBoxSet(vmCpu[5], eye, F, R, U, 0.50f, -0.345f - bobR * 0.5f, -0.355f + bobU * 0.7f,
-                 0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, lF - 0.052f, lR - 0.032f, lU - 0.040f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, 0.45f, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, lF, lR, lU, 0.036f, 0.029f, 0.025f,
-                 skin, -0.12f, 0.30f, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, lF + 0.030f, lR + 0.006f, lU + 0.008f,
-                 0.017f, 0.026f, 0.020f, skinD, -0.12f, 0.30f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, kLit594[80], -kLit594[47] - bobR * kLit594[58], -kLit594[98] + bobU * kLit594[42],
+                 kLit594[82], kLit594[56], kLit594[64], sleeve, kLit594[57], kLit594[60], true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, lF - kLit594[99], lR - kLit594[90], lU - kLit594[91],
+                 kLit594[76], kLit594[65], kLit594[38], cuff, kLit594[57], kLit594[60], true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, lF, lR, lU, kLit594[84], kLit594[64], kLit594[38],
+                 skin, -kLit594[8], kLit594[86], true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, lF + kLit594[71], lR + kLit594[77], lU + kLit594[19],
+                 kLit594[100], kLit594[92], kLit594[69], skinD, -kLit594[8], kLit594[86], true);
     } else if (equippedSlot == 1) {
         // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
         // 526c: CC0-Messer-Mesh am Griff (Faust unten rechts, Stich-Hub im Schwung)
-        float pt = 0.24f + swingP * 0.75f;
-        float yw = -0.18f - swingP * 0.35f;
+        float pt = kLit594[101] + swingP * kLit594[102];
+        float yw = -kLit594[27] - swingP * kLit594[26];
         bool egoKnife526 = knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes;
         if (egoKnife526) {
             CpuMeshInst &pm = cpuMeshes[knifeEgo526];
             float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
-            pm.x = eye[0] + F[0] * (rF + 0.030f) + R[0] * rR + U[0] * (rU + 0.005f);
-            pm.y = eye[1] + F[1] * (rF + 0.030f) + R[1] * rR + U[1] * (rU + 0.005f);
-            pm.z = eye[2] + F[2] * (rF + 0.030f) + R[2] * rR + U[2] * (rU + 0.005f);
-            pm.yaw = atan2f(F[1], F[0]) + 0.15f; // 526w: Klinge nach vorn, leicht zum Fadenkreuz eingedreht
-            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + 0.12f + swingP * 0.55f; // 526w: Klinge vorn-oben aus der Faust
-            pm.roll = 0.0f;
-            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.x = eye[0] + F[0] * (rF + kLit594[71]) + R[0] * rR + U[0] * (rU + kLit594[2]);
+            pm.y = eye[1] + F[1] * (rF + kLit594[71]) + R[1] * rR + U[1] * (rU + kLit594[2]);
+            pm.z = eye[2] + F[2] * (rF + kLit594[71]) + R[2] * rR + U[2] * (rU + kLit594[2]);
+            pm.yaw = atan2f(F[1], F[0]) + kLit594[94]; // 526w: Klinge nach vorn, leicht zum Fadenkreuz eingedreht
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + kLit594[8] + swingP * kLit594[6]; // 526w: Klinge vorn-oben aus der Faust
+            pm.roll = kLit594[0];
+            pm.sx = pm.sy = pm.sz = kLit594[13];
             pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
         }
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.030f,
-                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, kLit594[49], kLit594[90], kLit594[71],
+                 sleeve, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - kLit594[99], rR + kLit594[71], rU - kLit594[93],
+                 kLit594[76], kLit594[65], kLit594[38], cuff, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, kLit594[75], kLit594[92], kLit594[71],
+                 skin, -kLit594[51] + swingP * kLit594[79], -kLit594[3], true);
         if (!egoKnife526) {
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.025f, rR - 0.008f, rU + 0.016f,
-                 0.052f, 0.012f, 0.014f, makeColor(54, 42, 34), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.075f, rR - 0.016f, rU + 0.030f,
-                 0.008f, 0.016f, 0.026f, makeColor(168, 174, 184), pt, yw, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.155f, rR - 0.030f, rU + 0.052f,
-                 0.078f, 0.004f, 0.014f, makeColor(218, 224, 232), pt, yw, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
-                 0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + kLit594[38], rR - kLit594[19], rU + kLit594[103],
+                 kLit594[99], kLit594[17], kLit594[72], makeColor(54, 42, 34), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + kLit594[34], rR - kLit594[103], rU + kLit594[71],
+                 kLit594[19], kLit594[103], kLit594[92], makeColor(168, 174, 184), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + kLit594[104], rR - kLit594[71], rU + kLit594[99],
+                 kLit594[105], kLit594[15], kLit594[72], makeColor(218, 224, 232), pt, yw, true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + kLit594[106], rR - kLit594[107], rU + kLit594[108],
+                 kLit594[63], kLit594[109], kLit594[19], makeColor(238, 242, 248), pt + kLit594[110], yw, true);
         }
     } else if (equippedSlot == 2) {
         // Schlaeger: Aermel + Manschette + Griffhand + Tape-Griff + schlanker Holz-Baseballschlaeger
-        float pt = 0.92f + swingP * 0.65f;
-        float yw = -0.28f - swingP * 0.45f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.036f, 0.028f, 0.026f,
-                 skin, -0.10f + swingP * 0.55f, -0.25f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.018f, rR - 0.004f, rU + 0.026f,
-                 0.052f, 0.012f, 0.012f, makeColor(42, 42, 46), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.056f, rR - 0.018f, rU + 0.095f,
-                 0.068f, 0.016f, 0.016f, makeColor(156, 108, 56), pt, yw, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.105f, rR - 0.036f, rU + 0.175f,
-                 0.075f, 0.023f, 0.023f, makeColor(194, 142, 82), pt, yw, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.145f, rR - 0.050f, rU + 0.240f,
-                 0.012f, 0.022f, 0.022f, makeColor(130, 88, 44), pt, yw, true);
+        float pt = kLit594[111] + swingP * kLit594[79];
+        float yw = -kLit594[112] - swingP * kLit594[60];
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, kLit594[49], kLit594[90], kLit594[71],
+                 sleeve, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - kLit594[99], rR + kLit594[71], rU - kLit594[93],
+                 kLit594[76], kLit594[65], kLit594[38], cuff, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, kLit594[84], kLit594[61], kLit594[92],
+                 skin, -kLit594[51] + swingP * kLit594[6], -kLit594[3], true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + kLit594[95], rR - kLit594[15], rU + kLit594[92],
+                 kLit594[99], kLit594[17], kLit594[17], makeColor(42, 42, 46), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + kLit594[113], rR - kLit594[95], rU + kLit594[36],
+                 kLit594[114], kLit594[103], kLit594[103], makeColor(156, 108, 56), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + kLit594[115], rR - kLit594[84], rU + kLit594[116],
+                 kLit594[34], kLit594[117], kLit594[117], makeColor(194, 142, 82), pt, yw, true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + kLit594[33], rR - kLit594[118], rU + kLit594[119],
+                 kLit594[17], kLit594[76], kLit594[76], makeColor(130, 88, 44), pt, yw, true);
         if (spade488) vmBoxSet(vmCpu[9],eye,F,R,U,rF+.17f,rR-.06f,rU+.28f,
             .086f,.067f,.009f,makeColor(134,148,153),pt,yw,true);
     } else if (equippedSlot == CBT_GARLIC) {
         // Knoblauch: Griffhand + weisse Knolle + gruener Stiel (Stink-Hieb)
-        float pt = 0.20f + swingP * 0.80f;
-        float yw = -0.22f - swingP * 0.40f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
-                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.055f, rR - 0.010f, rU + 0.045f,
-                 0.040f, 0.034f, 0.040f, makeColor(240, 234, 216), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.060f, rR - 0.012f, rU + 0.110f,
-                 0.014f, 0.016f, 0.030f, makeColor(150, 164, 92), pt, yw, true);
+        float pt = kLit594[70] + swingP * kLit594[120];
+        float yw = -kLit594[121] - swingP * kLit594[122];
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, kLit594[49], kLit594[90], kLit594[71],
+                 sleeve, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - kLit594[99], rR + kLit594[71], rU - kLit594[93],
+                 kLit594[76], kLit594[65], kLit594[38], cuff, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, kLit594[75], kLit594[92], kLit594[63],
+                 skin, -kLit594[51] + swingP * kLit594[79], -kLit594[3], true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + kLit594[31], rR - kLit594[74], rU + kLit594[48],
+                 kLit594[91], kLit594[75], kLit594[91], makeColor(240, 234, 216), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + kLit594[123], rR - kLit594[17], rU + kLit594[82],
+                 kLit594[72], kLit594[103], kLit594[71], makeColor(150, 164, 92), pt, yw, true);
     } else if (equippedSlot == CBT_RING) {
         // Schlagring: grosse Faust + dunkles Band + Knoechel-Buckel
-        float pt = -0.15f + swingP * 0.65f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.055f, rR + 0.032f, rU - 0.040f,
-                 0.024f, 0.028f, 0.026f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.044f, 0.034f, 0.030f,
-                 skin, pt, -0.30f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, rF + 0.034f, rR - 0.006f, rU + 0.008f,
-                 0.018f, 0.028f, 0.021f, skinD, pt, -0.30f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.040f, rR - 0.004f, rU + 0.012f,
-                 0.020f, 0.038f, 0.014f, makeColor(58, 60, 68), pt, -0.30f, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.044f, rR - 0.018f, rU + 0.022f,
-                 0.014f, 0.012f, 0.010f, makeColor(150, 154, 164), pt, -0.30f, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.044f, rR + 0.010f, rU + 0.022f,
-                 0.014f, 0.012f, 0.010f, makeColor(150, 154, 164), pt, -0.30f, true);
+        float pt = -kLit594[94] + swingP * kLit594[79];
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, kLit594[49], kLit594[90], kLit594[71],
+                 sleeve, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - kLit594[31], rR + kLit594[90], rU - kLit594[91],
+                 kLit594[63], kLit594[61], kLit594[92], cuff, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, kLit594[107], kLit594[75], kLit594[71],
+                 skin, pt, -kLit594[86], true);
+        vmBoxSet(vmCpu[3], eye, F, R, U, rF + kLit594[75], rR - kLit594[77], rU + kLit594[19],
+                 kLit594[95], kLit594[61], kLit594[96], skinD, pt, -kLit594[86], true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + kLit594[91], rR - kLit594[15], rU + kLit594[17],
+                 kLit594[69], kLit594[93], kLit594[72], makeColor(58, 60, 68), pt, -kLit594[86], true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + kLit594[107], rR - kLit594[95], rU + kLit594[76],
+                 kLit594[72], kLit594[17], kLit594[74], makeColor(150, 154, 164), pt, -kLit594[86], true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + kLit594[107], rR + kLit594[74], rU + kLit594[76],
+                 kLit594[72], kLit594[17], kLit594[74], makeColor(150, 154, 164), pt, -kLit594[86], true);
     } else if (equippedSlot == CBT_CROWBAR) {
         // Brecheisen: langer Hebel + abgeflachte, gebogene Spitze
-        float pt = 0.85f + swingP * 0.60f;
-        float yw = -0.30f - swingP * 0.40f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.036f, 0.028f, 0.026f,
-                 skin, -0.10f + swingP * 0.55f, -0.25f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.020f, rR - 0.004f, rU + 0.030f,
-                 0.300f, 0.013f, 0.013f, makeColor(120, 124, 132), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.190f, rR - 0.020f, rU + 0.150f,
-                 0.100f, 0.012f, 0.030f, makeColor(96, 100, 108), pt + 0.50f, yw, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.260f, rR - 0.028f, rU + 0.190f,
-                 0.050f, 0.016f, 0.010f, makeColor(140, 144, 152), pt + 0.50f, yw, true);
+        float pt = kLit594[9] + swingP * kLit594[97];
+        float yw = -kLit594[86] - swingP * kLit594[122];
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, kLit594[49], kLit594[90], kLit594[71],
+                 sleeve, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - kLit594[99], rR + kLit594[71], rU - kLit594[93],
+                 kLit594[76], kLit594[65], kLit594[38], cuff, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, kLit594[84], kLit594[61], kLit594[92],
+                 skin, -kLit594[51] + swingP * kLit594[6], -kLit594[3], true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + kLit594[69], rR - kLit594[15], rU + kLit594[71],
+                 kLit594[124], kLit594[78], kLit594[78], makeColor(120, 124, 132), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + kLit594[125], rR - kLit594[69], rU + kLit594[126],
+                 kLit594[54], kLit594[17], kLit594[71], makeColor(96, 100, 108), pt + kLit594[80], yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + kLit594[127], rR - kLit594[61], rU + kLit594[125],
+                 kLit594[118], kLit594[103], kLit594[74], makeColor(140, 144, 152), pt + kLit594[80], yw, true);
     } else if (equippedSlot == CBT_TASER) {
         // Elektroschocker: gelber Korpus + zwei Kontakte, Bogen beim Schwung
-        float pt = 0.10f + swingP * 0.30f;
-        float yw = -0.10f - swingP * 0.20f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
-                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.045f, rR, rU + 0.018f,
-                 0.075f, 0.030f, 0.036f, makeColor(232, 182, 42), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.115f, rR - 0.014f, rU + 0.018f,
-                 0.035f, 0.008f, 0.008f, makeColor(200, 204, 212), pt, yw, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.115f, rR + 0.014f, rU + 0.018f,
-                 0.035f, 0.008f, 0.008f, makeColor(200, 204, 212), pt, yw, true);
-        if (swingP > 0.45f) { // Lichtbogen zwischen den Kontakten
-            vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.140f, rR, rU + 0.018f,
-                     0.020f, 0.010f, 0.010f, makeColor(140, 230, 255), pt, yw, true);
+        float pt = kLit594[51] + swingP * kLit594[86];
+        float yw = -kLit594[51] - swingP * kLit594[70];
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, kLit594[49], kLit594[90], kLit594[71],
+                 sleeve, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - kLit594[99], rR + kLit594[71], rU - kLit594[93],
+                 kLit594[76], kLit594[65], kLit594[38], cuff, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, kLit594[75], kLit594[92], kLit594[63],
+                 skin, -kLit594[51] + swingP * kLit594[79], -kLit594[3], true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + kLit594[48], rR, rU + kLit594[95],
+                 kLit594[34], kLit594[71], kLit594[84], makeColor(232, 182, 42), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + kLit594[49], rR - kLit594[72], rU + kLit594[95],
+                 kLit594[68], kLit594[19], kLit594[19], makeColor(200, 204, 212), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + kLit594[49], rR + kLit594[72], rU + kLit594[95],
+                 kLit594[68], kLit594[19], kLit594[19], makeColor(200, 204, 212), pt, yw, true);
+        if (swingP > kLit594[60]) { // Lichtbogen zwischen den Kontakten
+            vmBoxSet(vmCpu[8], eye, F, R, U, rF + kLit594[128], rR, rU + kLit594[95],
+                     kLit594[69], kLit594[74], kLit594[74], makeColor(140, 230, 255), pt, yw, true);
             if (vmCpu[8] >= 0 && vmCpu[8] < numCpuBoxes) cpuBoxes[vmCpu[8]].glow = 1;
         }
     } else {
         // Dienstpistole 9mm: Zweihand-Griff + Griffstueck + Schlitten + Lauf + Korn
         // 526a: CC0-M1911-Mesh an der Griffhand (unten rechts, nicht zentriert);
         // Schrotflinten-Variante behaelt die Boxen unten.
-        float pt = 0.05f + rec * 0.34f;
-        float yw = -0.04f + aim * 0.04f;
-        float gF = 0.60f + aim * 0.05f - rec * 0.03f;
-        float gR = 0.185f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f;
-        float gU = -0.175f + aim * 0.085f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip;
+        float pt = kLit594[83] + rec * kLit594[129];
+        float yw = -kLit594[29] + aim * kLit594[29];
+        float gF = kLit594[97] + aim * kLit594[83] - rec * kLit594[12];
+        float gR = kLit594[130] - aim * kLit594[115] + bobR * kLit594[44] + swayR * kLit594[44];
+        float gU = -kLit594[116] + aim * kLit594[131] + bobU * kLit594[44] + swayU * kLit594[44] + rec * kLit594[11] + relDip;
         bool egoMesh526 = !shotgun488 && pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes;
         if (egoMesh526) {
             CpuMeshInst &pm = cpuMeshes[pistolEgo526];
             float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
-            pm.x = eye[0] + F[0] * (gF + 0.025f) + R[0] * gR + U[0] * (gU + 0.018f);
-            pm.y = eye[1] + F[1] * (gF + 0.025f) + R[1] * gR + U[1] * (gU + 0.018f);
-            pm.z = eye[2] + F[2] * (gF + 0.025f) + R[2] * gR + U[2] * (gU + 0.018f);
-            pm.yaw = atan2f(F[1], F[0]) + 0.21f - aim * 0.07f; // 526w: Lauf nach vorn, leicht zum Fadenkreuz eingedreht
-            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.10f;
-            pm.roll = 0.0f;
-            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.x = eye[0] + F[0] * (gF + kLit594[38]) + R[0] * gR + U[0] * (gU + kLit594[95]);
+            pm.y = eye[1] + F[1] * (gF + kLit594[38]) + R[1] * gR + U[1] * (gU + kLit594[95]);
+            pm.z = eye[2] + F[2] * (gF + kLit594[38]) + R[2] * gR + U[2] * (gU + kLit594[95]);
+            pm.yaw = atan2f(F[1], F[0]) + kLit594[51] - aim * kLit594[12]; // 594d: Lauf fast parallel zur Blickachse
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * kLit594[112] - (kLit594[13] - aim) * kLit594[51];
+            pm.roll = kLit594[0];
+            pm.sx = pm.sy = pm.sz = kLit594[13];
             pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
         }
-        vmBoxSet(vmCpu[0], eye, F, R, U, egoMesh526 ? gF - 0.09f : sF, egoMesh526 ? gR + 0.11f : sR, egoMesh526 ? gU - 0.07f : sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, egoMesh526 ? gF - 0.045f : rF - 0.050f, egoMesh526 ? gR + 0.045f : rR + 0.026f, egoMesh526 ? gU - 0.040f : rU - 0.036f,
-                 0.020f, 0.025f, 0.024f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, egoMesh526 ? gF - 0.008f : rF, egoMesh526 ? gR : rR, egoMesh526 ? gU - 0.010f : rU - 0.012f, egoMesh526 ? 0.035f : 0.030f, egoMesh526 ? 0.028f : 0.024f, egoMesh526 ? 0.045f : 0.032f,
-                 skin, 0.12f + rec * 0.25f, -0.15f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, egoMesh526 ? gF + 0.012f : lF, egoMesh526 ? gR - 0.028f : lR, egoMesh526 ? gU - 0.038f : lU - 0.010f, 0.028f, 0.024f, 0.028f,
-                 skinD, 0.18f, 0.28f, true);
+        vmBoxSet(vmCpu[0], eye, F, R, U, egoMesh526 ? gF - kLit594[132] : sF, egoMesh526 ? gR + kLit594[133] : sR, egoMesh526 ? gU - kLit594[35] : sU, kLit594[49], kLit594[90], kLit594[71],
+                 sleeve, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, egoMesh526 ? gF - kLit594[48] : rF - kLit594[118], egoMesh526 ? gR + kLit594[48] : rR + kLit594[92], egoMesh526 ? gU - kLit594[91] : rU - kLit594[84],
+                 kLit594[69], kLit594[38], kLit594[63], cuff, kLit594[57], -kLit594[60], true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, egoMesh526 ? gF - kLit594[19] : rF, egoMesh526 ? gR : rR, egoMesh526 ? gU - kLit594[74] : rU - kLit594[17], egoMesh526 ? kLit594[68] : kLit594[71], egoMesh526 ? kLit594[61] : kLit594[63], egoMesh526 ? kLit594[48] : kLit594[90],
+                 skin, kLit594[8] + rec * kLit594[3], -kLit594[94], true);
+        vmBoxSet(vmCpu[3], eye, F, R, U, egoMesh526 ? gF + kLit594[17] : lF, egoMesh526 ? gR - kLit594[61] : lR, egoMesh526 ? gU - kLit594[93] : lU - kLit594[74], kLit594[61], kLit594[63], kLit594[61],
+                 skinD, kLit594[27], kLit594[112], true);
         if (!egoMesh526) {
         // Griffstueck (schwarz)
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.008f, rR, rU - 0.022f,
-                 0.022f, 0.015f, 0.044f, makeColor(28, 30, 36), -0.34f + rec * 0.22f, yw, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + kLit594[19], rR, rU - kLit594[76],
+                 kLit594[76], kLit594[1], kLit594[107], makeColor(28, 30, 36), -kLit594[129] + rec * kLit594[121], yw, true);
         // Unteres Griffgehaeuse (anthrazit)
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.055f, rR - 0.002f, rU + 0.024f,
-                 0.068f, 0.015f, 0.014f, makeColor(42, 46, 54), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + kLit594[31], rR - kLit594[134], rU + kLit594[63],
+                 kLit594[114], kLit594[1], kLit594[72], makeColor(42, 46, 54), pt, yw, true);
         // Oberer Schlitten (Gunmetal)
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.064f - rec * 0.024f, rR - 0.002f, rU + 0.044f,
-                 0.072f, 0.016f, 0.015f, makeColor(74, 80, 92), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + kLit594[135] - rec * kLit594[63], rR - kLit594[134], rU + kLit594[107],
+                 kLit594[136], kLit594[103], kLit594[1], makeColor(74, 80, 92), pt, yw, true);
         // Muendung / Lauf + Korn
-        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.140f, rR - 0.002f, rU + 0.044f,
-                 0.016f, 0.009f, 0.010f, makeColor(24, 26, 30), pt, yw, true);
-        vmBoxSet(vmCpu[9], eye, F, R, U, rF + 0.126f - rec * 0.024f, rR - 0.002f, rU + 0.062f,
-                 0.006f, 0.004f, 0.006f, makeColor(224, 228, 234), pt, yw, true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + kLit594[128], rR - kLit594[134], rU + kLit594[107],
+                 kLit594[103], kLit594[137], kLit594[74], makeColor(24, 26, 30), pt, yw, true);
+        vmBoxSet(vmCpu[9], eye, F, R, U, rF + kLit594[138] - rec * kLit594[63], rR - kLit594[134], rU + kLit594[139],
+                 kLit594[77], kLit594[15], kLit594[77], makeColor(224, 228, 234), pt, yw, true);
         if (shotgun488) {
             vmBoxSet(vmCpu[8],eye,F,R,U,rF+.26f,rR-.002f,rU+.044f,
                 .16f,.024f,.018f,makeColor(48,52,61),pt,yw,true);
             vmBoxSet(vmCpu[9],eye,F,R,U,rF+.20f,rR-.002f,rU+.013f,
                 .08f,.026f,.018f,makeColor(128,75,43),pt,yw,true);
         }
-        if (vmMuzzleT > 0.0f) { // Muendungsblitz: Kern + waagrechter Sternzacken (vmCpu 10/11)
-            float mf = vmMuzzleT / 0.07f;
-            if (mf > 1.0f) mf = 1.0f;
-            vmBoxSet(vmCpu[10], eye, F, R, U, rF + 0.178f+(shotgun488?.26f:0), rR - 0.002f, rU + 0.044f,
-                     0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
+        if (vmMuzzleT > kLit594[0]) { // Muendungsblitz: Kern + waagrechter Sternzacken (vmCpu 10/11)
+            float mf = vmMuzzleT / kLit594[35];
+            if (mf > kLit594[13]) mf = kLit594[13];
+            vmBoxSet(vmCpu[10], eye, F, R, U, rF + kLit594[140]+(shotgun488?.26f:0), rR - kLit594[134], rU + kLit594[107],
+                     kLit594[92] + kLit594[48] * mf, kLit594[95] + kLit594[90] * mf, kLit594[95] + kLit594[90] * mf,
                      makeColor(255, 214, 110), pt, yw, true);
-            vmBoxSet(vmCpu[11], eye, F, R, U, rF + 0.195f+(shotgun488?.26f:0), rR - 0.002f, rU + 0.044f,
-                     0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
+            vmBoxSet(vmCpu[11], eye, F, R, U, rF + kLit594[141]+(shotgun488?.26f:0), rR - kLit594[134], rU + kLit594[107],
+                     kLit594[118] + kLit594[31] * mf, kLit594[2], kLit594[92] + kLit594[84] * mf,
                      makeColor(255, 242, 196), pt, yw, true);
             if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
             if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
         }
-        } else if (vmMuzzleT > 0.0f) { // 526a: Muendungsblitz an der Mesh-Muendung
-            float mf = vmMuzzleT / 0.07f;
-            if (mf > 1.0f) mf = 1.0f;
-            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.200f, gR, gU + 0.113f,
-                     0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
+        } else if (vmMuzzleT > kLit594[0]) { // 526a: Muendungsblitz an der Mesh-Muendung
+            float mf = vmMuzzleT / kLit594[35];
+            if (mf > kLit594[13]) mf = kLit594[13];
+            vmBoxSet(vmCpu[10], eye, F, R, U, gF + kLit594[142], gR, gU + kLit594[143],
+                     kLit594[92] + kLit594[48] * mf, kLit594[95] + kLit594[90] * mf, kLit594[95] + kLit594[90] * mf,
                      makeColor(255, 214, 110), pt, yw, true);
-            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.220f, gR, gU + 0.113f,
-                     0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
+            vmBoxSet(vmCpu[11], eye, F, R, U, gF + kLit594[144], gR, gU + kLit594[143],
+                     kLit594[118] + kLit594[31] * mf, kLit594[2], kLit594[92] + kLit594[84] * mf,
                      makeColor(255, 242, 196), pt, yw, true);
             if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
             if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
@@ -11494,10 +11499,10 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     if (!razorChanActive) { // COMBAT-EXPANSION Guard-Pose: linke Faust vor das Gesicht (Slot 0); RAZOR-Kanal hat Vorrang
         int pose = cbtPoseForSlot(equippedSlot, swingP, cbtGuardHeld ? 1 : 0);
         if (pose == CBT_POSE_BLOCK && equippedSlot == CBT_FIST) {
-            vmBoxSet(vmCpu[5], eye, F, R, U, 0.58f, -0.10f, -0.30f,
-                     0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
-            vmBoxSet(vmCpu[7], eye, F, R, U, 0.66f, -0.08f, -0.28f,
-                     0.036f, 0.029f, 0.025f, skin, -0.12f, 0.30f, true);
+            vmBoxSet(vmCpu[5], eye, F, R, U, kLit594[145], -kLit594[51], -kLit594[86],
+                     kLit594[82], kLit594[56], kLit594[64], sleeve, kLit594[57], kLit594[60], true);
+            vmBoxSet(vmCpu[7], eye, F, R, U, kLit594[146], -kLit594[110], -kLit594[112],
+                     kLit594[84], kLit594[64], kLit594[38], skin, -kLit594[8], kLit594[86], true);
         }
     }
 }
@@ -21044,7 +21049,7 @@ static void buildRoom() {
         shC522.box(13.84f, -2.48f, 6.66f, 26.48f, 25.6f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach Ost (LAB-d W5: u 0.6..27.08, keine Ueberlappung)
     }
     // Wandabschluss oben (helle Kante, innen bei 6.20) und Sockel unten.
-    { static const float kLabWand584[10][6] = {{0,8.15f,6.20f,28.5f,0.45f,0.07f},{-14.15f,0,6.20f,0.45f,16.5f,0.07f},{14.15f,0,6.20f,0.45f,16.5f,0.07f},{-7.9f,-8.15f,6.20f,12.5f,0.45f,0.07f},{7.9f,-8.15f,6.20f,12.5f,0.45f,0.07f},{0,8.15f,0,28.5f,0.42f,0.14f},{-14.15f,0,0,0.42f,16.5f,0.14f},{14.15f,0,0,0.42f,16.5f,0.14f},{-7.9f,-8.15f,0,12.5f,0.42f,0.14f},{7.9f,-8.15f,0,12.5f,0.42f,0.14f}}; for (int wi584 = 0; wi584 < 10; wi584++) { RGBA wc584 = (wi584 < 5) ? wallCapCol : wallBaseCol; lab522.box(kLabWand584[wi584][0], kLabWand584[wi584][1], kLabWand584[wi584][2], kLabWand584[wi584][3], kLabWand584[wi584][4], kLabWand584[wi584][5], wc584, -1, -1, 0, wc584, 0); } } // 582lit Wandabschluss/Sockel als Tabelle
+    { static const float kLabWand584[10][6] = {{0,8.15f,6.22f,28.5f,0.45f,0.07f},{-14.15f,0,6.22f,0.45f,16.5f,0.07f},{14.15f,0,6.22f,0.45f,16.5f,0.07f},{-7.9f,-8.15f,6.22f,12.5f,0.45f,0.07f},{7.9f,-8.15f,6.22f,12.5f,0.45f,0.07f},{0,8.15f,0.02f,28.5f,0.42f,0.14f},{-14.15f,0,0.02f,0.42f,16.5f,0.14f},{14.15f,0,0.02f,0.42f,16.5f,0.14f},{-7.9f,-8.15f,0.02f,12.5f,0.42f,0.14f},{7.9f,-8.15f,0.02f,12.5f,0.42f,0.14f}}; for (int wi584 = 0; wi584 < 10; wi584++) { RGBA wc584 = (wi584 < 5) ? wallCapCol : wallBaseCol; lab522.box(kLabWand584[wi584][0], kLabWand584[wi584][1], kLabWand584[wi584][2], kLabWand584[wi584][3], kLabWand584[wi584][4], kLabWand584[wi584][5], wc584, -1, -1, 0, wc584, 0); } } // 582lit Wandabschluss/Sockel als Tabelle
     // 584: dunkler Fundament-Abschluss aussen (Tuerluecke frei).
     { static const float kTor584[2] = {-7.9f, 7.9f}; for (int ti584 = 0; ti584 < 2; ti584++) lab522.box(kTor584[ti584], -8.42f, 0.0f, 12.4f, 0.18f, 0.22f, makeColor(110, 104, 92), -1, -1, 9, makeColor(110, 104, 92), 0); } // 582lit Tor-Sockel
     { int nj = lab522.box(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
@@ -21092,10 +21097,8 @@ static void buildRoom() {
     // Oberkante 6.54), Pendelleuchten an den Bindern - im LAB-Frame.
     for (int bi = 0; bi < 5; bi++)
         lab522.box(0, -6.0f + (float)bi * 3.0f, 5.80f, 28.4f, 0.24f, 0.40f, makeColor(96, 74, 48), -1, -1, 0, makeColor(96, 74, 48), 0);
-    lab522.box(-7.0f, 0, 6.20f, 0.16f, 16.4f, 0.16f, makeColor(84, 64, 42), -1, -1, 0, makeColor(84, 64, 42), 0);
-    lab522.box(0, 0, 6.20f, 0.16f, 16.4f, 0.16f, makeColor(84, 64, 42), -1, -1, 0, makeColor(84, 64, 42), 0);
-    lab522.box(7.0f, 0, 6.20f, 0.16f, 16.4f, 0.16f, makeColor(84, 64, 42), -1, -1, 0, makeColor(84, 64, 42), 0);
-    lab522.box(0, 0, 6.36f, 29.0f, 17.0f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, TEX_WOOD, 3, makeColor(122, 112, 98), 0);
+    { static const float kDeck594[4][6] = {{-7.0f, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {0, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {7.0f, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {0, 0, 6.38f, 29.0f, 17.0f, 0.18f}}; // 594b: Pfetten/Deck +0.02 gegen koplanare Kontakte
+      for (int di594 = 0; di594 < 4; di594++) { const float *r594 = kDeck594[di594]; if (di594 < 3) lab522.box(r594[0], r594[1], r594[2], r594[3], r594[4], r594[5], makeColor(84, 64, 42), -1, -1, 0, makeColor(84, 64, 42), 0); else lab522.box(r594[0], r594[1], r594[2], r594[3], r594[4], r594[5], makeColor(152, 144, 132), TEX_ROOF, TEX_WOOD, 3, makeColor(122, 112, 98), 0); } }
     for (int li = 0; li < 6; li++) {
         float lx2 = li % 3 == 0 ? -8.0f : (li % 3 == 1 ? 0.0f : 8.0f);
         float ly2 = li < 3 ? -3.0f : 3.0f;
@@ -21318,8 +21321,8 @@ static void buildRoom() {
     {
         // LAB522 (LAB-d W4): 4 Baeume aus der Huelle in den SE-Hof
         // (sonst Kronen durchs Flachdach OK 6.66).
-        static const float nearXY[8][2] = {{-3.5f,-8.2f},{3.5f,-8.2f},{-19,-11},{19,-12},
-                                           {-21,-11},{21,-11},{-13.5f,-10},{13.8f,-10}};
+        static const float nearXY[8][2] = {{-6.5f,-12.3f},{6.5f,-12.3f},{-19,-13.5f},{19,-13.5f},
+                                           {-25,-12},{30.5f,-12},{-13.5f,-12.3f},{13.8f,-12.3f}}; // 594a: Kronen >= Kronenradius+1.5m von allen Waenden (vorher 0.05m vor SE-Wand)
         static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
         for (int i = 0; i < 8; i++) {
             float tx, ty;
@@ -21513,10 +21516,10 @@ static void buildRoom() {
         addSignQuad(SIGN_PARKEN, -14.9f, -13.98f, 1.5f, 1.7f, 0.4150f, -1.5708f); // 386
         addSignQuad(SIGN_PARKEN, -14.9f, -13.82f, 1.5f, 1.7f, 0.4150f, 1.5708f); // 386
         // Buesche an der SE-Fassade und zwei Tonnen (LAB522 B25):
-        lab522.mesh(MESH_BUSH, -7.5f, -8.9f, 0.0f, 0.3f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, -4.2f, -8.9f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, 4.2f, -8.9f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, 7.5f, -8.9f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_BUSH, -7.5f, -14.5f, 0.0f, 0.3f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_BUSH, -4.2f, -14.5f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_BUSH, 4.2f, -14.5f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_BUSH, 7.5f, -14.5f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         lab522.mesh(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 125, 125, 125, 58.0f);
         lab522.mesh(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 58.0f);
         // LAB522 B24: Spielplatz/Freiflaeche am Altort abgebaut.
@@ -21660,7 +21663,7 @@ static void buildRoom() {
     makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
             makeColor(50, 60, 70), makeColor(40, 130, 130),
             makeColor(150, 105, 70), makeColor(40, 90, 90), "ARJUN");
-    lab522World(-9.9f, -6.1f, labNx, labNy);
+    lab522World(-11.0f, -6.35f, labNx, labNy); // 594c: mittig hinterm Schreibtisch (0.6m Abstand), Blick in den Raum
     makeNpc(NPC_POLICE, labNx, labNy, 1.5708f + kLab522A,
             makeColor(28, 36, 60), makeColor(48, 70, 118),
             makeColor(224, 172, 105), makeColor(24, 38, 70));
@@ -22354,7 +22357,7 @@ static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueft
     float range=shotgun488?11.f:18.f;
     float a;
     if (hip) { // 543 W3.1c: Schussachse Spieler-Yaw +-2,5 Grad, keine Zielhilfe; Schaden wie gezielt
-        a = playerYaw + (((float)(rand() % 1000) / 1000.0f) - 0.5f) * 0.08727f;
+        a = playerYaw + (((float)(rand() % 1000) / kLit594[168]) - kLit594[58]) * kLit594[169];
     } else a = assist488();
     int count=0,target=-1,pump=-1,huntHit=-1,huntCount=0; // 525
     float hitD560 = 1e9f; int hitHead560 = 0; // 560: Kopf/Naehe fuer Pistolen-Schaden
@@ -22367,9 +22370,9 @@ static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueft
         if (h.npc>=0 && (target<0 || h.npc==target)) { target=h.npc;count++; hitD560=h.d; hitHead560=h.head; } // 560
         if (h.hunt>=0) { if(huntHit<0) huntHit=h.hunt; if(h.hunt==huntHit) huntCount++; hitD560=h.d; hitHead560=h.head; } // 525/560
     }
-    if (shotgun488) damage = 28.0f * count; // 560: Schrot 22->28 je Pellet
-    else if (target >= 0 || huntHit >= 0) damage = hitHead560 ? 160.0f : (hitD560 < 3.5f ? 100.0f : 80.0f); // 560: Pistole Koerper 80, Kopf 160, Naehe 100
-    else damage = 80.0f;
+    if (shotgun488) damage = kLit594[170] * count; // 560: Schrot 22->28 je Pellet
+    else if (target >= 0 || huntHit >= 0) damage = hitHead560 ? kLit594[171] : (hitD560 < kLit594[172] ? kLit594[173] : kLit594[174]); // 560: Pistole Koerper 80, Kopf 160, Naehe 100
+    else damage = kLit594[174];
     lb494OnShotAt(playerX,playerY); // 494-A2: Schusslaerm an 494
     if (pump>=0) { blast488(pump); return -2; }
     if (target>=0 && !npcs[target].dead) {
@@ -22378,7 +22381,7 @@ static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueft
         return target;
     }
     if (huntHit>=0) { // 525: Einsatz-Figur getroffen (LP/Down in hunt490Damage)
-        hunt490Damage(huntHit, shotgun488 ? 28.0f * huntCount : damage, playerX, playerY); // 560
+        hunt490Damage(huntHit, shotgun488 ? kLit594[170] * huntCount : damage, playerX, playerY); // 560
         return -3;
     }
     return -1;
@@ -28445,17 +28448,17 @@ static void updateGame(float dt, float elapsed) {
     if (pressed && !(gameState==GS_MENU && (pressed & (uint32)sk::PADCROSS))) audioTone(0);
     updateSections(false);        // R12: Abschnitt beim Kreuzen nachladen
     if (g_ccEnabled) ccRenderTickHook(dt); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: 0 Calls im Ruhezustand
-    if (disarmCooldown > 0.0f) disarmCooldown -= dt;
-    if (msgTtl > 0.0f && !msgModal) {
+    if (disarmCooldown > kLit594[0]) disarmCooldown -= dt;
+    if (msgTtl > kLit594[0] && !msgModal) {
         msgTtl -= dt;
-        if (msgTtl < 0.0f) msgTtl = 0.0f;
+        if (msgTtl < kLit594[0]) msgTtl = kLit594[0];
     }
     complaintBannerExpire544(); // 544 W3.2a2: Ablauf im Frame-Takt, danach laeuft die Schlange weiter
     h518dfTick518(dt); // 518df
     {   // 512: naechste FIFO-Meldung zeigen, sobald die Karte abgelaufen ist
         H512Msg m512;
-        bool can512 = !msgModal && !msgSticky && !pauseOpen && intro479 <= 0.0f
-            && !williShopOpen && !nb499ShopOpen && gameState == GS_PLAY && msgTtl <= 0.0f; // 512 A2: kein Pop bei offenem 499-Laden
+        bool can512 = !msgModal && !msgSticky && !pauseOpen && intro479 <= kLit594[0]
+            && !williShopOpen && !nb499ShopOpen && gameState == GS_PLAY && msgTtl <= kLit594[0]; // 512 A2: kein Pop bei offenem 499-Laden
         if (h512Next512(gameClock, can512, &m512)) {
             printf("512q promote t=%.1f q=%d line0=%s\n",
                    (double)gameClock, h512QCount, m512.lines[0]);
@@ -28466,7 +28469,7 @@ static void updateGame(float dt, float elapsed) {
     if (gameState == GS_FAIL) {
         hideViewModels();
         failTimer -= dt;
-        if (failTimer <= 0.0f) {
+        if (failTimer <= kLit594[0]) {
             finishOutcome482();
         }
         return; // frozen fail screen, checkpoint reload follows
@@ -28475,7 +28478,7 @@ static void updateGame(float dt, float elapsed) {
         if(pressed & (uint32)sk::PADCROSS) audioTone(1);
         hideViewModels();
         updateMainMenu(pressed);
-        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = kLit594[0]; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return;
     }
     if (intro479>0) {
@@ -28556,15 +28559,15 @@ static void updateGame(float dt, float elapsed) {
                 fflush(stdout); audioTone(0);
             }
             if (pauseMapZoom > 0) {
-                float mx2 = mapVW * 0.25f, my2 = mapVH * 0.25f;
+                float mx2 = mapVW * kLit594[3], my2 = mapVH * kLit594[3];
                 if (pressed & (uint32)sk::PADLEFT) pauseMapCX -= mx2;
                 if (pressed & (uint32)sk::PADRIGHT) pauseMapCX += mx2;
                 if (pressed & (uint32)sk::PADUP) pauseMapCY += my2;
                 if (pressed & (uint32)sk::PADDOWN) pauseMapCY -= my2;
-                pauseMapCX = pauseMapCX < kWorldMinX + mapVW * 0.5f ? kWorldMinX + mapVW * 0.5f
-                    : (pauseMapCX > kWorldMaxX - mapVW * 0.5f ? kWorldMaxX - mapVW * 0.5f : pauseMapCX);
-                pauseMapCY = pauseMapCY < kWorldMinY + mapVH * 0.5f ? kWorldMinY + mapVH * 0.5f
-                    : (pauseMapCY > kWorldMaxY - mapVH * 0.5f ? kWorldMaxY - mapVH * 0.5f : pauseMapCY);
+                pauseMapCX = pauseMapCX < kWorldMinX + mapVW * kLit594[58] ? kWorldMinX + mapVW * kLit594[58]
+                    : (pauseMapCX > kWorldMaxX - mapVW * kLit594[58] ? kWorldMaxX - mapVW * kLit594[58] : pauseMapCX);
+                pauseMapCY = pauseMapCY < kWorldMinY + mapVH * kLit594[58] ? kWorldMinY + mapVH * kLit594[58]
+                    : (pauseMapCY > kWorldMaxY - mapVH * kLit594[58] ? kWorldMaxY - mapVH * kLit594[58] : pauseMapCY);
             }
             if ((pressed & (uint32)sk::PADCROSS) != 0) {
                 pauseMapCX = drivingBulli ? bulliX : playerX;
@@ -28638,12 +28641,12 @@ static void updateGame(float dt, float elapsed) {
             printf("pause closed\n");
             fflush(stdout);
         }
-        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = kLit594[0]; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return;
     }
     gameClock += dt;
     poseDt481 = dt;
-    if (gainTtl > 0.0f) gainTtl -= dt;
+    if (gainTtl > kLit594[0]) gainTtl -= dt;
     {   // GTA-ACTIVE-HUD-PHOTO HOOK: 8-Orte-Entdeckung + Kirchturm-Glocke je Live-Bild
         int ahpBonus = 0;
         int ahpSfx = 0;
@@ -28654,7 +28657,7 @@ static void updateGame(float dt, float elapsed) {
         if (ahpBonus > 0) { // GTA-ACTIVE-HUD-PHOTO HOOK: +25 EUR je Ort, +100 EUR komplett (=300)
             geld += ahpBonus;
             totalEarned += ahpBonus; incrEarned += ahpBonus;
-            gainShown = ahpBonus; gainTtl = 1.6f;
+            gainShown = ahpBonus; gainTtl = kLit594[175];
             audioTone(1);
             sfxPlay(7);
         }
@@ -28668,25 +28671,25 @@ static void updateGame(float dt, float elapsed) {
     dorf394FrameHook(dt); // 394-DORFMISSION: Nebenmission je Spielbild
     neben499FrameHook(dt, pressed); // 499-NEBENAKTIVITAETEN
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
-    if (invCoffeeT > 0.0f) invCoffeeT -= dt;
+    if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
     for (int i = 0; i < 9; i++) { // Welt-Pickups nach 180 s sanft zurueck (Rasier 240 s)
         if (!invPickups[i].taken) continue;
         invPickups[i].respawnT -= dt;
-        if (invPickups[i].respawnT <= 0.0f) {
+        if (invPickups[i].respawnT <= kLit594[0]) {
             invPickups[i].taken = false;
             if (invPickups[i].cpu >= 0 && invPickups[i].cpu < numCpuBoxes) { // 482-RESET: cen zurueck (hideCpuBox)
                 for (int pk508 = 0; pk508 < invPickupParts508[i] && invPickups[i].cpu + pk508 < numCpuBoxes; pk508++) cpuBoxes[invPickups[i].cpu + pk508].hidden = 0; // 508 A1: Teilbereiche Respawn (cen-Sync bleibt Teil 0)
                 cpuBoxes[invPickups[i].cpu].cen[0] = invPickups[i].x;
                 cpuBoxes[invPickups[i].cpu].cen[1] = invPickups[i].y;
-                cpuBoxes[invPickups[i].cpu].cen[2] = 0.27f;
+                cpuBoxes[invPickups[i].cpu].cen[2] = kLit594[176];
             }
             printf("inventory pickup respawn item=%d\n", i);
             fflush(stdout);
         }
     }
-    if (upgArmT > 0.0f) upgArmT -= dt;
-    if (bulliArmT > 0.0f) bulliArmT -= dt;
-    if (peelerArmT > 0.0f) peelerArmT -= dt;
+    if (upgArmT > kLit594[0]) upgArmT -= dt;
+    if (bulliArmT > kLit594[0]) bulliArmT -= dt;
+    if (peelerArmT > kLit594[0]) peelerArmT -= dt;
     g518bcTaxSoft = h518bcSoftStep(g518bcTaxSoft, msgModal ? 1 : 0, modalKind == MODAL_TAX ? 1 : 0); // 518c: Selbstheilung
     g544SoftDlg = h518bcSoftStep(g544SoftDlg, msgModal ? 1 : 0, (modalKind == MODAL_ROBBERY || modalKind == MODAL_DORF394) ? 1 : 0); // 544 W3.2b: Selbstheilung wie Tax
     bool taxSoft518bc = g518bcTaxSoft != 0;
@@ -28739,14 +28742,14 @@ static void updateGame(float dt, float elapsed) {
             else if (pressed & (uint32)sk::PADCIRCLE) dorf394DialogChoose(DM394_CHOICE_NO);
         } else if (pressed & (uint32)sk::PADCROSS) {
             msgModal = false;
-            msgTtl = 0.0f;
+            msgTtl = kLit594[0];
             modalKind = MODAL_NONE;
             printf("message confirmed\n");
             // Wartende Beschwerde hinter dieser Meldung anzeigen.
             if (complaintCount > 0) openComplaintBanner();
             else flushPending();
         }
-        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = kLit594[0]; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return; // mandatory message first, then play on
     }
     if (taxSoft518bc) { // 518c: weicher Steuerdialog: Eingabe ans Fenster, Welt laeuft weiter (Figur steht via jumpBound)
@@ -28817,20 +28820,20 @@ static void updateGame(float dt, float elapsed) {
     }
     // Stations-Kanal (1,0 s seit 543 W3.2d, vorher 1,6 s; Tempo-Upgrade wirkt) laeuft vor der Bewegung.
     if (tagesChannel >= 0) {
-        tagesProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.0f; // 543 W3.2d: Tages-Station 1,0 s statt 1,6 s; SUBSTANCE: Husten pausiert kurz
-        static float tagesTickT = 0.0f; // Arbeits-Tick beim Kanal (Hand-Sound)
+        tagesProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / kLit594[13]; // 543 W3.2d: Tages-Station 1,0 s statt 1,6 s; SUBSTANCE: Husten pausiert kurz
+        static float tagesTickT = kLit594[0]; // Arbeits-Tick beim Kanal (Hand-Sound)
         tagesTickT -= dt;
-        if (tagesTickT <= 0.0f) { tagesTickT = 0.3f; audioTone(0); }
+        if (tagesTickT <= kLit594[0]) { tagesTickT = kLit594[85]; audioTone(0); }
         if ((pressed & (uint32)sk::PADCIRCLE) || h518dfMove518()) { // 518df: Bewegung bricht ab wie KREIS
             printf("tageskreis channel cancelled station=%s prog=%.2f\n",
                    kTagesName[tagesChannel], tagesProg);
             h518dfTagesSavedStation = tagesChannel; h518dfTagesSavedProg = tagesProg; // 518df: Fortschritt bleibt
             tagesChannel = -1;
-        } else if (tagesProg >= 1.0f) {
+        } else if (tagesProg >= kLit594[13]) {
             int si = tagesChannel;
             tagesChannel = -1;
-            tagesProg = 0.0f;
-            h518dfTagesSavedStation = -1; h518dfTagesSavedProg = 0.0f; // 518df
+            tagesProg = kLit594[0];
+            h518dfTagesSavedStation = -1; h518dfTagesSavedProg = kLit594[0]; // 518df
             completeTagesStation(si);
         }
     }
@@ -28854,10 +28857,10 @@ static void updateGame(float dt, float elapsed) {
     updateSubstanceTick(dt, pressed); // SUBSTANCE: Pegel/Rauch/Kanaele je Frame
     updateRazorTick(dt, pressed, buttons); // RAZOR: Ritz-Kanal/Blutung/Tremor je Frame
     updateGhostTick(dt, elapsed); // GHOST: Geist-Flug/Kampf/Boxen je Frame (transient)
-    if (safeShotT > 0.0f) { // Luftschuss-Fenster: 30 s Ruhe setzt die Serie zurueck
+    if (safeShotT > kLit594[0]) { // Luftschuss-Fenster: 30 s Ruhe setzt die Serie zurueck
         safeShotT -= dt;
-        if (safeShotT <= 0.0f) {
-            safeShotT = 0.0f;
+        if (safeShotT <= kLit594[0]) {
+            safeShotT = kLit594[0];
             if (safeShotStreak > 0) printf("shot safe streak reset streak=%d\n", safeShotStreak);
             safeShotStreak = 0;
             airStarGiven = 0;
@@ -28866,22 +28869,22 @@ static void updateGame(float dt, float elapsed) {
     // Reload runs down in the background while playing.
     if (reloading) {
         reloadTimer -= dt;
-        if (reloadTimer <= 0.0f) {
+        if (reloadTimer <= kLit594[0]) {
             reloading = false;
-            reloadTimer = 0.0f;
+            reloadTimer = kLit594[0];
             playerAmmo = kMagSize;
             showMsg("WAFFE GELADEN", "MUNITION VOLL", "", "",
-                    120, 255, 140, 2.0f, false);
+                    120, 255, 140, kLit594[14], false);
             printf("reload done ammo=%d\n", playerAmmo);
         }
     }
-    if (actionAnimT > 0.0f && fig560PrevAct560 <= 0.0f) fig560ActT560 = 0.0001f; // 560: Startkante Aufheben/Kaufen
+    if (actionAnimT > kLit594[0] && fig560PrevAct560 <= kLit594[0]) fig560ActT560 = kLit594[177]; // 560: Startkante Aufheben/Kaufen
     fig560PrevAct560 = actionAnimT;
-    if (fig560ActT560 > 0.0f) { fig560ActT560 += dt; if (fig560ActT560 >= FIG560_GRAB_SEC) fig560ActT560 = 0.0f; }
-    if (doorAnimT560 > 0.0f) { doorAnimT560 -= dt; if (doorAnimT560 < 0.0f) doorAnimT560 = 0.0f; }
-    if (actionAnimT > 0.0f) actionAnimT -= dt;
-    if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
-    if (weaponSwingT > 0.0f) weaponSwingT -= dt;
+    if (fig560ActT560 > kLit594[0]) { fig560ActT560 += dt; if (fig560ActT560 >= FIG560_GRAB_SEC) fig560ActT560 = kLit594[0]; }
+    if (doorAnimT560 > kLit594[0]) { doorAnimT560 -= dt; if (doorAnimT560 < kLit594[0]) doorAnimT560 = kLit594[0]; }
+    if (actionAnimT > kLit594[0]) actionAnimT -= dt;
+    if (weaponSwingCd > kLit594[0]) weaponSwingCd -= dt;
+    if (weaponSwingT > kLit594[0]) weaponSwingT -= dt;
     tennisUpdate(dt); // TENNISBALL: Wurfpose/Flug/Boden-Baelle/Aufnehmen
     meleePendTick526(dt); // 526b: Nahkampf-Treffer in der Schwungmitte
     if (hurt488>0) hurt488-=dt;
@@ -28894,31 +28897,31 @@ static void updateGame(float dt, float elapsed) {
     {
         bool wantGuard = !drivingBulli && equippedSlot != CBT_PISTOL
                       && (buttons & (uint32)sk::PADL2) != 0;
-        if (wantGuard && !cbtGuardHeld) cbtGuardEdgeT = 0.0f;
+        if (wantGuard && !cbtGuardHeld) cbtGuardEdgeT = kLit594[0];
         cbtGuardHeld = wantGuard;
-        if (cbtGuardHeld) cbtGuardEdgeT += dt; else cbtGuardEdgeT = 99.0f;
+        if (cbtGuardHeld) cbtGuardEdgeT += dt; else cbtGuardEdgeT = kLit594[178];
         cbtStamina = cbtStaminaStep(cbtStamina, dt, cbtGuardHeld ? 1 : 0);
         cbtGapT += dt; cbtComboT += dt;
-        if (cbtCounterT > 0.0f) cbtCounterT -= dt;
-        if (cbtDodgeT > 0.0f) cbtDodgeT -= dt;
+        if (cbtCounterT > kLit594[0]) cbtCounterT -= dt;
+        if (cbtDodgeT > kLit594[0]) cbtDodgeT -= dt;
         cbtElektroCharge = cbtElectroStep(cbtElektroCharge, dt, 0);
         if (williShopOpen && (pauseOpen || drivingBulli)) williShopOpen = false;
-        if (cbtPlayerBleedStacks > 0 && cbtPlayerBleedT > 0.0f
+        if (cbtPlayerBleedStacks > 0 && cbtPlayerBleedT > kLit594[0]
             && gameState == GS_PLAY) {
             cbtPlayerBleedT -= dt;
             playerHp -= dt * cbtBleedDamagePerSec(cbtPlayerBleedStacks);
-            if (cbtPlayerBleedT <= 0.0f) cbtPlayerBleedStacks = 0;
-            if (playerHp <= 0.0f) {
-                playerHp = 0.0f;
+            if (cbtPlayerBleedT <= kLit594[0]) cbtPlayerBleedStacks = 0;
+            if (playerHp <= kLit594[0]) {
+                playerHp = kLit594[0];
                 if (cbtBoutActive) { cbtBoxLosses++; cbtBoutActive = false; cbtBoutNpc = -1; }
-                cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+                cbtPlayerBleedStacks = 0; cbtPlayerBleedT = kLit594[0];
                 requestOutcome482(KO482);
                 return;
             }
         }
         if (williShopOpen) {
             float wdx = playerX - kCbtWilliX, wdy = playerY - kCbtWilliY;
-            if (wdx * wdx + wdy * wdy > 16.0f) {
+            if (wdx * wdx + wdy * wdy > kLit594[164]) {
                 williShopOpen = false;
                 printf("willi shop auto-close dist\n"); fflush(stdout);
             }
@@ -28931,49 +28934,49 @@ static void updateGame(float dt, float elapsed) {
             } else {
                 float bdx = playerX - bn->curX, bdy = playerY - bn->curY;
                 float bdd = sqrtf(bdx * bdx + bdy * bdy);
-                if (bdd > 4.5f) {
+                if (bdd > kLit594[179]) {
                     showMsg("GEGNER ABGEHAUEN", "KEIN PREIS - KEIN K.O.", "", "",
-                            255, 200, 80, 2.0f, false);
+                            255, 200, 80, kLit594[14], false);
                     cbtBoutActive = false; cbtBoutNpc = -1;
-                    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+                    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = kLit594[0];
                     printf("combat bout flee dist=%.1f\n", (double)bdd); fflush(stdout);
                 } else {
-                    if (bn->boxGuardT > 0.0f) bn->boxGuardT -= dt;
-                    if (bn->stunT > 0.0f) bn->stunT -= dt;
+                    if (bn->boxGuardT > kLit594[0]) bn->boxGuardT -= dt;
+                    if (bn->stunT > kLit594[0]) bn->stunT -= dt;
                     // 529c3/W5: tennisImpactT laeuft nur in der Haupt-NPC-Schleife (kein Doppel-Dekrement im Bout)
-                    bn->boxStam = cbtStaminaStep(bn->boxStam, dt, bn->boxGuardT > 0.0f ? 1 : 0);
+                    bn->boxStam = cbtStaminaStep(bn->boxStam, dt, bn->boxGuardT > kLit594[0] ? 1 : 0);
                     cbtNpcActT -= dt;
-                    if (cbtNpcActT <= 0.0f && bn->stunT <= 0.0f) {
-                        int act = cbtNpcBoxAction(cbtNpcSeed++, bn->boxStam * 0.01f, bdd);
+                    if (cbtNpcActT <= kLit594[0] && bn->stunT <= kLit594[0]) {
+                        int act = cbtNpcBoxAction(cbtNpcSeed++, bn->boxStam * kLit594[180], bdd);
                         cbtNpcActT = cbtNpcActCooldown(act);
-                        float ndmg = 0.0f;
+                        float ndmg = kLit594[0];
                         if (act == CBT_ACT_BLOCK) {
-                            bn->boxGuardT = 0.9f;
+                            bn->boxGuardT = kLit594[152];
                         } else if (act == CBT_ACT_DODGE) {
-                            float inv = bdd > 0.001f ? 1.0f / bdd : 0.0f;
+                            float inv = bdd > kLit594[153] ? kLit594[13] / bdd : kLit594[0];
                             bn->startled = true;
-                            bn->startleX = bn->curX + (-bdy * inv) * 0.7f;
-                            bn->startleY = bn->curY + (bdx * inv) * 0.7f;
-                            if (bn->startleX < -13.2f) bn->startleX = -13.2f;
-                            if (bn->startleX > 13.2f) bn->startleX = 13.2f;
-                            if (bn->startleY < -7.2f) bn->startleY = -7.2f;
-                            if (bn->startleY > 7.2f) bn->startleY = 7.2f;
+                            bn->startleX = bn->curX + (-bdy * inv) * kLit594[42];
+                            bn->startleY = bn->curY + (bdx * inv) * kLit594[42];
+                            if (bn->startleX < -kLit594[181]) bn->startleX = -kLit594[181];
+                            if (bn->startleX > kLit594[181]) bn->startleX = kLit594[181];
+                            if (bn->startleY < -kLit594[182]) bn->startleY = -kLit594[182];
+                            if (bn->startleY > kLit594[182]) bn->startleY = kLit594[182];
                         } else if (act == CBT_ACT_JAB || act == CBT_ACT_CROSS || act == CBT_ACT_HEAVY) {
-                            if (cbtBoutNpc >= 0 && cbtBoutNpc < 28) npcPunchT571[cbtBoutNpc] = 0.32f; // 571: Bout-Gegenschlag sichtbar
-                            float base = act == CBT_ACT_JAB ? 6.0f : act == CBT_ACT_CROSS ? 9.0f : 12.0f;
-                            if (cbtBoutMode == 1) base = act == CBT_ACT_JAB ? 7.0f : act == CBT_ACT_CROSS ? 10.0f : 13.0f;
-                            if (bdd <= 1.6f && cbtDodgeT <= 0.0f) {
-                                ndmg = base * cbtStaminaFactor(bn->boxStam * 0.01f);
-                                if (cbtBoutMode == 1 && act == CBT_ACT_HEAVY) ndmg += 2.0f;
-                                if (cbtGuardHeld && cbtGuardEdgeT < 0.18f) {
-                                    ndmg = 0.0f; cbtCounterT = 1.4f;
+                            if (cbtBoutNpc >= 0 && cbtBoutNpc < 28) npcPunchT571[cbtBoutNpc] = kLit594[24]; // 571: Bout-Gegenschlag sichtbar
+                            float base = act == CBT_ACT_JAB ? kLit594[183] : act == CBT_ACT_CROSS ? kLit594[18] : kLit594[154];
+                            if (cbtBoutMode == 1) base = act == CBT_ACT_JAB ? kLit594[16] : act == CBT_ACT_CROSS ? kLit594[184] : kLit594[185];
+                            if (bdd <= kLit594[175] && cbtDodgeT <= kLit594[0]) {
+                                ndmg = base * cbtStaminaFactor(bn->boxStam * kLit594[180]);
+                                if (cbtBoutMode == 1 && act == CBT_ACT_HEAVY) ndmg += kLit594[14];
+                                if (cbtGuardHeld && cbtGuardEdgeT < kLit594[27]) {
+                                    ndmg = kLit594[0]; cbtCounterT = kLit594[20];
                                     showMsg(cbtBoutMode == 1 ? "KLINGE PARIIERT - FUNKEN" : "PARIIERT! KONTER MIT R2",
                                             "", "", "", 120, 255, 140, 1.2f, false);
                                     sfxPlay(SFX_DOOR);
                                 } else if (cbtGuardHeld) {
-                                    ndmg *= 0.35f;
+                                    ndmg *= kLit594[26];
                                 }
-                                if (ndmg > 0.0f) {
+                                if (ndmg > kLit594[0]) {
                                     if (cbtBoutMode == 1) {
                                         cbtPlayerBleedStacks = cbtBleedAddStacks(cbtPlayerBleedStacks, act == CBT_ACT_HEAVY ? 2 : 1);
                                         cbtPlayerBleedT = cbtBleedSecondsForStacks(cbtPlayerBleedStacks);
@@ -28983,25 +28986,25 @@ static void updateGame(float dt, float elapsed) {
                                 }
                             }
                         }
-                        bn->boxStam -= act == CBT_ACT_HEAVY ? 13.0f : act == CBT_ACT_CROSS ? 9.0f : act == CBT_ACT_JAB ? 6.0f : 3.0f;
-                        if (bn->boxStam < 0.0f) bn->boxStam = 0.0f;
+                        bn->boxStam -= act == CBT_ACT_HEAVY ? kLit594[185] : act == CBT_ACT_CROSS ? kLit594[18] : act == CBT_ACT_JAB ? kLit594[183] : kLit594[166];
+                        if (bn->boxStam < kLit594[0]) bn->boxStam = kLit594[0];
                         printf("combat npc act=%d mode=%d dmg=%.0f dist=%.1f guard=%d\n",
                                act, cbtBoutMode, (double)ndmg, (double)bdd, cbtGuardHeld ? 1 : 0);
                         fflush(stdout);
-                        if (playerHp <= 0.0f && cbtBoutActive) {
+                        if (playerHp <= kLit594[0] && cbtBoutActive) {
                             cbtBoxLosses++; cbtBoutActive = false; cbtBoutNpc = -1;
-                            cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+                            cbtPlayerBleedStacks = 0; cbtPlayerBleedT = kLit594[0];
                         }
                     }
                 }
             }
         }
     }
-    if (vmRecoilT > 0.0f) vmRecoilT -= dt;
-    if (vmMuzzleT > 0.0f) vmMuzzleT -= dt;
+    if (vmRecoilT > kLit594[0]) vmRecoilT -= dt;
+    if (vmMuzzleT > kLit594[0]) vmMuzzleT -= dt;
     if(entering489>=0) { pressed=buttons=0; }
     if (bulliToggleGuard > 0) bulliToggleGuard--;
-    static const float path505[][2]={{343.9851f,-642.7164f},{352.9963f,-647.7899f},{362.3342f,-655.1446f},{372.3727f,-663.4450f},{385.1725f,-675.4507f},{396.4219f,-687.4564f},{442.8084f,-748.5094f},{455.4934f,-763.9755f},{481.4686f,-791.9700f},{504.5396f,-815.2911f},{530.9982f,-843.3075f},{545.0641f,-857.1820f},{623.3467f,-937.9254f},{656.0782f,-972.8394f},{671.0092f,-990.9976f},{683.0224f,-1008.0322f},{696.3966f,-1029.8181f},{711.2551f,-1061.6519f},{716.9233f,-1080.6792f},{721.2385f,-1102.1770f},{722.8725f,-1114.0944f},{724.2358f,-1134.4465f},{723.9881f,-1161.2194f},{721.7333f,-1183.8977f},{718.7437f,-1204.0391f},{713.7886f,-1225.7496f},{705.6243f,-1255.7062f},{683.9174f,-1330.2750f},{676.2981f,-1369.4673f},{671.3247f,-1408.7482f},{669.3778f,-1446.9939f},{671.4506f,-1484.0150f},{684.0255f,-1569.6954f},{697.7563f,-1649.0440f},{717.0820f,-1749.0333f},{741.7740f,-1884.6633f},{805.3171f,-2103.8993f},{830.1823f,-2192.3368f},{839.5850f,-2239.1822f},{843.9635f,-2264.1850f},{865.9052f,-2431.6840f},{871.8465f,-2481.7568f},{880.3744f,-2539.0176f},{883.6448f,-2565.9568f},{885.6704f,-2594.0089f},{886.0550f,-2614.0718f},{885.6305f,-2636.6941f},{880.8506f,-2691.0975f},{870.8157f,-2769.4593f},{870.5379f,-2775.8800f},{871.0507f,-2790.0897f}};
+    static const float path505[][2]={{kLit594[186],-kLit594[187]},{kLit594[188],-kLit594[189]},{kLit594[190],-kLit594[191]},{kLit594[192],-kLit594[193]},{kLit594[194],-kLit594[195]},{kLit594[196],-kLit594[197]},{kLit594[198],-kLit594[199]},{kLit594[200],-kLit594[201]},{kLit594[202],-kLit594[203]},{kLit594[204],-kLit594[205]},{kLit594[206],-kLit594[207]},{kLit594[208],-kLit594[209]},{kLit594[210],-kLit594[211]},{kLit594[212],-kLit594[213]},{kLit594[214],-kLit594[215]},{kLit594[216],-kLit594[217]},{kLit594[218],-kLit594[219]},{kLit594[220],-kLit594[221]},{kLit594[222],-kLit594[223]},{kLit594[224],-kLit594[225]},{kLit594[226],-kLit594[227]},{kLit594[228],-kLit594[229]},{kLit594[230],-kLit594[231]},{kLit594[232],-kLit594[233]},{kLit594[234],-kLit594[235]},{kLit594[236],-kLit594[237]},{kLit594[238],-kLit594[239]},{kLit594[240],-kLit594[241]},{kLit594[242],-kLit594[243]},{kLit594[244],-kLit594[245]},{kLit594[246],-kLit594[247]},{kLit594[248],-kLit594[249]},{kLit594[250],-kLit594[251]},{kLit594[252],-kLit594[253]},{kLit594[254],-kLit594[255]},{kLit594[256],-kLit594[257]},{kLit594[258],-kLit594[259]},{kLit594[260],-kLit594[261]},{kLit594[262],-kLit594[263]},{kLit594[264],-kLit594[265]},{kLit594[266],-kLit594[267]},{kLit594[268],-kLit594[269]},{kLit594[270],-kLit594[271]},{kLit594[272],-kLit594[273]},{kLit594[274],-kLit594[275]},{kLit594[276],-kLit594[277]},{kLit594[278],-kLit594[279]},{kLit594[280],-kLit594[281]},{kLit594[282],-kLit594[283]},{kLit594[284],-kLit594[285]},{kLit594[286],-kLit594[287]}};
     static int idx505=1,frames505;
     static float travelled505,maxStep505;
     const int last505=sizeof(path505)/sizeof(path505[0])-1;
@@ -29012,10 +29015,10 @@ static void updateGame(float dt, float elapsed) {
         ++idx505;
     } while (true);
     float err505=wrapYaw(atan2f(dy505,dx505)-bulliYaw);
-    if (err505>3.14159265f) err505-=6.2831853f;
-    sk::pad.leftx=clampf(-err505*3.2f,-1,1);
+    if (err505>kLit594[25]) err505-=kLit594[148];
+    sk::pad.leftx=clampf(-err505*kLit594[288],-1,1);
     buttons=(idx505==last505 && dx505*dx505+dy505*dy505<625)?
-       (bulliSpeed>0.42f?(uint32)sk::PADL2:0):(uint32)sk::PADR2;
+       (bulliSpeed>kLit594[57]?(uint32)sk::PADL2:0):(uint32)sk::PADR2;
     float bx505=bulliX,by505=bulliY;
     if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
     float delta505=sqrtf((bulliX-bx505)*(bulliX-bx505)+(bulliY-by505)*(bulliY-by505));
@@ -29040,17 +29043,17 @@ static void updateGame(float dt, float elapsed) {
         // Glaettung. Die Totzone (20 % radial) liefert directPadPair;
         // h527Curve gibt den weichen Anfang.
         float yawMax527 = thirdPerson ? k527ThirdYawRad : k527EgoYawRad;
-        float keyYaw518 = 0.0f;
+        float keyYaw518 = kLit594[0];
         if (sk::keys[sk::KEY_LEFT]) keyYaw518 += yawMax527;
         if (sk::keys[sk::KEY_RIGHT]) keyYaw518 -= yawMax527;
         float tgtYawRate527 = -h527Curve(sk::pad.rightx) * yawMax527 + keyYaw518;
         if (tgtYawRate527 > yawMax527) tgtYawRate527 = yawMax527; // 527b W1: Stick+Pfeil gleiche Richtung nicht doppelt
         if (tgtYawRate527 < -yawMax527) tgtYawRate527 = -yawMax527;
-        if (drivingBulli) { g527.yawRate = 0.0f; g527.pitchRate = 0.0f; }
+        if (drivingBulli) { g527.yawRate = kLit594[0]; g527.pitchRate = kLit594[0]; }
         else g527.yawRate = h527SmoothRate(g527.yawRate, tgtYawRate527, dt, k527LookSmoothRate);
         float pyaw518 = playerYaw;
-        h518SyncCam(&g518Cam, playerX, playerY, playerYaw, -g527.yawRate * 0.5f,
-                    0.0f, dt, thirdPerson ? 1 : 0, drivingBulli ? 1 : 0,
+        h518SyncCam(&g518Cam, playerX, playerY, playerYaw, -g527.yawRate * kLit594[58],
+                    kLit594[0], dt, thirdPerson ? 1 : 0, drivingBulli ? 1 : 0,
                     aiming ? 1 : 0, &pyaw518); // aiming = Vorjahr; -Rate/2 ersetzt rightx (Sync: yaw -= rightx*2*dt)
         playerYaw = pyaw518;
     }
@@ -29061,7 +29064,7 @@ static void updateGame(float dt, float elapsed) {
         viewPitch -= g527.pitchRate * dt; // 527: geglaettet statt 1,7 rad/s linear
         viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
     } else {
-        viewPitch = -0.06f; // Verfolgerkamera faellt auf computeCameraPos (Bulli-Zweig)
+        viewPitch = -kLit594[5]; // Verfolgerkamera faellt auf computeCameraPos (Bulli-Zweig)
     }
 
     // Laufen nur ueber den linken Stick (D-Pad scrollt nur, s.u.).
@@ -29069,94 +29072,94 @@ static void updateGame(float dt, float elapsed) {
     float strafe = sk::pad.leftx;
 
     float len = sqrtf(fwd * fwd + strafe * strafe);
-    if (len > 1.0f) { fwd /= len; strafe /= len; len = 1.0f; }
-    bool moveInput = len > 0.15f;
+    if (len > kLit594[13]) { fwd /= len; strafe /= len; len = kLit594[13]; }
+    bool moveInput = len > kLit594[94];
     // Papers and station channels bind the player: no walking meanwhile.
     bool jumpBound = paperChannelNpc >= 0 || tagesChannel >= 0 || seminarChannel >= 0 || potatoChannel
         || comicActive || rouletteScuffleActive || taxSoft518bc || soft544; // 518c/544 W3.2b: Figur steht, Welt laeuft
     if (jumpBound) {
-        fwd = 0.0f; strafe = 0.0f; len = 0.0f;
+        fwd = kLit594[0]; strafe = kLit594[0]; len = kLit594[0];
     }
     // ---- Springen: KREUZ ist Springen (auch A/X am PC-Pad) ---------
     // Druck puffert 0,12 s; wer KREUZ haelt und bei Landung in Fahrt
     // ist, hoppelt sofort weiter (Bunny Hop) und baut die Kette bis
     // x1,5 Tempo auf. In Kanälen/Dialogen (frueher Rueckkehr) und im
     // Auto kein Sprung. R3 bleibt am Boden.
-    bool dance486 = tanzActive && (playerX-kTanzX)*(playerX-kTanzX)+(playerY-kTanzY)*(playerY-kTanzY)<7.84f;
-    if (williShopOpen || dance486 || drivingBulli || jumpBound) playerJumpBufferT=0.0f;
+    bool dance486 = tanzActive && (playerX-kTanzX)*(playerX-kTanzX)+(playerY-kTanzY)*(playerY-kTanzY)<kLit594[289];
+    if (williShopOpen || dance486 || drivingBulli || jumpBound) playerJumpBufferT=kLit594[0];
     if ((pressed & (uint32)sk::PADCROSS) && !drivingBulli && !jumpBound && !williShopOpen && !dance486)
-        playerJumpBufferT = 0.12f;
-    else if (playerJumpBufferT > 0.0f)
+        playerJumpBufferT = kLit594[8];
+    else if (playerJumpBufferT > kLit594[0])
         playerJumpBufferT -= dt;
     if (!drivingBulli && !jumpBound) {
-        if (playerGrounded && playerJumpBufferT > 0.0f) {
+        if (playerGrounded && playerJumpBufferT > kLit594[0]) {
             playerGrounded = false;
-            playerJumpVel = 4.6f;
-            playerJumpZ = 0.001f;
-            playerJumpBufferT = 0.0f;
+            playerJumpVel = kLit594[290];
+            playerJumpZ = kLit594[153];
+            playerJumpBufferT = kLit594[0];
 
             if (moveInput) {
                 if (playerBunnyChain < 4) playerBunnyChain++;
-                playerBunnyBoostT = 0.15f;
+                playerBunnyBoostT = kLit594[94];
             }
             printf("player jump chain=%d boost=%.2f\n", playerBunnyChain,
-                   playerBunnyBoostT > 0.0f ? 1.0f + 0.12f * playerBunnyChain : 1.0f);
+                   playerBunnyBoostT > kLit594[0] ? kLit594[13] + kLit594[8] * playerBunnyChain : kLit594[13]);
             fflush(stdout);
             sfxPlay(SFX_STEP);
         }
         if (!playerGrounded) {
-            playerJumpVel -= 11.0f * dt;
+            playerJumpVel -= kLit594[291] * dt;
             playerJumpZ += playerJumpVel * dt;
-            if (playerJumpZ <= 0.0f && playerJumpVel < 0.0f) {
+            if (playerJumpZ <= kLit594[0] && playerJumpVel < kLit594[0]) {
                 float fallVel = -playerJumpVel;
-                playerJumpZ = 0.0f;
-                playerJumpVel = 0.0f;
+                playerJumpZ = kLit594[0];
+                playerJumpVel = kLit594[0];
                 playerGrounded = true;
-                if (fallVel > 7.5f)
+                if (fallVel > kLit594[292])
                     hurtPlayer((fallVel - 7.5f) * 5.0f, playerX, playerY + 1.0f, "STURZ");
                 // Bunny Hop: gehaltenes KREUZ + Fahrt = sofort weiter.
-                if (((buttons & (uint32)sk::PADCROSS) || playerJumpBufferT > 0.0f) && moveInput && !jumpBound)
-                    playerJumpBufferT = 0.12f;
-                else { playerBunnyChain = 0; playerBunnyBoostT=0.0f; }
+                if (((buttons & (uint32)sk::PADCROSS) || playerJumpBufferT > kLit594[0]) && moveInput && !jumpBound)
+                    playerJumpBufferT = kLit594[8];
+                else { playerBunnyChain = 0; playerBunnyBoostT=kLit594[0]; }
                 printf("player land fall=%.1f chain=%d\n", (double)fallVel,
                        playerBunnyChain);
                 fflush(stdout);
             }
         }
     } else {
-        playerJumpZ = 0.0f; playerJumpVel = 0.0f; playerGrounded = true;
-        playerBunnyChain = 0; playerBunnyBoostT = 0.0f;
+        playerJumpZ = kLit594[0]; playerJumpVel = kLit594[0]; playerGrounded = true;
+        playerBunnyChain = 0; playerBunnyBoostT = kLit594[0];
     }
-    if (playerBunnyBoostT > 0.0f && playerGrounded) {
+    if (playerBunnyBoostT > kLit594[0] && playerGrounded) {
         playerBunnyBoostT -= dt;
-        if (playerBunnyBoostT <= 0.0f) playerBunnyChain = 0;
+        if (playerBunnyBoostT <= kLit594[0]) playerBunnyChain = 0;
     }
     // SUBSTANCE-Shopwahl: LINKS/RECHTS waehlt an Markt/Tank die Ware.
     // Nur am Kaufpunkt; sonst scrollt D-Pad wie bisher das Inventar.
     if (!drivingBulli && !jumpBound && ((pressed & (uint32)sk::PADLEFT) != 0 || (pressed & (uint32)sk::PADRIGHT) != 0)) {
         int subDir518 = (pressed & (uint32)sk::PADRIGHT) != 0 ? 1 : -1;
-        float mdx518 = playerX - 11.0f, mdy518 = playerY + 41.4f;
-        float tdx518 = playerX - 20.0f, tdy518 = playerY + 25.2f;
-        if (mdx518 * mdx518 + mdy518 * mdy518 < 3.61f) {
+        float mdx518 = playerX - kLit594[291], mdy518 = playerY + kLit594[293];
+        float tdx518 = playerX - kLit594[294], tdy518 = playerY + kLit594[295];
+        if (mdx518 * mdx518 + mdy518 * mdy518 < kLit594[296]) {
             subNahSel = (subNahSel + subDir518 + 3) % 3;
             const char *wn518 = subNahSel == 0 ? "SCHACHTEL" : subNahSel == 1 ? "BIER" : "VERBANDSKASTEN";
             int wp518 = subNahSel == 0 ? cfgZigKosten : subNahSel == 1 ? cfgBierKosten : cfgMarktVerband;
             char wl518[44];
             snprintf(wl518, sizeof(wl518), "%s %d EUR - VIERECK KAUFT", wn518, wp518);
             showMsg("NAHVERSORGER WAHL", wl518, "LINKS/RECHTS WAEHLT - R3 ESSEN", "",
-                    180, 220, 255, 2.0f, false);
+                    180, 220, 255, kLit594[14], false);
             printf("substance shop select nah sel=%d\n", subNahSel);
             fflush(stdout);
             audioTone(0);
             pressed &= ~((uint32)sk::PADLEFT | (uint32)sk::PADRIGHT);
-        } else if (tdx518 * tdx518 + tdy518 * tdy518 < 3.61f) {
+        } else if (tdx518 * tdx518 + tdy518 * tdy518 < kLit594[296]) {
             subTankSel = (subTankSel + subDir518 + 2) % 2;
             const char *wn518 = subTankSel == 0 ? "BIER" : "WODKA";
             int wp518 = subTankSel == 0 ? cfgBierKosten : cfgWodkaKosten;
             char wl518[44];
             snprintf(wl518, sizeof(wl518), "%s %d EUR - VIERECK KAUFT", wn518, wp518);
             showMsg("TANKSTELLE WAHL", wl518, "LINKS/RECHTS WAEHLT - R3 SPRIT", "",
-                    180, 220, 255, 2.0f, false);
+                    180, 220, 255, kLit594[14], false);
             printf("substance shop select tank sel=%d\n", subTankSel);
             fflush(stdout);
             audioTone(0);
@@ -29186,9 +29189,9 @@ static void updateGame(float dt, float elapsed) {
     }
     {   // Onboarding-Stufe 1: erster Weg vom Startpunkt
         float odx = playerX - kLab522SpawnX, ody = playerY - kLab522SpawnY; // LAB522 A09
-        if (odx * odx + ody * ody > 9.0f) onboardMoved = true;
+        if (odx * odx + ody * ody > kLit594[18]) onboardMoved = true;
     }
-    bool moving = len > 0.15f;
+    bool moving = len > kLit594[94];
     // Kamera: R3 kurz (<0,7 s, loslassen) oder L3-Tipp (<0,30 s) wechselt
     // 3./1. Person. R3 lang halten (>=0,7 s) schaltet NUR den Fotomodus
     // (Lichtvorschau) um - 554: portiert aus v51fix3b (Quelle d6d81543).
@@ -29197,13 +29200,13 @@ static void updateGame(float dt, float elapsed) {
     // Kamerawechsel fasst dayClock/weatherState nie an; Fotomodus aus
     // stellt per ppOnExit das beim Eintritt gesicherte Paar exakt zurueck.
     // Sprint: L3 halten (1,55x) mit Ausdauer (4 s Sprint, Ruhe laedt).
-    static float l3HeldT = 0.0f;
-    static float r3HeldT = 0.0f;
+    static float l3HeldT = kLit594[0];
+    static float r3HeldT = kLit594[0];
     static bool r3PhotoFired = false;
     static bool r3WeaponBlocked = false; // 554: L1+R3-Waffenwechsel in diesem R3-Druck sperrt Kamera/Foto
-    static float r3InteractHoldT560 = 0.0f; // 560 F1: R3-Interaktion sperrt Kamera/Foto desselben Drucks
+    static float r3InteractHoldT560 = kLit594[0]; // 560 F1: R3-Interaktion sperrt Kamera/Foto desselben Drucks
     static bool l3Sprint560 = false; // 560 F2: L3 unter Bewegung = Sprint, kein Kamera-Tipp
-    if (r3InteractHoldT560 > 0.0f) r3InteractHoldT560 -= dt; // 560 F1
+    if (r3InteractHoldT560 > kLit594[0]) r3InteractHoldT560 -= dt; // 560 F1
     {
         bool camToggled = false;
         if ((pressed & (uint32)sk::PADR3) && (buttons & (uint32)sk::PADL1)
@@ -29219,7 +29222,7 @@ static void updateGame(float dt, float elapsed) {
         // R3 = Interaktion. R3 kurz/loslassen oder L3-Tipp schaltet die Kamera, R3 lang den Fotomodus.
         if (buttons & (uint32)sk::PADR3) {
             r3HeldT += dt;
-            if (r3HeldT >= 0.70f && !r3PhotoFired && camGate && !r3WeaponBlocked && r3InteractHoldT560 <= 0.0f) { // 560 F1
+            if (r3HeldT >= kLit594[297] && !r3PhotoFired && camGate && !r3WeaponBlocked && r3InteractHoldT560 <= kLit594[0]) { // 560 F1
                 r3PhotoFired = true;
                 if (!ahpPhotoOn) {
                     ppOnEnter(dayClock, weatherState);
@@ -29235,15 +29238,15 @@ static void updateGame(float dt, float elapsed) {
                 audioTone(0);
             }
         } else {
-            if (r3HeldT > 0.0f && r3HeldT < 0.70f && !r3PhotoFired && !r3WeaponBlocked && r3InteractHoldT560 <= 0.0f) camToggled = true; // 560 F1
-            r3HeldT = 0.0f;
+            if (r3HeldT > kLit594[0] && r3HeldT < kLit594[297] && !r3PhotoFired && !r3WeaponBlocked && r3InteractHoldT560 <= kLit594[0]) camToggled = true; // 560 F1
+            r3HeldT = kLit594[0];
             r3PhotoFired = false;
             r3WeaponBlocked = false;
         }
         if (buttons & (uint32)sk::PADL3) { l3HeldT += dt; if (moving) l3Sprint560 = true; } // 560 F2
         else {
-            if (l3HeldT > 0.0f && l3HeldT < 0.30f && !l3Sprint560) camToggled = true; // 560 F2: Sprint-Tipp wechselt nicht die Kamera
-            l3HeldT = 0.0f;
+            if (l3HeldT > kLit594[0] && l3HeldT < kLit594[86] && !l3Sprint560) camToggled = true; // 560 F2: Sprint-Tipp wechselt nicht die Kamera
+            l3HeldT = kLit594[0];
             l3Sprint560 = false;
         }
         if (camToggled && camGate) {
@@ -29281,52 +29284,52 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     // Kaffee-Boost: 15 s Sprint ohne Ausdauer-Verbrauch.
-    bool coffeeBoost = invCoffeeT > 0.0f;
-    sprinting = moving && (((buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f) || coffeeBoost);
+    bool coffeeBoost = invCoffeeT > kLit594[0];
+    sprinting = moving && (((buttons & (uint32)sk::PADL3) != 0 && stamina > kLit594[11]) || coffeeBoost);
     float stamBefore518 = stamina;
     stamina = h518bcStaminaStep(stamina, sprinting ? 1 : 0, coffeeBoost ? 1 : 0, moving ? 1 : 0, dt); // 518b/543 W3.1b: 10 s Vorrat, Regen 0,38/0,5
-    if (!sprinting && stamina > stamBefore518) { float subRegenF = subSt.fatigueT > 0.0f ? 0.65f : (subSt.smokeT > 0.0f ? 0.8f : 1.0f); stamina = stamBefore518 + (stamina - stamBefore518) * subRegenF; } // SUBSTANCE: Kippe/Kette daempft Ausdauer-Regen
-    float pStepX = 0.0f, pStepY = 0.0f;
+    if (!sprinting && stamina > stamBefore518) { float subRegenF = subSt.fatigueT > kLit594[0] ? kLit594[79] : (subSt.smokeT > kLit594[0] ? kLit594[44] : kLit594[13]); stamina = stamBefore518 + (stamina - stamBefore518) * subRegenF; } // SUBSTANCE: Kippe/Kette daempft Ausdauer-Regen
+    float pStepX = kLit594[0], pStepY = kLit594[0];
     float startX481 = playerX, startY481 = playerY; // 392-WAND HOOK: Laufschritt fuer Teilschritte unten
     {   // 527: Traegheit statt Soforttempo. Zieltempo aus dem Stick-Betrag
         // (halb = Gehen 1,5, voll = Joggen 3,0, L3 voll = Sprinten 6,0 m/s);
         // die Ist-Geschwindigkeit naehert sich an (Anlauf 90 % in ~0,28 s,
         // Bremsen 90 % in ~0,21 s): kein Sofortstopp, kein Eisrutschen.
         if (drivingBulli || jumpBound || entering489>=0) {
-            g527.vx = 0.0f; g527.vy = 0.0f; // 527: kein Nachlaufen in Dialog/Fahrt/Einstieg
+            g527.vx = kLit594[0]; g527.vy = kLit594[0]; // 527: kein Nachlaufen in Dialog/Fahrt/Einstieg
         } else {
             float mvYaw518 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a: kamerarelativ laufen
             float c = cosf(mvYaw518), s = sinf(mvYaw518);
             if (g527.init) { // 527: Teleport (>3 m seit letztem Frame) -> Tempo faellt weg
                 float tjx = playerX - g527.lx, tjy = playerY - g527.ly;
-                if (tjx*tjx + tjy*tjy > 9.0f) { g527.vx = 0.0f; g527.vy = 0.0f; }
+                if (tjx*tjx + tjy*tjy > kLit594[18]) { g527.vx = kLit594[0]; g527.vy = kLit594[0]; }
             }
             float tgtSpd527 = h527TargetSpeed(len, sprinting ? 1 : 0, cfgWalkTempo, cfgSprintTempo);
             tgtSpd527 *= h527DirFactor(fwd, strafe, len); // 527b: seitwaerts/rueckwaerts ~80 % vor dem Traegheitsschritt; Substanz-Deckel danach unveraendert
-            if (sprinting && subSt.smokeT > 0.0f) tgtSpd527 *= 0.9f; // SUBSTANCE: Kippe -10% Sprint (527-Merge V37)
-            if (sprinting && subSt.hangoverT > 0.0f && tgtSpd527 > 4.4f) tgtSpd527 = 4.4f; // SUBSTANCE: Kater-Sprintdeckel 4,4 (527-Merge V37)
-            if (playerBunnyBoostT > 0.0f) { // Bunny-Hop-Kette: kleiner Restbonus, Deckel 6,5
-                tgtSpd527 *= 1.0f + 0.06f * (float)playerBunnyChain;
+            if (sprinting && subSt.smokeT > kLit594[0]) tgtSpd527 *= kLit594[152]; // SUBSTANCE: Kippe -10% Sprint (527-Merge V37)
+            if (sprinting && subSt.hangoverT > kLit594[0] && tgtSpd527 > kLit594[298]) tgtSpd527 = kLit594[298]; // SUBSTANCE: Kater-Sprintdeckel 4,4 (527-Merge V37)
+            if (playerBunnyBoostT > kLit594[0]) { // Bunny-Hop-Kette: kleiner Restbonus, Deckel 6,5
+                tgtSpd527 *= kLit594[13] + kLit594[5] * (float)playerBunnyChain;
                 if (tgtSpd527 > k527SprintMaxTempo) tgtSpd527 = k527SprintMaxTempo;
             }
-            if (sprinting && subSt.hangoverT > 0.0f && tgtSpd527 > 4.4f) tgtSpd527 = 4.4f; // 527b W2: Kater-Deckel bleibt nach Bunny hart
-            float tx527 = 0.0f, ty527 = 0.0f;
-            if (moving && len > 0.0001f) { // forward (c, s), right (s, -c) wie der Renderer
-                float inv527 = 1.0f / len;
+            if (sprinting && subSt.hangoverT > kLit594[0] && tgtSpd527 > kLit594[298]) tgtSpd527 = kLit594[298]; // 527b W2: Kater-Deckel bleibt nach Bunny hart
+            float tx527 = kLit594[0], ty527 = kLit594[0];
+            if (moving && len > kLit594[177]) { // forward (c, s), right (s, -c) wie der Renderer
+                float inv527 = kLit594[13] / len;
                 tx527 = (c * fwd + s * strafe) * inv527 * tgtSpd527;
                 ty527 = (s * fwd - c * strafe) * inv527 * tgtSpd527;
             }
             float curSpd527 = sqrtf(g527.vx*g527.vx + g527.vy*g527.vy);
             float tgtTot527 = sqrtf(tx527*tx527 + ty527*ty527);
-            int brake527 = (!moving || tgtTot527 < curSpd527 * 0.98f) ? 1 : 0;
+            int brake527 = (!moving || tgtTot527 < curSpd527 * kLit594[299]) ? 1 : 0;
             h527VelStep(&g527, tx527, ty527, dt, brake527);
             pStepX = g527.vx * dt;
             pStepY = g527.vy * dt;
-            float noiseBasis527 = len > 0.05f ? tgtSpd527 / len : tgtSpd527; // 527b W3: Rausch-Basis ohne Stick-Betrag (V37-Paritaet)
-            if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * noiseBasis527 * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * noiseBasis527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
-            if (moving && subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s (527-Merge V37)
-            if (thirdPerson && pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
-                playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);
+            float noiseBasis527 = len > kLit594[83] ? tgtSpd527 / len : tgtSpd527; // 527b W3: Rausch-Basis ohne Stick-Betrag (V37-Paritaet)
+            if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * kLit594[291]) * kLit594[8] * noiseBasis527 * dt; pStepY += cosf(gameClock * kLit594[18]) * kLit594[8] * noiseBasis527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
+            if (moving && subStageNow() >= 2) { float lat518 = sinf(gameClock * kLit594[44]) * kLit594[85] * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s (527-Merge V37)
+            if (thirdPerson && pStepX * pStepX + pStepY * pStepY > kLit594[300]) // 518a: Figur dreht weich zur Laufrichtung
+                playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, kLit594[18]);
             playerX += pStepX;
             playerY += pStepY;
         }
@@ -29334,10 +29337,10 @@ static void updateGame(float dt, float elapsed) {
     }
     {   // 527: Sprint-FOV sanft +5 Grad, nur zu Fuss und nur bei echtem Tempo
         float vel527 = sqrtf(g527.vx*g527.vx + g527.vy*g527.vy);
-        float tgtFov527 = (!drivingBulli && sprinting && vel527 > 3.5f) ? k527FovSprint : k527FovBase;
-        if (g527.fov < 1.0f) g527.fov = k527FovBase;
-        g527.fov = h527SmoothRate(g527.fov, tgtFov527, dt, 3.5f);
-        if (camera) camera->setFOV(g527.fov, 640.0f / 448.0f);
+        float tgtFov527 = (!drivingBulli && sprinting && vel527 > kLit594[172]) ? k527FovSprint : k527FovBase;
+        if (g527.fov < kLit594[13]) g527.fov = k527FovBase;
+        g527.fov = h527SmoothRate(g527.fov, tgtFov527, dt, kLit594[172]);
+        if (camera) camera->setFOV(g527.fov, kLit594[301] / kLit594[302]);
     }
     // 551g: Bewegungs-Log-printf entfernt: TTY-Write (printf+fflush) blockierte
     // bei CDVD-Last (Streaming-Loads) 85-190 ms je Sektionswechsel (Messung
@@ -29362,21 +29365,21 @@ static void updateGame(float dt, float elapsed) {
     {
         float fullLen392 = sqrtf(pStepX * pStepX + pStepY * pStepY);
         int sub392 = 1;
-        if (fullLen392 > 0.22f) sub392 = (int)(fullLen392 / 0.22f) + 1;
+        if (fullLen392 > kLit594[121]) sub392 = (int)(fullLen392 / kLit594[121]) + 1;
 
         float curX392 = playerX - pStepX, curY392 = playerY - pStepY;
         for (int su392 = 0; su392 < sub392; su392++) {
             float prevX392 = curX392, prevY392 = curY392;
             curX392 += pStepX / sub392;
             curY392 += pStepY / sub392;
-            slide482(&curX392,&curY392,0.38f,prevX392,prevY392);
-            walls477(&curX392,&curY392,0.38f);
+            slide482(&curX392,&curY392,kLit594[7],prevX392,prevY392);
+            walls477(&curX392,&curY392,kLit594[7]);
             for (int oi392 = 0; oi392 < numObstacles; oi392++) {
                 float odx392 = curX392 - obstacles[oi392].x;
                 float ody392 = curY392 - obstacles[oi392].y;
                 float od392 = sqrtf(odx392 * odx392 + ody392 * ody392);
-                float omin392 = obstacles[oi392].r + 0.38f;
-                if (od392 > 0.0001f && od392 < omin392) {
+                float omin392 = obstacles[oi392].r + kLit594[7];
+                if (od392 > kLit594[177] && od392 < omin392) {
                     curX392 = obstacles[oi392].x + odx392 / od392 * omin392;
                     curY392 = obstacles[oi392].y + ody392 / od392 * omin392;
                 }
@@ -29392,28 +29395,28 @@ static void updateGame(float dt, float elapsed) {
         advance481(hero481, dx, dy, playerYaw, cpuMeshes[playerMeshIdx].yaw,
                    dt, sprinting && moving ? 1 : 0, playerGrounded, 0);
         walkPhase = hero481->phase;
-        swingAmp = hero481->amp*0.55f;
+        swingAmp = hero481->amp*kLit594[6];
         gaitRun388 = hero481->run;
         static bool airborne481;
-        hero481->land = playerGrounded && airborne481 ? 1 : sat481(hero481->land-dt*4.8f);
+        hero481->land = playerGrounded && airborne481 ? 1 : sat481(hero481->land-dt*kLit594[303]);
         airborne481 = !playerGrounded;
         hero481->air += ((airborne481 ? 1 : 0)-hero481->air)*sat481(dt*16);
     }
     if (moving && playerGrounded && !drivingBulli) {
         // Schritt-Tap im Lauftakt (begrenzt, nur bei echtem Lauf).
-        static float stepPrevSin = 0.0f;
-        static float stepSfxAt = -1.0f;
+        static float stepPrevSin = kLit594[0];
+        static float stepSfxAt = -kLit594[13];
         // 481-FIGUR: left/right touchdown at the two stride extrema.
         float ss = cosf(walkPhase);
-        if (swingAmp > 0.2f && ((stepPrevSin <= 0.0f && ss > 0.0f) || (stepPrevSin >= 0.0f && ss < 0.0f))
-            && elapsed - stepSfxAt >= 0.24f) {
+        if (swingAmp > kLit594[304] && ((stepPrevSin <= kLit594[0] && ss > kLit594[0]) || (stepPrevSin >= kLit594[0] && ss < kLit594[0]))
+            && elapsed - stepSfxAt >= kLit594[101]) {
             stepSfxAt = elapsed;
             int stepKind = 5;
             bool stepIndoor = playerInHall() // LAB522 (LAB-d W2): Halle am LAB ist innen
-                            || (playerX > -14.2f && playerX < 14.2f
-                            && playerY > -6.2f && playerY < 6.8f)
-                            || (playerX > -14.2f && playerX < 14.2f
-                            && playerX > 7.1f && playerY < -8.2f && playerY > -11.7f)
+                            || (playerX > -kLit594[305] && playerX < kLit594[305]
+                            && playerY > -kLit594[306] && playerY < kLit594[307])
+                            || (playerX > -kLit594[305] && playerX < kLit594[305]
+                            && playerX > kLit594[308] && playerY < -kLit594[309] && playerY > -kLit594[310])
                             || insideEnterableBuilding(playerX, playerY, 0);
                         if (stepIndoor) stepKind = SFX_STEP_IN;
             else if (!((road596Dist596(playerX, playerY) < 4.2f) // 596: Regerstrasse (echte Fahrbahn)
@@ -29441,15 +29444,15 @@ static void updateGame(float dt, float elapsed) {
         float rdx = playerX - kRouletteX[rouletteSpot];
         float rdy = playerY - kRouletteY[rouletteSpot];
         rouletteDist = sqrtf(rdx * rdx + rdy * rdy);
-        rouletteNear = rouletteDist < 2.6f;
+        rouletteNear = rouletteDist < kLit594[342];
     }
     // --- weapon rules: aim warning, shot result, disarm, litter ---
     aiming = ((equippedSlot == 3 && playerHasWeapon) || (equippedSlot == CBT_TENNIS && hasTennisBall)) && paperChannelNpc < 0 && tagesChannel < 0
           && !potatoChannel && !comicActive && !rouletteScuffleActive && !taxSoft518bc // 518c
           && !drivingBulli && (buttons & ((uint32)sk::PADR1 | (uint32)sk::PADL1));
     {
-        float aimTgt = aiming ? 1.0f : 0.0f;
-        vmAimBlend += (aimTgt - vmAimBlend) * fminf(1.0f, dt * 10.0f);
+        float aimTgt = aiming ? kLit594[13] : kLit594[0];
+        vmAimBlend += (aimTgt - vmAimBlend) * fminf(kLit594[13], dt * kLit594[184]);
     }
     int prevAimTarget = aimTargetIdx;
     aimTargetIdx = aiming ? findAimTarget() : -1;
@@ -29482,15 +29485,15 @@ static void updateGame(float dt, float elapsed) {
         lab522World(-7.13f, -4.5f, anX522, anY522); // 600
         float ux = playerX - wbX522, uy = playerY - wbY522;
         float vx = playerX - anX522, vy = playerY - anY522;
-        atUpgSpot = (ux * ux + uy * uy < 7.8f) || (vx * vx + vy * vy < 7.8f);
+        atUpgSpot = (ux * ux + uy * uy < kLit594[344]) || (vx * vx + vy * vy < kLit594[344]);
     }
     if (!drivingBulli && bulliToggleGuard == 0 && (pressed & (uint32)sk::PADTRIANGLE)
         && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0 && !potatoChannel
         && !comicActive && !rouletteScuffleActive) {
         float bdx = playerX - bulliX, bdy = playerY - bulliY;
-        float berX522, berY522; lab522World(9.0f, -4.5f, berX522, berY522); // LAB522 (LAB-b C16): Beratung lokal (9,-4.5)
+        float berX522, berY522; lab522World(kLit594[18], -kLit594[179], berX522, berY522); // LAB522 (LAB-b C16): Beratung lokal (9,-4.5)
         float berDx = playerX - berX522, berDy = playerY - berY522;
-        bool berNah = berDx * berDx + berDy * berDy < 6.76f;
+        bool berNah = berDx * berDx + berDy * berDy < kLit594[345];
         if (rouletteNear && rouletteActive) {
             rouletteStakeIdx = (rouletteStakeIdx + 1) % 3;
             int stake = rouletteStakes[rouletteStakeIdx];
@@ -29498,28 +29501,28 @@ static void updateGame(float dt, float elapsed) {
             snprintf(l1, sizeof(l1), "ROULETTE EINSATZ %d EUR", stake);
             showMsg(l1, "AUF ROT/SCHWARZ/NULL - VIERECK=TYP",
                     "R3=DREHEN LINKS=MELDEN", "",
-                    170, 230, 255, 3.0f, false);
+                    170, 230, 255, kLit594[166], false);
             printf("roulette stake cycled idx=%d stake=%d auf=%s\n",
                    rouletteStakeIdx, stake, kRouletteBetName[rouletteBet]);
-        } else if (bdx * bdx + bdy * bdy < 12.25f && subStageNow() >= 3) {
+        } else if (bdx * bdx + bdy * bdy < kLit594[346] && subStageNow() >= 3) {
             char bl1[44];
             snprintf(bl1, sizeof(bl1), "PEGEL %.0f - BULLI BLEIBT", (double)subSt.alkPeg);
             showMsg("ZU BESOFFEN FUERS FAHREN", bl1, "ERST NUECHTERN WERDEN", "",
-                    255, 140, 80, 2.5f, false);
+                    255, 140, 80, kLit594[347], false);
             printf("substance drive denied stage=%d peg=%.0f\n", subStageNow(), (double)subSt.alkPeg);
             fflush(stdout);
             audioTone(2);
-        } else if (bdx * bdx + bdy * bdy < 12.25f) {
+        } else if (bdx * bdx + bdy * bdy < kLit594[346]) {
             drivingBulli = true; bulliLook=0; pakRadioMode=ahpRadioMode; h518g1Reset518(); // 518g1 A2: Orbit/Yaw zuruecksetzen
             bulliCrashDmg = bulliDmgOwn; // 558g
-            bulliDoorT509 = 0.55f; // 509: Einstiegstuer (links) schwenkt
+            bulliDoorT509 = kLit594[6]; // 509: Einstiegstuer (links) schwenkt
             sfxPlay(12);
             if (ahpRadioMode > 0) rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: Banner beim Einsteigen mit aktivem Radio
-            bulliSpeed = 0.0f;
-            bulliSteer = 0.0f;
+            bulliSpeed = kLit594[0];
+            bulliSteer = kLit594[0];
             tagesChannel = -1;
             paperChannelNpc = -1;
-            tagesProg = 0.0f;
+            tagesProg = kLit594[0];
             playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
             showMsg("BULLI GESTARTET", "R2/KREUZ GAS - L2/VIERECK BREMSE",
                     "DREIECK=AUSSTEIGEN", "", 120, 255, 140, 3.0f, false);
@@ -29534,11 +29537,11 @@ static void updateGame(float dt, float elapsed) {
             seminarInteract();
         } else if (nearTankstelleShop()) {
             bulliSel = (bulliSel + 1) % 3;
-            bulliArmT = 5.0f;
+            bulliArmT = kLit594[151];
             showBulliInfoFor(bulliSel);
         } else if (atUpgSpot) {
             upgSel = (upgSel + 1) % 11;
-            upgArmT = 5.0f;
+            upgArmT = kLit594[151];
             if (upgSel < 4 && geld < upgCost[upgSel]) {
                 // Auswahl zu teuer: Fehlschlag-Zeile (Betten oder sonstiges)
                 missionVoiceFail(upgSel == 0 ? 7 : 4);
@@ -29552,7 +29555,7 @@ static void updateGame(float dt, float elapsed) {
             if (peelerLv >= 5) {
                 showPill("SCHALER MAX LV5"); // 544 W3.2a1
             } else {
-                peelerArmT = 5.0f;
+                peelerArmT = kLit594[151];
                 showPeelerInfo();
             }
         } else if (equippedSlot == 3 && playerHasWeapon && !reloading && playerAmmo < kMagSize) {
@@ -29568,7 +29571,7 @@ static void updateGame(float dt, float elapsed) {
         if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0
             || comicActive || rouletteScuffleActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
-                    255, 200, 80, 1.6f, false);
+                    255, 200, 80, kLit594[175], false);
         } else if (equippedSlot == CBT_TENNIS) {
             tennisStartThrow();   // TENNISBALL: R2 = Wurf (mit R1 gezielt, sonst schnell vorwaerts)
         } else if (equippedSlot != CBT_PISTOL) {
@@ -29583,9 +29586,9 @@ static void updateGame(float dt, float elapsed) {
         } else {
             cool488=shotgun488?.78f:.20f;
             playerAmmo = consumeRound(playerAmmo);
-            vmRecoilT = 0.18f;   // Ego-Pistole tritt beim Schuss zurueck
-            vmMuzzleT = 0.07f;   // Muendungsblitz im Viewmodel
-            fx500Muzzle(playerX+cosf(playerYaw)*.95f,playerY+sinf(playerYaw)*.95f,1.45f);
+            vmRecoilT = kLit594[27];   // Ego-Pistole tritt beim Schuss zurueck
+            vmMuzzleT = kLit594[35];   // Muendungsblitz im Viewmodel
+            fx500Muzzle(playerX+cosf(playerYaw)*.95f,playerY+sinf(playerYaw)*.95f,kLit594[10]);
             sfxPlay(SFX_SHOT);   // Schussknall aus der synthetisierten Bank
             printf("shot fired ammo=%d sound=shot muzzle=1\n", playerAmmo);
             fflush(stdout);
@@ -29593,7 +29596,7 @@ static void updateGame(float dt, float elapsed) {
             int shotTarget=shoot488(damage488, !aiming); // 543 W3.1c: ohne Zielen Hueftschuss
             ShotResult res = evaluateShot(shotTarget >= 0
                 ? npcs[shotTarget].kind : -1);
-            if (res != SHOT_SAFE) { safeShotStreak = 0; safeShotT = 0.0f; airStarGiven = 0; } // 529: Treffer bricht die Luftschuss-Serie
+            if (res != SHOT_SAFE) { safeShotStreak = 0; safeShotT = kLit594[0]; airStarGiven = 0; } // 529: Treffer bricht die Luftschuss-Serie
             if (shotTarget == -2) { /* Explosion meldet Schaden selbst. */ } else
             if (shotTarget == -3) { // 525: Einsatz-Figur getroffen; hunt490Damage meldet HP/Down
                 showPill("EINHEIT GETROFFEN", "EINSATZKRAFT VERLETZT"); // 544 W3.2a1
@@ -29605,7 +29608,7 @@ static void updateGame(float dt, float elapsed) {
                 // (Deckel 1 fuer Luftschuesse allein; 525-Cap Stufe 2 bleibt fuer
                 // die uebrigen Schuss-Tatbestaende in wanted490Event bestehen).
                 safeShotStreak++;
-                safeShotT = 30.0f;
+                safeShotT = kLit594[348];
                 if (airShotNotoriety(safeShotStreak) == 1 && !airStarGiven) {
                     airStarGiven = 1;
                     if (notorietyStars < 1) wanted490Event(W490_SHOT,playerX,playerY);
@@ -29628,29 +29631,29 @@ static void updateGame(float dt, float elapsed) {
                     float dx = rn->curX - playerX;
                     float dy = rn->curY - playerY;
                     float d = sqrtf(dx * dx + dy * dy);
-                    if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+                    if (d < kLit594[153]) { dx = kLit594[0]; dy = kLit594[13]; d = kLit594[13]; }
                     bool isResident = rn->kind == NPC_RESIDENT;
                     rn->hp -= damage488;
-                    rn->bleedT = isResident ? 18.0f : 10.0f;
-                    rn->bleedAcc = 0.7f;
-                    rn->alert = 1.0f;
-                    spawnBlood(rn->curX, rn->curY, 0.24f);
-                    spawnBlood(rn->curX, rn->curY, 0.17f);
+                    rn->bleedT = isResident ? kLit594[349] : kLit594[184];
+                    rn->bleedAcc = kLit594[42];
+                    rn->alert = kLit594[13];
+                    spawnBlood(rn->curX, rn->curY, kLit594[101]);
+                    spawnBlood(rn->curX, rn->curY, kLit594[52]);
                     if (isResident) spawnWaste(rn->curX, rn->curY);
                     if (isResident) mobAdapterHit(shotTarget, damage488, rn->curX, rn->curY, 1); // GTA-MOB Schuss
                     // Rueckstoss weg vom Schuetzen (Physics-Impuls).
                     rn->startled = true;
-                    rn->startleX = rn->curX + dx / d * 0.8f;
-                    rn->startleY = rn->curY + dy / d * 0.8f;
+                    rn->startleX = rn->curX + dx / d * kLit594[44];
+                    rn->startleY = rn->curY + dy / d * kLit594[44];
                     if (isResident) {
-                        rn->startleX = clampf(rn->startleX, -13.2f, 13.2f);
-                        rn->startleY = clampf(rn->startleY, -7.2f, 7.2f);
+                        rn->startleX = clampf(rn->startleX, -kLit594[181], kLit594[181]);
+                        rn->startleY = clampf(rn->startleY, -kLit594[182], kLit594[182]);
                     }
                     if (!isResident) {
                         spendMoney(kStaatsBusse, "STAATSBUERG");
                         missionVoiceFail(9); // Buße: Legenden-Ziel verwackelt
                     } // 525b: Fahndung erst unten je Ausgang (toedlich/ueberlebt), nicht pauschal vor der Pruefung
-                    if (rn->hp <= 0.0f) {
+                    if (rn->hp <= kLit594[0]) {
                         if (isResident) {
                             killResident(shotTarget);
                             wanted490Event(W490_SHOT,playerX,playerY); // 525b: toedlicher Schuss +1
@@ -29686,9 +29689,9 @@ static void updateGame(float dt, float elapsed) {
     }
     // Nearest armed officer (for disarm) and nearest litter pile.
     int nearOfficer = -1;
-    float nearOfficerDist = 2.1f;
+    float nearOfficerDist = kLit594[350];
     int nearWaste = -1;
-    float nearWasteDist = 1.7f;
+    float nearWasteDist = kLit594[351];
     for (int i = 0; i < numNpcs; i++) {
         if (npcs[i].kind == NPC_RESIDENT || !npcs[i].armed) continue;
         float dx = playerX - npcs[i].curX;
@@ -29704,7 +29707,7 @@ static void updateGame(float dt, float elapsed) {
         if (d < nearWasteDist) { nearWasteDist = d; nearWaste = i; }
     }
     int nearKot = -1; // Chunk C3: naechster Kot-Haufen in 1,5 m
-    float nearKotDist = 1.5f;
+    float nearKotDist = kLit594[88];
     for (int i = 0; i < kKotMax; i++) {
         if (!kotPileOn[i]) continue;
         float dx = playerX - kotX[i];
@@ -29714,7 +29717,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // Leichen in Reichweite (Muellabfuhr rufen) und Nachbluten.
     int nearCorpse = -1;
-    float nearCorpseDist = 2.0f;
+    float nearCorpseDist = kLit594[14];
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (!n->dead || n->taken || n->offStage) continue;
@@ -29725,27 +29728,27 @@ static void updateGame(float dt, float elapsed) {
     for (int i = 0; i < kBloodPool; i++) {
         if (!bloodActive[i]) continue;
         bloodAge[i] += dt;
-        if (bloodAge[i] > 90.0f) bloodActive[i] = false;
+        if (bloodAge[i] > kLit594[352]) bloodActive[i] = false;
     }
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
-        if (n->stunT > 0.0f) n->stunT -= dt; // COMBAT-EXPANSION: Schocker-Betaeubung
-        if (n->tennisImpactT > 0.0f) { // TENNISBALL: Trefferpose laeuft mit der Stun-Dauer aus
+        if (n->stunT > kLit594[0]) n->stunT -= dt; // COMBAT-EXPANSION: Schocker-Betaeubung
+        if (n->tennisImpactT > kLit594[0]) { // TENNISBALL: Trefferpose laeuft mit der Stun-Dauer aus
             n->tennisImpactT -= dt;
-            if (n->tennisImpactT < 0.0f) n->tennisImpactT = 0.0f;
+            if (n->tennisImpactT < kLit594[0]) n->tennisImpactT = kLit594[0];
         }
         if (n->dead) continue;
-        if (n->kind == NPC_RESIDENT && n->downT > 0.0f) { n->bleedStacks = 0; n->bleedT = 0.0f; continue; } // GHOST: KO-Bewohner blutet nicht weiter (Geist allein toetet nie)
-        if (n->bleedT <= 0.0f) { n->bleedStacks = 0; continue; }
+        if (n->kind == NPC_RESIDENT && n->downT > kLit594[0]) { n->bleedStacks = 0; n->bleedT = kLit594[0]; continue; } // GHOST: KO-Bewohner blutet nicht weiter (Geist allein toetet nie)
+        if (n->bleedT <= kLit594[0]) { n->bleedStacks = 0; continue; }
         n->bleedT -= dt;
         // Messer-Blutung stapelt (2,2 HP/s je Stapel), sonst wie bisher 5/s
-        n->hp -= dt * (n->bleedStacks > 0 ? cbtBleedDamagePerSec(n->bleedStacks) : 5.0f);
+        n->hp -= dt * (n->bleedStacks > 0 ? cbtBleedDamagePerSec(n->bleedStacks) : kLit594[151]);
         n->bleedAcc -= dt;
-        if (n->bleedAcc <= 0.0f) {
-            n->bleedAcc = 1.1f;
-            spawnBlood(n->curX, n->curY, 0.16f);
+        if (n->bleedAcc <= kLit594[0]) {
+            n->bleedAcc = kLit594[87];
+            spawnBlood(n->curX, n->curY, kLit594[30]);
         }
-        if (n->hp <= 0.0f) {
+        if (n->hp <= kLit594[0]) {
             if (n->kind == NPC_RESIDENT) killResident(i);
             else downNpcPerson(i, "bleedout");
         }
@@ -29753,28 +29756,28 @@ static void updateGame(float dt, float elapsed) {
     if (corpseCallNpc >= 0 && corpseCallNpc < numNpcs
         && npcs[corpseCallNpc].dead && !npcs[corpseCallNpc].taken) {
         corpseCallT -= dt;
-        if (corpseCallT <= 0.0f) {
+        if (corpseCallT <= kLit594[0]) {
             Npc *c = &npcs[corpseCallNpc];
             c->taken = true;
             for (int i = 0; i < 6; i++) wasteActive[i] = false;
             wasteCount = 0;
             printf("corpse removed resident=%s waste=0\n", c->name);
             showMsg("ABGEHOLT", "ASYLANT ALS SPERRMUEL ENTSORGT", "SPERRMUELL WIE BESTELLT", "",
-                    120, 255, 140, 3.0f, false); // Chunk 3: Zweitzeile (Gebuehr bleibt 10 EUR)
+                    120, 255, 140, kLit594[166], false); // Chunk 3: Zweitzeile (Gebuehr bleibt 10 EUR)
             luaEvent("muellabfuhr_done", corpseCallNpc, kMuellFee);
             audioTone(1);
             corpseCallNpc = -1;
-            corpseCallT = 0.0f;
+            corpseCallT = kLit594[0];
         }
     } else if (corpseCallNpc >= 0) {
         corpseCallNpc = -1;
-        corpseCallT = 0.0f;
+        corpseCallT = kLit594[0];
     }
     // --- Tanz-Interaktion: 3 Schritte am Hallenmittelpunkt (KREUZ/KREIS) ---
     bool danceButtonUsed = false;
     if (tanzActive && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0) {
         float tdx2 = playerX - kTanzX, tdy2 = playerY - kTanzY;
-        if (tdx2 * tdx2 + tdy2 * tdy2 < 7.84f
+        if (tdx2 * tdx2 + tdy2 * tdy2 < kLit594[289]
             && ((pressed & (uint32)sk::PADCROSS) || (pressed & (uint32)sk::PADCIRCLE))) {
             danceButtonUsed = true;
             tanzAdvance((pressed & (uint32)sk::PADCROSS) != 0,
@@ -29783,7 +29786,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // --- tax papers: player work (bound), caregiver assign/hire, fines ---
     int nearResident = -1;
-    float nearResidentDist = 2.2f;
+    float nearResidentDist = kLit594[313];
     for (int i = 0; i < numNpcs; i++) {
         if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined
             || npcs[i].dead) continue;
@@ -29802,7 +29805,7 @@ static void updateGame(float dt, float elapsed) {
     } else if (!danceButtonUsed && !drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
                && !rouletteScuffleActive && tagesChannel < 0
                && npcs[nearResident].paperStatus == PAPER_DONE
-               && gMobState.mood >= 10.0f) {
+               && gMobState.mood >= kLit594[184]) {
         mobAdapterApologize(nearResident); // GTA-MOB Entschuldigung 15 EUR
         circUsed560 = true; // 560 F4
     } else if (!danceButtonUsed && !drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
@@ -29819,8 +29822,8 @@ static void updateGame(float dt, float elapsed) {
     // (oben) gilt nur fuer Bewohner in der Halle und bleibt unberuehrt.
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && !circUsed560 && !williShopOpen && (pressed & (uint32)sk::PADCIRCLE)) { // 560 F4
-        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
-        if (sqrtf(bx * bx + by * by) < 1.9f) {
+        float bx = playerX + kLit594[347], by = playerY + kLit594[353]; // Baumarkt-Theke
+        if (sqrtf(bx * bx + by * by) < kLit594[354]) {
             if (baumarktWaffSel == 2) buyRazorBaumarkt(); // Chunk 2: Rasiermesser
             else buyBaumarktWeapon(baumarktWaffSel ? 2 : 1);
         }
@@ -29834,7 +29837,7 @@ static void updateGame(float dt, float elapsed) {
         && tagesChannel < 0) {
         float wdx = npcs[westeNpc].curX - playerX;
         float wdy = npcs[westeNpc].curY - playerY;
-        if (wdx * wdx + wdy * wdy <= 4.0f) {
+        if (wdx * wdx + wdy * wdy <= kLit594[322]) {
             squareUsed = true;
             westeTryDefuse();
         }
@@ -29848,14 +29851,14 @@ static void updateGame(float dt, float elapsed) {
         snprintf(l1, sizeof(l1), "ROULETTE AUF %s", kRouletteBetName[rouletteBet]);
         showMsg(l1, "EINSATZ MIT DREIECK WECHSELN",
                 "ROT/SCHWARZ 1:1 NULL 35:1", "R3=DREHEN LINKS=MELDEN",
-                170, 230, 255, 3.0f, false);
+                170, 230, 255, kLit594[166], false);
         printf("roulette bet cycled bet=%s stake=%d\n",
                kRouletteBetName[rouletteBet], rouletteStakes[rouletteStakeIdx]);
     }
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
         && tagesChannel < 0) {
         float bdx = playerX - bulliX, bdy = playerY - bulliY;
-        if (bdx * bdx + bdy * bdy < 12.25f && bulliCargo > 0) {
+        if (bdx * bdx + bdy * bdy < kLit594[346] && bulliCargo > 0) {
             bulliUnloadAll(); // zu Fuss am Bulli: Kofferraum abladen
             squareUsed = true;
         }
@@ -29868,22 +29871,22 @@ static void updateGame(float dt, float elapsed) {
     }
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
         && paperChannelNpc < 0 && tagesChannel < 0) {
-        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
-        if (sqrtf(bx * bx + by * by) < 1.9f) {
+        float bx = playerX + kLit594[347], by = playerY + kLit594[353]; // Baumarkt-Theke
+        if (sqrtf(bx * bx + by * by) < kLit594[354]) {
             villageBuy(1, 1);   // VIERECK = Werkzeug (freie Wahl)
             squareUsed = true;
         }
     }
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
         && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0) {
-        float mdx2 = playerX - 11.0f, mdy2 = playerY + 41.4f; // Markt-Kasse
-        float sdx2 = playerX - 20.0f, sdy2 = playerY + 25.2f; // Tank-Zapfsaeule im Shop
-        if (sqrtf(mdx2 * mdx2 + mdy2 * mdy2) < 1.9f) {
+        float mdx2 = playerX - kLit594[291], mdy2 = playerY + kLit594[293]; // Markt-Kasse
+        float sdx2 = playerX - kLit594[294], sdy2 = playerY + kLit594[295]; // Tank-Zapfsaeule im Shop
+        if (sqrtf(mdx2 * mdx2 + mdy2 * mdy2) < kLit594[354]) {
             if (subNahSel == 0) buySupply(1); // Schachtel ueber den Entzugs-Kaufweg
             else if (subNahSel == 1) buySupply(2); // Bier (Nahversorger)
             else villageBuy(2, 1); // Verbandskasten wie bisher
             squareUsed = true;
-        } else if (sqrtf(sdx2 * sdx2 + sdy2 * sdy2) < 1.9f) {
+        } else if (sqrtf(sdx2 * sdx2 + sdy2 * sdy2) < kLit594[354]) {
             if (subTankSel == 0) buySupply(2); // Bier (Tankstelle)
             else subBuyDrink(3); // Wodka (Tankstelle)
             squareUsed = true;
@@ -29893,9 +29896,9 @@ static void updateGame(float dt, float elapsed) {
     // Nahversorger: Schachtel/Bier/Verband (R3 bleibt Essen).
     // Tankstelle: Bier/Wodka (R3 bleibt Sprit). Bier an beiden Orten.
     if (!squareUsed && !hasBroom && (pressed & (uint32)sk::PADSQUARE)) { // LAB522 (LAB-b C13): Besen lokal (-0.4,4.9)
-        float brX522, brY522; lab522World(-0.4f, 4.9f, brX522, brY522);
+        float brX522, brY522; lab522World(-kLit594[59], kLit594[355], brX522, brY522);
         float dx = playerX - brX522, dy = playerY - brY522;
-        if (sqrtf(dx * dx + dy * dy) < 1.9f) {
+        if (sqrtf(dx * dx + dy * dy) < kLit594[354]) {
             hasBroom = true;
             invCount[INV_BESEN] = 1;
             squareUsed = true;
@@ -29907,9 +29910,9 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (!squareUsed && !hasGarlic && (pressed & (uint32)sk::PADSQUARE)) { // LAB522 (LAB-b C13): Knoblauch lokal (8.6,4.8)
-        float gaX522, gaY522; lab522World(8.6f, 4.8f, gaX522, gaY522);
+        float gaX522, gaY522; lab522World(kLit594[356], kLit594[303], gaX522, gaY522);
         float dx = playerX - gaX522, dy = playerY - gaY522;
-        if (sqrtf(dx * dx + dy * dy) < 2.4f) {
+        if (sqrtf(dx * dx + dy * dy) < kLit594[357]) {
             hasGarlic = true;
             invCount[INV_KNOBLAUCH] = 1;
             squareUsed = true;
@@ -29927,10 +29930,10 @@ static void updateGame(float dt, float elapsed) {
             if (invPickups[i].taken) continue;
             float dx = playerX - invPickups[i].x;
             float dy = playerY - invPickups[i].y;
-            if (dx * dx + dy * dy > 1.69f) continue;
+            if (dx * dx + dy * dy > kLit594[358]) continue;
             invPickups[i].taken = true;
             invPickups[i].respawnT = invPickups[i].item == INV_RASIER
-                ? kRazorPickupRespawnSek : 180.0f;
+                ? kRazorPickupRespawnSek : kLit594[359];
             if (invPickups[i].cpu >= 0) { hideCpuBox(invPickups[i].cpu); for (int pk508 = 1; pk508 < invPickupParts508[i] && invPickups[i].cpu + pk508 < numCpuBoxes; pk508++) cpuBoxes[invPickups[i].cpu + pk508].hidden = 1; } // 508 A1: Teil 0 per hideCpuBox (cen), Teile>=1 nur hidden
             int item = invPickups[i].item;
             invCount[item]++;
@@ -29945,7 +29948,7 @@ static void updateGame(float dt, float elapsed) {
                    invPickups[i].x, invPickups[i].y);
             fflush(stdout);
             audioTone(0);
-            actionAnimT = 0.35f; // Item aufheben: Hand geht hoch
+            actionAnimT = kLit594[26]; // Item aufheben: Hand geht hoch
             saveCheckpoint();
             squareUsed = true;
             break;
@@ -29960,10 +29963,10 @@ static void updateGame(float dt, float elapsed) {
             if (s->npcIdx < 0 || s->npcIdx >= numNpcs) continue;
             Npc *in = &npcs[s->npcIdx];
             float dx = in->curX - playerX, dy = in->curY - playerY;
-            if (sqrtf(dx * dx + dy * dy) < 2.4f) {
+            if (sqrtf(dx * dx + dy * dy) < kLit594[357]) {
                 s->scare += dt * synScareRate(hasBroom, hasGarlic);
-                if (s->scare > 100.0f) s->scare = 100.0f;
-                if (s->scare >= 50.0f) missionVoiceMid(5); // halb erschreckt
+                if (s->scare > kLit594[173]) s->scare = kLit594[173];
+                if (s->scare >= kLit594[360]) missionVoiceMid(5); // halb erschreckt
                 repellingNow = true;
                 squareUsed = true; // 560 F5
             }
@@ -29980,11 +29983,11 @@ static void updateGame(float dt, float elapsed) {
         potatoChannel = true;
         potatoHeld = true;
         potatoProg += dt / potatoSecondsForLv(peelerLv);
-        static float potatoTickT = 0.0f; // Schael-Rhythmus beim Halten
+        static float potatoTickT = kLit594[0]; // Schael-Rhythmus beim Halten
         potatoTickT -= dt;
-        if (potatoTickT <= 0.0f) { potatoTickT = 0.22f; audioTone(0); }
-        if (potatoProg >= 1.0f) {
-            potatoProg = 0.0f;
+        if (potatoTickT <= kLit594[0]) { potatoTickT = kLit594[121]; audioTone(0); }
+        if (potatoProg >= kLit594[13]) {
+            potatoProg = kLit594[0];
             potatoPeeled++;
             printf("potato peeled %d/%d lv=%d\n", potatoPeeled, potatoTotal, peelerLv);
             fflush(stdout);
@@ -29995,21 +29998,21 @@ static void updateGame(float dt, float elapsed) {
     // Security-Ruf auf D-Pad horizontal (L1 gehoert dem Betreuer). Kanal sperrt.
     if (!drivingBulli && synActive && (!williShopOpen && (pressed & ((uint32)sk::PADLEFT | (uint32)sk::PADRIGHT)))
         && paperChannelNpc < 0 && tagesChannel < 0) {
-        if (synCallCooldown > 0.0f) {
+        if (synCallCooldown > kLit594[0]) {
             showMsg("SECURITY BRAUCHT PAUSE", "BITTE WARTEN", "", "",
-                    255, 200, 80, 2.0f, false);
+                    255, 200, 80, kLit594[14], false);
         } else if (geld < kSynCallCost) {
             showMsg("SECURITY RUF KOSTET 5 EUR", "GELD REICHT NICHT", "", "",
-                    255, 200, 80, 2.5f, false);
+                    255, 200, 80, kLit594[347], false);
         } else {
             geld -= kSynCallCost;
-            synCallCooldown = 10.0f;
+            synCallCooldown = kLit594[184];
             synCalls++;
             for (int si = 0; si < 3; si++) {
                 SynIntruder *s = &synIntruders[si];
                 if (s->state == SYN_IN || s->state == SYN_ENTER) {
-                    s->scare += 30.0f;
-                    if (s->scare > 100.0f) s->scare = 100.0f;
+                    s->scare += kLit594[348];
+                    if (s->scare > kLit594[173]) s->scare = kLit594[173];
                 }
             }
             showMsg("SECURITY GERUFEN", "KOMMT ZUR SYNAGOGE",
@@ -30025,8 +30028,8 @@ static void updateGame(float dt, float elapsed) {
     if (!drivingBulli && !synActive && paperChannelNpc < 0 && tagesChannel < 0
         && !rouletteScuffleActive && !(rouletteNear && rouletteActive)
         && (!williShopOpen && (pressed & ((uint32)sk::PADLEFT | (uint32)sk::PADRIGHT)))) {
-        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
-        if (sqrtf(bx * bx + by * by) < 1.9f) {
+        float bx = playerX + kLit594[347], by = playerY + kLit594[353]; // Baumarkt-Theke
+        if (sqrtf(bx * bx + by * by) < kLit594[354]) {
             baumarktWaffSel = (baumarktWaffSel + 1) % 3; // 0 Messer, 1 Schlaeger, 2 Rasier
             int slot = baumarktWaffSel == 2 ? 0 : (baumarktWaffSel ? 2 : 1);
             int price = baumarktWaffSel == 2 ? cfgRasierKosten
@@ -30079,23 +30082,23 @@ static void updateGame(float dt, float elapsed) {
     if (!williShopOpen && !squareUsed && !drivingBulli && paperChannelNpc < 0
         && tagesChannel < 0 && !rouletteScuffleActive && (pressed & (uint32)sk::PADSQUARE)
         && !(demenzAktiv && demenzIdx >= 0 && nearResident == demenzIdx) && nearKot < 0
-        && bedArsonNearestBed(playerX, playerY, 2.2f) < 0) { // H/D vor Ring/Willi-Start
+        && bedArsonNearestBed(playerX, playerY, kLit594[313]) < 0) { // H/D vor Ring/Willi-Start
         float wdx = playerX - kCbtWilliX, wdy = playerY - kCbtWilliY;
         float rdx = playerX - kCbtRingX, rdy = playerY - kCbtRingY;
-        if (wdx * wdx + wdy * wdy < 5.76f && !cbtBoutActive) {
+        if (wdx * wdx + wdy * wdy < kLit594[361] && !cbtBoutActive) {
             williShopOpen = true; squareUsed = true;
             if (!weaponOwnedSlot(williSel)) williSel = CBT_KNIFE;
             showMsg("WAFFEN-WILLI", "SCHIESSBUDE - KEINE RUECKGABE",
                     "D-PAD WAHL - KREUZ KAUF - KREIS ZU", "",
-                    255, 210, 90, 2.5f, false);
+                    255, 210, 90, kLit594[347], false);
             printf("willi shop open geld=%d sel=%d\n", geld, williSel);
             fflush(stdout);
             audioTone(1);
-        } else if (rdx * rdx + rdy * rdy < 6.76f) {
+        } else if (rdx * rdx + rdy * rdy < kLit594[345]) {
             if (cbtBoutActive) { cbtEndBout(0); squareUsed = true; }
             else if (equippedSlot == CBT_PISTOL) {
                 showMsg("PISTOLE BLEIBT IM HOLSTER", "BOXEN ODER MESSER WAEHLEN", "", "",
-                        255, 200, 80, 2.0f, false);
+                        255, 200, 80, kLit594[14], false);
             } else {
                 cbtStartBout();
                 squareUsed = true;
@@ -30108,8 +30111,8 @@ static void updateGame(float dt, float elapsed) {
             Npc *bn = &npcs[cbtBoutNpc];
             float ddx = playerX - bn->curX, ddy = playerY - bn->curY;
             float ddist = sqrtf(ddx * ddx + ddy * ddy);
-            if (ddist > 0.001f) { playerX += ddx / ddist * 0.9f; playerY += ddy / ddist * 0.9f; }
-            cbtDodgeT = 0.35f;
+            if (ddist > kLit594[153]) { playerX += ddx / ddist * kLit594[152]; playerY += ddy / ddist * kLit594[152]; }
+            cbtDodgeT = kLit594[26];
             printf("combat dodge dist=%.1f\n", (double)ddist); fflush(stdout);
             audioTone(0);
         }
@@ -30124,7 +30127,7 @@ static void updateGame(float dt, float elapsed) {
         } else if (nearResident >= 0 && npcs[nearResident].careGiverOf >= 0) {
             freeCaregiverOf(nearResident);
             showMsg("BETREUER ABGEZOGEN", npcs[nearResident].name, "", "",
-                    255, 200, 80, 2.5f, false);
+                    255, 200, 80, kLit594[347], false);
             printf("caregiver recalled resident=%s\n", npcs[nearResident].name);
         } else if (nearResident >= 0
                    && npcs[nearResident].paperStatus != PAPER_DONE) {
@@ -30134,12 +30137,12 @@ static void updateGame(float dt, float elapsed) {
                         "", "", 255, 200, 80, 2.5f, false);
             } else if (!assignCaregiverTo(cg, nearResident)) {
                 showMsg("GELD FEHLT: 5 EUR FUER PAPIERE", "", "", "",
-                        255, 200, 80, 2.5f, false);
+                        255, 200, 80, kLit594[347], false);
             } else {
                 char l2[44];
                 snprintf(l2, sizeof(l2), "ARBEITET FUER %s", npcs[nearResident].name);
                 showMsg("BETREUER ZUGEWIESEN", l2, "", "",
-                        120, 255, 140, 3.0f, false);
+                        120, 255, 140, kLit594[166], false);
             }
         } else {
             showMsg("L1 AM BEWOHNER", "BETREUER ZUWEISEN ODER ABZIEHEN",
@@ -30168,7 +30171,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // Chunk C2: Demenz-Rettung (VIERECK in 2 m) vor der Muellabfuhr.
     if (!squareUsed && demenzAktiv && demenzIdx >= 0
-        && nearResident == demenzIdx && nearResidentDist <= 2.0f
+        && nearResident == demenzIdx && nearResidentDist <= kLit594[14]
         && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
         && tagesChannel < 0) {
         demenzEnd(true);
@@ -30180,9 +30183,9 @@ static void updateGame(float dt, float elapsed) {
         && paperChannelNpc < 0 && tagesChannel < 0) {
         squareUsed = true;
         kotPileOn[nearKot] = false;
-        kotAge[nearKot] = 0.0f;
+        kotAge[nearKot] = kLit594[0];
         kotRecount();
-        needBoost(NEED_SAUBER, 1.0f);
+        needBoost(NEED_SAUBER, kLit594[13]);
         creditGeldNow(1);
         printf("kot cleaned remaining=%d geld=%d sauber=%.0f\n",
                kotCount, geld, (double)needsNow[NEED_SAUBER]);
@@ -30194,7 +30197,7 @@ static void updateGame(float dt, float elapsed) {
             char l2[44];
             snprintf(l2, sizeof(l2), "KOT: %d REST - +1 EUR TIPP", kotCount);
             showMsg("WEGGEWISCHT", l2, "", "",
-                    120, 255, 140, 2.5f, false);
+                    120, 255, 140, kLit594[347], false);
             saveCheckpoint();
         }
     }
@@ -30202,11 +30205,11 @@ static void updateGame(float dt, float elapsed) {
         && corpseCallNpc < 0 && paperChannelNpc < 0 && tagesChannel < 0) {
         squareUsed = true;
         corpseCallNpc = nearCorpse;
-        corpseCallT = 3.0f;
+        corpseCallT = kLit594[166];
         spendMoney(kMuellFee, "MUELLABFUHR");
         showMsg("BESTATTER VERWEIGERT ASYLANTEN",
                 "MUELLABFUHR KOMMT - SPERRMUEL", "GEBUEHR 10 EUR", "",
-                255, 200, 80, 3.0f, false);
+                255, 200, 80, kLit594[166], false);
         printf("muellabfuhr called resident=%s fee=%d geld=%d\n",
                npcs[nearCorpse].name, kMuellFee, geld);
         luaEvent("muellabfuhr_ruf", nearCorpse, kMuellFee);
@@ -30221,50 +30224,50 @@ static void updateGame(float dt, float elapsed) {
         if (wasteCount == 0) {
             for (int i = 0; i < numNpcs; i++) npcs[i].startled = false;
             showMsg("MUELL WEGGERAEUMT", "ALLES SAUBER", "", "",
-                    120, 255, 140, 3.0f, false);
+                    120, 255, 140, kLit594[166], false);
         } else {
             char line2[44];
             strcpy(line2, "REST: ");
             line2[6] = (char)('0' + wasteCount);
             line2[7] = 0;
             showMsg("MUELL TEILWEISE WEGGERAEUMT", line2, "", "",
-                    255, 200, 80, 2.5f, false);
+                    255, 200, 80, kLit594[347], false);
         }
     } else if (!squareUsed && (buttons & (uint32)sk::PADSQUARE)
                && nearOfficer >= 0 && paperChannelNpc < 0 && tagesChannel < 0
-               && gameState == GS_PLAY && disarmCooldown <= 0.0f) {
+               && gameState == GS_PLAY && disarmCooldown <= kLit594[0]) {
         Npc *o = &npcs[nearOfficer];
         if (disarmTargetIdx != nearOfficer) {
             disarmTargetIdx = nearOfficer;
-            disarmProgress = 0.0f;
-            disarmNotice = 0.0f;
+            disarmProgress = kLit594[0];
+            disarmNotice = kLit594[0];
             disarmDelay = noticeDelayFor(o->yaw, playerX - o->curX,
                                          playerY - o->curY);
             printf("disarm attempt officer=%s delay=%.1f\n",
                    npcLabel(o->kind), disarmDelay);
         }
         disarmNotice += dt;
-        disarmProgress += dt / 1.2f;
-        o->alert = clampf(disarmNotice / disarmDelay, 0.0f, 1.0f);
+        disarmProgress += dt / kLit594[362];
+        o->alert = clampf(disarmNotice / disarmDelay, kLit594[0], kLit594[13]);
         if (disarmNotice >= disarmDelay) {
-            o->alert = 1.0f;
+            o->alert = kLit594[13];
             o->homeYaw = atan2f(playerY - o->curY, playerX - o->curX);
-            disarmCooldown = 1.5f;
+            disarmCooldown = kLit594[88];
             showMsg("BEAMTER HAT SIE BEMERKT", "BITTE ABSTAND HALTEN",
                     "", "", 255, 160, 60, 2.5f, false);
             printf("disarm noticed officer=%s attempt aborted\n",
                    npcLabel(o->kind));
-            disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
-        } else if (disarmProgress >= 1.0f) {
+            disarmTargetIdx = -1; disarmProgress = kLit594[0]; disarmNotice = kLit594[0];
+        } else if (disarmProgress >= kLit594[13]) {
             bool gotWeapon = !playerHasWeapon;
             o->armed = false;
-            o->alert = 0.0f;
+            o->alert = kLit594[0];
             if (gotWeapon) {
                 playerHasWeapon = true;
                 playerAmmo = kMagSize;
                 equippedSlot = 3;   // gesicherte Pistole gleich in die Hand
                 reloading = false;
-                reloadTimer = 0.0f;
+                reloadTimer = kLit594[0];
             }
             // Zweites Entwaffnen schenkt keine Gratis-Munition.
             showMsg(gotWeapon ? "WAFFE SICHER ABGENOMMEN" : "WAFFE GESICHERT",
@@ -30273,15 +30276,15 @@ static void updateGame(float dt, float elapsed) {
                     "", 120, 255, 140, 3.0f, false);
             printf("disarm success officer=%s player_weapon=%d ammo=%d\n",
                    npcLabel(o->kind), playerHasWeapon ? 1 : 0, playerAmmo);
-            disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
+            disarmTargetIdx = -1; disarmProgress = kLit594[0]; disarmNotice = kLit594[0];
         }
     } else if (!(buttons & (uint32)sk::PADSQUARE)) {
-        disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
+        disarmTargetIdx = -1; disarmProgress = kLit594[0]; disarmNotice = kLit594[0];
     }
     // --- Betten anzuenden (Feature d-beds): QUADRAT, letzte Prioritaet ---
     if (!squareUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && seminarChannel < 0 && !potatoChannel && !comicActive) {
-        int bedIdx = bedArsonNearestBed(playerX, playerY, 2.2f);
+        int bedIdx = bedArsonNearestBed(playerX, playerY, kLit594[313]);
         if (bedIdx >= 0) {
             BedArsonEvent bedEvs[16];
             int bedN = 0;
@@ -30306,15 +30309,15 @@ static void updateGame(float dt, float elapsed) {
                     bedArsonApplyEvents(bedEvs, bedN);
                 }
             } else if (bedS.st[bedIdx] == BED_INTAKT && (buttons & (uint32)sk::PADSQUARE)) {
-                float bedDt = dt * (subSt.smokeT > 0.0f ? (1.0f / 0.6f) : 1.0f); // SUBSTANCE: Kippe Haltezeit x0,6 (Adapter-Dt)
+                float bedDt = dt * (subSt.smokeT > kLit594[0] ? (kLit594[13] / kLit594[89]) : kLit594[13]); // SUBSTANCE: Kippe Haltezeit x0,6 (Adapter-Dt)
                 int ebPct = subEigenbrandPct(&subSt);
                 int bedIgn = bedArsonHoldTick(&bedS, bedIdx, bedDt, bedEvs, &bedN);
                 if (bedN > 0) bedArsonApplyEvents(bedEvs, bedN);
                 if (bedIgn && ebPct > 0 && subRollPct(&subSt) < ebPct) { // SUBSTANCE: Eigenbrand
-                    subSt.smokeT = 0.0f;
+                    subSt.smokeT = kLit594[0];
                     hurtPlayer(5.0f, playerX, playerY, "KIPPE");
                     showMsg("KIPPE IM AERMEL", "MATTE BLEIBT KALT - DU AUCH BALD", "", "",
-                            255, 150, 60, 3.0f, false);
+                            255, 150, 60, kLit594[166], false);
                     printf("substance eigenbrand pct=%d hp=%.0f\n", ebPct, (double)playerHp);
                     fflush(stdout);
                 }
@@ -30333,7 +30336,7 @@ static void updateGame(float dt, float elapsed) {
         && (buttons & (uint32)sk::PADSQUARE) && !razorBlockedNow()
         && !repellingNow && !potatoHeld) {
         razorChanActive = 1;
-        razorChanProg = 0.0f;
+        razorChanProg = kLit594[0];
         razorHoldMode = 1;
         razorSfxStage = 0;
         razorDropDone = 0;
@@ -30350,12 +30353,12 @@ static void updateGame(float dt, float elapsed) {
         float dx = playerX - n->curX;
         float dy = playerY - n->curY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 6.0f && n->armed) {
+        if (d < kLit594[183] && n->armed) {
             float delay = noticeDelayFor(n->yaw, dx, dy);
-            float rate = delay < 1.0f ? 0.45f : (delay < 2.0f ? 0.16f : 0.06f);
-            n->alert = clampf(n->alert + dt * rate, 0.0f, 1.0f);
+            float rate = delay < kLit594[13] ? kLit594[60] : (delay < kLit594[14] ? kLit594[30] : kLit594[5]);
+            n->alert = clampf(n->alert + dt * rate, kLit594[0], kLit594[13]);
         } else {
-            n->alert = clampf(n->alert - dt * 0.25f, 0.0f, 1.0f);
+            n->alert = clampf(n->alert - dt * kLit594[3], kLit594[0], kLit594[13]);
         }
     }
     // Checkpoint at the registration desk (not with litter pending).
@@ -30364,16 +30367,16 @@ static void updateGame(float dt, float elapsed) {
         float dx = playerX - deskX522;
         float dy = playerY - deskY522;
         float d = sqrtf(dx * dx + dy * dy);
-        if (!drivingBulli && d < 2.6f && !checkpointInside && wasteCount == 0
+        if (!drivingBulli && d < kLit594[342] && !checkpointInside && wasteCount == 0
             && gameState == GS_PLAY) {
             saveCheckpoint();
             checkpointInside = true;
             showMsg("CHECKPOINT GESPEICHERT", "", "", "",
-                    120, 220, 255, 2.5f, false);
+                    120, 220, 255, kLit594[347], false);
             printf("checkpoint saved x=%.2f y=%.2f\n", playerX, playerY);
             luaEvent("checkpoint_saved", (int)(playerX * 10), (int)(playerY * 10));
             audioTone(1);
-        } else if (d > 3.6f) {
+        } else if (d > kLit594[363]) {
             checkpointInside = false;
         }
     }
@@ -30391,14 +30394,14 @@ static void updateGame(float dt, float elapsed) {
                && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel && !comicActive) {
         rouletteSpinTable();
         crossUsed = true;
-    } else if (airOk && (pressed & (uint32)sk::PADR3) && upgArmT > 0.0f
+    } else if (airOk && (pressed & (uint32)sk::PADR3) && upgArmT > kLit594[0]
                && paperChannelNpc < 0 && tagesChannel < 0) { // LAB522 (LAB-b C16): lokal (0.8,5)/(-8,-4.5)
         float wbX522, wbY522, anX522, anY522;
         lab522World(0.8f, 5.0f, wbX522, wbY522);
         lab522World(-7.13f, -4.5f, anX522, anY522); // 600
         float ux = playerX - wbX522, uy = playerY - wbY522;
         float vx = playerX - anX522, vy = playerY - anY522;
-        if (ux * ux + uy * uy < 7.8f || vx * vx + vy * vy < 7.8f) {
+        if (ux * ux + uy * uy < kLit594[344] || vx * vx + vy * vy < kLit594[344]) {
             if (upgSel < 4) buyUpgrade(upgSel);
             else if (upgSel < 8) buyStaff(upgSel - 4, true);
             else buyBulliUpgrade(upgSel - 8);
@@ -30406,13 +30409,13 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (!crossUsed && !drivingBulli && (pressed & (uint32)sk::PADR3)
-        && bulliArmT > 0.0f && nearTankstelleShop()
+        && bulliArmT > kLit594[0] && nearTankstelleShop()
         && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel) {
         buyBulliUpgrade(bulliSel); // Tankstelle zu Fuss (Vorrang vor Sprit-Kauf)
         crossUsed = true;
     }
     if (!crossUsed && !drivingBulli && (pressed & (uint32)sk::PADR3)
-        && peelerArmT > 0.0f && nearKitchenSpot()
+        && peelerArmT > kLit594[0] && nearKitchenSpot()
         && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel) {
         buyPeeler();
         crossUsed = true;
@@ -30420,7 +30423,7 @@ static void updateGame(float dt, float elapsed) {
     // --- Tageskreis-Stationen: KREUZ startet den 1,2-s-Kanal ---
     nearStation = -1;
     {
-        float bestD = 2.6f;
+        float bestD = kLit594[342];
         for (int si = 0; si < 6; si++) {
             float dx = playerX - kTagesX[si], dy = playerY - kTagesY[si];
             float d = sqrtf(dx * dx + dy * dy);
@@ -30435,7 +30438,7 @@ static void updateGame(float dt, float elapsed) {
                         "", "", 200, 220, 160, 2.0f, false);
             } else {
                 tagesChannel = nearStation;
-                tagesProg = (h518dfTagesSavedStation == nearStation) ? h518dfTagesSavedProg : 0.0f; // 518df
+                tagesProg = (h518dfTagesSavedStation == nearStation) ? h518dfTagesSavedProg : kLit594[0]; // 518df
                 printf("tageskreis channel start station=%s\n",
                        kTagesName[nearStation]);
                 missionVoiceStart(0); // erster Tageskreis-Kanal: Start
@@ -30446,16 +30449,16 @@ static void updateGame(float dt, float elapsed) {
     }
     // --- Privathaus/Auto Hesepe: Tuer KREUZ, Auto VIERECK ---
     float privHausDx = playerX - kPrivHausDoorX, privHausDy = playerY - kPrivHausDoorY;
-    bool nearPrivHaus = privHausDx * privHausDx + privHausDy * privHausDy < 4.84f;
-    if (fabsf(playerX - kVillageBuildings[4].x) < kVillageBuildings[4].w * 0.5f
-        && fabsf(playerY - kVillageBuildings[4].y) < kVillageBuildings[4].d * 0.5f) {
+    bool nearPrivHaus = privHausDx * privHausDx + privHausDy * privHausDy < kLit594[364];
+    if (fabsf(playerX - kVillageBuildings[4].x) < kVillageBuildings[4].w * kLit594[58]
+        && fabsf(playerY - kVillageBuildings[4].y) < kVillageBuildings[4].d * kLit594[58]) {
         // Matte gleich hinter der Haustuer im Privathaus (Zuhause-Menue)
         float hdx = playerX - kVillageBuildings[4].x;
-        float hdy = playerY - (kVillageBuildings[4].y + kVillageBuildings[4].d * 0.5f - 1.3f);
-        if (hdx * hdx + hdy * hdy < 4.84f) nearPrivHaus = true;
+        float hdy = playerY - (kVillageBuildings[4].y + kVillageBuildings[4].d * kLit594[58] - kLit594[365]);
+        if (hdx * hdx + hdy * hdy < kLit594[364]) nearPrivHaus = true;
     }
     float privAutoDx = playerX - kPrivAutoX, privAutoDy = playerY - kPrivAutoY;
-    bool nearPrivAuto = privAutoDx * privAutoDx + privAutoDy * privAutoDy < 6.76f;
+    bool nearPrivAuto = privAutoDx * privAutoDx + privAutoDy * privAutoDy < kLit594[345];
     if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && seminarChannel < 0 && (pressed & (uint32)sk::PADR3)) {
         if (nearPrivHaus) {
@@ -30477,7 +30480,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // --- Village Hesepe: talk (CROSS), buy (CROSS), deliver (SQUARE) ---
     int nearVillageNpc = -1;   // npc index with kind BANK..TANKWART
-    float nearVillageDist = 2.4f;
+    float nearVillageDist = kLit594[357];
     for (int i = 0; i < numNpcs; i++) {
         if (npcs[i].kind < NPC_BANK) continue;
         float dx = playerX - npcs[i].curX;
@@ -30486,7 +30489,7 @@ static void updateGame(float dt, float elapsed) {
         if (d < nearVillageDist) { nearVillageDist = d; nearVillageNpc = i; }
     }
     int nearBuyTyp = -1;       // building type at its buy point
-    float nearBuyDist = 1.9f;
+    float nearBuyDist = kLit594[354];
     for (int vi = 0; vi < kNumVillageBuildings; vi++) {
         const VillageBuilding *vb = &kVillageBuildings[vi];
         if (vb->typ > 3) continue;
@@ -30511,24 +30514,24 @@ static void updateGame(float dt, float elapsed) {
             crossUsed = true;
         }
     }
-    if (crossUsed && !crossInit560 && (pressed & (uint32)sk::PADR3)) r3InteractHoldT560 = 1.0f; // 560 F1: Interaktion vor Kamera
+    if (crossUsed && !crossInit560 && (pressed & (uint32)sk::PADR3)) r3InteractHoldT560 = kLit594[13]; // 560 F1: Interaktion vor Kamera
     if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
         && (pressed & (uint32)sk::PADSQUARE)) {
         float dx, dy, d;
         float wbX522, wbY522, ktX522, ktY522; // LAB522 (LAB-b C16): lokal (0.8,5)/(8,4.6)
-        lab522World(0.8f, 5.0f, wbX522, wbY522);
-        lab522World(8.0f, 4.6f, ktX522, ktY522);
+        lab522World(kLit594[44], kLit594[151], wbX522, wbY522);
+        lab522World(kLit594[343], kLit594[290], ktX522, ktY522);
         dx = playerX - wbX522; dy = playerY - wbY522; // Werkbank (Reinigung/Werkzeug)
         d = sqrtf(dx * dx + dy * dy);
-        if (d < 2.4f && villageDeliverWerkbank()) squareUsed = true;
+        if (d < kLit594[357] && villageDeliverWerkbank()) squareUsed = true;
         else {
             dx = playerX - ktX522; dy = playerY - ktY522; // Kuechentheke (Essen)
             d = sqrtf(dx * dx + dy * dy);
-            if (d < 3.0f && !potatoHeld && villageDeliverKueche()) squareUsed = true;
+            if (d < kLit594[166] && !potatoHeld && villageDeliverKueche()) squareUsed = true;
             else {
-                dx = playerX + 19.5f; dy = playerY + 9.0f; // Parkplatz-Auto West
+                dx = playerX + kLit594[366]; dy = playerY + kLit594[18]; // Parkplatz-Auto West
                 d = sqrtf(dx * dx + dy * dy);
-                if (d < 2.4f && villageDeliverFahrzeug()) squareUsed = true;
+                if (d < kLit594[357] && villageDeliverFahrzeug()) squareUsed = true;
             }
         }
     }
@@ -30607,7 +30610,7 @@ static void updateGame(float dt, float elapsed) {
             bool channeling = (tagesChannel >= 0 || paperChannelNpc >= 0);
             if (!channeling) {
                 goalTimeLeft -= dt;
-                if (goalTimeLeft < 0.0f) goalTimeLeft = 0.0f;
+                if (goalTimeLeft < kLit594[0]) goalTimeLeft = kLit594[0];
             }
             bool pinnedValid = false;
             float px = bx, py = by;
@@ -30663,7 +30666,7 @@ static void updateGame(float dt, float elapsed) {
             bool urgentTanz = (candKind == 5 && goalKind != 5 && goalKind != 3);
             bool rotate = (goalKind == 0)
                 || (!channeling && (!pinnedValid || urgentSyn || urgentTanz
-                                    || goalTimeLeft <= 0.0f));
+                                    || goalTimeLeft <= kLit594[0]));
             if (rotate) {
                 goalKind = candKind;
                 goalIdx = candIdx;
@@ -30676,9 +30679,9 @@ static void updateGame(float dt, float elapsed) {
         tgtX = bx; tgtY = by;
         strcpy(tgtName, bn);
         float tdx = bx - playerX, tdy = by - playerY;
-        tgtDist = (int)(sqrtf(tdx * tdx + tdy * tdy) + 0.5f);
+        tgtDist = (int)(sqrtf(tdx * tdx + tdy * tdy) + kLit594[58]);
         float adx = fabsf(tdx), ady = fabsf(tdy);
-        tgtDir = (ady >= adx) ? (tdy >= 0.0f ? 0 : 2) : (tdx >= 0.0f ? 1 : 3);
+        tgtDir = (ady >= adx) ? (tdy >= kLit594[0] ? 0 : 2) : (tdx >= kLit594[0] ? 1 : 3);
         { // Zielanzeige im Laden: Personal im Raum, sonst die Tuer
             int inBi = -1;
             if (insideEnterableBuilding(playerX, playerY, &inBi) && inBi >= 0) {
@@ -30691,30 +30694,30 @@ static void updateGame(float dt, float elapsed) {
                 if (staffIdx >= 0) {
                     tgtX = npcs[staffIdx].curX; tgtY = npcs[staffIdx].curY;
                     snprintf(bn, sizeof(bn), "%s", npcLabel(pb4->npcKind));
-                } else if (pb4->yaw != 0.0f) { // 522d2 WEICH-1: orientierte Tuerfront (Kirche HES-01)
-                    tgtX = pb4->x + cosf(pb4->yaw) * (pb4->w * 0.5f + 2.3f);
-                    tgtY = pb4->y + sinf(pb4->yaw) * (pb4->w * 0.5f + 2.3f);
+                } else if (pb4->yaw != kLit594[0]) { // 522d2 WEICH-1: orientierte Tuerfront (Kirche HES-01)
+                    tgtX = pb4->x + cosf(pb4->yaw) * (pb4->w * kLit594[58] + kLit594[367]);
+                    tgtY = pb4->y + sinf(pb4->yaw) * (pb4->w * kLit594[58] + kLit594[367]);
                     strcpy(bn, "TUER");
                 } else {
                     tgtX = pb4->x;
-                    tgtY = pb4->y + (pb4->tuerNord ? pb4->d * 0.5f + 2.3f : -(pb4->d * 0.5f + 2.3f));
+                    tgtY = pb4->y + (pb4->tuerNord ? pb4->d * kLit594[58] + kLit594[367] : -(pb4->d * kLit594[58] + kLit594[367]));
                     strcpy(bn, "TUER");
                 }
                 float tdx3 = tgtX - playerX, tdy3 = tgtY - playerY;
-                tgtDist = (int)(sqrtf(tdx3 * tdx3 + tdy3 * tdy3) + 0.5f);
+                tgtDist = (int)(sqrtf(tdx3 * tdx3 + tdy3 * tdy3) + kLit594[58]);
                 float adx3 = fabsf(tdx3), ady3 = fabsf(tdy3);
-                tgtDir = (ady3 >= adx3) ? (tdy3 >= 0.0f ? 0 : 2) : (tdx3 >= 0.0f ? 1 : 3);
+                tgtDir = (ady3 >= adx3) ? (tdy3 >= kLit594[0] ? 0 : 2) : (tdx3 >= kLit594[0] ? 1 : 3);
                 strcpy(tgtName, bn);
             }
         }
-        if (playerY < -16.0f) onboardVillage = true;
+        if (playerY < -kLit594[164]) onboardVillage = true;
     }
     story479Guide(); // 479: after local door and staff targets
     neben499ApplyTarget(); // 499-NEBENAKTIVITAETEN: Fahrt/Rennen uebersteuert Ziel
     navi587Tick(); // 598 (587): Ankunft <18 m + Routen-Neuberechnung
     // Context hint (bottom line of the HUD text).
     if (westeActive && westeNpc >= 0 && westeNpc < numNpcs) {
-        int wsec = (int)(weste_countdown + 0.999f);
+        int wsec = (int)(weste_countdown + kLit594[368]);
         if (wsec < 0) wsec = 0;
         snprintf(hintText, sizeof(hintText),
                  "SPRENGWESTE %s %dS - WEG ODER QUADRAT NAH",
@@ -30734,10 +30737,10 @@ static void updateGame(float dt, float elapsed) {
     else if (rouletteScuffleActive) {
         snprintf(hintText, sizeof(hintText), "ABWEHR %d/%d %.1fs KREUZ/KREIS TAPPEN",
                  rouletteScuffleTaps, cfgRouletteAbwehrTaps,
-                 rouletteScuffleT > 0.0f ? rouletteScuffleT : 0.0f);
+                 rouletteScuffleT > kLit594[0] ? rouletteScuffleT : kLit594[0]);
     }
     else if (synActive) {
-        float nd = 99.0f;
+        float nd = kLit594[178];
         for (int si = 0; si < 3; si++) {
             SynIntruder *s = &synIntruders[si];
             if (s->npcIdx < 0 || s->npcIdx >= numNpcs) continue;
@@ -30746,10 +30749,10 @@ static void updateGame(float dt, float elapsed) {
             float dd = sqrtf(dx * dx + dy * dy);
             if (dd < nd) nd = dd;
         }
-        if (nd < 2.4f) {
+        if (nd < kLit594[357]) {
             char hb[56];
             if (eisencodeActive) {
-                int es = (int)(eisencodeTimer + 0.999f);
+                int es = (int)(eisencodeTimer + kLit594[368]);
                 snprintf(hb, sizeof(hb), "EISENCODE %d:%02d QUADRAT %d%%",
                          es / 60, es % 60, (int)synMaxScare());
             } else {
@@ -30761,7 +30764,7 @@ static void updateGame(float dt, float elapsed) {
             strcpy(hintText, "BESEN+KNOBLAUCH HOLEN - LINKS=SECURITY");
         } else if (eisencodeActive) {
             char hb[56];
-            int es = (int)(eisencodeTimer + 0.999f);
+            int es = (int)(eisencodeTimer + kLit594[368]);
             snprintf(hb, sizeof(hb), "EISENCODE %d:%02d - ZUR SYNAGOGE",
                      es / 60, es % 60);
             strcpy(hintText, hb);
@@ -30771,7 +30774,7 @@ static void updateGame(float dt, float elapsed) {
     }
     else if (comicActive)
         strcpy(hintText, "CODEBEUTEL - KURZ WARTEN");
-    else if (upgArmT > 0.0f && atUpgSpot) {
+    else if (upgArmT > kLit594[0] && atUpgSpot) {
         char hb[56];
         if (upgSel < 4)
             snprintf(hb, sizeof(hb), "R3: %s %dEUR KAUFEN",
@@ -30787,7 +30790,7 @@ static void updateGame(float dt, float elapsed) {
                      kBulliUpgName[upgSel - 8], bulliCostFor(upgSel - 8));
         strcpy(hintText, hb);
     }
-    else if (bulliArmT > 0.0f && nearTankstelleShop()) {
+    else if (bulliArmT > kLit594[0] && nearTankstelleShop()) {
         char hb[56];
         if (*bulliLvPtrFor(bulliSel) >= 3)
             snprintf(hb, sizeof(hb), "BULLI: %s MAX LV3 - DREIECK=WEITER",
@@ -30797,7 +30800,7 @@ static void updateGame(float dt, float elapsed) {
                      kBulliUpgName[bulliSel], bulliCostFor(bulliSel));
         strcpy(hintText, hb);
     }
-    else if (peelerArmT > 0.0f && nearKitchenSpot())
+    else if (peelerArmT > kLit594[0] && nearKitchenSpot())
         strcpy(hintText, "R3: SCHALER KAUFEN");
     else if (potatoActive && nearKitchenSpot()) {
         char hb[56];
@@ -30813,7 +30816,7 @@ static void updateGame(float dt, float elapsed) {
     }
     else if (tanzActive) {
         float tdx3 = playerX - kTanzX, tdy3 = playerY - kTanzY;
-        if (tdx3 * tdx3 + tdy3 * tdy3 < 7.84f) {
+        if (tdx3 * tdx3 + tdy3 * tdy3 < kLit594[289]) {
             char hb[56];
             snprintf(hb, sizeof(hb), "TANZ %d/3: %s", tanzStep + 1, tanzStepText(tanzStep));
             strcpy(hintText, hb);
@@ -30831,7 +30834,7 @@ static void updateGame(float dt, float elapsed) {
         char hb[56];
         snprintf(hb, sizeof(hb), "ROULETTE %s %dM - HINLAUFEN",
                  kRouletteName[rouletteSpot],
-                 (int)(sqrtf(rdx * rdx + rdy * rdy) + 0.5f));
+                 (int)(sqrtf(rdx * rdx + rdy * rdy) + kLit594[58]));
         strcpy(hintText, hb);
     }
     else if (paperChannelNpc >= 0)
@@ -30857,7 +30860,7 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, hb);
     }
     else if ((stressStatus > 0 || seminarActive)
-             && (playerX - kTagesX[5]) * (playerX - kTagesX[5]) + (playerY - kTagesY[5]) * (playerY - kTagesY[5]) < 6.76f) { // LAB522 (LAB-b C16): Beratung = Station 5
+             && (playerX - kTagesX[5]) * (playerX - kTagesX[5]) + (playerY - kTagesY[5]) * (playerY - kTagesY[5]) < kLit594[345]) { // LAB522 (LAB-b C16): Beratung = Station 5
         char hb[56];
         snprintf(hb, sizeof(hb), "DREIECK: SEMINAR %s (%d EUR)",
                  seminarActive ? "CHECK-IN" : "BUCHEN", cfgSeminarKosten);
@@ -30868,7 +30871,7 @@ static void updateGame(float dt, float elapsed) {
         if (baumarktWaffSel == 2) {
             snprintf(hb, sizeof(hb), "WAFFE SEL=RASIERMESSER %dEUR KREIS=KAUFEN",
                      cfgRasierKosten);
-        } else if ((!hasMesser || !hasSchlaeger) && ((int)(elapsed / 4.0f) % 2) == 1) {
+        } else if ((!hasMesser || !hasSchlaeger) && ((int)(elapsed / kLit594[322]) % 2) == 1) {
             snprintf(hb, sizeof(hb), "WAFFE SEL=%s %dEUR KREIS=KAUFEN",
                      baumarktWaffSel ? "SCHLAEGER" : "MESSER",
                      baumarktWaffSel ? cfgPreisSchlaeger : cfgPreisMesser);
@@ -30916,16 +30919,16 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, hb);
     }
     else if ((stockReinigung > 0 || stockWerkzeug > 0) // LAB522 (LAB-b C16): lokal (0.8,5)/(8,4.6)
-             && sqrtf((playerX + 830.4351f) * (playerX + 830.4351f)
-                      + (playerY - 562.8288f) * (playerY - 562.8288f)) < 2.4f)
+             && sqrtf((playerX + kLit594[369]) * (playerX + kLit594[369])
+                      + (playerY - kLit594[370]) * (playerY - kLit594[370])) < kLit594[357])
         strcpy(hintText, "QUADRAT: REINIGUNG/WERKZEUG LIEFERN");
     else if (stockEssen > 0
-             && sqrtf((playerX + 825.0780f) * (playerX + 825.0780f)
-                      + (playerY - 567.6559f) * (playerY - 567.6559f)) < 3.0f)
+             && sqrtf((playerX + kLit594[371]) * (playerX + kLit594[371])
+                      + (playerY - kLit594[372]) * (playerY - kLit594[372])) < kLit594[166])
         strcpy(hintText, "QUADRAT: ESSEN IN KUECHE LIEFERN");
     else if (stockSprit > 0
-             && sqrtf((playerX + 19.5f) * (playerX + 19.5f)
-                      + (playerY + 9.0f) * (playerY + 9.0f)) < 2.4f)
+             && sqrtf((playerX + kLit594[366]) * (playerX + kLit594[366])
+                      + (playerY + kLit594[18]) * (playerY + kLit594[18])) < kLit594[357])
         strcpy(hintText, "QUADRAT: AUTO BETANKEN (PARKPLATZ)");
     else if (bedArsonHintFor(playerX, playerY, hintText, (int)sizeof(hintText))) {
         // Feature d-beds: Bett-Hinweis wurde in hintText geschrieben.
@@ -30957,10 +30960,10 @@ static void updateGame(float dt, float elapsed) {
     else if (cbtBoutActive)
         strcpy(hintText, "KAMPF: R2=SCHLAG L2=GUARD L1=AUSWEICHEN QUADRAT=AUFGABE");
     else if ((playerX - kCbtWilliX) * (playerX - kCbtWilliX)
-             + (playerY - kCbtWilliY) * (playerY - kCbtWilliY) < 5.76f)
+             + (playerY - kCbtWilliY) * (playerY - kCbtWilliY) < kLit594[361])
         strcpy(hintText, "WAFFEN-WILLI: QUADRAT=SHOP");
     else if ((playerX - kCbtRingX) * (playerX - kCbtRingX)
-             + (playerY - kCbtRingY) * (playerY - kCbtRingY) < 6.76f
+             + (playerY - kCbtRingY) * (playerY - kCbtRingY) < kLit594[345]
              && equippedSlot != CBT_PISTOL)
         strcpy(hintText, "RING: QUADRAT=BOXKAMPF/MESSERDUELL");
     else if (equippedSlot == CBT_TENNIS && aiming)
@@ -31016,9 +31019,9 @@ static void updateGame(float dt, float elapsed) {
     tick490(dt,fabsf(sk::pad.leftx)+fabsf(sk::pad.lefty)<.15f && !(buttons & (sk::PADUP|sk::PADDOWN|sk::PADLEFT|sk::PADRIGHT)));
     if(gameState==GS_FAIL) return;
     if (!drivingBulli && gameState == GS_PLAY) {
-        if (gameClock - playerLastHurtAt > 8.0f && playerHp < 100.0f) {
-            playerHp += dt * 2.0f;
-            if (playerHp > 100.0f) playerHp = 100.0f;
+        if (gameClock - playerLastHurtAt > kLit594[343] && playerHp < kLit594[173]) {
+            playerHp += dt * kLit594[14];
+            if (playerHp > kLit594[173]) playerHp = kLit594[173];
         }
         // 490: policeHold482 already sampled all officers.
         for (int i = 0; i < numNpcs && gameState == GS_PLAY; i++) {
@@ -31027,40 +31030,40 @@ static void updateGame(float dt, float elapsed) {
             if (n->kind == NPC_RESIDENT && !n->joined) continue;
             if (n->kind == NPC_CAREGIVER && !n->hired) continue;
             if (n->kind == NPC_TAXOFFICER && !taxOfficerIn && notorietyStars < 3) continue;
-            if (n->atkCd > 0.0f) n->atkCd -= dt;
-            if (i >= 0 && i < 28 && npcPunchT571[i] > 0.0f) npcPunchT571[i] -= dt; // 571: Gegenschlag-Overlay tickt
-            if (n->shootCd > 0.0f) n->shootCd -= dt;
+            if (n->atkCd > kLit594[0]) n->atkCd -= dt;
+            if (i >= 0 && i < 28 && npcPunchT571[i] > kLit594[0]) npcPunchT571[i] -= dt; // 571: Gegenschlag-Overlay tickt
+            if (n->shootCd > kLit594[0]) n->shootCd -= dt;
             float dx = playerX - n->curX, dy = playerY - n->curY;
             float d = sqrtf(dx * dx + dy * dy);
             if(d<.001f) continue;
             if (reactions488[i].stagger>0 || (d<9 && !clear488(n->curX,n->curY,playerX,playerY))) continue;
             float facing=(dx*cosf(n->yaw)+dy*sinf(n->yaw))/d;
-            if (officer490(n->kind) && (!notorietyStars || d<1.2f || d>9 || !clear490(n->curX,n->curY,playerX,playerY))) continue;
+            if (officer490(n->kind) && (!notorietyStars || d<kLit594[362] || d>9 || !clear490(n->curX,n->curY,playerX,playerY))) continue;
             if ((n->kind == NPC_POLICE || n->kind == NPC_SECURITY
                  || n->kind == NPC_INTRUDER)
-                && d < 1.6f && facing > 0.2f && n->atkCd <= 0.0f) {
-                n->atkCd = n->kind == NPC_INTRUDER ? 1.4f : 1.2f;
-                n->alert = 1.0f;
-                hurtPlayer(n->kind == NPC_INTRUDER ? 7.0f : 10.0f,
+                && d < kLit594[175] && facing > kLit594[304] && n->atkCd <= kLit594[0]) {
+                n->atkCd = n->kind == NPC_INTRUDER ? kLit594[20] : kLit594[362];
+                n->alert = kLit594[13];
+                hurtPlayer(n->kind == NPC_INTRUDER ? kLit594[16] : kLit594[184],
                            n->curX, n->curY, npcLabel(n->kind));
-                if (i >= 0 && i < 28) npcPunchT571[i] = 0.32f; // 571: Gegenschlag sichtbar (FIG550-Punch)
-                poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
+                if (i >= 0 && i < 28) npcPunchT571[i] = kLit594[24]; // 571: Gegenschlag sichtbar (FIG550-Punch)
+                poseFigure(&n->fig, n->curX, n->curY, n->yaw, kLit594[6]);
             } else if ((n->kind == NPC_POLICE || n->kind == NPC_SECURITY)
                        && n->armed && notorietyStars >= 2
-                       && d < 9.0f && d > 1.8f && facing > 0.45f
-                       && n->shootCd <= 0.0f) {
-                n->shootCd = 2.4f;
+                       && d < kLit594[18] && d > kLit594[373] && facing > kLit594[60]
+                       && n->shootCd <= kLit594[0]) {
+                n->shootCd = kLit594[357];
                 sfxAt485(SFX_SHOT,n->curX,n->curY);
                 printf("police shot npc=%d dist=%.1f\n", i, (double)d);
                 fflush(stdout);
                 hurtPlayer(9.0f, n->curX, n->curY, "POLIZEISCHUSS");
             }
             if (bedAggroActive(i) && i != cbtBoutNpc) { // D-Jagd schlaegt vor; G-Meute meidet Doppelschaden am selben NPC
-                if (d < 1.5f && facing > 0.0f && n->atkCd <= 0.0f) { // Feature d-beds
-                    n->atkCd = 1.2f;
+                if (d < kLit594[88] && facing > kLit594[0] && n->atkCd <= kLit594[0]) { // Feature d-beds
+                    n->atkCd = kLit594[362];
                     hurtPlayer(8.0f, n->curX, n->curY, "BEWOHNER-PRUEGEL");
-                    if (i >= 0 && i < 28) npcPunchT571[i] = 0.32f; // 571: Gegenschlag sichtbar
-                    poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
+                    if (i >= 0 && i < 28) npcPunchT571[i] = kLit594[24]; // 571: Gegenschlag sichtbar
+                    poseFigure(&n->fig, n->curX, n->curY, n->yaw, kLit594[6]);
                 }
             } else if (n->kind == NPC_RESIDENT && i != cbtBoutNpc && mobIsMember(&gMobState, i))
                 mobAdapterMemberHit(i); // GTA-MOB Meute schlaegt zu
@@ -31069,7 +31072,7 @@ static void updateGame(float dt, float elapsed) {
 
     float swing = sinf(walkPhase) * swingAmp;
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0)
-        swing = sinf(elapsed * 5.5f) * 0.5f; // Arme arbeiten am Kanal (3rd-Person)
+        swing = sinf(elapsed * kLit594[374]) * kLit594[58]; // Arme arbeiten am Kanal (3rd-Person)
     // 481-FIGUR: switch on the actual vehicle state, including new vehicle routes.
     static bool inCar481;
     static float boardTime481 = 1, fromX481, fromY481, fromYaw481;
@@ -31080,41 +31083,41 @@ static void updateGame(float dt, float elapsed) {
         float dx = playerX-m.x, dy = playerY-m.y;
         boardTime481 = dx*dx+dy*dy > 16 ? 1 : 0;
     }
-    float t481 = boardTime481 = sat481(boardTime481+dt*2.8f);
+    float t481 = boardTime481 = sat481(boardTime481+dt*kLit594[375]);
     float b481 = t481*t481*(3-2*t481);
     float rise481 = 4*t481*(1-t481);
     if (hero481) hero481->board = rise481;
     float yaw481 = playerYaw;
     if (t481 < 1) yaw481 = fromYaw481 + b481*atan2f(sinf(playerYaw-fromYaw481),cosf(playerYaw-fromYaw481));
     stepEntry489(dt);
-    if(entering489>=0) swing=.96f*sinf(entryTime489*5.2f);
+    if(entering489>=0) swing=.96f*sinf(entryTime489*kLit594[376]);
     poseFigure(&playerFig, playerX, playerY, playerYaw, swing,
-               playerGrounded ? 0.0f : playerJumpZ);
+               playerGrounded ? kLit594[0] : playerJumpZ);
     if (equippedSlot == CBT_TENNIS && thirdPerson && !drivingBulli
-        && (tennisBallCount > 0 || tennisThrowT >= 0.0f || aiming)) {
+        && (tennisBallCount > 0 || tennisThrowT >= kLit594[0] || aiming)) {
         // TENNISBALL Aussenansicht: rechter Arm folgt der Wurfpose
         // (Ausholen hoch-zurueck, Nachlauf vor-abwaerts), Oberkoerper
         // dreht gegen/beim Wurf mit - Hand und Ball bleiben deckungsgleich.
         TennisPose tp2 = tennisThrowPose(tennisThrowT);
-        float tzoff = playerGrounded ? 0.0f : playerJumpZ;
+        float tzoff = playerGrounded ? kLit594[0] : playerJumpZ;
         V3d rgt, upv, atv;
         yawBasis(playerYaw, &rgt, &upv, &atv);
         V3d r3, u3, a3;
         swingBasis(rgt, upv, atv, tennisArmAngleTP(), &r3, &u3, &a3);
         V3d spos;
-        spos.x = playerX + rgt.x * 0.27f; spos.y = playerY + rgt.y * 0.27f; spos.z = 1.36f + tzoff;
+        spos.x = playerX + rgt.x * kLit594[176]; spos.y = playerY + rgt.y * kLit594[176]; spos.z = kLit594[377] + tzoff;
         setFrameMatrix(playerFig.armR, r3, u3, a3, spos);
         fillCpuPart(&playerFig, 3, spos, r3, u3, a3);
-        if (tp2.twist != 0.0f || tp2.back > 0.0f || tp2.follow > 0.0f) {
+        if (tp2.twist != kLit594[0] || tp2.back > kLit594[0] || tp2.follow > kLit594[0]) {
             V3d rt, ut, at2;
             yawBasis(playerYaw + tp2.twist, &rt, &ut, &at2);
-            V3d bp; bp.x = playerX; bp.y = playerY; bp.z = 1.13f + tzoff;
+            V3d bp; bp.x = playerX; bp.y = playerY; bp.z = kLit594[378] + tzoff;
             setFrameMatrix(playerFig.body, rt, ut, at2, bp);
             fillCpuPart(&playerFig, 4, bp, rt, ut, at2);
-            bp.z = 1.57f + tzoff;
+            bp.z = kLit594[379] + tzoff;
             setFrameMatrix(playerFig.head, rt, ut, at2, bp);
             fillCpuPart(&playerFig, 5, bp, rt, ut, at2);
-            bp.z = 1.705f + tzoff;
+            bp.z = kLit594[380] + tzoff;
             setFrameMatrix(playerFig.cap, rt, ut, at2, bp);
             fillCpuPart(&playerFig, 6, bp, rt, ut, at2);
         }
@@ -31124,19 +31127,19 @@ static void updateGame(float dt, float elapsed) {
         m.x = fromX481+(playerX-fromX481)*b481;
         m.y = fromY481+(playerY-fromY481)*b481;
         m.yaw = yaw481;
-        m.z += 0.13f*rise481;
+        m.z += kLit594[53]*rise481;
     }
     if (drivingBulli) hideFigureBoxes(&playerFig, -1, -1);
-    if (hero481) cpuMeshes[playerMeshIdx].hidden = drivingBulli && t481 >= 0.82f;
+    if (hero481) cpuMeshes[playerMeshIdx].hidden = drivingBulli && t481 >= kLit594[381];
     figureReaction481(playerMeshIdx,hurt488/.30f,0);
-    if (weaponSwingT>0) gaitPoseSwing388=1.40f*sinf(9.817477f*weaponSwingT);
-    else if (aiming) gaitPoseSwing388=1.1f+vmRecoilT;
+    if (weaponSwingT>0) gaitPoseSwing388=kLit594[382]*sinf(kLit594[383]*weaponSwingT);
+    else if (aiming) gaitPoseSwing388=kLit594[87]+vmRecoilT;
     if (hurt488>0 && playerMeshIdx>=0 && playerMeshIdx<numCpuMeshes)
-        cpuMeshes[playerMeshIdx].pitch=-.25f*sinf(hurt488*10.47198f);
+        cpuMeshes[playerMeshIdx].pitch=-.25f*sinf(hurt488*kLit594[384]);
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         int step504 = p504NpcStep(i, n);
-        if (step504 > 1 && n->tennisImpactT <= 0.0f && ((p504Frame504 + i) % step504)) { p504StatNpcSkip504++; continue; }
+        if (step504 > 1 && n->tennisImpactT <= kLit594[0] && ((p504Frame504 + i) % step504)) { p504StatNpcSkip504++; continue; }
         float dt504in = dt;
         { float dt = dt504in * (float)step504; // 504: gestaffelt, dt-Summe gleich
         float tx = n->startled ? n->startleX : n->homeX;
@@ -31151,9 +31154,9 @@ static void updateGame(float dt, float elapsed) {
             } else if (n->kind != NPC_RESIDENT) {
                 // Ausgeschlagene Personen stehen nach 25 s wieder auf.
                 n->downT -= dt;
-                if (n->downT <= 0.0f) {
+                if (n->downT <= kLit594[0]) {
                     n->dead = false;
-                    n->hp = 60.0f;
+                    n->hp = kLit594[385];
                     n->taken = false;
                     n->curX = n->homeX; n->curY = n->homeY;
                     tx = n->homeX; ty = n->homeY;
@@ -31165,12 +31168,12 @@ static void updateGame(float dt, float elapsed) {
         } else if (n->kind == NPC_CAREGIVER) {
             if (!n->hired) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
             else if (n->assignedTo >= 0 && n->assignedTo < numNpcs) {
-                tx = npcs[n->assignedTo].curX + 0.85f;
+                tx = npcs[n->assignedTo].curX + kLit594[9];
                 ty = npcs[n->assignedTo].curY;
             } else { tx = n->homeX; ty = n->homeY; }
         } else if (n->kind == NPC_TAXOFFICER) {
             if (!taxOfficerIn) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
-        } else if (n->kind == NPC_RESIDENT && n->downT > 0.0f) {
+        } else if (n->kind == NPC_RESIDENT && n->downT > kLit594[0]) {
             tx = n->curX; ty = n->curY; // GHOST-KO: liegt, bis downT abgelaufen ist
         } else if (n->kind == NPC_RESIDENT && !n->joined) {
             n->offStage = true; tx = n->homeX; ty = n->homeY;
@@ -31184,9 +31187,9 @@ static void updateGame(float dt, float elapsed) {
             }
         }
         if (tanzActive && n->kind == NPC_RESIDENT && tanzIsDancer(i)) {
-            float ang = elapsed * 0.9f + n->phase * 1.7f;
-            tx = kTanzX + cosf(ang) * 1.7f;
-            ty = kTanzY + sinf(ang) * 1.7f;
+            float ang = elapsed * kLit594[152] + n->phase * kLit594[351];
+            tx = kTanzX + cosf(ang) * kLit594[351];
+            ty = kTanzY + sinf(ang) * kLit594[351];
             n->offStage = false;
         }
         // Chunk C2: HERMANN verlaeuft sich (Slalom zur falschen Station,
@@ -31196,8 +31199,8 @@ static void updateGame(float dt, float elapsed) {
             if (n->demenzPhase == 2) {
                 tx = n->curX; ty = n->curY;
             } else {
-                tx = demenzTx + sinf(elapsed * 2.1f + n->phase) * 0.85f;
-                ty = demenzTy + cosf(elapsed * 1.7f + n->phase) * 0.85f;
+                tx = demenzTx + sinf(elapsed * kLit594[350] + n->phase) * kLit594[9];
+                ty = demenzTy + cosf(elapsed * kLit594[351] + n->phase) * kLit594[9];
                 n->yaw = atan2f(ty - n->curY, tx - n->curX);
             }
         }
@@ -31242,39 +31245,40 @@ static void updateGame(float dt, float elapsed) {
         if (rr.flee>0) rr.flee-=dt;
         if (rr.stagger>0) {
             rr.stagger-=dt;
-            tx=n->curX+rr.vx*.45f; ty=n->curY+rr.vy*.45f;
+            float ox594 = rr.vx * kLit594[60], oy594 = rr.vy * kLit594[60]; float ol594 = sqrtf(ox594 * ox594 + oy594 * oy594); if (ol594 > kLit594[26]) { float sc594 = kLit594[26] / ol594; ox594 *= sc594; oy594 *= sc594; } // 594c: Rueckstoss <=0.35m
+            tx=n->curX+ox594; ty=n->curY+oy594;
             float friction=1.f/(1.f+7.f*dt); rr.vx*=friction;rr.vy*=friction;
         } else if (rr.flee>0 && !n->dead && !pursuing && !mobChasing && !n->offStage) {
             tx=n->curX+rr.vx*5; ty=n->curY+rr.vy*5;
         }
         { float g2prevTx518 = tx, g2prevTy518 = ty; // 518g2: Rueckgabe nutzt Anker + Wandprobe (F4/W1)
-          if (h518g2Dodge518(dt, i, n->curX, n->curY, drivingBulli ? 1 : 0, bulliX, bulliY, bulliYaw, bulliSpeed, (!n->dead && !n->offStage && !pursuing && !mobChasing && rr.stagger <= 0.0f && rr.flee <= 0.0f && !(cbtBoutActive && i == cbtBoutNpc) && !(demenzAktiv && i == demenzIdx) && !(tanzActive && tanzIsDancer(i)) && !(westeActive && i == westeNpc)) ? 1 : 0, &tx, &ty) && blocked482(tx, ty, 0.35f))
+          if (h518g2Dodge518(dt, i, n->curX, n->curY, drivingBulli ? 1 : 0, bulliX, bulliY, bulliYaw, bulliSpeed, (!n->dead && !n->offStage && !pursuing && !mobChasing && rr.stagger <= kLit594[0] && rr.flee <= kLit594[0] && !(cbtBoutActive && i == cbtBoutNpc) && !(demenzAktiv && i == demenzIdx) && !(tanzActive && tanzIsDancer(i)) && !(westeActive && i == westeNpc)) ? 1 : 0, &tx, &ty) && blocked482(tx, ty, kLit594[26]))
               { tx = g2prevTx518; ty = g2prevTy518; h518g2Cancel518(i); } // W1: Anker blockiert -> stehen bleiben, kein Spiegelziel je Frame
           }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
         float mdx = tx - n->curX, mdy = ty - n->curY;
         float mDist = sqrtf(mdx * mdx + mdy * mdy);
-        float blend = fminf(1.0f, dt * 2.2f);
+        float blend = fminf(kLit594[13], dt * kLit594[313]);
         n->curX += (tx - n->curX) * blend;
         n->curY += (ty - n->curY) * blend;
         if (pursuing || mobChasing) { // GTA-MOB: Ringlauf wie Verfolgung
             // Schritt deckeln: Verfolger laufen 3,1 m/s (Bundeswehr
             // 4,2), statt exponentiell zu teleportieren.
-            float maxStep = mobChasing ? mobSpeedFor(gMobState.level) * dt : (notorietyStars >= 4 ? 4.2f : 3.1f) * dt;
+            float maxStep = mobChasing ? mobSpeedFor(gMobState.level) * dt : (notorietyStars >= 4 ? kLit594[386] : kLit594[387]) * dt;
             float sx2 = n->curX - oldCurX, sy2 = n->curY - oldCurY;
             float sl = sqrtf(sx2 * sx2 + sy2 * sy2);
-            if (sl > maxStep && sl > 0.0001f) {
+            if (sl > maxStep && sl > kLit594[177]) {
                 n->curX = oldCurX + sx2 / sl * maxStep;
                 n->curY = oldCurY + sy2 / sl * maxStep;
             }
             n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         }
         if (!pursuing && !mobChasing && !n->offStage) { // 392-WAND HOOK: Lerp-Schritt deckeln (kein Tunneln durch Waende)
-            float capStep392 = 4.2f * dt;
+            float capStep392 = kLit594[386] * dt;
             float sx392 = n->curX - oldCurX, sy392 = n->curY - oldCurY;
             float sl392 = sqrtf(sx392 * sx392 + sy392 * sy392);
-            if (sl392 > capStep392 && sl392 > 0.0001f) {
+            if (sl392 > capStep392 && sl392 > kLit594[177]) {
                 n->curX = oldCurX + sx392 / sl392 * capStep392;
                 n->curY = oldCurY + sy392 / sl392 * capStep392;
             }
@@ -31289,12 +31293,12 @@ static void updateGame(float dt, float elapsed) {
                 if (synIntruders[si].npcIdx == i) sp = &synIntruders[si];
             if (sp && sp->state == SYN_FLEE)
                 n->yaw = atan2f(ity - n->curY, itx - n->curX);
-            else if (sp && sp->scare > 50.0f)
+            else if (sp && sp->scare > kLit594[360])
                 n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
-            else if (mDist > 0.4f)
+            else if (mDist > kLit594[59])
                 n->yaw = atan2f(ity - n->curY, itx - n->curX);
             else
-                n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
+                n->yaw = n->homeYaw + sinf(elapsed * kLit594[59] + n->phase) * kLit594[60];
         } else if (mobChasing) {
             n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         } else if (n->kind == NPC_RESIDENT) {
@@ -31303,21 +31307,21 @@ static void updateGame(float dt, float elapsed) {
             else if (bedAggroActive(i))
                 n->yaw = atan2f(playerY - n->curY, playerX - n->curX); // Feature d-beds
             else if (tanzActive && tanzIsDancer(i))
-                n->yaw = elapsed * 2.2f + n->phase;
+                n->yaw = elapsed * kLit594[313] + n->phase;
             else
-                n->yaw = n->homeYaw + sinf(elapsed * 0.5f + n->phase) * 0.15f;
+                n->yaw = n->homeYaw + sinf(elapsed * kLit594[58] + n->phase) * kLit594[94];
         } else if (n->kind == NPC_CAREGIVER && n->assignedTo >= 0
                    && n->assignedTo < numNpcs) {
             n->yaw = atan2f(npcs[n->assignedTo].curY - n->curY,
                             npcs[n->assignedTo].curX - n->curX);
         } else {
-            n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
+            n->yaw = n->homeYaw + sinf(elapsed * kLit594[59] + n->phase) * kLit594[60];
         }
         if (westeActive && i == westeNpc && !n->dead)
             n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         if (!n->dead && h518g2DodgeActive518(i)) { // 518g2: Blick weich zum Fahrzeug (F2, kein atan2 bei ~0 Abstand)
             float g2dx518 = bulliX - n->curX, g2dy518 = bulliY - n->curY;
-            if (g2dx518 * g2dx518 + g2dy518 * g2dy518 > 0.0025f)
+            if (g2dx518 * g2dx518 + g2dy518 * g2dy518 > kLit594[388])
                 n->yaw = h518g2YawStep518(yawBefore518g2, atan2f(g2dy518, g2dx518), dt);
         } else if (!n->dead && h518g2YawFade518(i)) // 518g2: Ablauf weich zum Arten-Yaw zurueck
             n->yaw = h518g2YawStep518(yawBefore518g2, n->yaw, dt);
@@ -31328,26 +31332,26 @@ static void updateGame(float dt, float elapsed) {
                                 + (n->curY - oldCurY) * (n->curY - oldCurY));
         float nswing;
         if (westeActive && i == westeNpc && !n->dead) {
-            nswing = sinf(elapsed * 28.0f + n->phase) * 0.10f;
+            nswing = sinf(elapsed * kLit594[170] + n->phase) * kLit594[51];
         } else if (n->dead) {
-            nswing = 0.0f;
-        } else if (!n->offStage && movedStep > 0.0005f) {
-            n->walkAcc += movedStep * 3.6f;
-            nswing = sinf(n->walkAcc) * 0.42f;
+            nswing = kLit594[0];
+        } else if (!n->offStage && movedStep > kLit594[389]) {
+            n->walkAcc += movedStep * kLit594[363];
+            nswing = sinf(n->walkAcc) * kLit594[57];
         } else if (tanzActive && n->kind == NPC_RESIDENT && tanzIsDancer(i)) {
-            nswing = sinf(elapsed * 7.0f + n->phase) * 0.85f;
+            nswing = sinf(elapsed * kLit594[16] + n->phase) * kLit594[9];
         } else if (n->startled) {
-            nswing = 0.25f;
+            nswing = kLit594[3];
         } else {
-            nswing = sinf(elapsed * 1.6f + n->phase) * 0.04f;
+            nswing = sinf(elapsed * kLit594[175] + n->phase) * kLit594[29];
         }
         // Walking figures (caregiver/tax officer/intruders) stay out
         // of counters and walls; parked figures keep authored spots.
-        if (!n->offStage && mDist > 0.35f
+        if (!n->offStage && mDist > kLit594[26]
             && (rr.flee>0 || rr.stagger>0 || pursuing || mobChasing || n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
                 || n->kind == NPC_INTRUDER || n->kind == NPC_RESIDENT || h518g2DodgeActive518(i))) { // 392-WAND HOOK: auch Bewohner beim Laufen an Waenden halten; 518g2: ausweichende Arten (Police etc.) ebenfalls
-            resolveWalls392(&n->curX, &n->curY, 0.35f, oldCurX, oldCurY, 1); // 392-WAND HOOK
-            resolvePakWalls482(&n->curX,&n->curY,0.35f,oldCurX,oldCurY); // V22 R1-H06: NPCs auch an PAK-Hausern
+            resolveWalls392(&n->curX, &n->curY, kLit594[26], oldCurX, oldCurY, 1); // 392-WAND HOOK
+            resolvePakWalls482(&n->curX,&n->curY,kLit594[26],oldCurX,oldCurY); // V22 R1-H06: NPCs auch an PAK-Hausern
 
         }
         figureReaction481(n->fig.meshIdx,rr.stagger/.36f,n->dead?rr.fall/.43f:0);
@@ -31356,13 +31360,13 @@ static void updateGame(float dt, float elapsed) {
         else {
             TennisImpactPose nImp;
             const TennisImpactPose *nImpP = 0;
-            if (n->tennisImpactT > 0.0f && n->tennisImpactDur > 0.0f) {
+            if (n->tennisImpactT > kLit594[0] && n->tennisImpactDur > kLit594[0]) {
                 nImp = tennisImpactPose(
                     n->tennisImpactDur - n->tennisImpactT,
                     n->tennisImpactHead, n->tennisImpactDur);
                 nImpP = &nImp;
             }
-            poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing, 0.0f, nImpP);
+            poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing, kLit594[0], nImpP);
         }
         if (n->fig.meshIdx>=0 && n->fig.meshIdx<numCpuMeshes && !n->offStage) {
             CpuMeshInst &m=cpuMeshes[n->fig.meshIdx];
@@ -31373,10 +31377,10 @@ static void updateGame(float dt, float elapsed) {
             if (n->dead && rr.fall<.52f) {
                 rr.fall+=dt;
                 float f=fminf(1.f,rr.fall/.43f);
-                m.pitch=1.35f*f*f;
-                m.z=.1f*f+.13f*sinf(f*3.14159f);
+                m.pitch=kLit594[149]*f*f;
+                m.z=.1f*f*f; // 594c: kein Hoehenlift beim Umfallen (Endlage = Lie-Pose z .10)
             } else if (!n->dead && rr.stagger>0) {
-                m.pitch=-.38f*sinf(rr.stagger*8.72665f);
+                m.pitch=-.38f*sinf(rr.stagger*kLit594[390]);
             } else if (!n->dead && rr.flee>0 && !mobChasing && !pursuing)
                 m.yaw=atan2f(rr.vy,rr.vx);
         }
@@ -31396,53 +31400,55 @@ static void updateGame(float dt, float elapsed) {
                 if (show526 && n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes) {
                     const CpuMeshInst &mi = cpuMeshes[n->fig.meshIdx];
                     Actor481 *aNpc = actor481(n->fig.meshIdx);
-                    float workNpc = aNpc ? (aNpc->gesture * (1.0f - aNpc->amp) + sinf(aNpc->phase) * 0.55f * aNpc->amp) : 0.0f;
+                    float workNpc = aNpc ? (aNpc->gesture * (kLit594[13] - aNpc->amp) + sinf(aNpc->phase) * kLit594[6] * aNpc->amp) : kLit594[0];
                     float hx, hy, hz, foreElev;
                     handRightFK526(&mi, aNpc, workNpc, hx, hy, hz, foreElev);
+                    float foreYawNpc594 = -kLit594[391], foreFwdNpc594 = kLit594[0]; // 594d: Lauf aus dem Unterarm
 #ifdef ASYLHEIM_FIG550
                     { float fx550, fy550, fz550, dx550, dy550, dz550; // 560 557d: Pistole an der Faustmitte, Winkel aus dem echten Unterarm
                       if (fig550HandNpc557(n->fig.meshIdx, fx550, fy550, fz550) && fig550ForeNpc557(n->fig.meshIdx, dx550, dy550, dz550)) {
-                          hx = fx550 + dx550 * 0.075f + fx * 0.010f;
-                          hy = fy550 + dy550 * 0.075f + fy * 0.010f;
-                          hz = fz550 + dz550 * 0.075f;
+                          hx = fx550 + dx550 * kLit594[34] + fx * kLit594[74];
+                          hy = fy550 + dy550 * kLit594[34] + fy * kLit594[74];
+                          hz = fz550 + dz550 * kLit594[34];
                           float fwdC560 = dx550 * fx + dy550 * fy;
-                          foreElev = atan2f(dz550, fwdC560 < 0.31f ? 0.31f : fwdC560); // wie FK: 0 = vorwaerts horizontal, -PI/2 = haengend
+                          foreElev = atan2f(dz550, fwdC560 < kLit594[4] ? kLit594[4] : fwdC560); // wie FK: 0 = vorwaerts horizontal, -PI/2 = haengend
+                          foreYawNpc594 = atan2f(dy550, dx550); foreFwdNpc594 = fwdC560; // 594d
                       } }
 #endif
-                    pm.x = hx + fx * 0.015f; pm.y = hy + fy * 0.015f; pm.z = hz + 0.005f;
-                    pm.yaw = n->yaw;
-                    float p = foreElev * 0.55f + 0.38f;
-                    if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
-                    pm.pitch = p; pm.roll = 0.0f;
-                    pm.sx = pm.sy = pm.sz = 1.25f; pm.tr = pm.tg = pm.tb = 145; pm.secSt = 0; pm.lodProxy = 0; // 565: Pistole groesser/heller
+                    pm.x = hx + fx * kLit594[1]; pm.y = hy + fy * kLit594[1]; pm.z = hz + kLit594[2];
+                    pm.yaw = (foreYawNpc594 > -kLit594[392] && foreFwdNpc594 > kLit594[3]) ? foreYawNpc594 : n->yaw; // 594d: Lauf folgt dem Unterarm statt Koerper-Yaw
+                    float p = foreElev * kLit594[6] + kLit594[7];
+                    if (p > kLit594[8]) p = kLit594[8]; else if (p < -kLit594[9]) p = -kLit594[9];
+                    pm.pitch = p; pm.roll = kLit594[0];
+                    pm.sx = pm.sy = pm.sz = kLit594[393]; pm.tr = pm.tg = pm.tb = 145; pm.secSt = 0; pm.lodProxy = 0; // 565: Pistole groesser/heller
                     hideCpuBox(n->weaponCpu); hideCpuBox(n->weaponCpuB); hideCpuBox(n->weaponCpuC);
                 }
             }
             if (!(n->weaponMesh526 >= 0 && n->weaponMesh526 < numCpuMeshes)) {
             poseWeaponBox(n->weaponCpu,
-                          n->curX + fx * 0.50f + rx * 0.42f,
-                          n->curY + fy * 0.50f + ry * 0.42f,
-                          1.12f, n->yaw, 0.30f, 0.07f, 0.09f, n->armed);
+                          n->curX + fx * kLit594[80] + rx * kLit594[57],
+                          n->curY + fy * kLit594[80] + ry * kLit594[57],
+                          kLit594[394], n->yaw, kLit594[86], kLit594[35], kLit594[132], n->armed);
             poseWeaponBox(n->weaponCpuB,
-                          n->curX + fx * 0.76f + rx * 0.42f,
-                          n->curY + fy * 0.76f + ry * 0.42f,
-                          1.12f, n->yaw, 0.13f, 0.045f, 0.05f, n->armed);
+                          n->curX + fx * kLit594[395] + rx * kLit594[57],
+                          n->curY + fy * kLit594[395] + ry * kLit594[57],
+                          kLit594[394], n->yaw, kLit594[53], kLit594[48], kLit594[83], n->armed);
             poseWeaponBox(n->weaponCpuC,
-                          n->curX + fx * 0.36f + rx * 0.42f,
-                          n->curY + fy * 0.36f + ry * 0.42f,
-                          1.00f, n->yaw, 0.07f, 0.06f, 0.14f, n->armed);
+                          n->curX + fx * kLit594[396] + rx * kLit594[57],
+                          n->curY + fy * kLit594[396] + ry * kLit594[57],
+                          kLit594[397], n->yaw, kLit594[35], kLit594[5], kLit594[398], n->armed);
             }
             if (n->indicatorCpu >= 0 && n->indicatorCpu < numCpuBoxes) {
                 CpuBox *b = &cpuBoxes[n->indicatorCpu];
-                b->cen[0] = n->curX; b->cen[1] = n->curY; b->cen[2] = 2.18f;
-                b->ax0[0] = fx; b->ax0[1] = fy; b->ax0[2] = 0.0f;
-                b->ax1[0] = rx; b->ax1[1] = ry; b->ax1[2] = 0.0f;
-                b->ax2[0] = 0.0f; b->ax2[1] = 0.0f; b->ax2[2] = 1.0f;
-                b->hx = 0.16f; b->hy = 0.16f; b->hz = 0.16f;
-                b->rad = 0.27712813f; // 0.16*sqrt(3), steht je Bild hier
+                b->cen[0] = n->curX; b->cen[1] = n->curY; b->cen[2] = kLit594[399];
+                b->ax0[0] = fx; b->ax0[1] = fy; b->ax0[2] = kLit594[0];
+                b->ax1[0] = rx; b->ax1[1] = ry; b->ax1[2] = kLit594[0];
+                b->ax2[0] = kLit594[0]; b->ax2[1] = kLit594[0]; b->ax2[2] = kLit594[13];
+                b->hx = kLit594[30]; b->hy = kLit594[30]; b->hz = kLit594[30];
+                b->rad = kLit594[400]; // 0.16*sqrt(3), steht je Bild hier
                 if (!n->armed) b->col = makeColor(90, 90, 90);
-                else if (n->alert > 0.75f) b->col = makeColor(240, 50, 40);
-                else if (n->alert > 0.35f) b->col = makeColor(245, 190, 40);
+                else if (n->alert > kLit594[102]) b->col = makeColor(240, 50, 40);
+                else if (n->alert > kLit594[26]) b->col = makeColor(245, 190, 40);
                 else b->col = makeColor(40, 200, 80);
             }
         }
@@ -31462,13 +31468,13 @@ static void updateGame(float dt, float elapsed) {
             float hx, hy, hz;
             tennisHandWorldTP(&hx, &hy, &hz);
             tennisMeshSet(tennisHeldMesh, hx, hy, hz - kTennisRadius,
-                          playerYaw, tennisArmAngleTP() * 0.6f, 0.35f, 1);
+                          playerYaw, tennisArmAngleTP() * kLit594[89], kLit594[26], 1);
             // Aussenansicht: der echte 68-mm-Ball ist klein und oft vom
             // Torso verdeckt - nur fuer diese Anzeige x1,6 (Physik/Mesh
             // unveraendert, Ego bleibt bei 1,0).
             if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
                 CpuMeshInst *mi = &cpuMeshes[tennisHeldMesh];
-                mi->sx = 1.6f; mi->sy = 1.6f; mi->sz = 1.6f;
+                mi->sx = kLit594[175]; mi->sy = kLit594[175]; mi->sz = kLit594[175];
             }
         } else if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
             cpuMeshes[tennisHeldMesh].hidden = 1;
@@ -31480,38 +31486,38 @@ static void updateGame(float dt, float elapsed) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
         if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
-            cpuBoxes[playerWeaponCpu].col = vmMuzzleT > 0.0f
+            cpuBoxes[playerWeaponCpu].col = vmMuzzleT > kLit594[0]
                 ? makeColor(255, 214, 110) : makeColor(55, 58, 66);
         if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
-            cpuBoxes[playerWeaponCpuB].col = vmMuzzleT > 0.0f
+            cpuBoxes[playerWeaponCpuB].col = vmMuzzleT > kLit594[0]
                 ? makeColor(255, 214, 110) : makeColor(40, 42, 48);
         // R12 Weltwaffe dreiteilig: Korpus + Lauf (vorn) + Griff (unten hinten).
         if (aiming) {
             poseWeaponBox(playerWeaponCpu,
-                          playerX + fx * 0.75f + rx * 0.14f,
-                          playerY + fy * 0.75f + ry * 0.14f,
-                          1.52f, playerYaw, 0.34f, 0.08f, 0.10f, true);
+                          playerX + fx * kLit594[102] + rx * kLit594[398],
+                          playerY + fy * kLit594[102] + ry * kLit594[398],
+                          kLit594[401], playerYaw, kLit594[129], kLit594[110], kLit594[51], true);
             poseWeaponBox(playerWeaponCpuB,
-                          playerX + fx * 1.17f + rx * 0.14f,
-                          playerY + fy * 1.17f + ry * 0.14f,
-                          1.52f, playerYaw, shotgun488?.42f:.17f, 0.045f, 0.05f, true);
+                          playerX + fx * kLit594[402] + rx * kLit594[398],
+                          playerY + fy * kLit594[402] + ry * kLit594[398],
+                          kLit594[401], playerYaw, shotgun488?.42f:.17f, kLit594[48], kLit594[83], true);
             poseWeaponBox(playerWeaponCpuC,
-                          playerX + fx * 0.48f + rx * 0.14f,
-                          playerY + fy * 0.48f + ry * 0.14f,
-                          1.37f, playerYaw, 0.07f, 0.06f, 0.15f, true);
+                          playerX + fx * kLit594[403] + rx * kLit594[398],
+                          playerY + fy * kLit594[403] + ry * kLit594[398],
+                          kLit594[404], playerYaw, kLit594[35], kLit594[5], kLit594[94], true);
         } else {
             poseWeaponBox(playerWeaponCpu,
-                          playerX + fx * 0.40f + rx * 0.32f,
-                          playerY + fy * 0.40f + ry * 0.32f,
-                          1.05f, playerYaw, 0.34f, 0.08f, 0.10f, true);
+                          playerX + fx * kLit594[122] + rx * kLit594[24],
+                          playerY + fy * kLit594[122] + ry * kLit594[24],
+                          kLit594[405], playerYaw, kLit594[129], kLit594[110], kLit594[51], true);
             poseWeaponBox(playerWeaponCpuB,
-                          playerX + fx * 0.82f + rx * 0.32f,
-                          playerY + fy * 0.82f + ry * 0.32f,
-                          1.05f, playerYaw, 0.17f, 0.045f, 0.05f, true);
+                          playerX + fx * kLit594[381] + rx * kLit594[24],
+                          playerY + fy * kLit594[381] + ry * kLit594[24],
+                          kLit594[405], playerYaw, kLit594[52], kLit594[48], kLit594[83], true);
             poseWeaponBox(playerWeaponCpuC,
-                          playerX + fx * 0.14f + rx * 0.32f,
-                          playerY + fy * 0.14f + ry * 0.32f,
-                          0.90f, playerYaw, 0.07f, 0.06f, 0.15f, true);
+                          playerX + fx * kLit594[398] + rx * kLit594[24],
+                          playerY + fy * kLit594[398] + ry * kLit594[24],
+                          kLit594[406], playerYaw, kLit594[35], kLit594[5], kLit594[94], true);
         }
     } else if (thirdPerson && !drivingBulli && equippedSlot == 1 && knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) {
         hideCpuBox(playerWeaponCpu); hideCpuBox(playerWeaponCpuB); hideCpuBox(playerWeaponCpuC);
@@ -31526,17 +31532,17 @@ static void updateGame(float dt, float elapsed) {
         if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
             cpuBoxes[playerWeaponCpuC].col = makeColor(70, 48, 30);
         poseWeaponBox(playerWeaponCpu,
-                      playerX + fx * 0.48f + rx * 0.32f,
-                      playerY + fy * 0.48f + ry * 0.32f,
-                      1.14f, playerYaw, 0.26f, 0.035f, 0.07f, true);
+                      playerX + fx * kLit594[403] + rx * kLit594[24],
+                      playerY + fy * kLit594[403] + ry * kLit594[24],
+                      kLit594[407], playerYaw, kLit594[408], kLit594[68], kLit594[35], true);
         poseWeaponBox(playerWeaponCpuB, // Klingenspitze
-                      playerX + fx * 0.80f + rx * 0.32f,
-                      playerY + fy * 0.80f + ry * 0.32f,
-                      1.14f, playerYaw, 0.11f, 0.018f, 0.04f, true);
+                      playerX + fx * kLit594[120] + rx * kLit594[24],
+                      playerY + fy * kLit594[120] + ry * kLit594[24],
+                      kLit594[407], playerYaw, kLit594[133], kLit594[95], kLit594[29], true);
         poseWeaponBox(playerWeaponCpuC, // Messergriff
-                      playerX + fx * 0.27f + rx * 0.32f,
-                      playerY + fy * 0.27f + ry * 0.32f,
-                      1.09f, playerYaw, 0.09f, 0.05f, 0.07f, true);
+                      playerX + fx * kLit594[176] + rx * kLit594[24],
+                      playerY + fy * kLit594[176] + ry * kLit594[24],
+                      kLit594[409], playerYaw, kLit594[132], kLit594[83], kLit594[35], true);
     } else if (thirdPerson && !drivingBulli && equippedSlot == 2) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
@@ -31547,17 +31553,17 @@ static void updateGame(float dt, float elapsed) {
         if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
             cpuBoxes[playerWeaponCpuC].col = makeColor(120, 82, 44);
         poseWeaponBox(playerWeaponCpu,
-                      playerX + fx * 0.55f + rx * 0.30f,
-                      playerY + fy * 0.55f + ry * 0.30f,
-                      1.22f, playerYaw, 0.32f, 0.06f, 0.06f, true);
+                      playerX + fx * kLit594[6] + rx * kLit594[86],
+                      playerY + fy * kLit594[6] + ry * kLit594[86],
+                      kLit594[410], playerYaw, kLit594[24], kLit594[5], kLit594[5], true);
         poseWeaponBox(playerWeaponCpuB, // Schlaeger-Kopf
-                      playerX + fx * 0.94f + rx * 0.30f,
-                      playerY + fy * 0.94f + ry * 0.30f,
-                      1.22f, playerYaw, spade488?.19f:.10f, spade488?.16f:.09f, spade488?.025f:.10f, true);
+                      playerX + fx * kLit594[411] + rx * kLit594[86],
+                      playerY + fy * kLit594[411] + ry * kLit594[86],
+                      kLit594[410], playerYaw, spade488?.19f:.10f, spade488?.16f:.09f, spade488?.025f:.10f, true);
         poseWeaponBox(playerWeaponCpuC, // Holzgriff
-                      playerX + fx * 0.30f + rx * 0.30f,
-                      playerY + fy * 0.30f + ry * 0.30f,
-                      1.14f, playerYaw, 0.08f, 0.055f, 0.12f, true);
+                      playerX + fx * kLit594[86] + rx * kLit594[86],
+                      playerY + fy * kLit594[86] + ry * kLit594[86],
+                      kLit594[407], playerYaw, kLit594[110], kLit594[31], kLit594[8], true);
     } else if (thirdPerson && !drivingBulli && equippedSlot == CBT_GARLIC) {
         // COMBAT-EXPANSION Knoblauch-Weltwaffe: weisse Knolle + Stiel
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
@@ -31569,17 +31575,17 @@ static void updateGame(float dt, float elapsed) {
         if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
             cpuBoxes[playerWeaponCpuC].col = makeColor(214, 168, 130);
         poseWeaponBox(playerWeaponCpu,
-                      playerX + fx * 0.50f + rx * 0.32f,
-                      playerY + fy * 0.50f + ry * 0.32f,
-                      1.18f, playerYaw, 0.09f, 0.09f, 0.09f, true);
+                      playerX + fx * kLit594[80] + rx * kLit594[24],
+                      playerY + fy * kLit594[80] + ry * kLit594[24],
+                      kLit594[412], playerYaw, kLit594[132], kLit594[132], kLit594[132], true);
         poseWeaponBox(playerWeaponCpuB, // gruener Stiel
-                      playerX + fx * 0.52f + rx * 0.32f,
-                      playerY + fy * 0.52f + ry * 0.32f,
-                      1.34f, playerYaw, 0.03f, 0.03f, 0.08f, true);
+                      playerX + fx * kLit594[413] + rx * kLit594[24],
+                      playerY + fy * kLit594[413] + ry * kLit594[24],
+                      kLit594[414], playerYaw, kLit594[12], kLit594[12], kLit594[110], true);
         poseWeaponBox(playerWeaponCpuC, // Griffhand-Ball
-                      playerX + fx * 0.42f + rx * 0.32f,
-                      playerY + fy * 0.42f + ry * 0.32f,
-                      1.10f, playerYaw, 0.07f, 0.06f, 0.06f, true);
+                      playerX + fx * kLit594[57] + rx * kLit594[24],
+                      playerY + fy * kLit594[57] + ry * kLit594[24],
+                      kLit594[415], playerYaw, kLit594[35], kLit594[5], kLit594[5], true);
     } else if (thirdPerson && !drivingBulli && equippedSlot == CBT_RING) {
         // COMBAT-EXPANSION Schlagring: dunkles Band an der Faust
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
@@ -31591,17 +31597,17 @@ static void updateGame(float dt, float elapsed) {
         if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
             cpuBoxes[playerWeaponCpuC].col = makeColor(214, 168, 130);
         poseWeaponBox(playerWeaponCpu,
-                      playerX + fx * 0.52f + rx * 0.32f,
-                      playerY + fy * 0.52f + ry * 0.32f,
-                      1.12f, playerYaw, 0.10f, 0.05f, 0.08f, true);
+                      playerX + fx * kLit594[413] + rx * kLit594[24],
+                      playerY + fy * kLit594[413] + ry * kLit594[24],
+                      kLit594[394], playerYaw, kLit594[51], kLit594[83], kLit594[110], true);
         poseWeaponBox(playerWeaponCpuB, // Knoechel-Buckel
-                      playerX + fx * 0.62f + rx * 0.32f,
-                      playerY + fy * 0.62f + ry * 0.32f,
-                      1.14f, playerYaw, 0.05f, 0.04f, 0.05f, true);
+                      playerX + fx * kLit594[416] + rx * kLit594[24],
+                      playerY + fy * kLit594[416] + ry * kLit594[24],
+                      kLit594[407], playerYaw, kLit594[83], kLit594[29], kLit594[83], true);
         poseWeaponBox(playerWeaponCpuC, // Hand
-                      playerX + fx * 0.44f + rx * 0.32f,
-                      playerY + fy * 0.44f + ry * 0.32f,
-                      1.10f, playerYaw, 0.08f, 0.06f, 0.07f, true);
+                      playerX + fx * kLit594[417] + rx * kLit594[24],
+                      playerY + fy * kLit594[417] + ry * kLit594[24],
+                      kLit594[415], playerYaw, kLit594[110], kLit594[5], kLit594[35], true);
     } else if (thirdPerson && !drivingBulli && equippedSlot == CBT_CROWBAR) {
         // COMBAT-EXPANSION Brecheisen: langer Hebel + gebogene Spitze
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
@@ -31613,17 +31619,17 @@ static void updateGame(float dt, float elapsed) {
         if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
             cpuBoxes[playerWeaponCpuC].col = makeColor(150, 154, 162);
         poseWeaponBox(playerWeaponCpu,
-                      playerX + fx * 0.62f + rx * 0.32f,
-                      playerY + fy * 0.62f + ry * 0.32f,
-                      1.20f, playerYaw, 0.34f, 0.035f, 0.05f, true);
+                      playerX + fx * kLit594[416] + rx * kLit594[24],
+                      playerY + fy * kLit594[416] + ry * kLit594[24],
+                      kLit594[418], playerYaw, kLit594[129], kLit594[68], kLit594[83], true);
         poseWeaponBox(playerWeaponCpuB, // abgeflachte Spitze
-                      playerX + fx * 1.00f + rx * 0.32f,
-                      playerY + fy * 1.00f + ry * 0.32f,
-                      1.28f, playerYaw, 0.10f, 0.03f, 0.07f, true);
+                      playerX + fx * kLit594[397] + rx * kLit594[24],
+                      playerY + fy * kLit594[397] + ry * kLit594[24],
+                      kLit594[419], playerYaw, kLit594[51], kLit594[12], kLit594[35], true);
         poseWeaponBox(playerWeaponCpuC, // flaches Ende
-                      playerX + fx * 0.28f + rx * 0.32f,
-                      playerY + fy * 0.28f + ry * 0.32f,
-                      1.16f, playerYaw, 0.08f, 0.04f, 0.04f, true);
+                      playerX + fx * kLit594[112] + rx * kLit594[24],
+                      playerY + fy * kLit594[112] + ry * kLit594[24],
+                      kLit594[420], playerYaw, kLit594[110], kLit594[29], kLit594[29], true);
     } else if (thirdPerson && !drivingBulli && equippedSlot == CBT_TASER) {
         // COMBAT-EXPANSION Elektroschocker: gelber Korpus + Stifte
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
@@ -31631,22 +31637,22 @@ static void updateGame(float dt, float elapsed) {
         if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
             cpuBoxes[playerWeaponCpu].col = makeColor(232, 182, 42);
         if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
-            cpuBoxes[playerWeaponCpuB].col = weaponSwingT > 0.12f
+            cpuBoxes[playerWeaponCpuB].col = weaponSwingT > kLit594[8]
                 ? makeColor(140, 230, 255) : makeColor(200, 204, 212);
         if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
             cpuBoxes[playerWeaponCpuC].col = makeColor(40, 40, 44);
         poseWeaponBox(playerWeaponCpu,
-                      playerX + fx * 0.52f + rx * 0.32f,
-                      playerY + fy * 0.52f + ry * 0.32f,
-                      1.16f, playerYaw, 0.20f, 0.06f, 0.09f, true);
+                      playerX + fx * kLit594[413] + rx * kLit594[24],
+                      playerY + fy * kLit594[413] + ry * kLit594[24],
+                      kLit594[420], playerYaw, kLit594[70], kLit594[5], kLit594[132], true);
         poseWeaponBox(playerWeaponCpuB, // Kontaktspitzen (hell beim Schock)
-                      playerX + fx * 0.72f + rx * 0.32f,
-                      playerY + fy * 0.72f + ry * 0.32f,
-                      1.16f, playerYaw, 0.08f, 0.05f, 0.05f, true);
+                      playerX + fx * kLit594[421] + rx * kLit594[24],
+                      playerY + fy * kLit594[421] + ry * kLit594[24],
+                      kLit594[420], playerYaw, kLit594[110], kLit594[83], kLit594[83], true);
         poseWeaponBox(playerWeaponCpuC, // Griff
-                      playerX + fx * 0.34f + rx * 0.32f,
-                      playerY + fy * 0.34f + ry * 0.32f,
-                      1.08f, playerYaw, 0.09f, 0.055f, 0.11f, true);
+                      playerX + fx * kLit594[129] + rx * kLit594[24],
+                      playerY + fy * kLit594[129] + ry * kLit594[24],
+                      kLit594[422], playerYaw, kLit594[132], kLit594[31], kLit594[133], true);
     } else {
         hideCpuBox(playerWeaponCpu); // 1st-Person: Ego-Viewmodel statt Weltbox
         hideCpuBox(playerWeaponCpuB);
@@ -31656,21 +31662,21 @@ static void updateGame(float dt, float elapsed) {
     {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
-        float sweep = repellingNow ? sinf(elapsed * 9.0f) * 0.5f : 0.0f;
+        float sweep = repellingNow ? sinf(elapsed * kLit594[18]) * kLit594[58] : kLit594[0];
         float byaw = playerYaw + sweep;
         poseWeaponBox(broomHeldCpu,
-                      playerX + fx * 0.55f + rx * 0.35f,
-                      playerY + fy * 0.55f + ry * 0.35f,
-                      repellingNow ? 0.95f : 0.75f,
-                      byaw, 0.05f, 0.05f, 0.62f, hasBroom && !drivingBulli);
+                      playerX + fx * kLit594[6] + rx * kLit594[26],
+                      playerY + fy * kLit594[6] + ry * kLit594[26],
+                      repellingNow ? kLit594[22] : kLit594[102],
+                      byaw, kLit594[83], kLit594[83], kLit594[416], hasBroom && !drivingBulli);
         poseWeaponBox(garlicHeldCpu,
-                      playerX + fx * 0.45f - rx * 0.30f,
-                      playerY + fy * 0.45f - ry * 0.30f,
-                      1.15f, playerYaw, 0.11f, 0.11f, 0.11f, hasGarlic && !drivingBulli);
+                      playerX + fx * kLit594[60] - rx * kLit594[86],
+                      playerY + fy * kLit594[60] - ry * kLit594[86],
+                      kLit594[423], playerYaw, kLit594[133], kLit594[133], kLit594[133], hasGarlic && !drivingBulli);
         if (synLampCpu >= 0 && synLampCpu < numCpuBoxes) {
             CpuBox *lb = &cpuBoxes[synLampCpu];
             if (synActive) {
-                bool on = ((int)(elapsed * 3.0f) & 1) == 0;
+                bool on = ((int)(elapsed * kLit594[166]) & 1) == 0;
                 lb->col = on ? makeColor(255, 80, 60)
                              : makeColor(255, 210, 90);
             } else {
@@ -31679,27 +31685,27 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     for (int i = 0; i < 6; i++) {
-        poseWeaponBox(wasteCpu[i], wasteX[i], wasteY[i], 0.16f,
-                      0.3f * (float)i, 0.38f, 0.28f, 0.16f,
+        poseWeaponBox(wasteCpu[i], wasteX[i], wasteY[i], kLit594[30],
+                      kLit594[85] * (float)i, kLit594[7], kLit594[112], kLit594[30],
                       wasteActive[i]);
     }
     for (int i = 0; i < 6; i++) {
-        poseWeaponBox(kotCpu[i], kotX[i], kotY[i], 0.14f,
-                      0.7f * (float)i, 0.42f, 0.32f, 0.14f,
+        poseWeaponBox(kotCpu[i], kotX[i], kotY[i], kLit594[398],
+                      kLit594[42] * (float)i, kLit594[57], kLit594[24], kLit594[398],
                       kotPileOn[i]);
     }
     for (int i = 0; i < kBloodPool; i++) {
         poseWeaponBox(bloodCpu[i], bloodX[i], bloodY[i],
-                      0.012f + 0.0003f * (float)i, 0.0f,
-                      bloodR[i], bloodR[i] * 0.8f, 0.012f,
+                      kLit594[17] + kLit594[424] * (float)i, kLit594[0],
+                      bloodR[i], bloodR[i] * kLit594[44], kLit594[17],
                       bloodActive[i]);
     }
     if (westeActive && westeNpc >= 0 && westeNpc < numNpcs
         && !npcs[westeNpc].dead && westeCpu >= 0 && westeCpu < numCpuBoxes) {
         Npc *wn = &npcs[westeNpc];
-        bool wblink = (((int)(elapsed * 3.0f)) & 1) == 0;
-        poseWeaponBox(westeCpu, wn->curX, wn->curY, 1.13f, wn->yaw,
-                      0.34f, 0.30f, 0.28f, wblink);
+        bool wblink = (((int)(elapsed * kLit594[166])) & 1) == 0;
+        poseWeaponBox(westeCpu, wn->curX, wn->curY, kLit594[378], wn->yaw,
+                      kLit594[129], kLit594[86], kLit594[112], wblink);
         cpuBoxes[westeCpu].col = wblink ? makeColor(255, 35, 35)
                                         : makeColor(150, 20, 20);
     } else if (westeCpu >= 0 && westeCpu < numCpuBoxes) {
@@ -31707,9 +31713,9 @@ static void updateGame(float dt, float elapsed) {
     }
 
     V3d right, up, at;
-    yawBasis(elapsed * 1.6f, &right, &up, &at);
+    yawBasis(elapsed * kLit594[175], &right, &up, &at);
     // Goldmarker schwebt ueber dem aktuellen Ziel (Station/Bewohner).
-    V3d markerPos = {tgtX, tgtY, 3.25f + sinf(elapsed * 2.2f) * 0.15f};
+    V3d markerPos = {tgtX, tgtY, kLit594[425] + sinf(elapsed * kLit594[313]) * kLit594[94]};
     setFrameMatrix(markerFrame, right, up, at, markerPos);
     if (markerCpuIdx >= 0 && markerCpuIdx < numCpuBoxes) {
         CpuBox *mb = &cpuBoxes[markerCpuIdx];
@@ -36327,6 +36333,7 @@ static void gait388Begin(const CpuMeshInst *m, int meshId) {
     float aphiR = pump + 0.61f*tuck + brace + 0.71f*a->board - 0.036f*idle;
     float bend = 0.13f + (0.20f+1.05f*run)*ampN + 0.55f*tuck + 0.43f*recoil; // 595e: Ellbogen Lauf ~70 Grad statt Brett
     float elbL = bend - 0.22f*work, elbR = bend + 0.22f*work;
+    if (hero && aiming) { aphiR = 1.45f; elbR = 0.08f; } // 594e: CPU-Zielarm gestreckt nach vorn
     float drop = (36+19*run)*ampN*sinf(psi)*sinf(psi)+112*crouch*crouch;
     float shoeExL = flexL-phiL-0.31f*tuck;
     float shoeExR = flexR-phiR-0.45f*tuck;
@@ -36474,6 +36481,7 @@ static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
     float aphiR = pump + 0.61f * tuck + brace + (a ? 0.71f * a->board : 0.0f) - 0.036f * idle;
     float bend = 0.13f + (0.20f + 1.05f * run) * ampN + 0.55f * tuck + 0.43f * recoil; // 595e: wie gait388Begin
     float elbR = bend + 0.22f * work;
+    if (aiming) { aphiR = 1.45f; elbR = 0.08f; } // 594e: CPU-Zielarm gestreckt (FK-Hand zur Pistole)
     float wrist = work * 0.17f + 0.13f * (a ? a->air : 0.0f) + 0.28f * (a ? a->board : 0.0f);
     float leanTan = (0.058f + 0.12f * run) * ampN * (a ? a->localY : 1.0f) + 0.21f * crouch - 0.32f * recoil + 0.09f * tuck;
     float swayMm = 21.0f * ampN * cosf(psi) + 63.0f * (a ? a->turn : 0.0f) + 24.0f * recoil;
@@ -36508,23 +36516,31 @@ static void posePistol526() {
     float hx, hy, hz, foreElev;
     handRightFK526(&mi, a, gaitPoseSwing388, hx, hy, hz, foreElev);
 #ifdef ASYLHEIM_FIG550
-    if (s_fig550HandOk) { hx = s_fig550Hand[0]; hy = s_fig550Hand[1]; hz = s_fig550Hand[2]; foreElev = 0.0f; } // 550: Handknochen der echten Figur
+    if (s_fig550HandOk) { hx = s_fig550Hand[0]; hy = s_fig550Hand[1]; hz = s_fig550Hand[2]; foreElev = kLit594[0]; } // 550: Handknochen der echten Figur
 #endif
     CpuMeshInst &pm = cpuMeshes[pistolMesh526];
     float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
-    pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
+    pm.x = hx + fwdx * kLit594[1]; pm.y = hy + fwdy * kLit594[1]; pm.z = hz + kLit594[2];
     pm.yaw = playerYaw;
+#ifdef ASYLHEIM_FIG550
+    if (!aiming && s_fig550ForeOk) { // 594d: Lauf folgt dem Unterarm (Griff sitzt in der Faust, Arm gestreckt)
+        float fwdC594 = s_fig550ForeP[0] * fwdx + s_fig550ForeP[1] * fwdy;
+        if (fwdC594 > kLit594[3]) pm.yaw = atan2f(s_fig550ForeP[1], s_fig550ForeP[0]);
+        foreElev = atan2f(s_fig550ForeP[2], fwdC594 < kLit594[4] ? kLit594[4] : fwdC594);
+        pm.x += s_fig550ForeP[0] * kLit594[5]; pm.y += s_fig550ForeP[1] * kLit594[5]; pm.z += s_fig550ForeP[2] * kLit594[5];
+    }
+#endif
     if (aiming) {
         float fh = sqrtf(viewFwd[0] * viewFwd[0] + viewFwd[1] * viewFwd[1]);
         pm.pitch = atan2f(viewFwd[2], fh < 1e-4f ? 1e-4f : fh);
     } else {
-        float p = foreElev * 0.55f + 0.38f;
-        if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
+        float p = foreElev * kLit594[6] + kLit594[7];
+        if (p > kLit594[8]) p = kLit594[8]; else if (p < -kLit594[9]) p = -kLit594[9];
         pm.pitch = p;
     }
-    pm.roll = 0.0f;
-    if (aiming) { pm.sx = pm.sy = pm.sz = 1.45f; pm.tr = pm.tg = pm.tb = 180; pm.x -= fwdx * 0.02f; pm.y -= fwdy * 0.02f; pm.z += 0.03f; } // 565: Pistole von hinten erkennbar (groesser/heller/hoeher)
-    else { pm.sx = pm.sy = pm.sz = 1.0f; pm.tr = pm.tg = pm.tb = 128; }
+    pm.roll = kLit594[0];
+    if (aiming) { pm.sx = pm.sy = pm.sz = kLit594[10]; pm.tr = pm.tg = pm.tb = 180; pm.x -= fwdx * kLit594[11]; pm.y -= fwdy * kLit594[11]; pm.z += kLit594[12]; } // 565: Pistole von hinten erkennbar (groesser/heller/hoeher)
+    else { pm.sx = pm.sy = pm.sz = kLit594[13]; pm.tr = pm.tg = pm.tb = 128; }
     pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
 }
 // 526c: Spieler-Messer an die FK-Faust (Griffursprung = Griffmitte;
@@ -36759,8 +36775,8 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     tier574 = t574; lod = t574; // 574b Stufen mit Hysterese statt 8-m-Klippe
     Actor481 *a = actor481((int)(m - cpuMeshes));
     if (!a) return false;
-    if (a->fall > 0.35f) return false;   // Fallen: alte Figur (Pitch-Fake)
-    if (m->pitch >= 1.30f) return false; // Liegen: poseFigureLie bleibt
+    if (a->fall > kLit594[111]) return false;   // 594b: Skinned-Figur bis kurz vor der Liegepose (kein Pose-Sprung mitten im Fall)
+    if (m->pitch >= kLit594[147]) return false; // Liegen: poseFigureLie bleibt
     // 574b: Stufen-Zaehler erst nach dem Tri-Guard unten (Fallback sonst verbraucht)
     const short (*verts)[3];
     const signed char *norms;
@@ -36783,58 +36799,68 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     else if (var557 == 1 || var557 == 3 || var557 == 4) { verts = kFig557ALod1Vert; norms = kFig557ALod1Norm; bones = kFig557ALod1Bone; uvs = kFig557ALod1Uv; tris = kFig557ALod1Tri; nv = FIG557A_LOD1_VERTS; nt = FIG557A_LOD1_TRIS; ntMain574 = nt; }
     else { verts = kFig550Lod1Vert; norms = kFig550Lod1Norm; bones = kFig550Lod1Bone; uvs = kFig550Lod1Uv; tris = kFig550Lod1Tri; nv = FIG550_LOD1_VERTS; nt = FIG550_LOD1_TRIS; ntMain574 = nt; }
     int ntEmit574 = extraOk574 ? nt : ntMain574;
-    if (numCpuTris + ntEmit574 > s_triSoftCap) return false; // 574b: lieber ganze Legacy-Figur als gerissene HD-Figur
+    if (t574 >= 2 && numCpuTris + ntEmit574 > s_triSoftCap) return false; // 594e: HD/MID immer FIG550 (CPU-Ersatzpose: Dreck-Aermel/gebogener Zielarm) // 594e: Spieler immer FIG550 (Zielarm/Pistole sonst CPU-Ersatzpose) // 574b: lieber ganze Legacy-Figur als gerissene HD-Figur
     if (tier574 == 0) s_figHd574++; else if (!isPlayer && tier574 == 1) s_figMid574++; else if (!isPlayer) s_figLod574++;
     if (mi574 >= 0 && mi574 < MAX_CPU_MESHES) s_figTier574[mi574] = (unsigned char)tDes574;
-    float amp = a->amp; if (amp < 0.0f) amp = 0.0f; else if (amp > 1.0f) amp = 1.0f;
-    float runF = a->run; if (runF < 0.0f) runF = 0.0f; else if (runF > 1.0f) runF = 1.0f;
-    float wI = 1.0f - amp, wW = amp * (1.0f - runF), wR = amp * runF;
-    float cyc = a->phase * (1.0f / 6.2831853f);
+    float amp = a->amp; if (amp < kLit594[0]) amp = kLit594[0]; else if (amp > kLit594[13]) amp = kLit594[13];
+    float runF = a->run; if (runF < kLit594[0]) runF = kLit594[0]; else if (runF > kLit594[13]) runF = kLit594[13];
+    float wI = kLit594[13] - amp, wW = amp * (kLit594[13] - runF), wR = amp * runF;
+    float cyc = a->phase * (kLit594[13] / kLit594[148]);
     int nWalk557 = fem557 ? FIG557F_WALK_FRAMES : FIG550_WALK_FRAMES;
     int nRun557 = fem557 ? FIG557F_RUN_FRAMES : FIG550_RUN_FRAMES;
     int nIdle557 = fem557 ? FIG557F_IDLE_FRAMES : FIG550_IDLE_FRAMES;
     float tW = cyc * (float)nWalk557;
     float tR = cyc * (float)nRun557;
-    float tI = fmodf(gameClock * 15.0f, (float)nIdle557);
+    float fallF594 = m->pitch / kLit594[149]; if (fallF594 > kLit594[13]) fallF594 = kLit594[13]; else if (fallF594 < kLit594[0]) fallF594 = kLit594[0]; // 594b: Idle beim Fallen einfrieren
+    float tI = fmodf(gameClock * kLit594[150], (float)nIdle557) * (kLit594[13] - fallF594);
     float wmat[FIG550_BONES][12], skin[FIG550_BONES][12];
     // 560: Aktions-Overlay waehlen (nur Spieler; Vorrang: Nahkampf/Wurf > Tuer > Greifen > Zielen)
     const short *ovClip560 = 0;
     int ovFrames560 = 0;
-    float ovT560 = 0.0f, ovW560 = 0.0f;
+    float ovT560 = kLit594[0], ovW560 = kLit594[0];
+    float punchTwist594 = kLit594[0]; bool ovMirror594 = false; // 594d: Schlag-Twist + L/R-Spiegel
+    static const unsigned char kFig560Mirror594[21] = {0,1,2,3,4,9,10,11,12,5,6,7,8,17,18,19,20,13,14,15,16};
     bool ovAim560 = false;
     if (isPlayer) {
-        float prog560 = 0.0f;
-        if (weaponSwingT > 0.0f) {
-            prog560 = 1.0f - weaponSwingT / 0.32f;
-            if (prog560 < 0.0f) prog560 = 0.0f; else if (prog560 > 1.0f) prog560 = 1.0f;
+        float prog560 = kLit594[0];
+        if (weaponSwingT > kLit594[0]) {
+            prog560 = kLit594[13] - weaponSwingT / kLit594[24];
+            if (prog560 < kLit594[0]) prog560 = kLit594[0]; else if (prog560 > kLit594[13]) prog560 = kLit594[13];
             if (meleePendSlot526 == CBT_FIST || meleePendSlot526 == CBT_RING) { ovClip560 = kFig560Punch; ovFrames560 = KFIG560PUNCH_FRAMES; }
             else if (meleePendSlot526 == CBT_TASER || (meleePendSlot526 == CBT_KNIFE && meleePendKind526 != CBT_SLASH)) { ovClip560 = kFig560Thrust; ovFrames560 = KFIG560THRUST_FRAMES; }
             else { ovClip560 = kFig560Swing; ovFrames560 = KFIG560SWING_FRAMES; }
             ovT560 = prog560 * (float)(ovFrames560 - 1);
-            ovW560 = sinf(prog560 * 3.14159265f);
-        } else if (equippedSlot == CBT_TENNIS && tennisThrowT >= 0.0f) {
-            prog560 = tennisThrowT / (kTennisWindupSec + kTennisFollowSec + 0.15f);
-            if (prog560 < 0.0f) prog560 = 0.0f; else if (prog560 > 1.0f) prog560 = 1.0f;
+            ovW560 = sinf(prog560 * kLit594[25]);
+            if (ovClip560 == kFig560Punch) { // 594d: Windup 0-20% -> Schlag 20-55% -> Rueckzug 55-100%, abwechselnd L/R
+                float ph594 = prog560 < kLit594[70] ? prog560 / kLit594[70] * kLit594[3] : (prog560 < kLit594[6] ? kLit594[3] + (prog560 - kLit594[70]) / kLit594[26] * kLit594[6] : kLit594[120] + (prog560 - kLit594[6]) / kLit594[60] * kLit594[70]);
+                ovT560 = ph594 * (float)(ovFrames560 - 1);
+                float tw594 = kLit594[6] * sinf(prog560 * kLit594[25]) - (prog560 < kLit594[70] ? kLit594[26] * sinf(prog560 * kLit594[25] * kLit594[151]) : kLit594[0]);
+                ovMirror594 = false; // 594d: Clip-Spiegel im FK-Rig verworfen (Laterale je Knochen verschieden, Armstellung sonst falsch); Gegenschulter/Twist alternieren per Combo unten
+                punchTwist594 = tw594; // 594d: Vorwaertslehne in beiden Schlaegen; Spiegel nur Armkette
+            }
+        } else if (equippedSlot == CBT_TENNIS && tennisThrowT >= kLit594[0]) {
+            prog560 = tennisThrowT / (kTennisWindupSec + kTennisFollowSec + kLit594[94]);
+            if (prog560 < kLit594[0]) prog560 = kLit594[0]; else if (prog560 > kLit594[13]) prog560 = kLit594[13];
             ovClip560 = kFig560Throw; ovFrames560 = KFIG560THROW_FRAMES;
             ovT560 = prog560 * (float)(ovFrames560 - 1);
-            ovW560 = sinf(prog560 * 3.14159265f);
-        } else if (doorAnimT560 > 0.0f) {
-            prog560 = 1.0f - doorAnimT560 / FIG560_DOOR_SEC;
-            if (prog560 < 0.0f) prog560 = 0.0f; else if (prog560 > 1.0f) prog560 = 1.0f;
+            ovW560 = sinf(prog560 * kLit594[25]);
+        } else if (doorAnimT560 > kLit594[0] && !aiming) { // 594e: Zielen vor Tuer-Anim
+            prog560 = kLit594[13] - doorAnimT560 / FIG560_DOOR_SEC;
+            if (prog560 < kLit594[0]) prog560 = kLit594[0]; else if (prog560 > kLit594[13]) prog560 = kLit594[13];
             ovClip560 = kFig560Door; ovFrames560 = KFIG560DOOR_FRAMES;
             ovT560 = prog560 * (float)(ovFrames560 - 1);
-            ovW560 = sinf(prog560 * 3.14159265f);
-        } else if (fig560ActT560 > 0.0f) {
+            ovW560 = sinf(prog560 * kLit594[25]);
+        } else if (fig560ActT560 > kLit594[0] && !aiming) { // 594e: Zielen vor Grab-Anim
             prog560 = fig560ActT560 / FIG560_GRAB_SEC;
-            if (prog560 < 0.0f) prog560 = 0.0f; else if (prog560 > 1.0f) prog560 = 1.0f;
+            if (prog560 < kLit594[0]) prog560 = kLit594[0]; else if (prog560 > kLit594[13]) prog560 = kLit594[13];
             ovClip560 = kFig560Grab; ovFrames560 = KFIG560GRAB_FRAMES;
             ovT560 = prog560 * (float)(ovFrames560 - 1);
-            ovW560 = sinf(prog560 * 3.14159265f) * 0.95f;
-        } else if (aiming && (equippedSlot == CBT_PISTOL || equippedSlot == CBT_TENNIS)) {
+            ovW560 = sinf(prog560 * kLit594[25]) * kLit594[22];
+        } else if ((aiming || vmAimBlend > kLit594[3]) && (equippedSlot == CBT_PISTOL || equippedSlot == CBT_TENNIS)) { // 594e: Blend-getriggert (Clip-Arm gestreckt; aiming-Flag allein flackert)
             ovClip560 = kFig560Aim; ovFrames560 = KFIG560AIM_FRAMES;
-            ovT560 = 0.0f; ovW560 = vmAimBlend; ovAim560 = true;
+            ovT560 = kLit594[0]; ovW560 = vmAimBlend; ovAim560 = true;
         }
-        if (ovW560 < 0.0f) ovW560 = 0.0f; else if (ovW560 > 1.0f) ovW560 = 1.0f;
+        if (ovW560 < kLit594[0]) ovW560 = kLit594[0]; else if (ovW560 > kLit594[13]) ovW560 = kLit594[13];
     }
     if (isPlayer) {
     for (int b = 0; b < FIG550_BONES; b++) {
@@ -36844,26 +36870,32 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         fig550Sample(kFig550Run, FIG550_RUN_FRAMES, tR, b, pR2, qR2);
         float p[3], q[4];
         for (int k = 0; k < 3; k++) p[k] = pI[k] * wI + pW2[k] * wW + pR2[k] * wR;
-        float sW = (qI[0] * qW2[0] + qI[1] * qW2[1] + qI[2] * qW2[2] + qI[3] * qW2[3]) < 0.0f ? -1.0f : 1.0f;
-        float sR = (qI[0] * qR2[0] + qI[1] * qR2[1] + qI[2] * qR2[2] + qI[3] * qR2[3]) < 0.0f ? -1.0f : 1.0f;
+        float sW = (qI[0] * qW2[0] + qI[1] * qW2[1] + qI[2] * qW2[2] + qI[3] * qW2[3]) < kLit594[0] ? -kLit594[13] : kLit594[13];
+        float sR = (qI[0] * qR2[0] + qI[1] * qR2[1] + qI[2] * qR2[2] + qI[3] * qR2[3]) < kLit594[0] ? -kLit594[13] : kLit594[13];
         for (int k = 0; k < 4; k++) q[k] = qI[k] * wI + qW2[k] * sW * wW + qR2[k] * sR * wR;
         float qln = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-        if (qln > 1e-6f) { float iv = 1.0f / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
+        if (qln > 1e-6f) { float iv = kLit594[13] / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
         if (ovClip560 && b >= 1 && b <= 12) { // 560: Oberkoerper-Overlay auf die Laufpose legen
             float pO560[3], qO560[4];
-            fig560Sample(ovClip560, ovFrames560, ovT560, b, pO560, qO560);
-            float sO560 = (q[0] * qO560[0] + q[1] * qO560[1] + q[2] * qO560[2] + q[3] * qO560[3]) < 0.0f ? -1.0f : 1.0f;
+            fig560Sample(ovClip560, ovFrames560, ovT560, (ovMirror594 && b >= 5) ? (int)kFig560Mirror594[b] : b, pO560, qO560); // 594d: L/R-Spiegel nur Armkette (Torso folgt Twist-Vorzeichen)
+            if (ovMirror594 && b >= 5) { pO560[0] = -pO560[0]; qO560[1] = -qO560[1]; qO560[2] = -qO560[2]; }
+            float sO560 = (q[0] * qO560[0] + q[1] * qO560[1] + q[2] * qO560[2] + q[3] * qO560[3]) < kLit594[0] ? -kLit594[13] : kLit594[13];
             for (int k = 0; k < 3; k++) p[k] += (pO560[k] - p[k]) * ovW560;
             for (int k = 0; k < 4; k++) q[k] += (qO560[k] * sO560 - q[k]) * ovW560;
             float qln5602 = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-            if (qln5602 > 1e-6f) { float iv5602 = 1.0f / qln5602; q[0] *= iv5602; q[1] *= iv5602; q[2] *= iv5602; q[3] *= iv5602; }
+            if (qln5602 > 1e-6f) { float iv5602 = kLit594[13] / qln5602; q[0] *= iv5602; q[1] *= iv5602; q[2] *= iv5602; q[3] *= iv5602; }
             if (ovAim560 && b == 10) { // 560: Zielarm folgt der Blickpitch (lokale Z-Achse)
                 float adj560 = -viewPitch * FIG560_AIM_PITCHK * ovW560;
-                if (adj560 < -0.9f) adj560 = -0.9f; else if (adj560 > 0.9f) adj560 = 0.9f;
+                if (adj560 < -kLit594[152]) adj560 = -kLit594[152]; else if (adj560 > kLit594[152]) adj560 = kLit594[152];
                 fig560PostMulZ(q, adj560);
             }
         }
-        if (b == 1 && a->hit > 0.001f) fig560PostMulZ(q, a->hit * 0.42f); // 571: Spieler-Trefferzucken in 3rd Person (hurt488 -> a->hit)
+        if (b == 1 && a->hit > kLit594[153]) fig560PostMulZ(q, a->hit * kLit594[57]); // 571: Spieler-Trefferzucken in 3rd Person (hurt488 -> a->hit)
+        if (punchTwist594 != kLit594[0] && b == 1) fig560PostMulZ(q, punchTwist594 * kLit594[97]); // 594d: Hueft-Twist im Schlag
+        if (punchTwist594 != kLit594[0] && b == 2) fig560PostMulZ(q, punchTwist594 * kLit594[122]); // 594d: Brust-Twist
+        if (punchTwist594 != kLit594[0] && b == (ovMirror594 ? 10 : 5)) fig560PostMulZ(q, -punchTwist594 * kLit594[26]); // 594d: Gegenschulter zurueck
+        if (b == 2 && a->hit > kLit594[153]) fig560PostMulZ(q, a->hit * kLit594[86]); // 594d: Treffer - Brust
+        if (b == 4 && a->hit > kLit594[153]) fig560PostMulZ(q, -a->hit * kLit594[86]); // 594d: Treffer - Kopf kontert
         { // 597: Spieler-Bewegung bei 1x deutlich sichtbar (nur Spieler; 594 punch/weapon unberuehrt).
             // Basis: FIG550-FK-Probe (597): PostMulZ+ = Schenkel/Brust vor, Unterarm-Beuge = -Z, PostMulY = Gieren (Huefte vs Schulter gegen).
             float airRaw597 = a->air; if (airRaw597 < 0.0f) airRaw597 = 0.0f; else if (airRaw597 > 1.0f) airRaw597 = 1.0f;
@@ -36931,56 +36963,64 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         const short *clipR557 = fem557 ? kFig557FRun : kFig550Run;
         const signed char *par557 = fem557 ? kFig557FParent : (var557 == 2) ? kFig557BParent : (var557 >= 1) ? kFig557AParent : kFig550Parent; // 557c
         const float (*bind557)[12] = fem557 ? kFig557FBindInv : (var557 == 2) ? kFig557BBindInv : (var557 >= 1) ? kFig557ABindInv : kFig550BindInv; // 557c
-        int npcIdx571 = -1; float npcPunchW571 = 0.0f, npcPunchPhase571 = 0.0f; // 571: Gegenschlag-Punch auf dieser Figur
+        int npcIdx571 = -1; float npcPunchW571 = kLit594[0], npcPunchPhase571 = kLit594[0]; // 571: Gegenschlag-Punch auf dieser Figur
+        float npcTwist594 = kLit594[0]; // 594d: NPC-Schlag-Twist
         for (int ni571 = 0; ni571 < numNpcs; ni571++) if (npcs[ni571].fig.meshIdx == (int)(m - cpuMeshes)) { npcIdx571 = ni571; break; }
-        if (npcIdx571 >= 0 && npcIdx571 < 28 && npcPunchT571[npcIdx571] > 0.0f) {
-            float prog571 = 1.0f - npcPunchT571[npcIdx571] / 0.32f;
-            if (prog571 < 0.0f) prog571 = 0.0f; else if (prog571 > 1.0f) prog571 = 1.0f;
-            npcPunchPhase571 = prog571 * (float)(KFIG560PUNCH_FRAMES - 1);
-            npcPunchW571 = sinf(prog571 * 3.14159265f);
+        if (npcIdx571 >= 0 && npcIdx571 < 28 && npcPunchT571[npcIdx571] > kLit594[0]) {
+            float prog571 = kLit594[13] - npcPunchT571[npcIdx571] / kLit594[24];
+            if (prog571 < kLit594[0]) prog571 = kLit594[0]; else if (prog571 > kLit594[13]) prog571 = kLit594[13];
+            float ph571594 = prog571 < kLit594[70] ? prog571 / kLit594[70] * kLit594[3] : (prog571 < kLit594[6] ? kLit594[3] + (prog571 - kLit594[70]) / kLit594[26] * kLit594[6] : kLit594[120] + (prog571 - kLit594[6]) / kLit594[60] * kLit594[70]); // 594d Phasen wie Spieler
+            npcPunchPhase571 = ph571594 * (float)(KFIG560PUNCH_FRAMES - 1);
+            npcTwist594 = kLit594[6] * sinf(prog571 * kLit594[25]) - (prog571 < kLit594[70] ? kLit594[26] * sinf(prog571 * kLit594[25] * kLit594[151]) : kLit594[0]);
+            npcPunchW571 = sinf(prog571 * kLit594[25]);
         }
         for (int b = 0; b < FIG550_BONES; b++) {
-            float p[3] = {0.0f, 0.0f, 0.0f}, q[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-            float refq[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            float p[3] = {kLit594[0], kLit594[0], kLit594[0]}, q[4] = {kLit594[0], kLit594[0], kLit594[0], kLit594[0]};
+            float refq[4] = {kLit594[0], kLit594[0], kLit594[0], kLit594[0]};
             bool haveRef = false;
-            if (wI > 0.001f) {
+            if (wI > kLit594[153]) {
                 float pI[3], qI[4];
                 fig550Sample(clipI557, nIdle557, tI, b, pI, qI);
                 for (int k = 0; k < 3; k++) p[k] += pI[k] * wI;
                 for (int k = 0; k < 4; k++) { q[k] += qI[k] * wI; refq[k] = qI[k]; }
                 haveRef = true;
             }
-            if (wW > 0.001f) {
+            if (wW > kLit594[153]) {
                 float pW2[3], qW2[4];
                 fig550Sample(clipW557, nWalk557, tW, b, pW2, qW2);
-                float sW = 1.0f;
-                if (haveRef) sW = (refq[0] * qW2[0] + refq[1] * qW2[1] + refq[2] * qW2[2] + refq[3] * qW2[3]) < 0.0f ? -1.0f : 1.0f;
+                float sW = kLit594[13];
+                if (haveRef) sW = (refq[0] * qW2[0] + refq[1] * qW2[1] + refq[2] * qW2[2] + refq[3] * qW2[3]) < kLit594[0] ? -kLit594[13] : kLit594[13];
                 else { for (int k = 0; k < 4; k++) refq[k] = qW2[k]; haveRef = true; }
                 for (int k = 0; k < 3; k++) p[k] += pW2[k] * wW;
                 for (int k = 0; k < 4; k++) q[k] += qW2[k] * sW * wW;
             }
-            if (wR > 0.001f) {
+            if (wR > kLit594[153]) {
                 float pR2[3], qR2[4];
                 fig550Sample(clipR557, nRun557, tR, b, pR2, qR2);
-                float sR = 1.0f;
-                if (haveRef) sR = (refq[0] * qR2[0] + refq[1] * qR2[1] + refq[2] * qR2[2] + refq[3] * qR2[3]) < 0.0f ? -1.0f : 1.0f;
+                float sR = kLit594[13];
+                if (haveRef) sR = (refq[0] * qR2[0] + refq[1] * qR2[1] + refq[2] * qR2[2] + refq[3] * qR2[3]) < kLit594[0] ? -kLit594[13] : kLit594[13];
                 for (int k = 0; k < 3; k++) p[k] += pR2[k] * wR;
                 for (int k = 0; k < 4; k++) q[k] += qR2[k] * sR * wR;
             }
-            if (!haveRef) q[3] = 1.0f;
+            if (!haveRef) q[3] = kLit594[13];
             float qln = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-            if (qln > 1e-6f) { float iv = 1.0f / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
-            if (b >= 1 && b <= 12 && npcPunchW571 > 0.0f) { // 571: Gegenschlag als Punch-Overlay (Oberkoerper wie Spieler, 560)
+            if (qln > 1e-6f) { float iv = kLit594[13] / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
+            if (b >= 1 && b <= 12 && npcPunchW571 > kLit594[0]) { // 571: Gegenschlag als Punch-Overlay (Oberkoerper wie Spieler, 560)
                 float pO571[3], qO571[4];
                 fig560Sample(kFig560Punch, KFIG560PUNCH_FRAMES, npcPunchPhase571, b, pO571, qO571);
-                float sO571 = (q[0] * qO571[0] + q[1] * qO571[1] + q[2] * qO571[2] + q[3] * qO571[3]) < 0.0f ? -1.0f : 1.0f;
+                float sO571 = (q[0] * qO571[0] + q[1] * qO571[1] + q[2] * qO571[2] + q[3] * qO571[3]) < kLit594[0] ? -kLit594[13] : kLit594[13];
                 for (int k571 = 0; k571 < 3; k571++) p[k571] += (pO571[k571] - p[k571]) * npcPunchW571; // 571
                 for (int k571 = 0; k571 < 4; k571++) q[k571] += (qO571[k571] * sO571 - q[k571]) * npcPunchW571; // 571
                 float qln571 = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-                if (qln571 > 1e-6f) { float iv571 = 1.0f / qln571; q[0] *= iv571; q[1] *= iv571; q[2] *= iv571; q[3] *= iv571; }
+                if (qln571 > 1e-6f) { float iv571 = kLit594[13] / qln571; q[0] *= iv571; q[1] *= iv571; q[2] *= iv571; q[3] *= iv571; }
             }
-            if (b == 1 && a->hit > 0.001f) fig560PostMulZ(q, a->hit * 0.42f); // 571: Treffer-Zucken an der Wirbelsaeule (Opfer weicht zurueck)
-            if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen wie Spieler
+            if (b == 1 && a->hit > kLit594[153]) fig560PostMulZ(q, a->hit * kLit594[57]); // 571: Treffer-Zucken an der Wirbelsaeule (Opfer weicht zurueck)
+            if (npcTwist594 != kLit594[0] && b == 1) fig560PostMulZ(q, npcTwist594 * kLit594[97]); // 594d
+            if (npcTwist594 != kLit594[0] && b == 2) fig560PostMulZ(q, npcTwist594 * kLit594[122]); // 594d
+            if (npcTwist594 != kLit594[0] && b == 5) fig560PostMulZ(q, -npcTwist594 * kLit594[26]); // 594d: Gegenschulter
+            if (b == 2 && a->hit > kLit594[153]) fig560PostMulZ(q, a->hit * kLit594[86]); // 594d: Treffer - Brust weicht zurueck
+            if (b == 4 && a->hit > kLit594[153]) fig560PostMulZ(q, -a->hit * kLit594[86]); // 594d: Treffer - Kopf
+            if (b == 0) p[2] += amp * kLit594[154] * sinf(a->phase * kLit594[14]); // Gangwippen wie Spieler
             float loc[12];
             fig550LocalMat(p, q, loc);
             int par = par557[b];
@@ -36993,20 +37033,20 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     float R[3][3];
     {
         float cy2 = cosf(m->yaw), sy2 = sinf(m->yaw);
-        if (m->pitch == 0.0f && m->roll == 0.0f) {
-            R[0][0] = -sy2; R[0][1] = cy2;  R[0][2] = 0.0f;
-            R[1][0] = cy2;  R[1][1] = sy2;  R[1][2] = 0.0f;
-            R[2][0] = 0.0f; R[2][1] = 0.0f; R[2][2] = 1.0f;
+        if (m->pitch == kLit594[0] && m->roll == kLit594[0]) {
+            R[0][0] = -sy2; R[0][1] = cy2;  R[0][2] = kLit594[0];
+            R[1][0] = cy2;  R[1][1] = sy2;  R[1][2] = kLit594[0];
+            R[2][0] = kLit594[0]; R[2][1] = kLit594[0]; R[2][2] = kLit594[13];
         } else {
             float cp = cosf(m->pitch), sp = sinf(m->pitch);
             float cr = cosf(m->roll), sr = sinf(m->roll);
-            float Pm[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, cp, -sp}, {0.0f, sp, cp}};
-            float Qm[3][3] = {{cr, 0.0f, sr}, {0.0f, 1.0f, 0.0f}, {-sr, 0.0f, cr}};
+            float Pm[3][3] = {{kLit594[13], kLit594[0], kLit594[0]}, {kLit594[0], cp, -sp}, {kLit594[0], sp, cp}};
+            float Qm[3][3] = {{cr, kLit594[0], sr}, {kLit594[0], kLit594[13], kLit594[0]}, {-sr, kLit594[0], cr}};
             float T[3][3];
             for (int r2 = 0; r2 < 3; r2++)
                 for (int c2 = 0; c2 < 3; c2++)
                     T[r2][c2] = Qm[r2][0] * Pm[0][c2] + Qm[r2][1] * Pm[1][c2] + Qm[r2][2] * Pm[2][c2];
-            float Ym[3][3] = {{-sy2, cy2, 0.0f}, {cy2, sy2, 0.0f}, {0.0f, 0.0f, 1.0f}};
+            float Ym[3][3] = {{-sy2, cy2, kLit594[0]}, {cy2, sy2, kLit594[0]}, {kLit594[0], kLit594[0], kLit594[13]}};
             for (int r2 = 0; r2 < 3; r2++)
                 for (int c2 = 0; c2 < 3; c2++)
                     R[r2][c2] = Ym[r2][0] * T[0][c2] + Ym[r2][1] * T[1][c2] + Ym[r2][2] * T[2][c2];
@@ -37014,7 +37054,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     }
     float NV[3][3], MV[3][3];
     const float *vrows[3] = {viewRight, viewUp, viewFwd};
-    float scl[3] = {0.001f * m->sz, 0.001f * m->sy, 0.001f * m->sz}; // x wie CHAR_FULL: sz (kein Squash)
+    float scl[3] = {kLit594[153] * m->sz, kLit594[153] * m->sy, kLit594[153] * m->sz}; // x wie CHAR_FULL: sz (kein Squash)
     for (int r2 = 0; r2 < 3; r2++) {
         for (int c2 = 0; c2 < 3; c2++) {
             NV[r2][c2] = vrows[r2][0] * R[0][c2] + vrows[r2][1] * R[1][c2] + vrows[r2][2] * R[2][c2];
@@ -37025,23 +37065,23 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
     float sunF574[3] = {R[0][0] * daySunDir[0] + R[1][0] * daySunDir[1] + R[2][0] * daySunDir[2], R[0][1] * daySunDir[0] + R[1][1] * daySunDir[1] + R[2][1] * daySunDir[2], R[0][2] * daySunDir[0] + R[1][2] * daySunDir[1] + R[2][2] * daySunDir[2]}; // 574b: R^T*Sonne einmal je Figur
     if (!isPlayer) { // 574b: Figur komplett ausserhalb -> nichts skinnieren/emittieren
-        float cnv574[3] = {MT[0] + 900.0f * MV[0][2], MT[1] + 900.0f * MV[1][2], MT[2] + 900.0f * MV[2][2]};
+        float cnv574[3] = {MT[0] + kLit594[155] * MV[0][2], MT[1] + kLit594[155] * MV[1][2], MT[2] + kLit594[155] * MV[2][2]};
         float colN574 = sqrtf(MV[0][2] * MV[0][2] + MV[1][2] * MV[1][2] + MV[2][2] * MV[2][2]);
-        float radV574 = 1450.0f * colN574;
-        float tanW574 = 320.0f / kFocal, tanH574 = 224.0f / kFocal;
-        if (cnv574[2] < -radV574 || (cnv574[2] > 0.0f && (cnv574[0] > cnv574[2] * tanW574 + radV574 || cnv574[0] < -cnv574[2] * tanW574 - radV574 || cnv574[1] > cnv574[2] * tanH574 + radV574 || cnv574[1] < -cnv574[2] * tanH574 - radV574))) return true;
+        float radV574 = kLit594[156] * colN574;
+        float tanW574 = kLit594[157] / kFocal, tanH574 = kLit594[158] / kFocal;
+        if (cnv574[2] < -radV574 || (cnv574[2] > kLit594[0] && (cnv574[0] > cnv574[2] * tanW574 + radV574 || cnv574[0] < -cnv574[2] * tanW574 - radV574 || cnv574[1] > cnv574[2] * tanH574 + radV574 || cnv574[1] < -cnv574[2] * tanH574 - radV574))) return true;
     }
-    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
-    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
-    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
-    if (!isPlayer && var557 >= 0) { tintR = tintG = tintB = 1.0f; } // 557c: Farbe kommt aus Atlas/CLUT
+    float tintR = m->tr ? (float)m->tr / kLit594[159] : kLit594[13];
+    float tintG = m->tg ? (float)m->tg / kLit594[159] : kLit594[13];
+    float tintB = m->tb ? (float)m->tb / kLit594[159] : kLit594[13];
+    if (!isPlayer && var557 >= 0) { tintR = tintG = tintB = kLit594[13]; } // 557c: Farbe kommt aus Atlas/CLUT
     else if (!isPlayer) { // 557: Rollen-Toene (bodyCol) auf 0,68..1,00: Gesicht bleibt Haut, Kleidung faerbt (Wache dunkelblau)
-        tintR = 0.68f + 0.64f * ((float)(m->tr - 64) * (2.0f / 255.0f));
-        tintG = 0.68f + 0.64f * ((float)(m->tg - 64) * (2.0f / 255.0f));
-        tintB = 0.68f + 0.64f * ((float)(m->tb - 64) * (2.0f / 255.0f));
+        tintR = kLit594[160] + kLit594[28] * ((float)(m->tr - 64) * (kLit594[14] / kLit594[161]));
+        tintG = kLit594[160] + kLit594[28] * ((float)(m->tg - 64) * (kLit594[14] / kLit594[161]));
+        tintB = kLit594[160] + kLit594[28] * ((float)(m->tb - 64) * (kLit594[14] / kLit594[161]));
     }
     float scaleR = tintR * dayLightR, scaleG = tintG * dayLightG, scaleB = tintB * dayLightB;
-    float sunK = daySunI * 0.42f;
+    float sunK = daySunI * kLit594[57];
     float dwx = viewEye[0] - m->x, dwy = viewEye[1] - m->y, dwz = viewEye[2] - m->z;
     float eyeLx = (R[0][0] * dwx + R[1][0] * dwy + R[2][0] * dwz) / scl[0];
     float eyeLy = (R[0][1] * dwx + R[1][1] * dwy + R[2][1] * dwz) / scl[1];
@@ -37054,6 +37094,14 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         s_fig550Hand[1] = m->y + R[1][0] * tx * scl[0] + R[1][1] * ty * scl[1] + R[1][2] * tz * scl[2];
         s_fig550Hand[2] = m->z + R[2][0] * tx * scl[0] + R[2][1] * ty * scl[1] + R[2][2] * tz * scl[2];
         s_fig550HandOk = true;
+        { // 594d: Unterarm-Richtung Ellbogen (wmat[11]) -> Hand in Welt (Griff/Winkel wie NPC-Pfad)
+            float ex594 = m->x + R[0][0] * wmat[11][3] * scl[0] + R[0][1] * wmat[11][7] * scl[1] + R[0][2] * wmat[11][11] * scl[2];
+            float ey594 = m->y + R[1][0] * wmat[11][3] * scl[0] + R[1][1] * wmat[11][7] * scl[1] + R[1][2] * wmat[11][11] * scl[2];
+            float ez594 = m->z + R[2][0] * wmat[11][3] * scl[0] + R[2][1] * wmat[11][7] * scl[1] + R[2][2] * wmat[11][11] * scl[2];
+            float dx594 = s_fig550Hand[0] - ex594, dy594 = s_fig550Hand[1] - ey594, dz594 = s_fig550Hand[2] - ez594;
+            float dl594 = sqrtf(dx594 * dx594 + dy594 * dy594 + dz594 * dz594);
+            if (dl594 > 1e-5f) { float iv594 = kLit594[13] / dl594; s_fig550ForeP[0] = dx594 * iv594; s_fig550ForeP[1] = dy594 * iv594; s_fig550ForeP[2] = dz594 * iv594; s_fig550ForeOk = true; }
+        }
     } else if (m->actor481 > 0 && m->actor481 <= 96) { // 557: Handanker je NPC (Pistole folgt Vorframe)
         float tx = wmat[12][3], ty = wmat[12][7], tz = wmat[12][11];
         int slot557 = m->actor481 - 1;
@@ -37068,7 +37116,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             float dy557 = s_fig550HandNpc557[slot557][1] - ey;
             float dz557 = s_fig550HandNpc557[slot557][2] - ez;
             float dl557 = sqrtf(dx557 * dx557 + dy557 * dy557 + dz557 * dz557);
-            if (dl557 > 1e-5f) { float iv557 = 1.0f / dl557; dx557 *= iv557; dy557 *= iv557; dz557 *= iv557; }
+            if (dl557 > 1e-5f) { float iv557 = kLit594[13] / dl557; dx557 *= iv557; dy557 *= iv557; dz557 *= iv557; }
             s_fig550ForeNpc557[slot557][0] = dx557;
             s_fig550ForeNpc557[slot557][1] = dy557;
             s_fig550ForeNpc557[slot557][2] = dz557;
@@ -37090,30 +37138,30 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         float my = S[4] * bx + S[5] * by + S[6] * bz + S[7];
         float mz = S[8] * bx + S[9] * by + S[10] * bz + S[11];
         sMod[i][0] = mx; sMod[i][1] = my; sMod[i][2] = mz;
-        float nx0 = (float)norms[i * 3 + 0] * (1.0f / 127.0f); // signed char (i8)
-        float ny0 = (float)norms[i * 3 + 1] * (1.0f / 127.0f);
-        float nz0 = (float)norms[i * 3 + 2] * (1.0f / 127.0f);
+        float nx0 = (float)norms[i * 3 + 0] * (kLit594[13] / kLit594[162]); // signed char (i8)
+        float ny0 = (float)norms[i * 3 + 1] * (kLit594[13] / kLit594[162]);
+        float nz0 = (float)norms[i * 3 + 2] * (kLit594[13] / kLit594[162]);
         float knx = S[0] * nx0 + S[1] * ny0 + S[2] * nz0;
         float kny = S[4] * nx0 + S[5] * ny0 + S[6] * nz0;
         float knz = S[8] * nx0 + S[9] * ny0 + S[10] * nz0;
         sNormM[i][0] = knx; sNormM[i][1] = kny; sNormM[i][2] = knz;
         float nd = knx * sunF574[0] + kny * sunF574[1] + knz * sunF574[2]; // 574b-v3: Shade aus Skin-Normale (R^T*Sonne je Figur); kn ist bereits Einheitsnormale (i8/127 oben) - frueher faelschlich nochmal /127 (Shading praktisch nur Ambient)
-        if (nd < 0.0f) nd = 0.0f;
+        if (nd < kLit594[0]) nd = kLit594[0];
         sShade[i] = dayAmb + sunK * nd;
-        if (bz < 220.0f) sShade[i] *= 0.12f; // 565k: Schuhe an beiden Fuessen dunkel (alle Stufen/Figuren)
+        if (bz < kLit594[163]) sShade[i] *= kLit594[8]; // 565k: Schuhe an beiden Fuessen dunkel (alle Stufen/Figuren)
         float vx = MT[0] + MV[0][0] * mx + MV[0][1] * my + MV[0][2] * mz;
         float vy = MT[1] + MV[1][0] * mx + MV[1][1] * my + MV[1][2] * mz;
         float tvz = MT[2] + MV[2][0] * mx + MV[2][1] * my + MV[2][2] * mz;
         sView[i][0] = vx; sView[i][1] = vy; sView[i][2] = tvz;
         uint8 oc = (uint8)viewOutcode(sView[i]);
         sClip[i] = oc;
-        sQv[i] = 0.0f; sFogV[i] = 0.0f;
+        sQv[i] = kLit594[0]; sFogV[i] = kLit594[0];
         if (oc == 0) {
-            float invZ = 1.0f / tvz;
-            sScrX[i] = 320.0f + kFocal * vx * invZ;
-            sScrY[i] = 224.0f - kFocal * vy * invZ;
-            sPx[i] = (int)(sScrX[i] * 16.0f + 32768.0f);
-            sPy[i] = (int)(sScrY[i] * 16.0f + 32768.0f);
+            float invZ = kLit594[13] / tvz;
+            sScrX[i] = kLit594[157] + kFocal * vx * invZ;
+            sScrY[i] = kLit594[158] - kFocal * vy * invZ;
+            sPx[i] = (int)(sScrX[i] * kLit594[164] + kLit594[165]);
+            sPy[i] = (int)(sScrY[i] * kLit594[164] + kLit594[165]);
             sGz[i] = gsZFromInvZ(invZ); // 550b-Ride
             sQv[i] = invZ;
             if (tvz > kFogStart) { sFogV[i] = fogFactor(tvz); anyFog = true; }
@@ -37122,13 +37170,13 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     for (int ti = 0; ti < ntEmit574; ti++) { // 574b: Extras (Kappe/Krawatte) nur wenn extraOk574
         int ia = tris[ti][0], ib = tris[ti][1], ic = tris[ti][2];
         if ((unsigned)ia >= (unsigned)nv || (unsigned)ib >= (unsigned)nv || (unsigned)ic >= (unsigned)nv) continue;
-        float anx = (sNormM[ia][0] + sNormM[ib][0] + sNormM[ic][0]) * (1.0f / 3.0f);
-        float any2 = (sNormM[ia][1] + sNormM[ib][1] + sNormM[ic][1]) * (1.0f / 3.0f);
-        float anz = (sNormM[ia][2] + sNormM[ib][2] + sNormM[ic][2]) * (1.0f / 3.0f);
-        float amx = (sMod[ia][0] + sMod[ib][0] + sMod[ic][0]) * (1.0f / 3.0f);
-        float amy = (sMod[ia][1] + sMod[ib][1] + sMod[ic][1]) * (1.0f / 3.0f);
-        float amz = (sMod[ia][2] + sMod[ib][2] + sMod[ic][2]) * (1.0f / 3.0f);
-        if (anx * (amx - eyeLx) + any2 * (amy - eyeLy) + anz * (amz - eyeLz) >= 0.0f) continue; // Rueckseite
+        float anx = (sNormM[ia][0] + sNormM[ib][0] + sNormM[ic][0]) * (kLit594[13] / kLit594[166]);
+        float any2 = (sNormM[ia][1] + sNormM[ib][1] + sNormM[ic][1]) * (kLit594[13] / kLit594[166]);
+        float anz = (sNormM[ia][2] + sNormM[ib][2] + sNormM[ic][2]) * (kLit594[13] / kLit594[166]);
+        float amx = (sMod[ia][0] + sMod[ib][0] + sMod[ic][0]) * (kLit594[13] / kLit594[166]);
+        float amy = (sMod[ia][1] + sMod[ib][1] + sMod[ic][1]) * (kLit594[13] / kLit594[166]);
+        float amz = (sMod[ia][2] + sMod[ib][2] + sMod[ic][2]) * (kLit594[13] / kLit594[166]);
+        if (anx * (amx - eyeLx) + any2 * (amy - eyeLy) + anz * (amz - eyeLz) >= kLit594[0]) continue; // Rueckseite
         uint8 ca = sClip[ia], cb = sClip[ib], cc = sClip[ic];
         if ((ca & cb & cc) != 0) continue;
         if ((ca | cb | cc) == 0) {
@@ -37142,22 +37190,22 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
                 int vi = idxs[k];
                 float q = sQv[vi];
                 ct->qv[k] = q;
-                ct->stv[k][0] = (float)uvs[vi * 2 + 0] * (1.0f / 256.0f) * q;
-                ct->stv[k][1] = (float)uvs[vi * 2 + 1] * (1.0f / 256.0f) * q;
-                float br = 255.0f * scaleR * sShade[vi];
-                float bg = 255.0f * scaleG * sShade[vi];
-                float bb = 255.0f * scaleB * sShade[vi];
-                if (br > 255.0f) br = 255.0f; if (bg > 255.0f) bg = 255.0f; if (bb > 255.0f) bb = 255.0f;
+                ct->stv[k][0] = (float)uvs[vi * 2 + 0] * (kLit594[13] / kLit594[167]) * q;
+                ct->stv[k][1] = (float)uvs[vi * 2 + 1] * (kLit594[13] / kLit594[167]) * q;
+                float br = kLit594[161] * scaleR * sShade[vi];
+                float bg = kLit594[161] * scaleG * sShade[vi];
+                float bb = kLit594[161] * scaleB * sShade[vi];
+                if (br > kLit594[161]) br = kLit594[161]; if (bg > kLit594[161]) bg = kLit594[161]; if (bb > kLit594[161]) bb = kLit594[161];
                 if (anyFog) {
                     float hz = sFogV[vi];
-                    if (hz > 0.0f) {
-                        float omh = 1.0f - hz;
+                    if (hz > kLit594[0]) {
+                        float omh = kLit594[13] - hz;
                         br = br * omh + horR * hz; bg = bg * omh + horG * hz; bb = bb * omh + horB * hz;
                     }
                 }
-                ct->cv[k][0] = (uint8)(br * (128.0f / 255.0f));
-                ct->cv[k][1] = (uint8)(bg * (128.0f / 255.0f));
-                ct->cv[k][2] = (uint8)(bb * (128.0f / 255.0f));
+                ct->cv[k][0] = (uint8)(br * (kLit594[159] / kLit594[161]));
+                ct->cv[k][1] = (uint8)(bg * (kLit594[159] / kLit594[161]));
+                ct->cv[k][2] = (uint8)(bb * (kLit594[159] / kLit594[161]));
             }
             ct->tex = (var557 == 0) ? TEX_FIG557F : (var557 == 2) ? TEX_FIG557B : (var557 == 3) ? TEX_FIG557G : (var557 == 4) ? TEX_FIG557S : (var557 == 1) ? TEX_FIG557A : (var557 == 5) ? TEX_FIGBEAM : (var557 == 6) ? TEX_FIGWORK : TEX_FIG550; // 557c
         } else {
@@ -37165,15 +37213,15 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             nv2[0] = NV[0][0] * anx + NV[0][1] * any2 + NV[0][2] * anz;
             nv2[1] = NV[1][0] * anx + NV[1][1] * any2 + NV[1][2] * anz;
             nv2[2] = NV[2][0] * anx + NV[2][1] * any2 + NV[2][2] * anz;
-            float uvA[2] = {(float)uvs[ia * 2 + 0] * (1.0f / 256.0f), (float)uvs[ia * 2 + 1] * (1.0f / 256.0f)};
-            float uvB[2] = {(float)uvs[ib * 2 + 0] * (1.0f / 256.0f), (float)uvs[ib * 2 + 1] * (1.0f / 256.0f)};
-            float uvC[2] = {(float)uvs[ic * 2 + 0] * (1.0f / 256.0f), (float)uvs[ic * 2 + 1] * (1.0f / 256.0f)};
-            float shAvg = (sShade[ia] + sShade[ib] + sShade[ic]) * (1.0f / 3.0f);
-            int rr = (int)(255.0f * scaleR * shAvg); if (rr > 255) rr = 255; if (rr < 0) rr = 0;
-            int gg = (int)(255.0f * scaleG * shAvg); if (gg > 255) gg = 255; if (gg < 0) gg = 0;
-            int bb2 = (int)(255.0f * scaleB * shAvg); if (bb2 > 255) bb2 = 255; if (bb2 < 0) bb2 = 0;
+            float uvA[2] = {(float)uvs[ia * 2 + 0] * (kLit594[13] / kLit594[167]), (float)uvs[ia * 2 + 1] * (kLit594[13] / kLit594[167])};
+            float uvB[2] = {(float)uvs[ib * 2 + 0] * (kLit594[13] / kLit594[167]), (float)uvs[ib * 2 + 1] * (kLit594[13] / kLit594[167])};
+            float uvC[2] = {(float)uvs[ic * 2 + 0] * (kLit594[13] / kLit594[167]), (float)uvs[ic * 2 + 1] * (kLit594[13] / kLit594[167])};
+            float shAvg = (sShade[ia] + sShade[ib] + sShade[ic]) * (kLit594[13] / kLit594[166]);
+            int rr = (int)(kLit594[161] * scaleR * shAvg); if (rr > 255) rr = 255; if (rr < 0) rr = 0;
+            int gg = (int)(kLit594[161] * scaleG * shAvg); if (gg > 255) gg = 255; if (gg < 0) gg = 0;
+            int bb2 = (int)(kLit594[161] * scaleB * shAvg); if (bb2 > 255) bb2 = 255; if (bb2 < 0) bb2 = 0;
             pushTriViewTex(sView[ia], sView[ib], sView[ic], uvA, uvB, uvC, nv2, rr, gg, bb2,
-                           (var557 == 0) ? TEX_FIG557F : (var557 == 2) ? TEX_FIG557B : (var557 == 3) ? TEX_FIG557G : (var557 == 4) ? TEX_FIG557S : (var557 == 1) ? TEX_FIG557A : (var557 == 5) ? TEX_FIGBEAM : (var557 == 6) ? TEX_FIGWORK : TEX_FIG550, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f)); // 557c
+                           (var557 == 0) ? TEX_FIG557F : (var557 == 2) ? TEX_FIG557B : (var557 == 3) ? TEX_FIG557G : (var557 == 4) ? TEX_FIG557S : (var557 == 1) ? TEX_FIG557A : (var557 == 5) ? TEX_FIGBEAM : (var557 == 6) ? TEX_FIGWORK : TEX_FIG550, 255, 255, 255, (kLit594[159] / kLit594[161]), (kLit594[159] / kLit594[161]), (kLit594[159] / kLit594[161])); // 557c
         }
     }
     return true;
@@ -37942,7 +37990,7 @@ static void fx500EnsureTex() {
 #ifndef FX500_HOST_TEST
     if (!fxReady500) {
         fxReady500 = true;
-        tex502RegisterCustom(TEX_FX, 64, 64, fx500Fill502, 0);
+        tex502RegisterCustom(TEX_FX, 64, 64, fx500Fill502, 1); // 594b: gepinnt (kein Fallback-Weissquad bei Cache-Druck)
     }
 #endif
 }
@@ -38088,7 +38136,7 @@ static void fx500Muzzle(float x, float y, float z) {
         fx500Spark(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(-0.3f, 0.8f), fx500RndR(0.12f, 0.25f));
     }
     fx500SmokePuff(x, y, z + 0.05f, fx * 0.6f, fy * 0.6f, 0.45f, 0.7f, 0.14f, 0.42f, 150, 85);
-    fx500FlashAdd(x, y, z, 4.5f, 0.45f, 0.08f);
+    // 594b: kein Licht-Flash je Schuss mehr (Helligkeits-Strobo ueber die ganze Szene); Blitzsprite zeigt den Schuss
 }
 static void fx500Impact(float x, float y, bool figure) {
     fx500StatImpact++;
@@ -38587,13 +38635,13 @@ static void fx500Emit500(qword_t **pq) {
         }
         if (primOpen) *pq = emitPrimEndDirect(pktStart, dw, 3);
     }
-    {   // Zustand zurueck: ABE aus, TEST aus (HUD setzt danach eigenes).
+    {   // Zustand zurueck: ABE aus, Szenen-TEST an (594b statt TEST aus - Zustand leakte sonst in Schatten/Halo/VU).
         qword_t *q = *pq;
         if (q + 4 <= gifPkt + kGifPktCap - 16) {
             PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
             PACK_GIFTAG(q, GIF_SET_PRIM(6, 0, 0, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++;
             PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
-            PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 0, 0) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+            PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++; // 594b: ZTE an, GEQUAL, ZMSK aus
             *pq = q;
         }
     }
@@ -39782,7 +39830,7 @@ static int tex502TexBytes(const Tex502Desc *d) {
     return b;
 }
 static int tex502NeedPages(const Tex502Desc *d) {
-    if (d->shareTex >= 0) return 1; // 557c: CLUT-Variante reserviert nur ihre CLUT-Seite
+    if (d->shareTex >= 0 && d->texId != TEX_FIG557G) return 1; // 557c: CLUT-Variante nur CLUT-Seite (594c: G mit eigener Index-Kopie)
     int bytes = d->w * d->h * (d->gsPsm == GS_PSM_8 ? 1 : (d->gsPsm == GS_PSM_4 ? 1 : 4)) / (d->gsPsm == GS_PSM_4 ? 2 : 1); // 548: PSMT4 wie oben
     int pages = (bytes + 2047) / 2048;
     if (d->gsPsm == GS_PSM_8 || d->gsPsm == GS_PSM_4) pages += 1; // 548: CLUT-Seite auch bei PSMT4
@@ -40066,10 +40114,12 @@ static int tex502Upload(Tex502Desc *d) {
                                       clutAddr, 64);
             tex502SendPkt(q);
         }
-        if (d->shareTex >= 0) { // 557c: CLUT-Variante: Indexdaten der Basis-Textur teilen
+        if (d->shareTex >= 0 && d->texId != TEX_FIG557G) { // 557c: CLUT-Variante: Indexdaten der Basis-Textur teilen (594c: G ausgenommen)
             if (tex502Desc[d->shareTex].slotPage < 0) tex502UploadNow(d->shareTex);
             idxAddr = texVramAddr[d->shareTex];
         } else {
+            const unsigned char *upIdx594 = idx; // 594c: G laeuft unten ueber die gepatchte Scratch-Kopie
+            if (d->texId == TEX_FIG557G) { unsigned char *gbuf594 = (unsigned char *)texChain; memcpy(gbuf594, idx, 65536); for (int p594 = 0; p594 < KFIG557G_TEXPATCH_COUNT; p594++) { gbuf594[kFig557GTexPatch594Off[p594]] = kFig557GTexPatch594Idx[p594]; } upIdx594 = gbuf594; } // 594c memcpy statt Byte-Loop (Boot-Zeit)
         int qwPerRow = d->w / 16; // 8 Bit: 16 Texel je Qword, w>=64
         int rowsBand = 16384 / qwPerRow;
         if (rowsBand < 1) rowsBand = 1;
@@ -40077,7 +40127,7 @@ static int tex502Upload(Tex502Desc *d) {
             int rows = d->h - r0;
             if (rows > rowsBand) rows = rowsBand;
             qword_t *q = texUpPkt;
-            q = draw_texture_transfer(q, (void *)(idx + r0 * d->w),
+            q = draw_texture_transfer(q, (void *)(upIdx594 + r0 * d->w), // 594c
                                       d->w, rows, GS_PSM_8,
                                       idxAddr + (unsigned int)(r0 * d->w / 4),
                                       d->w);
@@ -40266,11 +40316,11 @@ static void tex502RegisterBase(void) {
         if (cc0Tex[r] == TEX_ROOF) continue; // V22 B2: Dach als Clay-Custom (493)
         tex502RegisterPal(cc0Tex[r], 128, 128,
                           (const unsigned char *)kCc0Pal[r], 256, 3,
-                          kCc0Idx[r], TEX502_PAL_PSM, 0);
+                          kCc0Idx[r], TEX502_PAL_PSM, (cc0Tex[r] == TEX_METAL || cc0Tex[r] == TEX_GRAVEL ? 1 : 0)); // 594: METAL gepinnt (Frame-2-Nachladung im Messfenster vermeiden)
     }
     tex502RegisterCustom(TEX_ROOF, 128, 128, fillClay493, 0); // V22 B2: 493-Clay-Dach
     tex502RegisterPal(TEX_SIGN, 256, 256, (const unsigned char *)kSignAtlasPal, 64, 3,
-                      kSignAtlasIdx, GS_PSM_32, 0); // V22 B2: fest 32 (Post-Process-Pfad)
+                      kSignAtlasIdx, GS_PSM_32, 1); // V22 B2: fest 32 (Post-Process-Pfad) // 594: gepinnt (sonst Frame-2-Nachladung 262 KB im Messfenster, Cache-Druck durch G-Seiten)
     tex502RegisterPal(TEX_FONT, 256, 128, (const unsigned char *)kFontPal, 64, 4,
                       kFontIdx, TEX502_PAL_PSM, 1);
     tex502RegisterPal(TEX_KSK, 256, 64, (const unsigned char *)kLogoPal, 256, 3,
