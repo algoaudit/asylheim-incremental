@@ -43760,6 +43760,8 @@ static void __attribute__((noinline)) box610(float x,float y,float z,float w,flo
     if(cpuBoxVisible(&b))emitCpuBox(&b);
 }
 
+// 616: share the existing outdoor test to avoid duplicating LAB literals.
+static bool __attribute__((noinline)) outdoor616(){return gameState==GS_PLAY && !playerInHall();}
 // 616: local Y/Z rotation about the hinge. Keep both faces visible from either approach.
 static void __attribute__((noinline)) beam616(float x,float y,float z,float c,float s,float start,float len,float thick,RGBA color) {
     CpuBox b={};
@@ -43768,7 +43770,7 @@ static void __attribute__((noinline)) beam616(float x,float y,float z,float c,fl
     b.ax0[0]=k616[1];b.ax1[1]=c;b.ax1[2]=s;b.ax2[1]=-s;b.ax2[2]=c;
     b.hx=k616[2];b.hy=len*k616[0];b.hz=thick*k616[0];b.rad=b.hy+thick;
     b.texTop=b.texSide=-1;b.col=b.colB=color;
-    if(cpuBoxVisible(&b))emitCpuBox(&b);
+    if(cpuBoxVisible(&b))emitCpuBoxImpl524(&b);
 }
 static void __attribute__((noinline)) crossing616() {
     // North of platform. Crossing spans both tracks, tied to the road at x=335.
@@ -43843,7 +43845,7 @@ static void __attribute__((noinline)) tyres616(){
             b.cen[0]=x+fx*c*k616[99];b.cen[1]=y+fy*c*k616[99];b.cen[2]=k616[49]+s*k616[99];
             b.ax0[0]=fx*s;b.ax0[1]=fy*s;b.ax0[2]=-c;
             b.ax2[0]=fx*c;b.ax2[1]=fy*c;b.ax2[2]=s;
-            if(cpuBoxVisible(&b))emitCpuBox(&b);
+            if(cpuBoxVisible(&b))emitCpuBoxImpl524(&b);
         }
     }
 }
@@ -46178,7 +46180,7 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     float nightF590 = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
     if (nightF590 > NL590(0)) nightF590 = NL590(0);
     if (nightF590 <= NL590(12)) return;
-    if (gameState != GS_PLAY || playerInHall()) return;
+    if (!outdoor616()) return;
     if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
     // 610: transparent fringes may test scene depth but never own it.
     // GS ZMSK is ZBUF bit 32, not TEST bit 19. Restore before 578.
@@ -46577,7 +46579,7 @@ s_figTex548 = 0; // 548
     }
 #endif
     emit610();
-    if(gameState==GS_PLAY && !hallOccludes478 && !playerInHall()){
+    if(!hallOccludes478 && outdoor616()){
         tyres616();
         if(fabsf(viewEye[0]-k616[100])<k616[101] && fabsf(viewEye[1]+k616[3])<k616[101])crossing616();
         if(glowAmt>NL590(12)+k616[102]*NL590(31))nightSigns616();
