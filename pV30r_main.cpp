@@ -3850,6 +3850,8 @@ static int bulliCrashWreck561 = 0;     // 561b 1 = ausgebrannt (nach Explosion)
 static short bulliCrashWreckT561 = 0;  // 561b Rest-Flammenzeit des Wracks (s)
 static float bulliCrashOwnPull561 = 0.0f, bulliCrashOwnFuse561 = 0.0f; // 561b Swap wie bulliDmgOwn
 static int bulliCrashOwnWreck561 = 0;
+static float bulliBurnAcc588 = 0.0f; // 588 Brand-Takt 0,5 s im brennenden Totalschaden-Wagen (KO bei 0 LP wenn man bleibt)
+static bool enteringBulli588 = false; static float entryBulliT588 = 0.0f, entryBulliSX588 = 0.0f, entryBulliSY588 = 0.0f, entryBulliYaw588 = 0.0f; // 588 Bulli-Einstieg-Anim (Herantreten+Einsetzen 0,45 s)
 static int bulliCargo = 3;
 static bool drivingBulli = false;
 // ---- 587 NAVI-KERN: Dijkstra auf dem kleinen Graphen (61 Knoten) ----
@@ -10271,6 +10273,7 @@ static void loadCheckpoint() {
     onboardVillage=current482 && checkpoint.intro482[2];
     ahpPhotoOn=false; upgArmT=bulliArmT=0; pendingPotato=false;
     quietUntilClock=musicUntilClock=-1; tanzStep=0; tanzNextIn=210.0f;
+    enteringBulli588 = false; bulliBurnAcc588 = 0.0f;
     bulliHornCd=0; bulliToggleGuard=0; disarmCooldown=tagesProg=0;
     if (altLayoutLab522) { playerX = kLab522SpawnX; playerY = kLab522SpawnY; playerYaw = kLab522SpawnYaw; } // LAB522 J02
     else { playerX = checkpoint.x; playerY = checkpoint.y; playerYaw = wrapYaw(checkpoint.yaw); }
@@ -20481,6 +20484,10 @@ static void buildVillage() {
         addCollisionBox(-58.0f, -26.6f, 0.35f, 0.35f);
         addOrts558Quad(ORTS558_HESEPE310, -58.06f, -27.6f, 2.6f, 2.4f, 1.6f, 3.14159265f);
         addOrts558Quad(ORTS558_HESEPE311, -57.94f, -27.6f, 2.6f, 2.4f, 1.6f, 0.0f);
+        // 585-A: Ortsrand-West-Boden. Westlich des Schildes fehlt die PAK-Grundflaechen-Sektion (blaue Leere ab Schildkante).
+        // Ergaenzungs-Gras 7-11 cm unter Fallback-Gras (OK -0.25) und 26 cm unter Strasse (OK -0.08): kein Z-Fighting, Strasse bleibt frei. Nah-Box in Schild-Sektion, Fern-Box dahinter.
+        addBoxTex(-95.0f, -30.0f, -0.37f, 76.0f, 100.0f, 0.10f, makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A nah: x -133..-57, y -80..20, OK -0.32
+        addBoxTex(-210.0f, -30.0f, -0.41f, 170.0f, 100.0f, 0.10f, makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A fern: x -295..-125, y -80..20, OK -0.36
         addBox(58.0f, -36.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100)); // 558c: Osttor suedlich der Fahrbahn (Nordseite war von der Hausfront verdeckt)
         addBox(58.0f, -34.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
         addBox(58.0f, -35.4f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
@@ -21483,7 +21490,7 @@ static void buildRoom() {
             }
             for (int fi58 = 0; fi58 < 2; fi58++) { // RONNIE58-558f Feuer/Rauch-Boxen an der Bulli-Front
                 bulliFireCpu[fi58] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.30f, 0.22f, 0.35f, 0.0f, makeColor(255, 110, 30));
-                if (bulliFireCpu[fi58] >= 0) cpuBoxes[bulliFireCpu[fi58]].glow = 1;
+                if (bulliFireCpu[fi58] >= 0) cpuBoxes[bulliFireCpu[fi58]].hidden = 1; // 588: nur fx500, Box-Indizes bleiben stabil
             }
         }
         lab522.box(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal, -1, -1, 0, darkMetal, 0); // LAB522 E05 am E01-Stand
@@ -24932,18 +24939,18 @@ static bool tryStealNearestCar() {
     float best=11.56f;
     for(int i=0;i<numTrafficCars+parkCount489;i++) {
         TrafficCar &c=trafficCars[i];
-        if(c.meshIdx<0) continue;
+        if(c.meshIdx<0 || c.wreck561) continue; // 588: ausgebrannte Wracks sind nicht fahrbar; jedes andere Auto (Verkehr/Park/Polizei/BW/Bulli-Park) geht
         float x=playerX-c.x,y=playerY-c.y,d=x*x+y*y;
-        if(d<best && (c.speed<4 || d<6.76f)) { best=d; entering489=i; }
+        if(d<best) { best=d; entering489=i; } // 588: auch fahrende Wagen in Reichweite (bremsen beim Einsteigen in stepEntry489 aus)
     }
     if(entering489<0) return false;
     TrafficCar &c=trafficCars[entering489];
     if(!c.stolen) c.angle=c.useYaw596?c.angle:(c.dir>0?0:3.14159265f); // 596
-    c.speed=0;
-    startX489=playerX; startY489=playerY; startYaw489=playerYaw;
+    startX489=playerX; startY489=playerY; startYaw489=playerYaw; // 588: c.speed bleibt - Wagen rollt im Einstieg aus statt schlagartig zu stehen
     side489=(-(playerX-c.x)*sinf(c.angle)+(playerY-c.y)*cosf(c.angle))<0?-1:1;
     entryTime489=0;
     sfxPlay(SFX_DOOR);
+    printf("588 kapern start idx=%d kind=%d speed=%.2f\n", entering489, c.kind, (double)c.speed); fflush(stdout); // 588
     return true;
 }
 // ---- 509: Tuer-Winkel je Bild weich nachfuehren (einmal je Schritt) ----
@@ -24991,6 +24998,12 @@ static void stepEntry489(float dt) {
     if(entering489<0) return;
     if(gameState!=GS_PLAY) { entering489=-1; hideDriver489(); return; }
     TrafficCar &c=trafficCars[entering489];
+    if (c.speed > 0.0f) { // 588: Verkehrsauto bremst beim Kapern sauber aus (rollt in Richtung, 6 m/s² statt Einfrieren)
+        c.x += cosf(c.angle) * c.speed * dt; c.y += sinf(c.angle) * c.speed * dt;
+        c.speed -= 6.0f * dt; if (c.speed < 0.0f) c.speed = 0.0f;
+        c.spinA -= c.speed * dt / kCar509Dim[c.kind].wheelR;
+        poseTrafficCar(entering489);
+    }
     bool occupied=entering489<numTrafficCars && !c.stolen;
     if (h518dfEntrySkip518()) entryTime489 = 9.0f; // 518df: KREUZ/KREIS ueberspringt die Animation
     float t=(entryTime489+=dt), fx=cosf(c.angle),fy=sinf(c.angle);
@@ -25043,7 +25056,45 @@ static void stepEntry489(float dt) {
     bulliCrashPull561=c.pull561; bulliCrashFuse561=c.fuse561; bulliCrashWreck561=c.wreck561; // 561b
     stolenCarIdx=entering489; entering489=-1; drivingBulli=true;
     printf("558g stolen enter idx=%d dmg=%.0f\n", stolenCarIdx, (double)bulliCrashDmg); fflush(stdout);
+    printf("588 kapern drin idx=%d kind=%d dmg=%.0f\n", stolenCarIdx, trafficCars[stolenCarIdx].kind, (double)bulliCrashDmg); fflush(stdout); // 588
     sfxPlay(SFX_DOOR);
+}
+static void bulliEnterFinish588(void) { // 588: Bulli-Einstieg nach der Animation abschliessen (Text/Ablauf wie bisheriges Sofort-Einsteigen)
+    enteringBulli588 = false;
+    drivingBulli = true; bulliLook=0; pakRadioMode=ahpRadioMode; h518g1Reset518(); // 518g1 A2: Orbit/Yaw zuruecksetzen
+    bulliCrashDmg = bulliDmgOwn; // 558g
+    bulliDoorT509 = 0.55f; // 509: Einstiegstuer (links) schwenkt
+    sfxPlay(12);
+    if (ahpRadioMode > 0) rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: Banner beim Einsteigen mit aktivem Radio
+    bulliSpeed = 0.0f;
+    bulliSteer = 0.0f;
+    tagesChannel = -1;
+    paperChannelNpc = -1;
+    tagesProg = 0.0f;
+    playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
+    showMsg("BULLI GESTARTET", "R2/KREUZ GAS - L2/VIERECK BREMSE",
+            "DREIECK=AUSSTEIGEN", "", 120, 255, 140, 3.0f, false);
+    if (subStageNow() >= 2) showMsg("HERMANN FAEHRT MIT", "ER KENNT DEN WEG", "", "", 255, 210, 120, 2.5f, false); // SUBSTANCE: Beifahrer-Gag ab Stufe 2
+    printf("bulli enter tank=%.0f cargo=%d/%d\n", bulliTank, bulliCargo, bulliMaxLoad());
+    if (bulliCargo > 0) missionVoiceMid(2); // Ware geladen: Zwischenstand
+    fflush(stdout);
+    audioTone(1);
+    printf("588 bulli einstieg drin tank=%.0f\n", (double)bulliTank); fflush(stdout); // 588 Einstieg fertig (0,45 s Anim)
+}
+static void stepEntryBulli588(float dt) { // 588: am Boden herantreten + in den Sitz setzen (~0,45 s, wie Park-Einstieg ohne Fahrer)
+    if (!enteringBulli588) return;
+    if (gameState != GS_PLAY || !playerGrounded) { enteringBulli588 = false; return; }
+    if (h518dfEntrySkip518()) entryBulliT588 = 9.0f; // KREUZ/KREIS ueberspringt wie beim Kapern
+    float t = (entryBulliT588 += dt);
+    float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
+    float rx = -fy, ry = fx;
+    float reach = ease489(t / 0.22f);
+    float seat = ease489((t - 0.22f) / 0.23f);
+    float sep = 1.48f - seat * 1.15f;
+    playerX = entryBulliSX588 + (bulliX + fx * 0.38f - rx * sep - entryBulliSX588) * reach;
+    playerY = entryBulliSY588 + (bulliY + fy * 0.38f - ry * sep - entryBulliSY588) * reach;
+    playerYaw = wrapYaw(entryBulliYaw588 + wrapYaw(bulliYaw + 1.5708f - entryBulliYaw588) * reach - seat * 1.5708f);
+    if (seat >= 1.0f) bulliEnterFinish588();
 }
 static void separate489(TrafficCar &c) {
     float x=playerX-c.x,y=playerY-c.y;
@@ -26243,18 +26294,6 @@ static void bulliSyncMesh() {
         if (bulliBlink509[1] >= 0) cpuBoxes[bulliBlink509[1]].col = (showLights && drivingBulli && steer509Vis > 0.08f && bph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
         if (bulliLightCpu[2] >= 0) cpuBoxes[bulliLightCpu[2]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
         if (bulliLightCpu[3] >= 0) cpuBoxes[bulliLightCpu[3]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
-        { // RONNIE58-558f Feuer (ab 100) / Rauch (ab 65): Boxen an der Front, Flackern ueber gameClock
-            bool feuer58 = (showLights || drivingBulli) && bulliCrashDmg >= 100.0f && !bulliCrashWreck561; // 561b
-            bool rauch58 = (showLights || drivingBulli) && bulliCrashDmg >= 30.0f && bulliCrashDmg < 100.0f && !bulliCrashWreck561; // 561b weiss ab 30
-            float fl58 = 0.75f + 0.25f * sinf(gameClock * 23.0f);
-            for (int fi58 = 0; fi58 < 2; fi58++) {
-                if (bulliFireCpu[fi58] < 0) continue;
-                float seit58 = fi58 ? 0.55f : -0.55f;
-                poseWeaponBox(bulliFireCpu[fi58], bulliX + fx * 1.9f + rx * seit58, bulliY + fy * 1.9f + ry * seit58, 1.05f, bulliYaw, feuer58 ? 0.30f * fl58 + 0.12f : 0.24f, 0.22f, feuer58 ? 0.35f : 0.28f, feuer58 || rauch58);
-                cpuBoxes[bulliFireCpu[fi58]].col = feuer58 ? makeColor(255, 105, 25) : (bulliCrashDmg >= 65.0f ? makeColor(70, 68, 66) : makeColor(185, 185, 185)); // 561b weiss -> dunkel
-                cpuBoxes[bulliFireCpu[fi58]].glow = feuer58 ? 1 : 0;
-            }
-        }
     }
 }
 // Kofferraum am Heim-Parkplatz auf einmal abladen (Sammelbonus je Kiste).
@@ -26320,7 +26359,7 @@ static float crash561Lerp(const float *dvT, const float *vT, int n, float dv) {
 }
 static float crash561DmgForDv(float dvKmh) { float d = crash561Lerp(kCrash561Dv, kCrash561Dmg, 8, dvKmh); return d > 130.0f ? 130.0f : d; }
 static float crash561HpForDv(float dvKmh) { return crash561Lerp(kCrash561Dv, kCrash561Hp, 8, dvKmh); }
-static int crash561StageOf(float dmg) { return dmg >= 100.0f ? 3 : dmg >= 65.0f ? 2 : dmg >= 30.0f ? 1 : 0; }
+static int crash561StageOf(float dmg) { return dmg >= 100.0f ? 3 : dmg >= 65.0f ? 2 : dmg >= 25.0f ? 1 : 0; } // 588: Stufe 1 ab 25 (weisser Rauch wie fx500-Emitter)
 static void crash561Msg(int alt, int neu) { // 561b Stufen-Rueckmeldung (Texte wie 558f, schaerfer)
     if (neu <= alt) return;
     if (neu >= 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - NOTLAUF 22 KM/H", "AUSSTEIGEN - EXPLOSION DROHT!", "", 255, 120, 60, 3.0f, false);
@@ -26387,6 +26426,39 @@ static void crash561Explode(float x, float y) { // 561b Totalschaden-Explosion: 
     showMsg("AUTO EXPLODIERT", "WAGEN AUSGEBRANNT - TOTALSCHADEN", "REPARATUR AN DER TANKSAEULE", "", 255, 120, 60, 3.0f, false);
     printf("561b explosion x=%.1f y=%.1f\n", (double)x, (double)y); fflush(stdout);
 }
+static bool carExitSpotOk588(float x, float y, int selfIdx) { // 588: Ausstiegspunkt frei? (Welt, PAK-Waende, Wandkols, Autos)
+    if (x < kWorldMinX + 0.5f || x > kWorldMaxX - 0.5f || y < kWorldMinY + 0.5f || y > kWorldMaxY - 0.5f) return false;
+    { float tx = x, ty = y; walls477(&tx, &ty, 0.38f); if (fabsf(tx - x) > 0.01f || fabsf(ty - y) > 0.01f) return false; }
+    for (int wi588 = 0; wi588 < numWallCols; wi588++) { const WallCol &w = wallCols[wi588]; if (w.secSt == 2) continue; if (x > w.minX - 0.38f && x < w.maxX + 0.38f && y > w.minY - 0.38f && y < w.maxY + 0.38f) return false; }
+    for (int ci588 = 0; ci588 < numTrafficCars + parkCount489; ci588++) {
+        if (ci588 == selfIdx) continue;
+        TrafficCar &oc = trafficCars[ci588];
+        float dx = x - oc.x, dy = y - oc.y;
+        if (dx * dx + dy * dy > 36.0f) continue;
+        float u = cosf(oc.angle), v = sinf(oc.angle);
+        float a = dx * u + dy * v, b = dy * u - dx * v;
+        float hl = (oc.kind == 2 ? 2.45f : 2.25f) + 0.38f, hb = 1.38f;
+        if (fabsf(a) < hl && fabsf(b) < hb) return false;
+    }
+    { // Bei Fremdwagen steht der eigene Bulli am gesicherten Platz.
+        float dx = x - (selfIdx < 0 ? bulliX : savedBulliX), dy = y - (selfIdx < 0 ? bulliY : savedBulliY);
+        float yaw = selfIdx < 0 ? bulliYaw : savedBulliYaw;
+        float u = cosf(yaw), v = sinf(yaw);
+        float a = dx * u + dy * v, b = dy * u - dx * v;
+        if (fabsf(a) < kCar509Dim[6].len * 0.5f + 0.38f && fabsf(b) < kCar509Dim[6].wid * 0.5f + 0.38f) return false;
+    }
+    return true;
+}
+static void carExitSpot588(float cx, float cy, float yaw, int selfIdx, float &ox, float &oy) { // 588: erster freier Punkt (Fahrerseite zuerst wie bisher)
+    static const float cand588[6][2] = {{0.38f, -1.80f}, {0.38f, 1.80f}, {1.20f, -2.20f}, {1.20f, 2.20f}, {3.10f, 0.0f}, {-3.10f, 0.0f}};
+    float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
+    for (int i = 0; i < 6; i++) {
+        float tx = cx + fx * cand588[i][0] + rx * cand588[i][1];
+        float ty = cy + fy * cand588[i][0] + ry * cand588[i][1];
+        if (carExitSpotOk588(tx, ty, selfIdx)) { ox = tx; oy = ty; return; }
+    }
+    ox = cx - rx * 1.8f; oy = cy - ry * 1.8f; // Notnagel: bisherige linke Seite
+}
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
     if (bulliHornCd > 0.0f) bulliHornCd -= dt;
@@ -26416,9 +26488,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         sfxPlay(12);
         bulliSpeed = 0.0f;
         bulliToggleGuard = 2;
-        float rx = -sinf(bulliYaw), ry = cosf(bulliYaw);
-        playerX = bulliX - rx * 1.6f;
-        playerY = bulliY - ry * 1.6f;
+        { float ex588, ey588; carExitSpot588(bulliX, bulliY, bulliYaw, stolenCarIdx, ex588, ey588); playerX = ex588; playerY = ey588; } // 588 freier Ausstiegspunkt statt fixer Seite (0 Clipping)
+        playerJumpZ = 0.0f; playerGrounded = true; bulliBurnAcc588 = 0.0f; // 588 Landung am Boden
+        printf("588 exit spot x=%.2f y=%.2f stolen=%d\n", (double)playerX, (double)playerY, stolenCarIdx); fflush(stdout);
         playerYaw = bulliYaw;
         if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
             cpuMeshes[playerMeshIdx].hidden = 0;
@@ -26532,6 +26604,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float accel=tune?tune[0]:7.5f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)]; // RONNIE58-V58 Tempo
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
     if (bulliCrashDmg > 0.0f) { float cf58 = bulliCrashDmg / 100.0f; top *= (1.0f - 0.5f * cf58); accel *= (1.0f - 0.45f * cf58); if (bulliCrashDmg >= 100.0f) { top = ahKmhToMps(22.0f); } } // 558g Notlauf 22 km/h (accel bleibt durch cf58 gedrosselt)
+    if (!bulliCrashWreck561 && bulliCrashDmg >= 65.0f && bulliCrashDmg < 100.0f) { float cap588 = ahKmhToMps(40.0f); if (top > cap588) top = cap588; } // 588 Notlauf schwer: max 40 km/h (dazu Stottern unten)
     if (bulliCrashWreck561) { top = 0.0f; accel = 0.0f; } // 561b ausgebrannt: kein Start mehr
     else if (bulliCrashDmg >= 65.0f) { float st561 = (gameClock * 1.4f - floorf(gameClock * 1.4f)) < 0.35f ? 0.35f : 1.0f; accel *= st561; } // 561b Motor stottert schwer
     static float reverseDelay489=0;
@@ -26621,8 +26694,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 fx500CrashBurst((bulliX + oc561.x) * 0.5f, (bulliY + oc561.y) * 0.5f, relDv561);
                 sfxPlay(16);
                 printf("561b carcar dv=%.0f ownDv=%.0f dmg=%.0f othDmg=%.0f idx=%d\n", (double)relDv561, (double)ownDv561, (double)bulliCrashDmg, (double)oc561.crashDmg, ci561); fflush(stdout);
+                if (ownDv561 >= 80.0f) { printf("588 heavy carcar dv=%.0f ownDv=%.0f dmg=%.0f hp=%.0f notlauf=%d\n", (double)relDv561, (double)ownDv561, (double)bulliCrashDmg, (double)playerHp, bulliCrashDmg >= 65.0f ? 1 : 0); fflush(stdout); } // 588 schwerer Unfall: HP-Abzug lief ueber hurtPlayer oben
                 if (ownDv561 >= 35.0f) hurtPlayer(crash561HpForDv(ownDv561), bulliX + cosf(bulliYaw) * 3.0f, bulliY + sinf(bulliYaw) * 3.0f, "CRASH561");
-                if (bulliCrashDmg >= 100.0f && bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 5.0f;
+                if (bulliCrashDmg >= 100.0f && bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 3.0f; // 588: ~3 s bis Explosion
                 crash561Msg(alt561, crash561StageOf(bulliCrashDmg));
                 if (relDv561 >= 125.0f) eject561 = true;
                 bulliCrashCd = 0.8f;
@@ -26654,7 +26728,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 bulliCrashDmg += crash561DmgForDv(sf * 3.6f) * 0.12f; if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f; // 561b Auto vs Figur Faktor 0,12
                 fx500CrashBurst(bulliX + cosf(bulliYaw) * 2.0f, bulliY + sinf(bulliYaw) * 2.0f, sf * 1.8f);
                 sfxPlay(16);
-                if (bulliCrashDmg >= 100.0f && bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 5.0f;
+                if (bulliCrashDmg >= 100.0f && bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 3.0f; // 588: ~3 s bis Explosion
                 crash561Msg(alt561, crash561StageOf(bulliCrashDmg));
                 bulliCrashCd = 0.8f;
             }
@@ -26673,10 +26747,11 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 if (dvKmh561 >= 50.0f) bulliCrashPull561 = clampf(lat561 / 8.0f, -1.0f, 1.0f);
                 bulliCrashCd = 1.0f;
                 printf("561b crash dv=%.0fkmh dmg=%.0f sf=%.0fkmh obj=wand mass=%.2f\n", (double)dvKmh561, (double)bulliCrashDmg, (double)(sf * 3.6f), (double)ownMass561); fflush(stdout);
+                if (dvKmh561 >= 80.0f) { printf("588 heavy wall dv=%.0f dmg=%.0f hp=%.0f notlauf=%d\n", (double)dvKmh561, (double)bulliCrashDmg, (double)playerHp, bulliCrashDmg >= 65.0f ? 1 : 0); fflush(stdout); } // 588 schwerer Unfall Wand
                 fx500CrashBurst(bulliX + cosf(bulliYaw) * 1.5f, bulliY + sinf(bulliYaw) * 1.5f, dvKmh561);
                 sfxPlay(16);
                 if (dvKmh561 >= 35.0f) hurtPlayer(crash561HpForDv(dvKmh561), bulliX + cosf(bulliYaw) * 3.0f, bulliY + sinf(bulliYaw) * 3.0f, "CRASH561");
-                if (bulliCrashDmg >= 100.0f) { if (bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 5.0f; audioTone(2); }
+                if (bulliCrashDmg >= 100.0f) { if (bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 3.0f; audioTone(2); } // 588: ~3 s bis Explosion
                 crash561Msg(alt561, crash561StageOf(bulliCrashDmg));
                 if (dvKmh561 >= 125.0f) eject561 = true;
             } else if (ist58 < soll58 * 0.70f && sf > 8.0f) { // 561b Schrammen: Funken, kein Schaden
@@ -26705,13 +26780,19 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                ahMpsToKmh(sf), bulliTank, bulliCargo, bulliX, bulliY); // 351-tempo
         fflush(stdout);
     }
+    if (drivingBulli && gameState == GS_PLAY && ((bulliCrashDmg >= 100.0f && !bulliCrashWreck561) || (bulliCrashWreck561 && bulliCrashWreckT561 > 0))) { // 588 Brand im Wagen: wer bleibt, wird verletzt (0 LP = KO)
+        bulliBurnAcc588 += dt;
+        if (bulliBurnAcc588 >= 0.5f) { bulliBurnAcc588 -= 0.5f; hurtPlayer(3.5f, bulliX, bulliY, "FEUER588"); }
+    } else bulliBurnAcc588 = 0.0f;
     if (eject561 && drivingBulli && gameState == GS_PLAY) { // 561b ohne Gurt durch die Scheibe: vor den Wagen
         drivingBulli = false; pakRadioMode = 0; h518g1Reset518();
         if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) { trafficCars[stolenCarIdx].doorT509 = 0.55f; trafficCars[stolenCarIdx].doorSide509 = 0; }
         else bulliDoorT509 = 0.55f;
         sfxPlay(12);
-        float efx561 = cosf(bulliYaw), efy561 = sinf(bulliYaw), erx561 = -efy561, ery561 = efx561;
-        playerX = bulliX + efx561 * 1.0f + erx561 * 2.6f; playerY = bulliY + efy561 * 1.0f + ery561 * 2.6f; // 561c seitlich (Fahrerseite) statt vorwaerts in die Wand
+        { float ex588, ey588; float efx561 = cosf(bulliYaw), efy561 = sinf(bulliYaw), erx561 = -efy561, ery561 = efx561; // 561c seitlich (Fahrerseite)
+          float tx588 = bulliX + efx561 * 1.0f + erx561 * 2.6f, ty588 = bulliY + efy561 * 1.0f + ery561 * 2.6f;
+          if (carExitSpotOk588(tx588, ty588, stolenCarIdx)) { ex588 = tx588; ey588 = ty588; } else carExitSpot588(bulliX, bulliY, bulliYaw, stolenCarIdx, ex588, ey588); // 588 kein Wand-/Auto-Clipping nach dem Schleudern
+          playerX = ex588; playerY = ey588; bulliBurnAcc588 = 0.0f; }
         playerYaw = bulliYaw; bulliSpeed = 0.0f; bulliToggleGuard = 2;
         if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes) cpuMeshes[playerMeshIdx].hidden = 0;
         playerJumpVel = 4.2f; playerGrounded = false;
@@ -29005,7 +29086,7 @@ static void updateGame(float dt, float elapsed) {
     }
     if (vmRecoilT > kLit594[0]) vmRecoilT -= dt;
     if (vmMuzzleT > kLit594[0]) vmMuzzleT -= dt;
-    if(entering489>=0) { pressed=buttons=0; }
+    if(entering489>=0 || enteringBulli588) { pressed=buttons=0; }
     if (bulliToggleGuard > 0) bulliToggleGuard--;
     static const float path505[][2]={{kLit594[186],-kLit594[187]},{kLit594[188],-kLit594[189]},{kLit594[190],-kLit594[191]},{kLit594[192],-kLit594[193]},{kLit594[194],-kLit594[195]},{kLit594[196],-kLit594[197]},{kLit594[198],-kLit594[199]},{kLit594[200],-kLit594[201]},{kLit594[202],-kLit594[203]},{kLit594[204],-kLit594[205]},{kLit594[206],-kLit594[207]},{kLit594[208],-kLit594[209]},{kLit594[210],-kLit594[211]},{kLit594[212],-kLit594[213]},{kLit594[214],-kLit594[215]},{kLit594[216],-kLit594[217]},{kLit594[218],-kLit594[219]},{kLit594[220],-kLit594[221]},{kLit594[222],-kLit594[223]},{kLit594[224],-kLit594[225]},{kLit594[226],-kLit594[227]},{kLit594[228],-kLit594[229]},{kLit594[230],-kLit594[231]},{kLit594[232],-kLit594[233]},{kLit594[234],-kLit594[235]},{kLit594[236],-kLit594[237]},{kLit594[238],-kLit594[239]},{kLit594[240],-kLit594[241]},{kLit594[242],-kLit594[243]},{kLit594[244],-kLit594[245]},{kLit594[246],-kLit594[247]},{kLit594[248],-kLit594[249]},{kLit594[250],-kLit594[251]},{kLit594[252],-kLit594[253]},{kLit594[254],-kLit594[255]},{kLit594[256],-kLit594[257]},{kLit594[258],-kLit594[259]},{kLit594[260],-kLit594[261]},{kLit594[262],-kLit594[263]},{kLit594[264],-kLit594[265]},{kLit594[266],-kLit594[267]},{kLit594[268],-kLit594[269]},{kLit594[270],-kLit594[271]},{kLit594[272],-kLit594[273]},{kLit594[274],-kLit594[275]},{kLit594[276],-kLit594[277]},{kLit594[278],-kLit594[279]},{kLit594[280],-kLit594[281]},{kLit594[282],-kLit594[283]},{kLit594[284],-kLit594[285]},{kLit594[286],-kLit594[287]}};
     static int idx505=1,frames505;
@@ -29298,7 +29379,7 @@ static void updateGame(float dt, float elapsed) {
         // (halb = Gehen 1,5, voll = Joggen 3,0, L3 voll = Sprinten 6,0 m/s);
         // die Ist-Geschwindigkeit naehert sich an (Anlauf 90 % in ~0,28 s,
         // Bremsen 90 % in ~0,21 s): kein Sofortstopp, kein Eisrutschen.
-        if (drivingBulli || jumpBound || entering489>=0) {
+        if (drivingBulli || jumpBound || entering489>=0 || enteringBulli588) {
             g527.vx = kLit594[0]; g527.vy = kLit594[0]; // 527: kein Nachlaufen in Dialog/Fahrt/Einstieg
         } else {
             float mvYaw518 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a: kamerarelativ laufen
@@ -29516,24 +29597,12 @@ static void updateGame(float dt, float elapsed) {
             fflush(stdout);
             audioTone(2);
         } else if (bdx * bdx + bdy * bdy < kLit594[346]) {
-            drivingBulli = true; bulliLook=0; pakRadioMode=ahpRadioMode; h518g1Reset518(); // 518g1 A2: Orbit/Yaw zuruecksetzen
-            bulliCrashDmg = bulliDmgOwn; // 558g
-            bulliDoorT509 = kLit594[6]; // 509: Einstiegstuer (links) schwenkt
-            sfxPlay(12);
-            if (ahpRadioMode > 0) rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: Banner beim Einsteigen mit aktivem Radio
-            bulliSpeed = kLit594[0];
-            bulliSteer = kLit594[0];
-            tagesChannel = -1;
-            paperChannelNpc = -1;
-            tagesProg = kLit594[0];
-            playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
-            showMsg("BULLI GESTARTET", "R2/KREUZ GAS - L2/VIERECK BREMSE",
-                    "DREIECK=AUSSTEIGEN", "", 120, 255, 140, 3.0f, false);
-            if (subStageNow() >= 2) showMsg("HERMANN FAEHRT MIT", "ER KENNT DEN WEG", "", "", 255, 210, 120, 2.5f, false); // SUBSTANCE: Beifahrer-Gag ab Stufe 2
-            printf("bulli enter tank=%.0f cargo=%d/%d\n", bulliTank, bulliCargo, bulliMaxLoad());
-            if (bulliCargo > 0) missionVoiceMid(2); // Ware geladen: Zwischenstand
-            fflush(stdout);
-            audioTone(1);
+            if (!enteringBulli588) { // 588: kurze Einstiegs-Animation (Herantreten+Einsetzen) statt Teleport in den Sitz
+                enteringBulli588 = true; entryBulliT588 = 0.0f;
+                entryBulliSX588 = playerX; entryBulliSY588 = playerY; entryBulliYaw588 = playerYaw;
+                bulliDoorT509 = 0.55f; bulliToggleGuard = 2;
+                printf("588 bulli einstieg start x=%.2f y=%.2f\n", (double)playerX, (double)playerY); fflush(stdout);
+            }
         } else if (stolenCarIdx < 0 && tryStealNearestCar()) {
             // Einstieg ins fremde Auto in tryStealNearestCar erledigt.
         } else if (berNah && (stressStatus > 0 || seminarActive)) {
@@ -31093,7 +31162,9 @@ static void updateGame(float dt, float elapsed) {
     float yaw481 = playerYaw;
     if (t481 < 1) yaw481 = fromYaw481 + b481*atan2f(sinf(playerYaw-fromYaw481),cosf(playerYaw-fromYaw481));
     stepEntry489(dt);
+    stepEntryBulli588(dt); // 588 Bulli-Einstieg
     if(entering489>=0) swing=.96f*sinf(entryTime489*kLit594[376]);
+    if(enteringBulli588) swing=.96f*sinf(entryBulliT588*kLit594[376]); // 588
     poseFigure(&playerFig, playerX, playerY, playerYaw, swing,
                playerGrounded ? kLit594[0] : playerJumpZ);
     if (equippedSlot == CBT_TENNIS && thirdPerson && !drivingBulli
@@ -36665,6 +36736,10 @@ static void fig550MulMat(const float A[12], const float B[12], float C[12]) {
         C[r * 4 + 3] = A[r * 4 + 0] * B[3] + A[r * 4 + 1] * B[7] + A[r * 4 + 2] * B[11] + A[r * 4 + 3];
     }
 }
+// 585-B: deterministischer Index-Hash (multiplikativ) fuer Zivil-Vielfalt + gedeckte Alltagstints (Faktoren, kein Neon).
+static int fig585Combo(int idx585) { return (int)(((unsigned)(idx585 + 1) * 2654435761u >> 24) & 7u); }
+static const float kCivTop585[8][3] = {{1.00f, 1.00f, 1.00f}, {0.82f, 0.94f, 0.68f}, {0.72f, 0.84f, 1.14f}, {1.06f, 0.90f, 0.74f}, {0.88f, 0.88f, 0.90f}, {1.08f, 0.74f, 0.72f}, {1.10f, 1.02f, 0.86f}, {0.74f, 0.94f, 0.92f}}; // 585-B: Original/Oliv/Marine/Braun/Grau/Bordeaux-gedeckt/Beige/Schiefer
+static const float kCivPants585[8][3] = {{1.00f, 1.00f, 1.00f}, {0.78f, 0.80f, 0.84f}, {0.66f, 0.78f, 1.02f}, {0.98f, 0.92f, 0.80f}, {0.72f, 0.72f, 0.74f}, {0.84f, 0.80f, 0.80f}, {0.92f, 0.80f, 0.62f}, {0.62f, 0.72f, 0.92f}}; // 585-B: Hose passend gedeckt
 static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann A, 2=Mann B, 3=Wache, 4=Security
     int idx = (int)(m - cpuMeshes);
     for (int i = 0; i < numNpcs; i++) if (npcs[i].fig.meshIdx == idx) {
@@ -36678,16 +36753,16 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
         if (!strcmp(nm, "OMAR") || !strcmp(nm, "ARJUN")) return 2; // 557c-Fallback: Zivil nur B
         if (!strcmp(nm, "TARIK")) return 2;
         if (n->kind == NPC_PASS535) return 2; // 574b: Steuerbeamter oben Variante 5
-        return 2; // 557c-Fallback: Zivil nur B
+        return (fig585Combo(i) & 1) ? 1 : 2; // 585-B: unbenannte Zivilisten per NPC-Index-Hash Mann-A/B (Uniformen oben unberuehrt)
     }
     for (int i = 0; i < numWalkers; i++) if (walkers[i].fig.meshIdx == idx && walkers[i].name) {
         const char *nm = walkers[i].name;
         if (!strcmp(nm, "ANNA") || !strcmp(nm, "BERTA") || !strcmp(nm, "DORA")) return 0;
         if (!strcmp(nm, "CARL")) return 2; // 557c-Fallback: Zivil nur B
         if (!strcmp(nm, "EMIL")) return 2;
-        return 2; // 557c-Fallback: Zivil nur B
+        return (fig585Combo(i) & 1) ? 1 : 2; // 585-B: Passanten per Index-Hash Mann-A/B
     }
-    return 2; // 557c-Fallback: Zivil nur B, nie Spieler-Figur
+    return (fig585Combo(idx) & 1) ? 1 : 2; // 585-B: Dorf-Figuren per Mesh-Index-Hash Mann-A/B, nie Spieler-Figur
 }
 static int s_figHd574 = 0, s_figMid574 = 0, s_figLod574 = 0; // 574b: Stufen-Zaehler je Bild (HD inkl. Spieler max. 3)
 static unsigned char s_figTier574[MAX_CPU_MESHES]; // 574b: Hysterese je Instanz (0 HD, 1 MID, 2 LOD1, 3 Legacy)
@@ -37083,6 +37158,18 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         tintG = kLit594[160] + kLit594[28] * ((float)(m->tg - 64) * (kLit594[14] / kLit594[161]));
         tintB = kLit594[160] + kLit594[28] * ((float)(m->tb - 64) * (kLit594[14] / kLit594[161]));
     }
+    float civTop585[3] = {1.0f, 1.0f, 1.0f}, civPant585[3] = {1.0f, 1.0f, 1.0f}; bool civOn585 = false; // 585-B: Zivil-Tints (s.u. je Bone-Klasse)
+    if (!isPlayer && (var557 == 0 || var557 == 1 || var557 == 2)) { // 585-B: nur Zivilisten (Uniformen 3..6 + Spieler = 1)
+        static signed char sCivCache585[1024]; static bool sCivCacheInit585 = false; // 585e: Combo-Cache je Mesh-Index (1 KB BSS, nur Cache-Treffer)
+        if (!sCivCacheInit585) { for (int i585 = 0; i585 < 1024; i585++) sCivCache585[i585] = -1; sCivCacheInit585 = true; }
+        int cmb585 = (mi574 >= 0 && mi574 < 1024 && sCivCache585[mi574] >= 0) ? (int)sCivCache585[mi574] : -1;
+        if (cmb585 < 0) { int seed585 = mi574; bool found585 = false;
+            for (int i585 = 0; i585 < numNpcs; i585++) if (npcs[i585].fig.meshIdx == mi574) { seed585 = i585; found585 = true; break; }
+            if (!found585) for (int i585 = 0; i585 < numWalkers; i585++) if (walkers[i585].fig.meshIdx == mi574) { seed585 = i585; break; }
+            cmb585 = fig585Combo(seed585); if (mi574 >= 0 && mi574 < 1024) sCivCache585[mi574] = (signed char)cmb585; }
+        for (int k585 = 0; k585 < 3; k585++) { civTop585[k585] = kCivTop585[cmb585][k585]; civPant585[k585] = kCivPants585[cmb585][k585]; }
+        civOn585 = (cmb585 != 0); // 585b: Combo 0 = Original -> Tint-Pfad im Vertex-Loop ueberspringen
+    }
     float scaleR = tintR * dayLightR, scaleG = tintG * dayLightG, scaleB = tintB * dayLightB;
     float sunK = daySunI * kLit594[57];
     float dwx = viewEye[0] - m->x, dwy = viewEye[1] - m->y, dwz = viewEye[2] - m->z;
@@ -37128,6 +37215,8 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     }
     static float sMod[2048][3], sNormM[2048][3], sView[2048][3];
     static float sScrX[2048], sScrY[2048], sFogV[2048], sQv[2048], sShade[2048];
+    float civLut585[21][3]; // 585c: Bone-Klassen-LUT (574-CLASS shirt/pants), Haut/Schuh = 1
+    if (civOn585) for (int b585 = 0; b585 < 21; b585++) { bool top585 = (var557 == 0) ? (b585 == 1 || b585 == 2) : (b585 == 1 || b585 == 2 || b585 == 5 || b585 == 6 || b585 == 7 || b585 == 9 || b585 == 10 || b585 == 11); bool pant585 = (var557 != 0 && (b585 == 0 || b585 == 13 || b585 == 14 || b585 == 17 || b585 == 18)); civLut585[b585][0] = top585 ? civTop585[0] : (pant585 ? civPant585[0] : 1.0f); civLut585[b585][1] = top585 ? civTop585[1] : (pant585 ? civPant585[1] : 1.0f); civLut585[b585][2] = top585 ? civTop585[2] : (pant585 ? civPant585[2] : 1.0f); }
     static int sPx[2048], sPy[2048];
     static unsigned int sGz[2048];
     static unsigned char sClip[2048];
@@ -37199,6 +37288,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
                 float bg = kLit594[161] * scaleG * sShade[vi];
                 float bb = kLit594[161] * scaleB * sShade[vi];
                 if (br > kLit594[161]) br = kLit594[161]; if (bg > kLit594[161]) bg = kLit594[161]; if (bb > kLit594[161]) bb = kLit594[161];
+                if (civOn585) { br *= civLut585[bones[vi]][0]; bg *= civLut585[bones[vi]][1]; bb *= civLut585[bones[vi]][2]; } // 585e: nur Zivil-Tints multiplizieren
                 if (anyFog) {
                     float hz = sFogV[vi];
                     if (hz > kLit594[0]) {
@@ -37223,6 +37313,8 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             int rr = (int)(kLit594[161] * scaleR * shAvg); if (rr > 255) rr = 255; if (rr < 0) rr = 0;
             int gg = (int)(kLit594[161] * scaleG * shAvg); if (gg > 255) gg = 255; if (gg < 0) gg = 0;
             int bb2 = (int)(kLit594[161] * scaleB * shAvg); if (bb2 > 255) bb2 = 255; if (bb2 < 0) bb2 = 0;
+            if (civOn585) { float cr585 = (civLut585[bones[ia]][0] + civLut585[bones[ib]][0] + civLut585[bones[ic]][0]) * (1.0f / 3.0f); float cg585 = (civLut585[bones[ia]][1] + civLut585[bones[ib]][1] + civLut585[bones[ic]][1]) * (1.0f / 3.0f); float cb585 = (civLut585[bones[ia]][2] + civLut585[bones[ib]][2] + civLut585[bones[ic]][2]) * (1.0f / 3.0f); // 585-B/e
+              rr = (int)(rr * cr585); gg = (int)(gg * cg585); bb2 = (int)(bb2 * cb585); }
             pushTriViewTex(sView[ia], sView[ib], sView[ic], uvA, uvB, uvC, nv2, rr, gg, bb2,
                            (var557 == 0) ? TEX_FIG557F : (var557 == 2) ? TEX_FIG557B : (var557 == 3) ? TEX_FIG557G : (var557 == 4) ? TEX_FIG557S : (var557 == 1) ? TEX_FIG557A : (var557 == 5) ? TEX_FIGBEAM : (var557 == 6) ? TEX_FIGWORK : TEX_FIG550, 255, 255, 255, (kLit594[159] / kLit594[161]), (kLit594[159] / kLit594[161]), (kLit594[159] / kLit594[161])); // 557c
         }
@@ -38185,12 +38277,12 @@ static void fx500CrashFireball(float x, float y) { // 561c Feuerball: expandiere
                       cosf(a) * sp, sinf(a) * sp, fx500RndR(1.2f, 3.2f),
                       fx500RndR(0.5f, 1.05f), 0.55f, 1.7f, 255);
     }
-    for (int i = 0; i < 10; i++) { // dunkle Trümmer mit Schwung
+    for (int i = 0; i < 6; i++) { // 588 dunkle Trümmer mit Schwung
         float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(2.0f, 5.5f);
         Fx500P *d = fx500New(FX500_DEBRIS);
         d->x = x; d->y = y; d->z = fx500RndR(0.8f, 1.6f);
         d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(2.5f, 6.0f);
-        d->life = fx500RndR(0.8f, 1.5f); d->size0 = fx500RndR(0.10f, 0.22f); d->size1 = d->size0;
+        d->life = fx500RndR(0.8f, 1.5f); d->size0 = fx500RndR(0.08f, 0.16f); d->size1 = d->size0; // 588
         d->cellA = 9; d->r = 110; d->g = 95; d->b = 80; d->alpha = 255; d->blend = 1;
         d->grav = 9.8f; d->drag = 0.1f; d->bounce = 0.35f;
         d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-14.0f, 14.0f);
@@ -42709,7 +42801,7 @@ static void drawHud(qword_t **q) {
             if (route479==1 || route479==2)
                 snprintf(pbuf,sizeof(pbuf),"%s %dm . %ds . %d km/h . Tank %d%%",
                          tgtName,tgtDist,(int)(left479+.99f),kmh,(int)bulliFuelPercent());
-            if (bulliCrashDmg >= 1.0f) strncat(pbuf, bulliCrashWreck561 ? " . AUSGEBRANNT" : (bulliCrashDmg >= 100.0f ? " . TOTAL - EXPLOSION!" : (bulliCrashDmg >= 65.0f ? " . SCHADEN SCHWER" : (bulliCrashDmg >= 30.0f ? " . SCHADEN MITTEL" : " . SCHADEN LEICHT"))), sizeof(pbuf) - strlen(pbuf) - 1); // 561b Schadensstufe im HUD
+            if (bulliCrashDmg >= 1.0f) strncat(pbuf, bulliCrashWreck561 ? " . AUSGEBRANNT" : (bulliCrashDmg >= 100.0f ? " . TOTAL - EXPLOSION!" : (bulliCrashDmg >= 65.0f ? " . SCHWER - NOTLAUF" : (bulliCrashDmg >= 25.0f ? " . SCHADEN MITTEL" : " . SCHADEN LEICHT"))), sizeof(pbuf) - strlen(pbuf) - 1); // 561b Schadensstufe im HUD
             pill = pbuf;
             bulliPill = true;
             hud480LastT = gameClock; // Objective-Uhr haelt waehrend der Fahrt an
@@ -44369,10 +44461,10 @@ s_figTex548 = 0; // 548
             if (tex == TEX_GRAFFITI535 || tex == TEX_TREE576) emitTest1(&q, 1, 2, 0); // 535b/576 Szene-TEST zurueck
         }
     }
-    fx500Emit500(&q);
 #if defined(ASYLHEIM_VU1_551)
-    qword_t *hudStart551 = q; // 551c: Kick-Grenze Welt/HUD
+    qword_t *hudStart551 = q; // 604: Erst VU1-Autos, dann transparente Partikel gegen das fertige Szenen-Z.
 #endif
+    fx500Emit500(&q);
     emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
