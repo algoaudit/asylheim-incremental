@@ -3867,12 +3867,12 @@ static const char *kWeatherName[3] = {"KLAR", "BEWOELKT", "REGEN"};
 static const char *kWeatherBadge[3] = {"Klar", "Bewölkt", "Regen"}; // 608
 static const float kRegen608[56] = { // 608 .data-Tabelle: alle neuen Konstanten
     128.0f, 15.0f, 9.0f, 6.0f, 9.5f, 0.7f, 0.028f, 125.0f,      // 0 N, 1 Box, 2 Zyklus, 3 TopZ, 4 Falltempo, 5 Laenge, 6 Breite, 7 Alpha
-    175.0f, 205.0f, 235.0f, -1.1f, -7.5f, 0.55f, 28.0f, 126.0f, // 8-10 Regenfarbe, 11 WindX, 12 FallZ, 13 Fahrtwind, 14 NassAlpha, 15 NassR
+    175.0f, 205.0f, 235.0f, -1.1f, -7.5f, 0.55f, 38.0f, 126.0f, // 8-10 Regenfarbe, 11 WindX, 12 FallZ, 13 Fahrtwind, 14 NassAlpha, 15 NassR
     142.0f, 164.0f, 0.04f, 5.0f, 3.0f, 6.0f, 55.0f, 0.10f,      // 16 NassG, 17 NassB, 18 NassZ, 19 FleckL, 20 FleckB, 21 Schritt, 22 Reichweite, 23 BlendRate
     0.30f, 0.5f, 0.4f, 0.22f, 0.28f, 0.72f, 0.60f, 0.12f,      // 24 Aufklar, 25 NassNacht, 26 RegenNacht, 27 HorDunkel, 28 ZenDunkel, 29 cw, 30 zw, 31 BlendBw
     1.0f, 0.0f, 25.0f, 18.0f, 5.0f, 0.35f, 0.6f, 0.4f,        // 32 BlendRegen, 33 BlendKlar, 34 NassFade, 35 RegenAus, 36 RegenEin, 37 Drift, 38 AlphaVarA, 39 AlphaVarB
     0.45f, 0.03f, 70.0f, 0.0f, 0.34f, 0.38f, 0.25f, 0.10f,
-    8.0f, 0.78539816f, 1.15f, 0.70f, 0.10f, 0.0f, 0.0f, 0.0f};   // 48 FanSeg, 49 FanWinkel, 50 LateralMax, 51 ScaleMin, 52 ScaleStep, 53-55 frei (608b)   // 40 UntenAlpha, 41 BlendTor, 42 ProjFern, 43 frei, 44 WarmR, 45 WarmB, 46 AlphaVarC, 47 NahFade
+    8.0f, 0.78539816f, 1.15f, 0.70f, 0.10f, 0.05f, 0.0f, 0.0f};  // 48 FanSeg, 49 FanWinkel, 50 LateralMax, 51 ScaleMin, 52 ScaleStep, 53 Altregen-Grenze, 54-55 frei (608b)   // 40 UntenAlpha, 41 BlendTor, 42 ProjFern, 43 frei, 44 WarmR, 45 WarmB, 46 AlphaVarC, 47 NahFade
 static float weatherBlend608 = 0.0f; // 608: 1 = voller Regen (updateWeather, weich)
 static float rainTime608 = 0.0f;     // 608: Fallphase in s (updateWeather)
 static int weatherNextFor(int s) { return (s + 1) % 3; }
@@ -43561,6 +43561,9 @@ static void p42QuadSinkFn(void *ctx, float x, float y, float w, float h,
         emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, aa);
     }
 }
+static bool rainOwnsFx608() {
+    return weatherState >= 1 || weatherBlend608 > kRegen608[53];
+}
 static void p42PostFxDraw(qword_t **q) {
     int blocked = (gameState != GS_PLAY || pauseOpen || msgModal
                    || ahpPhotoOn) ? 1 : 0;
@@ -43568,7 +43571,7 @@ static void p42PostFxDraw(qword_t **q) {
                   || playerInHall()) ? 1 : 0;
     float camYaw = atan2f(viewFwd[1], viewFwd[0]);
     p42DrawPostFx(p42FxState.time, dayClock, camYaw, daySunDir[2],
-                  weatherState, inside, blocked,
+                  0, inside, blocked || rainOwnsFx608(),
                   p42QuadSinkFn, (void *)q);
 }
 // ---- 395-HUD + 480-HUD: reine Layout-Hilfen (nur Anzeige) ----------------
@@ -44728,7 +44731,7 @@ static void fxRenderTickHook() {
                glowAmt, indoors); // GTA-ACTIVE-FX-BUNDLE HOOK
     }
     if (g_fxRpEnabled) {
-        rpTick(&g_fxRpState, &g_fxRpHost, dt, weatherState, indoors,
+        rpTick(&g_fxRpState, &g_fxRpHost, dt, rainOwnsFx608() ? 0 : weatherState, indoors,
                glowAmt,
                drivingBulli ? bulliX : playerX,
                drivingBulli ? bulliY : playerY); // GTA-ACTIVE-FX-BUNDLE HOOK
