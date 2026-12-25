@@ -42,8 +42,8 @@ static inline void road596Pos596(float s596, int dir596, float &x596, float &y59
         acc596 += len596;
     }
     float tx596 = fx596 * (float)dir596, ty596 = fy596 * (float)dir596;
-    x596 = bx596 + ty596 * 0.85f;
-    y596 = by596 - tx596 * 0.85f;
+    x596 = bx596 + ty596 * 1.60f; // 598 (592): Spurmitte +-1,6 m (vorher 0,85 m, Gegenverkehr ueberlappte seitlich)
+    y596 = by596 - tx596 * 1.60f; // 598 Spur-Offset (s.o.)
     yaw596 = atan2f(ty596, tx596);
 }
 static inline float road596NearestS596(float px596, float py596) {

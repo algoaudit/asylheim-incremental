@@ -3267,6 +3267,56 @@ static int pauseMapZoom = 0;      // 458-KARTE: 0=Gesamt, 1..3 Zoom
 static float pauseMapCX = 0.0f, pauseMapCY = 0.0f; // 458: View-Mitte (Welt)
 static bool pauseMapInit = false; // 458: Mitte einmal auf Spieler setzen
 static bool pauseMapLabels = true; // 458: POI-Namen in der Karte (Viereck)
+// ---- 598 NAVI (587-Port auf 596-Hesepe): Ziele/Graph auf echter Regerstrasse ----
+// Nicht-const .data (GP/lit4-Grenze Stock -G8 wie 592h); Knoten dm (short), Kanten uchar.
+// Graph: LAB/W-Trunk (587, gegen streets477 geprueft) -> Regerstrasse roads596 (+Shop-Snaps) -> E-Trunk/Bahnhof.
+static float kLit598[70] = {0.0f, 0.1f, 0.01f, 10.0f, -1.0f, 1.0f, 6.0f, 18.0f, 4.0f, 625.0f, 0.75f, 0.4f, 1.35f, 0.25f, 1.9f, 0.5f, 0.35f, 2.6f, 5.0f, 20.0f, 0.85f, 15.0f, 0.7f, 2.0f, 14.0f, 40.0f, 3.0f, 6.283185f, 8.0f, 0.8f, 34.0f, 3.5f, 12.0f, 1600.0f, 144.0f, 0.62f, 9.424778f, 7.0f, 42.0f, 2.5f, 16.0f, 0.72f, 0.78f, 48.0f, 0.95f, 86.0f, 43.0f, 84.0f, 13.0f, 0.96f, 29.0f, 62.0f, 4.2f, 0.55f, -0.25f, 1.1f, 0.92f, 12.8f, 4.3f, 1.6f, 5.8f, 2.2f, 0.45f, -0.45f, 0.9f, 1.5708f, -1.5708f, 3.141593f, -3.141593f, 100000.0f};
+struct NaviTarget587 { const char *name; float x, y; char letter; int r, g, b; };
+static NaviTarget587 kNaviTarget587[9] = { // 598: 596-Zentren (village_data) + LAB/Polizei/Bahnhof/Rplatz wie 592
+    {"LAB HESEPE", -824.0449f, 555.3558f, 'H', 40, 230, 230},
+    {"TANKSTELLE", 20.0f, 25.4f, 'T', 255, 215, 60},
+    {"SPARKASSE", -19.0f, -15.6f, 'S', 70, 120, 255},
+    {"THOMAS PHILIPPS", -5.5f, -8.5f, 0, 255, 150, 40},
+    {"MARKT", 8.0f, -1.0f, 'M', 70, 210, 100},
+    {"BAHNHOF HESEPE", 334.1f, -409.5f, 'B', 245, 245, 245},
+    {"POLIZEI", -831.4410f, 547.1981f, 'P', 90, 150, 255},
+    {"DORFPLATZ", -5.0f, -21.5f, 0, 245, 245, 245},
+    {"ORTSAUSGANG WEST", -88.7f, -50.1f, 0, 245, 245, 245}};
+static const short kNaviNode587[56][2] = {
+    {-7450, 5970}, {-9700, 3640}, {-9890, 3430}, {-10000, 3350},
+    {-10100, 3310}, {-10230, 3320}, {-10530, 3390}, {-10670, 3400},
+    {-10790, 3370}, {-10890, 3320}, {-10990, 3230}, {-11500, 2180},
+    {-11520, 1930}, {-11230, -1410}, {-11200, -1870}, {-11230, -2230},
+    {-8090, -2910}, {-7340, -3050}, {-6440, -3190}, {-5240, -3340},
+    {-5170, -2590}, {-5070, -1170}, {-5000, -470}, {-4950, -230},
+    {-4220, 1970}, {-3580, 1410}, {-3330, 1220}, {-1270, -230},
+    {-8240, 5554}, {-887, -501}, {-818, -425}, {-664, -334},
+    {-316, -109}, {-5, 66}, {659, 342}, {1451, 610},
+    {-240, -66}, {-159, -21}, {-108, 8}, {41, 85},
+    {236, 166}, {1710, -50}, {3220, 190}, {3330, 190},
+    {3210, 80}, {3170, -50}, {3180, -560}, {3140, -690},
+    {3300, -750}, {3370, -850}, {3390, -1950}, {3340, -3770},
+    {3290, -3880}, {3220, -3990}, {3120, -4060}, {3341, -4095}
+};
+static const unsigned char kNaviEdge587[55][2] = {
+    {0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {7, 8},
+    {8, 9}, {9, 10}, {10, 11}, {11, 12}, {12, 13}, {13, 14}, {14, 15}, {15, 16},
+    {16, 17}, {17, 18}, {18, 19}, {19, 20}, {20, 21}, {21, 22}, {22, 23}, {23, 24},
+    {24, 25}, {25, 26}, {26, 27}, {28, 0}, {27, 29}, {29, 30}, {30, 31}, {31, 32},
+    {32, 36}, {36, 37}, {37, 38}, {38, 33}, {33, 39}, {39, 40}, {40, 34}, {34, 35},
+    {35, 41}, {41, 42}, {42, 43}, {43, 44}, {44, 45}, {45, 46}, {46, 47}, {47, 48},
+    {48, 49}, {49, 50}, {50, 51}, {51, 52}, {52, 53}, {53, 54}, {54, 55}
+};
+static bool naviOn587 = false;
+static int naviIdx587 = -1;
+static int naviSel587 = 1;
+static short naviRouteX587[72], naviRouteY587[72]; // Welt-Polyline Start..Ziel in dm
+static int naviRouteN587 = 0;
+static float naviRoadM587 = 0.0f;
+static float naviFromX587 = 0.0f, naviFromY587 = 0.0f;
+static float naviDist587[64];
+static signed char naviPrev587[64];
+static unsigned char naviDone587[64];
 static const float kPauseMapViewW458[4] = {19456.0f, 1200.0f, 600.0f, 250.0f}; // [[458-KARTE-VIEW]]
 static const float kPauseMapPlotW458 = 267.0f, kPauseMapPlotH458 = 240.0f; // [[458-KARTE-PLOT]]          // 0 = Status/Missionen, 1 = Inventar
 static int invSel = 0;            // Auswahl im Inventar-Tab (0..8)
@@ -3798,6 +3848,133 @@ static float bulliCrashOwnPull561 = 0.0f, bulliCrashOwnFuse561 = 0.0f; // 561b S
 static int bulliCrashOwnWreck561 = 0;
 static int bulliCargo = 3;
 static bool drivingBulli = false;
+// ---- 587 NAVI-KERN: Dijkstra auf dem kleinen Graphen (61 Knoten) ----
+// Laeuft nur beim Zielsetzen und nach >25 m Fahrt (nie je Bild im Leerlauf:
+// Tick kostet ohne Ziel einen Bool-Test). Laufzeit je Suche ~4k Ops.
+static void navi587Carrier(float *px, float *py) {
+    *px = drivingBulli ? bulliX : playerX;
+    *py = drivingBulli ? bulliY : playerY;
+}
+static int navi587Nearest(float x, float y, float *outD) {
+    int n = (int)(sizeof(kNaviNode587) / sizeof(kNaviNode587[0]));
+    int bi = 0; float bd = kLit598[0];
+    for (int i = 0; i < n; i++) {
+        float dx = ((float)kNaviNode587[i][0] * kLit598[1]) - x, dy = ((float)kNaviNode587[i][1] * kLit598[1]) - y;
+        float d = dx * dx + dy * dy;
+        if (i == 0 || d < bd) { bd = d; bi = i; } // 587b: kein neues INF-Literal (GP-Pool war voll)
+    }
+    if (outD) *outD = sqrtf(bd);
+    return bi;
+}
+static void navi587AddPt(float x, float y) {
+    if (naviRouteN587 >= 72) return;
+    if (naviRouteN587 > 0) {
+        float dx = x - ((float)naviRouteX587[naviRouteN587 - 1] * kLit598[1]), dy = y - ((float)naviRouteY587[naviRouteN587 - 1] * kLit598[1]);
+        if (dx * dx + dy * dy < kLit598[2]) return;
+    }
+    naviRouteX587[naviRouteN587] = (short)(x * kLit598[3]); naviRouteY587[naviRouteN587] = (short)(y * kLit598[3]); naviRouteN587++; // 592e dm
+}
+static void navi587Finish(void) {
+    float s = kLit598[0];
+    for (int i = 1; i < naviRouteN587; i++) {
+        float dx = ((float)naviRouteX587[i] * kLit598[1]) - ((float)naviRouteX587[i - 1] * kLit598[1]), dy = ((float)naviRouteY587[i] * kLit598[1]) - ((float)naviRouteY587[i - 1] * kLit598[1]);
+        s += sqrtf(dx * dx + dy * dy);
+    }
+    naviRoadM587 = s;
+}
+static void navi587Recompute(void) {
+    naviRouteN587 = 0; naviRoadM587 = kLit598[0];
+    if (!naviOn587 || naviIdx587 < 0 || naviIdx587 >= 9) return;
+    float cx, cy; navi587Carrier(&cx, &cy);
+    float tx = kNaviTarget587[naviIdx587].x, ty = kNaviTarget587[naviIdx587].y;
+    int n = (int)(sizeof(kNaviNode587) / sizeof(kNaviNode587[0]));
+    int eN = (int)(sizeof(kNaviEdge587) / sizeof(kNaviEdge587[0]));
+    float dt2;
+    int t = navi587Nearest(tx, ty, &dt2);
+    // Start-Snap: naechste Kante per Projektion (nicht nur Knoten), sonst faehrt
+    // die Route vom Spieler erst rueckwaerts zum Knoten und dann wieder vor.
+    float bestD2 = kLit598[4]; int ea587 = 0, eb587 = 1; float epx587 = cx, epy587 = cy, et587 = kLit598[0];
+    for (int e587 = 0; e587 < eN; e587++) {
+        int ea2 = kNaviEdge587[e587][0], eb2 = kNaviEdge587[e587][1];
+        float ax587 = ((float)kNaviNode587[ea2][0] * kLit598[1]), ay587 = ((float)kNaviNode587[ea2][1] * kLit598[1]);
+        float bx587 = ((float)kNaviNode587[eb2][0] * kLit598[1]) - ax587, by587 = ((float)kNaviNode587[eb2][1] * kLit598[1]) - ay587;
+        float len2587 = bx587 * bx587 + by587 * by587;
+        float tt587 = len2587 > kLit598[0] ? ((cx - ax587) * bx587 + (cy - ay587) * by587) / len2587 : kLit598[0];
+        if (tt587 < kLit598[0]) tt587 = kLit598[0]; else if (tt587 > kLit598[5]) tt587 = kLit598[5];
+        float px2587 = ax587 + bx587 * tt587 - cx, py2587 = ay587 + by587 * tt587 - cy;
+        float d2587 = px2587 * px2587 + py2587 * py2587;
+        if (bestD2 < kLit598[0] || d2587 < bestD2) { bestD2 = d2587; ea587 = ea2; eb587 = eb2; et587 = tt587; epx587 = ax587 + bx587 * tt587; epy587 = ay587 + by587 * tt587; }
+    }
+    float elen587 = sqrtf((((float)kNaviNode587[eb587][0] * kLit598[1]) - ((float)kNaviNode587[ea587][0] * kLit598[1])) * (((float)kNaviNode587[eb587][0] * kLit598[1]) - ((float)kNaviNode587[ea587][0] * kLit598[1])) + (((float)kNaviNode587[eb587][1] * kLit598[1]) - ((float)kNaviNode587[ea587][1] * kLit598[1])) * (((float)kNaviNode587[eb587][1] * kLit598[1]) - ((float)kNaviNode587[ea587][1] * kLit598[1])));
+    for (int i = 0; i < n; i++) { naviDist587[i] = kLit598[69]; naviPrev587[i] = -1; naviDone587[i] = 0; } // 587b: V80-Poolwert als INF (GP-Limit), laengste Route ~3,7 km
+    naviDist587[ea587] = et587 * elen587; naviPrev587[ea587] = -1;
+    naviDist587[eb587] = (kLit598[5] - et587) * elen587; naviPrev587[eb587] = -1;
+    for (int iter = 0; iter < n; iter++) {
+        int u = -1; float bd = kLit598[69];
+        for (int i = 0; i < n; i++) if (!naviDone587[i] && naviDist587[i] < bd) { bd = naviDist587[i]; u = i; }
+        if (u < 0) break;
+        naviDone587[u] = 1;
+        if (u == t) break;
+        for (int e = 0; e < eN; e++) {
+            int v = -1;
+            if (kNaviEdge587[e][0] == u) v = kNaviEdge587[e][1];
+            else if (kNaviEdge587[e][1] == u) v = kNaviEdge587[e][0];
+            else continue;
+            float dx = ((float)kNaviNode587[v][0] * kLit598[1]) - ((float)kNaviNode587[u][0] * kLit598[1]), dy = ((float)kNaviNode587[v][1] * kLit598[1]) - ((float)kNaviNode587[u][1] * kLit598[1]);
+            float nd = bd + sqrtf(dx * dx + dy * dy);
+            if (nd < naviDist587[v]) { naviDist587[v] = nd; naviPrev587[v] = (short)u; }
+        }
+    }
+    if (naviDist587[t] >= kLit598[69]) { // Fallback: direkte Linie (abseits des Netzes)
+        navi587AddPt(cx, cy); navi587AddPt(tx, ty); navi587Finish();
+        naviFromX587 = cx; naviFromY587 = cy;
+        printf("navi587 route idx=%d fallback road=%.0f pts=%d\n", naviIdx587, (double)naviRoadM587, naviRouteN587);
+        fflush(stdout);
+        return;
+    }
+    short path587[64]; int pn = 0;
+    for (int u = t; u >= 0 && pn < 64; u = naviPrev587[u]) path587[pn++] = (short)u;
+    navi587AddPt(cx, cy);
+    navi587AddPt(epx587, epy587);
+    for (int i = pn - 1; i >= 0; i--) navi587AddPt((float)kNaviNode587[path587[i]][0] * kLit598[1], (float)kNaviNode587[path587[i]][1] * kLit598[1]); // 592i dm->m (Goldstrahl-Fix)
+    navi587AddPt(tx, ty);
+    navi587Finish();
+    naviFromX587 = cx; naviFromY587 = cy;
+    printf("navi587 route idx=%d road=%.0f pts=%d\n", naviIdx587, (double)naviRoadM587, naviRouteN587);
+    fflush(stdout);
+}
+static void navi587Clear(void) {
+    naviOn587 = false; naviIdx587 = -1; naviRouteN587 = 0; naviRoadM587 = kLit598[0];
+}
+static void navi587SetTarget(int idx) {
+    if (idx < 0 || idx >= 9) { navi587Clear(); return; }
+    naviOn587 = true; naviIdx587 = idx; naviSel587 = idx;
+    navi587Recompute();
+    char buf587[56];
+    snprintf(buf587, sizeof(buf587), "ZIEL: %s", kNaviTarget587[idx].name);
+    hud480Objective(buf587, "NAVI587", kLit598[6]);
+    printf("navi587 set idx=%d name=%s\n", idx, kNaviTarget587[idx].name);
+    fflush(stdout);
+    audioTone(1);
+}
+static void navi587Tick(void) { // je Bild (GS_PLAY): Ankunft <18 m + Neubau nach 25 m
+    if (!naviOn587) return;
+    float cx, cy; navi587Carrier(&cx, &cy);
+    float dx = kNaviTarget587[naviIdx587].x - cx, dy = kNaviTarget587[naviIdx587].y - cy;
+    if (dx * dx + dy * dy < kLit598[7] * kLit598[7]) {
+        char buf587[56];
+        snprintf(buf587, sizeof(buf587), "ZIEL ERREICHT: %s", kNaviTarget587[naviIdx587].name);
+        hud480Objective(buf587, "NAVI587-ARR", kLit598[8]);
+        printf("navi587 arrived idx=%d\n", naviIdx587);
+        fflush(stdout);
+        audioTone(1);
+        navi587Clear();
+        return;
+    }
+    float fx = cx - naviFromX587, fy = cy - naviFromY587;
+    if (fx * fx + fy * fy > kLit598[9]) navi587Recompute();
+}
+
 // Fahrzeugdiebstahl: Beim Klauen werden Bulli-Stand/-Tank gesichert,
 // gefahren wird mit denselben Bulli-Variablen (Mesh zeigt dann das
 // fremde Auto), beim Aussteigen steht das Auto hier und der Bulli
@@ -10072,7 +10249,7 @@ static void loadCheckpoint() {
     if(outcome482!=ARREST482) festnahmeBusseOffen393=0;
     outcome482=LOAD482; custody482=custodyTouch482=failTimer=0; // 543 W3.3a
     msgSticky=msgModal=pauseOpen=false; modalKind=MODAL_NONE; pendCount=complaintCount=0; complaintBannerSince544=-1.0f; complaintDeadRes544=-1; complaintDeadAnz544=false; g544SoftDlg=0; // 544 W1: Banner-Uhr/Dead-Marker/Softdialog beim Laden zuruecksetzen
-    pauseTab=0; pauseMapInit=false; nearStation=-1; hintText[0]=0;
+    pauseTab=0; pauseMapInit=false; nearStation=-1; hintText[0]=0; navi587Clear(); // 598: Navi-Ziel beim Laden verwerfen
     gameClock=current482?checkpoint.gameClock482:0;
     taxOfficerIn=false; taxOfficerLeaveIn=0; lastComplaintAt=-1000.0f;
     mustHireCaregiver=current482 && checkpoint.hire482; firstPaperDone=current482 && checkpoint.paper482;
@@ -10715,6 +10892,7 @@ static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*d
 } // 423-FAHRGEFUEHL
 static bool camOcclHide554c = false; // 554c: Blendsegment Auge->Figur (Innenraum) aktiv
 static float camOcclAx554c, camOcclAy554c, camOcclBx554c, camOcclBy554c; // Segmentenden (2D)
+static void camClear592(float eye[3], const float tgt[3]); // 598 (592 P0-1, Definition nach lb494St)
 static void computeCameraPos(float eye[3], float tgt[3]) {
     camOcclHide554c = false; // 554c: je Aufruf zuruecksetzen
     if (intro479>0) { // LAB522 (LAB-b F01): Fahrt lokal (-1.1,-33)->(1.05,-18), Ziel lokal (-0.4..0,-10) im LAB-Frame
@@ -10827,6 +11005,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
           eye[1] = bulliY - fy2 * dist + ry2 * lat509; }
         eye[2] = 3.4f + clampf((3.2f - dist) * 0.35f, 0.0f, 0.9f) + h518g1SpeedBoost518(bulliSpeed) * 0.35f; // 509+518g1
         h518g1BusTarget518(bulliX, bulliY, cyaw, tgt); // 518g1 A1: Ziel aus cyaw
+        camClear592(eye, tgt); // 598 (592 P0-1): Fahrzeug zwischen Kamera und Bulli darf das Bild nicht zudecken (Sichtkegel)
         return;
     }
     if (!thirdPerson) {
@@ -25144,6 +25323,12 @@ static void updateTrafficWalkers(float dt, float elapsed) {
                 printf("stolen car recovered respawn idx=%d\n", i);
                 fflush(stdout);
             } else {
+                if (c->useYaw596) { // 598 (592 P0-2 Bestand): abgestellter Wagen quer zur Regerstrasse stellt sich langsam parallel statt als Dauerblocker zu bleiben
+                    float tX598, tY598, tanYaw598; road596Pos596(road596NearestS596(c->x, c->y), 1, tX598, tY598, tanYaw598);
+                    float yawErr598 = lb494WrapAngle(c->angle - tanYaw598);
+                    while (yawErr598 > kLit598[65]) yawErr598 -= kLit598[67]; while (yawErr598 < kLit598[66]) yawErr598 += kLit598[67];
+                    if (yawErr598 > kLit598[62] || yawErr598 < kLit598[63]) { float st598 = kLit598[64] * dt; if (yawErr598 > st598) yawErr598 = st598; else if (yawErr598 < -st598) yawErr598 = -st598; c->angle -= yawErr598; }
+                }
                 poseTrafficCar(i);
                 separate489(*c);
                 continue;
@@ -25153,8 +25338,9 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         float tf596x = cosf(c->angle), tf596y = sinf(c->angle); // 596: Fahrtrichtung Regerstrasse
         float ahead = (playerX - c->x) * tf596x + (playerY - c->y) * tf596y;
         float lat = fabsf((playerX - c->x) * (-tf596y) + (playerY - c->y) * tf596x);
-        bool blocked = !policePursuit && ahead > 0.0f && ahead < 7.5f && lat < 1.4f;
-        float target = blocked ? 0.0f : c->maxSpeed;
+        bool blocked = !policePursuit && ahead > kLit598[0] && ahead < kLit598[19] && lat < kLit598[59]; // 598 (592i): Fenster 20 m, Stopp 12,8 m Mitte (8,4-m-Kamera-Auge bleibt frei)
+        float target = c->maxSpeed;
+        if (blocked) { float fP598 = (ahead - kLit598[57]) / kLit598[58]; if (fP598 < kLit598[0]) fP598 = kLit598[0]; else if (fP598 > kLit598[5]) fP598 = kLit598[5]; target = c->maxSpeed * fP598; } // 598 proportional statt binaer 7,5 m
         if (c->crashDmg >= 100.0f) target = 0.0f; // 561b Fahrer verletzt/Wagen total: bleibt stehen
         else if (c->crashDmg >= 65.0f && target > 1.2f) target = 1.2f; // 561b schwer beschaedigt: Kriechtempo
         if (policePursuit) { // 596: Verfolgung entlang Regerstrasse auf Spielerprojektion
@@ -25176,8 +25362,10 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             if (o->stolen) continue;
             if (o->dir != c->dir || !o->useYaw596 || !c->useYaw596) continue; // 596: s-Abstand
             float gap = (o->s596 - c->s596) * (float)c->dir;
-            if (gap > 0.0f && gap < 5.0f)
-                target = fminf(target, o->speed);
+            if (gap > kLit598[0] && gap < kLit598[28]) { // 598 (592): Abstand 5,8 m Mitte proportional statt auf 5,0 auffahren
+                float fG598 = (gap - kLit598[60]) / kLit598[61]; if (fG598 < kLit598[0]) fG598 = kLit598[0]; else if (fG598 > kLit598[5]) fG598 = kLit598[5];
+                target = fminf(target, o->speed * fG598);
+            }
         }
         if (target > c->speed) c->speed += 2.8f * dt; // 351-tempo: vorher 7,0 m/s^2
         else c->speed -= 6.5f * dt; // 351-tempo: vorher 16,0 m/s^2 (Wandbremsung)
@@ -25201,7 +25389,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             c->s596 += (float)c->dir * c->speed * dt;
             while (c->s596 > tot596b) c->s596 -= tot596b;
             while (c->s596 < 0.0f) c->s596 += tot596b;
-            road596Pos596(c->s596, c->dir, c->x, c->y, c->angle);
+            { float oldYaw598 = c->angle; road596Pos596(c->s596, c->dir, c->x, c->y, c->angle); float dYaw598 = lb494WrapAngle(c->angle - oldYaw598); if (dYaw598 > kLit598[62]) c->angle = oldYaw598 + kLit598[62]; else if (dYaw598 < kLit598[63]) c->angle = oldYaw598 + kLit598[63]; } // 598 Yaw-Guard: Kurs hoechstens 25 Grad je Bild zur Reger-Tangente (kein Quer-Snap)
         } else c->x += (float)c->dir * c->speed * dt;
         c->spinA -= c->speed * dt / kCar509Dim[c->kind].wheelR; // 509: Raeder drehen
         if (!c->useYaw596) { if (c->x > 148.0f) c->x = -148.0f; if (c->x < -148.0f) c->x = 148.0f; } // 596
@@ -25438,6 +25626,47 @@ typedef struct Lb494CarSlot {
 static Lb494CarSlot lb494CarSlots[LB494_CAP_AUTO];
 static Lb494CarSlot lb494TrakSlots[LB494_CAP_TRAKTOR];
 static Lb494State lb494St;
+static void camClear592(float eye[3], const float tgt[3]) { // 592 P0-1 + 592i: Sichtkegel Auge->Bulli gegen Autos freihalten (Auge heben)
+    float dx592 = tgt[0] - eye[0], dy592 = tgt[1] - eye[1];
+    float len2 = dx592 * dx592 + dy592 * dy592;
+    if (len2 < kLit598[13]) return;
+    float len592 = sqrtf(len2);
+    float needZ592 = eye[2];
+    for (int i = 0; i < numTrafficCars + parkCount489; i++) {
+        const TrafficCar *c = &trafficCars[i];
+        if (c->meshIdx < 0) continue;
+        float s592 = ((c->x - eye[0]) * dx592 + (c->y - eye[1]) * dy592) / len2;
+        if (s592 < kLit598[54] || s592 > kLit598[56]) continue;
+        float perpx = eye[0] + dx592 * s592 - c->x, perpy = eye[1] + dy592 * s592 - c->y;
+        float kindH = (c->kind >= 0 && c->kind < 8) ? kCar509Dim[c->kind].hgt : kLit598[14];
+        float halfW = (c->kind >= 0 && c->kind < 8) ? kCar509Dim[c->kind].wid * kLit598[15] : kLit598[5];
+        float sC592 = s592 < kLit598[0] ? kLit598[0] : s592;
+        float rr = halfW + kLit598[16];
+        if (i < numTrafficCars) { // 592i: bewegte Wagen als Kegel+Laenge (Folgeauto am Auge), Parker nur eng
+            float halfL = (c->kind >= 0 && c->kind < 8) ? kCar509Dim[c->kind].len * kLit598[15] : kLit598[14];
+            float t592 = kLit598[5] - sC592;
+            rr += kLit598[53] * (sC592 * len592) * t592 * t592 + halfL * kLit598[10] * t592;
+        }
+        if (perpx * perpx + perpy * perpy > rr * rr) continue;
+        float reqZ = (kindH + kLit598[16] + kLit598[55] * (kLit598[5] - sC592) - tgt[2] * sC592) / (kLit598[5] - sC592);
+        if (reqZ > needZ592) needZ592 = reqZ;
+    }
+    for (int i = 0; i < LB494_MAX_AGENTS; i++) {
+        const Lb494Agent *a = &lb494St.ag[i];
+        if (!a->active || (a->kind != LB494_K_AUTO && a->kind != LB494_K_TRAKTOR)) continue;
+        float s592 = ((a->x - eye[0]) * dx592 + (a->y - eye[1]) * dy592) / len2;
+        if (s592 < kLit598[54] || s592 > kLit598[56]) continue;
+        float perpx = eye[0] + dx592 * s592 - a->x, perpy = eye[1] + dy592 * s592 - a->y;
+        float kindH = a->kind == LB494_K_TRAKTOR ? kLit598[17] : kLit598[14];
+        float sC592 = s592 < kLit598[0] ? kLit598[0] : s592;
+        float t592 = kLit598[5] - sC592;
+        float rr494 = kLit598[12] + kLit598[53] * (sC592 * len592) * t592 * t592 + kLit598[14] * kLit598[10] * t592; // 592i Kegel wie oben
+        if (perpx * perpx + perpy * perpy > rr494 * rr494) continue;
+        float reqZ = (kindH + kLit598[16] + kLit598[55] * t592 - tgt[2] * sC592) / t592;
+        if (reqZ > needZ592) needZ592 = reqZ;
+    }
+    if (needZ592 > eye[2]) eye[2] = needZ592 < eye[2] + kLit598[52] ? needZ592 : eye[2] + kLit598[52];
+}
 static Lb494AnimalState lb494Animals;
 static int lb494DogBoxes[LB494_MAX_DOGS][3];
 static int lb494DogVis[LB494_MAX_DOGS];
@@ -28295,10 +28524,16 @@ static void updateGame(float dt, float elapsed) {
         // Tab-Wechsel Status <-> Inventar mit L1/R1, Auswahl mit
         // D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
         if ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1)) {
-            pauseTab = (pauseTab + ((pressed & (uint32)sk::PADL1) ? 2 : 1)) % 3; // 458: Status -> Inventar -> Karte
+            pauseTab = (pauseTab + ((pressed & (uint32)sk::PADL1) ? 3 : 1)) % 4; // 458+598: Status -> Inventar -> Karte -> Navigation
             printf("pause tab=%d\n", pauseTab);
             fflush(stdout);
             audioTone(0);
+            if (pauseTab == 3 && !pauseMapInit) { // 598 (587): Navi startet am Spieler (Zoom ORT)
+                pauseMapCX = drivingBulli ? bulliX : playerX;
+                pauseMapCY = drivingBulli ? bulliY : playerY;
+                pauseMapZoom = 1;
+                pauseMapInit = true;
+            }
         }
         if (pauseTab == 1) {
             if (pressed & ((uint32)sk::PADUP | (uint32)sk::PADLEFT))
@@ -28340,6 +28575,37 @@ static void updateGame(float dt, float elapsed) {
             if ((pressed & (uint32)sk::PADSQUARE) != 0) {
                 pauseMapLabels = !pauseMapLabels;
                 printf("pause map labels=%d\n", pauseMapLabels ? 1 : 0);
+                fflush(stdout); audioTone(0);
+            }
+        }
+        if (pauseTab == 3) { // 587 NAVIGATION: X setzt das Ziel, Dreieck/Kreis loescht es (nur hier belegt)
+            float mapVW3 = kPauseMapViewW458[pauseMapZoom];
+            float mapVH3 = mapVW3 * kPauseMapPlotH458 / kPauseMapPlotW458;
+            if ((pressed & (uint32)sk::PADUP) != 0) { naviSel587 = (naviSel587 + 8) % 9; audioTone(0); }
+            if ((pressed & (uint32)sk::PADDOWN) != 0) { naviSel587 = (naviSel587 + 1) % 9; audioTone(0); }
+            if ((pressed & (uint32)sk::PADCROSS) != 0) navi587SetTarget(naviSel587);
+            if (((pressed & (uint32)sk::PADTRIANGLE) != 0) || ((pressed & (uint32)sk::PADCIRCLE) != 0)) {
+                if (naviOn587) {
+                    printf("navi587 clear via key idx=%d\n", naviIdx587);
+                    fflush(stdout);
+                    navi587Clear();
+                    audioTone(2);
+                }
+                pressed &= ~((uint32)sk::PADTRIANGLE | (uint32)sk::PADCIRCLE); // in diesem Tab kein Menue/Schliessen
+            }
+            if ((pressed & (uint32)sk::PADR2) != 0 && pauseMapZoom < 3) { pauseMapZoom++; audioTone(0); }
+            if ((pressed & (uint32)sk::PADL2) != 0 && pauseMapZoom > 0) { pauseMapZoom--; audioTone(0); }
+            if (pauseMapZoom > 0) {
+                if (pressed & (uint32)sk::PADLEFT) pauseMapCX -= mapVW3 * kLit598[13];
+                if (pressed & (uint32)sk::PADRIGHT) pauseMapCX += mapVW3 * kLit598[13];
+                pauseMapCX = pauseMapCX < kWorldMinX + mapVW3 * kLit598[15] ? kWorldMinX + mapVW3 * kLit598[15]
+                    : (pauseMapCX > kWorldMaxX - mapVW3 * kLit598[15] ? kWorldMaxX - mapVW3 * kLit598[15] : pauseMapCX);
+                pauseMapCY = pauseMapCY < kWorldMinY + mapVH3 * kLit598[15] ? kWorldMinY + mapVH3 * kLit598[15]
+                    : (pauseMapCY > kWorldMaxY - mapVH3 * kLit598[15] ? kWorldMaxY - mapVH3 * kLit598[15] : pauseMapCY);
+            }
+            if ((pressed & (uint32)sk::PADSQUARE) != 0) {
+                pauseMapLabels = !pauseMapLabels;
+                printf("pause navi labels=%d\n", pauseMapLabels ? 1 : 0);
                 fflush(stdout); audioTone(0);
             }
         }
@@ -30445,6 +30711,7 @@ static void updateGame(float dt, float elapsed) {
     }
     story479Guide(); // 479: after local door and staff targets
     neben499ApplyTarget(); // 499-NEBENAKTIVITAETEN: Fahrt/Rennen uebersteuert Ziel
+    navi587Tick(); // 598 (587): Ankunft <18 m + Routen-Neuberechnung
     // Context hint (bottom line of the HUD text).
     if (westeActive && westeNpc >= 0 && westeNpc < numNpcs) {
         int wsec = (int)(weste_countdown + 0.999f);
@@ -40530,11 +40797,28 @@ struct StreetIter477 {
 };
 static int radarOsmRoads444(qword_t **pq) {
     static const float roadW444[4] = {7.5f, 6.0f, 5.5f, 3.5f};
-    float syaw444 = sinf(playerYaw);
-    float cyaw444 = cosf(playerYaw);
+    float syaw444 = radarSin474; // 598 (592c): Kamera-Gier wie Punkte/Route (vorher playerYaw: Strassen liefen beim Umschauen schief)
+    float cyaw444 = radarCos474;
     int drawn444 = 0;
+    float rad2_598 = 70.0f * 70.0f;
+    { // 598 (592c): Sichtradius aus Kandidatenzahl - naechste Strassen bleiben immer, ferne blenden ruhig aus (statt 40er-Kappe in Tabellenreihenfolge = Flackern)
+        int cnt598 = 0;
+        StreetIter477 itC598(playerX - 70.0f, playerY - 70.0f, playerX + 70.0f, playerY + 70.0f);
+        const OsmRoadSeg *sgC598;
+        while ((sgC598 = itC598.next()) != 0) {
+            if (sgC598->klasse < 0 || sgC598->klasse > 3) continue;
+            if ((sgC598->x1 < playerX - 70.0f && sgC598->x2 < playerX - 70.0f) ||
+                (sgC598->x1 > playerX + 70.0f && sgC598->x2 > playerX + 70.0f) ||
+                (sgC598->y1 < playerY - 70.0f && sgC598->y2 < playerY - 70.0f) ||
+                (sgC598->y1 > playerY + 70.0f && sgC598->y2 > playerY + 70.0f))
+                continue;
+            float mx598 = (sgC598->x1 + sgC598->x2) * 0.5f - playerX, my598 = (sgC598->y1 + sgC598->y2) * 0.5f - playerY;
+            if (mx598 * mx598 + my598 * my598 < rad2_598) cnt598++;
+        }
+        if (cnt598 > 48) rad2_598 = rad2_598 * ((float)48 / (float)cnt598);
+    }
     StreetIter477 it477(playerX-70,playerY-70,playerX+70,playerY+70);
-    while (drawn444<40) { // 558d Budget 24->40 (dichte Innenstadt; Vorlage ohne Deckel)
+    while (drawn444<64) { // 598 Budget 64 innerhalb des ruhigen Sichtradius (nur echte OSM-Strassen aus 596, kein Handnetz/ClipCore)
         const OsmRoadSeg *sg=it477.next(); if (!sg) break;
         if (sg->klasse < 0 || sg->klasse > 3) continue;
         if ((sg->x1 < playerX - 70.0f && sg->x2 < playerX - 70.0f) ||
@@ -40542,6 +40826,8 @@ static int radarOsmRoads444(qword_t **pq) {
             (sg->y1 < playerY - 70.0f && sg->y2 < playerY - 70.0f) ||
             (sg->y1 > playerY + 70.0f && sg->y2 > playerY + 70.0f))
             continue;
+        { float mx598 = (sg->x1 + sg->x2) * 0.5f - playerX, my598 = (sg->y1 + sg->y2) * 0.5f - playerY;
+          if (mx598 * mx598 + my598 * my598 > rad2_598) continue; } // 598 ruhiger Radius
         float dxa = sg->x1 - playerX;
         float dya = sg->y1 - playerY;
         float dxb = sg->x2 - playerX;
@@ -40594,7 +40880,7 @@ static int radarOsmRoads444(qword_t **pq) {
         int r444 = 142;
         int g444 = 148;
         int b444 = 158;
-        if (sg->klasse == 0) { r444 = 205; g444 = 172; b444 = 76; }
+        if (sg->klasse == 0) { r444 = 196; g444 = 198; b444 = 205; } // 598: Karten-Grau statt Goldbraun (Gold nur Route)
         emitPacketTri(pq, cx0 + px444, cy0 + py444, cx1 + px444, cy1 + py444,
                       cx1 - px444, cy1 - py444, r444, g444, b444);
         emitPacketTri(pq, cx0 + px444, cy0 + py444, cx1 - px444, cy1 - py444,
@@ -40679,6 +40965,20 @@ static void drawRadar(qword_t **q) {
     for (int i = 0; i < numTrafficCars; i++)
         radarDot(q, trafficCars[i].x, trafficCars[i].y, 5.0f, 255, 240, 170);
     radarDot(q, bulliX, bulliY, 7.0f, 40, 230, 230); // Heim-Bulli: tuerkis
+
+    for (int ni5 = 0; ni5 < 9; ni5++) { // 587: POI-Buchstaben T/S/P/B/H auf der Minimap
+        if (!kNaviTarget587[ni5].letter) continue;
+        float lsx, lsy;
+        radarProjRaw(kNaviTarget587[ni5].x, kNaviTarget587[ni5].y, &lsx, &lsy);
+        float ldx = lsx - kRadarCX, ldy = lsy - kRadarCY;
+        float ld2 = ldx * ldx + ldy * ldy;
+        if (ld2 > kLit598[33] || ld2 < kLit598[34]) continue; // nur im Bild, nie unter dem Spieler-Dreieck
+        char ltr587[2];
+        ltr587[0] = kNaviTarget587[ni5].letter; ltr587[1] = 0;
+        drawUiTextSh(q, lsx + kLit598[8], lsy - kLit598[18], ltr587,
+                     kNaviTarget587[ni5].r, kNaviTarget587[ni5].g, kNaviTarget587[ni5].b, kLit598[35]);
+    }
+
     if (rouletteActive && rouletteSpot >= 0) { // pulsierender Roulette-Punkt
         float pulse = 0.5f + 0.5f * sinf(modalAnimT * 9.424778f);
         radarDot(q, kRouletteX[rouletteSpot], kRouletteY[rouletteSpot],
@@ -40703,6 +41003,34 @@ static void drawRadar(qword_t **q) {
         const int *c=hud486Colors[k];
         radarDot(q,p.x,p.y,8.0f,c[0],c[1],c[2]);
     }
+    if (naviOn587 && naviRouteN587 >= 2) { // 587: GTA-Routenlinie + Zielpunkt/Randpfeil
+        for (int ri587 = 0; ri587 + 1 < naviRouteN587; ri587++)
+            radarLine(q, ((float)naviRouteX587[ri587] * kLit598[1]), ((float)naviRouteY587[ri587] * kLit598[1]),
+                      ((float)naviRouteX587[ri587 + 1] * kLit598[1]), ((float)naviRouteY587[ri587 + 1] * kLit598[1]), 255, 200, 60, kLit598[26]);
+        float etx = kNaviTarget587[naviIdx587].x, ety = kNaviTarget587[naviIdx587].y;
+        float esx, esy;
+        radarProjRaw(etx, ety, &esx, &esy);
+        float edx = esx - kRadarCX, edy = esy - kRadarCY;
+        float el587 = sqrtf(edx * edx + edy * edy);
+        if (el587 <= kLit598[25]) {
+            float pulse587 = kLit598[15] + kLit598[15] * sinf(modalAnimT * kLit598[36]);
+            float s587 = kLit598[6] + pulse587 * kLit598[8];
+            emitPacketTri(q, esx, esy - s587, esx + s587 * kLit598[22], esy, esx, esy + s587, 40, 230, 230);
+            emitPacketTri(q, esx, esy - s587, esx, esy + s587, esx - s587 * kLit598[22], esy, 40, 230, 230);
+            float c2587 = s587 * kLit598[11];
+            emitScreenQuad(q, esx - c2587 * kLit598[15], esy - c2587 * kLit598[15], c2587, c2587, 255, 240, 170);
+        } else if (el587 > kLit598[5]) {
+            float ux587 = edx / el587, uy587 = edy / el587;
+            float px587 = -uy587, py587 = ux587;
+            float tipx587 = kRadarCX + ux587 * kLit598[46], tipy587 = kRadarCY + uy587 * kLit598[46];
+            float basx587 = kRadarCX + ux587 * kLit598[30], basy587 = kRadarCY + uy587 * kLit598[30];
+            emitPacketTri(q, basx587 + px587 * kLit598[18], basy587 + py587 * kLit598[18],
+                          basx587 - px587 * kLit598[18], basy587 - py587 * kLit598[18], tipx587, tipy587, 20, 40, 44);
+            emitPacketTri(q, basx587 + px587 * kLit598[31], basy587 + py587 * kLit598[31],
+                          basx587 - px587 * kLit598[31], basy587 - py587 * kLit598[31], tipx587, tipy587, 40, 230, 230);
+        }
+    }
+
     // Spieler-Dreieck (zeigt nach oben = Blickrichtung), dunkler Saum.
     emitPacketTri(q, kRadarCX, kRadarCY - 11.0f, kRadarCX + 8.0f, kRadarCY + 8.0f,
                   kRadarCX - 8.0f, kRadarCY + 8.0f, 13, 17, 26);
@@ -40792,7 +41120,7 @@ static const char *mapWind458(float yaw) {
     if (deg < 0.0f) deg += 360.0f;
     return kWind458[(int)((deg + 22.5f) / 45.0f) % 8];
 }
-static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2) {
+static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, bool navi587mode) { // 598 (587f): false=Karte (458), true=Navigation, ein Plot-Code
     float spx = drivingBulli ? bulliX : playerX;
     float spy = drivingBulli ? bulliY : playerY;
     float syaw = drivingBulli ? bulliYaw : playerYaw;
@@ -40874,12 +41202,28 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2) {
         // 596: goldene Stage-Linien entfernt (Karte zeigt kOsmRoadSegs wie gebaut)
         // 536a: Radar-Suedring-Stummel (y=-68) mit dem Suedring entfallen.
     }
+    if (navi587mode && naviOn587 && naviRouteN587 >= 2) { // 587: Navi-Route ueber den Strassen (Gold, dunkle Unterkante)
+        float rw587 = kLit598[18] * scale;
+        if (rw587 < kLit598[39]) rw587 = kLit598[39];
+        if (rw587 > kLit598[37]) rw587 = kLit598[37];
+        for (int pass587 = 0; pass587 < 2; pass587++) {
+            float ww587 = pass587 == 0 ? rw587 + kLit598[39] : rw587;
+            int r587 = pass587 == 0 ? 40 : 255, g587 = pass587 == 0 ? 32 : 200, b587 = pass587 == 0 ? 8 : 60;
+            for (int i = 0; i + 1 < naviRouteN587; i++) {
+                float ax, ay, bx, by;
+                mapProj458(((float)naviRouteX587[i] * kLit598[1]), ((float)naviRouteY587[i] * kLit598[1]), cx, cy, scale, x0, y0, &ax, &ay);
+                mapProj458(((float)naviRouteX587[i + 1] * kLit598[1]), ((float)naviRouteY587[i + 1] * kLit598[1]), cx, cy, scale, x0, y0, &bx, &by);
+                mapLine458(q, ax, ay, bx, by, ww587, r587, g587, b587, x0, y0, x1, y1);
+            }
+        }
+    }
     // WORLD477 replaces the former fictional road loop.
     // Plotrand ueber den Strassen
     emitScreenQuadA(q, x0, y0, plotW, 1.0f, 150, 160, 175, 200);
     emitScreenQuadA(q, x0, y1 - 1.0f, plotW, 1.0f, 150, 160, 175, 200);
     emitScreenQuadA(q, x0, y0, 1.0f, plotH, 150, 160, 175, 200);
     emitScreenQuadA(q, x1 - 1.0f, y0, 1.0f, plotH, 150, 160, 175, 200);
+    if (!navi587mode) { // 598 Karte: Gebaeude-/Sammel-Punkte wie bisher; Navigation nutzt die 9 Ziele (else)
     // Vorhandene Ziele aus der Gebaeudetabelle (IDs/Farben wie das Radar)
     for (int i = 0; i < kNumVillageBuildings; i++) {
         const VillageBuilding *vb = &kVillageBuildings[i];
@@ -40923,6 +41267,24 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2) {
         float sx, sy;
         mapProj458(-5.0f, 3.0f, cx, cy, scale, x0, y0, &sx, &sy); // 596: Anker Regerstrasse
         drawUiText(q, sx + 8.0f, sy - 5.0f, "KERN HESEPE", 255, 215, 110, 0.62f);
+    }
+    } else { // 587: die 9 echten Ziele (598) (Punkt + Name nur fuer Wahl/Aktiv-Ziel)
+    for (int i = 0; i < 9; i++) { // Navi-Ziele: Punkt (aktiv cyan, Wahl gold, sonst weiss)
+        float sx, sy;
+        mapProj458(kNaviTarget587[i].x, kNaviTarget587[i].y, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sx < x0 || sx > x1 || sy < y0 || sy > y1) continue;
+        if (naviOn587 && naviIdx587 == i) mapDot458(q, sx, sy, kLit598[28], 40, 230, 230);
+        else if (naviSel587 == i) mapDot458(q, sx, sy, kLit598[37], 255, 210, 90);
+        else mapDot458(q, sx, sy, kLit598[18], 245, 245, 245);
+        if (pauseMapLabels && pauseMapZoom >= 1 && (i == naviSel587 || (naviOn587 && naviIdx587 == i))) { // 587d: nur Wahl/Ziel beschriften (Ortskern-Cluster sonst unlesbar)
+            float lx = sx - kLit598[38];
+            if (lx < x0 + kLit598[23]) lx = x0 + kLit598[23];
+            if (lx > x1 - kLit598[45]) lx = x1 - kLit598[45];
+            float ly587 = sy - kLit598[40];
+            if (ly587 < y0 + kLit598[23]) ly587 = y0 + kLit598[23];
+            drawUiTextFit(q, lx, ly587, kNaviTarget587[i].name, 240, 240, 240, kLit598[47], kLit598[35]); // 587e: ueber dem Marker, frei von der Gold-Linie
+        }
+    }
     }
     // Aktuelles HUD-Ziel (tgtX/tgtY): goldene Raute wie im Radar
     {
@@ -40970,6 +41332,23 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2) {
                       mapClamp458(sy, y0 + 6.0f, y1 - 6.0f), 7.0f, 255, 255, 255);
         }
     }
+    if (navi587mode && naviOn587) { // 587: Zielring bzw. Randmarke, wenn das Ziel ausserhalb liegt
+        float sx, sy;
+        float tx587 = kNaviTarget587[naviIdx587].x, ty587 = kNaviTarget587[naviIdx587].y;
+        mapProj458(tx587, ty587, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) {
+            float pulse587 = kLit598[15] + kLit598[15] * sinf(modalAnimT * kLit598[27]);
+            float s = kLit598[37] + pulse587 * kLit598[39];
+            emitPacketTri(q, sx, sy - s, sx + s * kLit598[22], sy, sx, sy + s, 40, 230, 230);
+            emitPacketTri(q, sx, sy - s, sx, sy + s, sx - s * kLit598[22], sy, 40, 230, 230);
+            mapDot458(q, sx, sy, kLit598[26], 255, 240, 170);
+        } else {
+            float ex = mapClamp458(sx, x0 + kLit598[37], x1 - kLit598[37]), ey = mapClamp458(sy, y0 + kLit598[37], y1 - kLit598[37]);
+            float s = kLit598[37];
+            emitPacketTri(q, ex, ey - s, ex + s * kLit598[22], ey, ex, ey + s, 40, 230, 230);
+            emitPacketTri(q, ex, ey - s, ex, ey + s, ex - s * kLit598[22], ey, 40, 230, 230);
+        }
+    }
     // Nordpfeil und Massstab im Plot
     {
         float nxp = x1 - 15.0f;
@@ -40984,59 +41363,106 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2) {
         snprintf(barBuf, sizeof(barBuf), "%d m", (int)(barM + 0.5f));
         drawUiText(q, x0 + 8.0f, by3 - 11.0f, barBuf, 240, 240, 240, 0.62f);
     }
-    // Rechte Spalte: Stand, Legende
-    float rx3 = x0 + plotW + 14.0f;
-    float rw3 = pw2 - (rx3 - px2) - 12.0f;
+    if (!navi587mode) { // Karte: Stand + Legende (458, unveraendert)
+    float rx3 = x0 + plotW + kLit598[24];
+    float rw3 = pw2 - (rx3 - px2) - kLit598[32];
     float oy3 = plotY;
     char lbuf[64];
     static const char *kMapZoomNm458[4] = {"GESAMT", "ORT", "NAH", "DETAIL"};
     snprintf(lbuf, sizeof(lbuf), "ZOOM %s . Ansicht %d m breit",
-             kMapZoomNm458[pauseMapZoom], (int)(viewW + 0.5f));
-    drawUiTextFit(q, rx3, oy3, lbuf, 255, 210, 90, rw3, 0.8f);
-    oy3 += 14.0f;
+             kMapZoomNm458[pauseMapZoom], (int)(viewW + kLit598[15]));
+    drawUiTextFit(q, rx3, oy3, lbuf, 255, 210, 90, rw3, kLit598[29]);
+    oy3 += kLit598[24];
     snprintf(lbuf, sizeof(lbuf), "Blick nach %s",mapWind458(syaw));
-    drawUiTextFit(q, rx3, oy3, lbuf, 245, 245, 245, rw3, 0.8f);
-    oy3 += 14.0f;
+    drawUiTextFit(q, rx3, oy3, lbuf, 245, 245, 245, rw3, kLit598[29]);
+    oy3 += kLit598[24];
     {
         float ddx = tgtX - spx, ddy = tgtY - spy;
         snprintf(lbuf, sizeof(lbuf), "Ziel (Gold) %d m entfernt",
-                 (int)(sqrtf(ddx * ddx + ddy * ddy) + 0.5f));
+                 (int)(sqrtf(ddx * ddx + ddy * ddy) + kLit598[15]));
     }
-    drawUiTextFit(q, rx3, oy3, lbuf, 255, 200, 60, rw3, 0.8f);
-    oy3 += 20.0f;
-    drawUiText(q, rx3, oy3, "LEGENDE", 255, 210, 90, 0.8f);
-    oy3 += 15.0f;
+    drawUiTextFit(q, rx3, oy3, lbuf, 255, 200, 60, rw3, kLit598[29]);
+    oy3 += kLit598[19];
+    drawUiText(q, rx3, oy3, "LEGENDE", 255, 210, 90, kLit598[29]);
+    oy3 += kLit598[21];
     static const int kMapLegC458[6][3] = {{196, 198, 205}, {158, 160, 168},
                                           {128, 132, 144}, {98, 102, 118},
-                                          {255, 170, 40}, {255, 215, 110}};
-    static const char *kMapLegT458[6] = {"Hauptstraße", "Ortsstraße",
-        "Wohnstraße", "Zufahrt", "Südring", "Hofgasse"};
+                                          {158, 160, 168}, {255, 200, 60}}; // 592 Legende
+    static const char *kMapLegT458[6] = {"Hauptstrasse", "Ortsstrasse",
+        "Wohnstrasse", "Zufahrt", "Regerstrasse (echt)", "Navi-Route (Gold)"};
     for (int i = 0; i < 6; i++) {
-        emitScreenQuad(q, rx3 + 1.0f, oy3 + 2.0f, 14.0f, 4.0f,
+        emitScreenQuad(q, rx3 + kLit598[5], oy3 + kLit598[23], kLit598[24], kLit598[8],
                        kMapLegC458[i][0], kMapLegC458[i][1], kMapLegC458[i][2]);
-        drawUiTextFit(q, rx3 + 20.0f, oy3, kMapLegT458[i], 230, 230, 230, rw3 - 20.0f, 0.75f);
-        oy3 += 13.0f;
+        drawUiTextFit(q, rx3 + kLit598[19], oy3, kMapLegT458[i], 230, 230, 230, rw3 - kLit598[19], kLit598[10]);
+        oy3 += kLit598[48];
     }
-    mapDot458(q, rx3 + 8.0f, oy3 + 5.0f, 6.0f, 70, 120, 255);
-    drawUiTextFit(q, rx3 + 20.0f, oy3, "Bank blau . Baumarkt orange", 230, 230, 230, rw3 - 20.0f, 0.75f);
-    oy3 += 13.0f;
-    mapDot458(q, rx3 + 8.0f, oy3 + 5.0f, 6.0f, 70, 210, 100);
-    drawUiTextFit(q, rx3 + 20.0f, oy3, "Markt gruen . Tank gelb", 230, 230, 230, rw3 - 20.0f, 0.75f);
-    oy3 += 13.0f;
-    mapDot458(q, rx3 + 8.0f, oy3 + 5.0f, 6.0f, 220, 220, 220);
-    drawUiTextFit(q, rx3 + 20.0f, oy3, "Weiss: Heim/Kirche/Schule u.a.", 230, 230, 230, rw3 - 20.0f, 0.72f);
-    oy3 += 13.0f;
-    mapDot458(q, rx3 + 8.0f, oy3 + 5.0f, 6.0f, 185, 110, 255);
-    drawUiTextFit(q, rx3 + 20.0f, oy3, "Synagoge violett . Bulli tuerkis", 230, 230, 230, rw3 - 20.0f, 0.72f);
-    oy3 += 13.0f;
-    drawUiTextFit(q, rx3, oy3, "Weisses Dreieck = Du + Blick", 245, 245, 245, rw3, 0.75f);
-    oy3 += 13.0f;
-    drawUiTextFit(q, rx3, oy3, "Gold = Ziel",255,210,90,rw3,0.8f);
-    drawUiTextFit(q, rx3, oy3+13.0f, "Karte (c) OpenStreetMap contributors | ODbL",150,165,185,rw3,0.72f); // 496: 477-Attribution bei 486-vor-477
-    drawUiTextFit(q, px2+14, y1+14, "L2/R2  Zoom     D-Pad  Verschieben     X  Zentrieren",190,226,250,pw2-28,.96f);
-    drawUiTextFit(q, px2+14, y1+36, "Viereck  Namen     L1/R1  Seiten     SELECT  Schließen",180,231,207,pw2-28,.96f);
+    mapDot458(q, rx3 + kLit598[28], oy3 + kLit598[18], kLit598[6], 70, 120, 255);
+    drawUiTextFit(q, rx3 + kLit598[19], oy3, "Bank blau . Baumarkt orange", 230, 230, 230, rw3 - kLit598[19], kLit598[10]);
+    oy3 += kLit598[48];
+    mapDot458(q, rx3 + kLit598[28], oy3 + kLit598[18], kLit598[6], 70, 210, 100);
+    drawUiTextFit(q, rx3 + kLit598[19], oy3, "Markt gruen . Tank gelb", 230, 230, 230, rw3 - kLit598[19], kLit598[10]);
+    oy3 += kLit598[48];
+    mapDot458(q, rx3 + kLit598[28], oy3 + kLit598[18], kLit598[6], 220, 220, 220);
+    drawUiTextFit(q, rx3 + kLit598[19], oy3, "Weiss: Heim/Kirche/Schule u.a.", 230, 230, 230, rw3 - kLit598[19], kLit598[41]);
+    oy3 += kLit598[48];
+    mapDot458(q, rx3 + kLit598[28], oy3 + kLit598[18], kLit598[6], 185, 110, 255);
+    drawUiTextFit(q, rx3 + kLit598[19], oy3, "Synagoge violett . Bulli tuerkis", 230, 230, 230, rw3 - kLit598[19], kLit598[41]);
+    oy3 += kLit598[48];
+    drawUiTextFit(q, rx3, oy3, "Weisses Dreieck = Du + Blick", 245, 245, 245, rw3, kLit598[10]);
+    oy3 += kLit598[48];
+    drawUiTextFit(q, rx3, oy3, "Gold-Raute = Ziel",255,210,90,rw3,kLit598[29]); // 592
+    drawUiTextFit(q, rx3, oy3+kLit598[48], "Karte (c) OpenStreetMap contributors | ODbL",150,165,185,rw3,kLit598[41]); // 496: 477-Attribution bei 486-vor-477
+    drawUiTextFit(q, px2+14, y1+14, "L2/R2  Zoom     D-Pad  Verschieben     X  Zentrieren",190,226,250,pw2-28,kLit598[49]);
+    drawUiTextFit(q, px2+14, y1+36, "Viereck  Namen     L1/R1  Seiten     SELECT  Schliessen",180,231,207,pw2-28,kLit598[49]);
+    } else { // 587: Zielliste + Bedienung (gleiche Spalten-Geometrie)
+    float rx3 = x0 + plotW + kLit598[24];
+    float rw3 = pw2 - (rx3 - px2) - kLit598[32];
+    float oy3 = plotY;
+    char lbuf[72];
+    drawUiText(q, rx3, oy3, "ZIELE", 255, 210, 90, kLit598[44]);
+    oy3 += kLit598[40];
+    if (naviOn587) {
+        float adx = kNaviTarget587[naviIdx587].x - spx, ady = kNaviTarget587[naviIdx587].y - spy;
+        snprintf(lbuf, sizeof(lbuf), "AKTIV: %s", kNaviTarget587[naviIdx587].name);
+        drawUiTextFit(q, rx3, oy3, lbuf, 40, 230, 230, rw3, kLit598[20]);
+        oy3 += kLit598[48];
+        snprintf(lbuf, sizeof(lbuf), "Luft %d m . Strasse %d m",
+                 (int)(sqrtf(adx * adx + ady * ady) + kLit598[15]), (int)(naviRoadM587 + kLit598[15]));
+        drawUiTextFit(q, rx3, oy3, lbuf, 255, 200, 60, rw3, kLit598[29]);
+        oy3 += kLit598[40];
+    } else {
+        drawUiTextFit(q, rx3, oy3, "KEIN ZIEL GESETZT", 180, 190, 200, rw3, kLit598[20]);
+        oy3 += kLit598[50];
+    }
+    for (int i = 0; i < 9; i++) {
+        bool sel587 = (naviSel587 == i);
+        bool act587 = naviOn587 && naviIdx587 == i;
+        if (sel587) emitScreenQuadA(q, rx3 - kLit598[23], oy3 - kLit598[23], rw3 + kLit598[8], kLit598[21], 61, 83, 104, 210);
+        float adx = kNaviTarget587[i].x - spx, ady = kNaviTarget587[i].y - spy;
+        int air587 = (int)(sqrtf(adx * adx + ady * ady) + kLit598[15]);
+        int nr = act587 ? 40 : (sel587 ? 255 : 225);
+        int ng = act587 ? 230 : (sel587 ? 210 : 225);
+        int nb = act587 ? 230 : (sel587 ? 90 : 230);
+        drawUiText(q, rx3, oy3, (act587 || sel587) ? ">" : " ", nr, ng, nb, kLit598[20]);
+        drawUiTextFit(q, rx3 + kLit598[32], oy3, kNaviTarget587[i].name, nr, ng, nb, rw3 - kLit598[51], kLit598[20]);
+        char dbuf587[20];
+        snprintf(dbuf587, sizeof(dbuf587), "%d m", air587);
+        drawUiTextFit(q, rx3 + rw3 - kLit598[43], oy3, dbuf587, nr, ng, nb, kLit598[43], kLit598[29]);
+        oy3 += kLit598[21];
+    }
+    oy3 += kLit598[26];
+    if (naviOn587 && naviIdx587 == naviSel587)
+        drawUiTextFit(q, rx3, oy3, "Strasse: s. AKTIV-Zeile oben", 255, 200, 60, rw3, kLit598[29]);
+    else
+        drawUiTextFit(q, rx3, oy3, "X setzen . Dreieck/Kreis loeschen", 190, 210, 225, rw3, kLit598[29]);
+    oy3 += kLit598[48];
+    drawUiTextFit(q, rx3, oy3, "Gold = Route . Cyan = Ziel", 230, 230, 230, rw3, kLit598[42]);
+    oy3 += kLit598[48];
+    drawUiTextFit(q, rx3, oy3, "Weiss Dreieck = Du + Blick", 230, 230, 230, rw3, kLit598[42]);
+    drawUiTextFit(q, px2 + 14, y1 + 14, "Hoch/runter Wahl   X Ziel setzen   Dreieck/Kreis loeschen", 255, 210, 90, pw2 - 28, kLit598[49]);
+    drawUiTextFit(q, px2 + 14, y1 + 36, "L2/R2 Zoom   Links/rechts Karte   Viereck Namen   START schliessen", 180, 231, 207, pw2 - 28, kLit598[49]);
+    }
 }
-
 // HUD: oben links Tageskarte (Tag, Status-Pips, Ziel, Stand), oben
 // rechts Geld-/Ruf-/Uhr-Kapsel, oben Mitte die Meldungskarte (echte
 // Modal-Steuerpruefung mittig), unten Mitte die Aktions-Pille und
@@ -42036,12 +42462,12 @@ static void drawHud(qword_t **q) {
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        float pw2 = pauseTab == 2 ? 580.0f : 490.0f, ph2 = pauseTab == 1 ? 420.0f : 404.0f; // [[458-KARTE-WIDTH]]
+        float pw2 = (pauseTab == 2 || pauseTab == 3) ? 580.0f : 490.0f, ph2 = pauseTab == 1 ? 420.0f : 404.0f; // [[458-KARTE-WIDTH]]
         float px2 = 320.0f - pw2 * 0.5f, py2 = 22.0f;
         emitScreenQuadA(q,px2,py2,pw2,ph2,10,19,30,164);
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
         float oy = py2 + 8.0f;
-        drawUiText(q, px2 + 16.0f, oy, pauseTab == 2 ? "Hesepe  /  Karte" : pauseTab==1 ? "Inventar" : "Übersicht", 255, 210, 90, 1.35f); // [[458-KARTE-TITEL]]
+        drawUiText(q, px2 + 16.0f, oy, pauseTab == 3 ? "Hesepe  /  Navigation" : pauseTab == 2 ? "Hesepe  /  Karte" : pauseTab==1 ? "Inventar" : "Übersicht", 255, 210, 90, 1.35f); // [[458-KARTE-TITEL]]
         oy += 24.0f;
         if(pauseTab==0) {
         snprintf(tbuf, sizeof(tbuf), "Rang %s . Punkte %d",
@@ -42058,7 +42484,9 @@ static void drawHud(qword_t **q) {
         oy += 20.0f;
         }
         if (pauseTab == 2) { // [[458-KARTE-BRANCH]]
-            drawPauseKarte458(q, px2, oy, pw2);
+            drawPauseKarte458(q, px2, oy, pw2, false);
+        } else if (pauseTab == 3) { // 598 NAVIGATION (587)
+            drawPauseKarte458(q, px2, oy, pw2, true); // 598: Navigation im selben Plot-Code
         } else if (pauseTab == 1) {
             // Inventar-Tab: Waffen-Uebersicht + 9 Items mit Zaehler.
             // Auswahl mit D-Pad hoch/runter, Benutzen mit KREUZ.
@@ -42325,6 +42753,18 @@ static void drawHud(qword_t **q) {
     }
     // 480-HUD: Wetter steht in der Geld-Kapsel oben rechts; kein separates Baettel.
     if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn) drawRadar(q); // Pause: Radar aus
+
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn && !rouletteScuffleActive && naviOn587) { // 587: Navi-Distanz rechts am Radar (frei: Pille y408, Sprint-Text endet y~340)
+        float ncx = drivingBulli ? bulliX : playerX, ncy = drivingBulli ? bulliY : playerY;
+        float ndx = kNaviTarget587[naviIdx587].x - ncx, ndy = kNaviTarget587[naviIdx587].y - ncy;
+        float nair = sqrtf(ndx * ndx + ndy * ndy);
+        float nroad = naviRouteN587 >= 2 ? naviRoadM587 : nair;
+        char nbuf587[56];
+        snprintf(nbuf587, sizeof(nbuf587), "ZIEL: %s . %d m", kNaviTarget587[naviIdx587].name, (int)(nroad + 0.5f));
+        emitGlassPanel(q, 112.0f, 342.0f, 196.0f, 18.0f, 255, 210, 90);
+        drawUiTextFitSh(q, 120.0f, 343.0f, nbuf587, 255, 220, 130, 180.0f, 0.85f);
+    }
+
     if (ahpPhotoOn && gameState == GS_PLAY && !pauseOpen && !msgModal) // GTA-ACTIVE-HUD-PHOTO HOOK
         ppDraw(ahpQuadA, q, ahpText, q, 0, dayClock); // GTA-ACTIVE-HUD-PHOTO HOOK: Rahmen ueber dem HUD (REIN = 0 Quads wie bisher)
     emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt    emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt

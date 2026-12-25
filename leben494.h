@@ -328,7 +328,7 @@ static float lb494KindSpeed(Lb494State *st, int kind) {
 // Bestand-Walker). NORTHSIDE-Kanten: feste Nordseite (+y).
 static float lb494LaneOffset(int kind, const Lb494Edge *e, int side) {
     if (kind == LB494_K_AUTO || kind == LB494_K_TRAKTOR) {
-        if (e->halfW >= 2.2f) return e->halfW * 0.34f;
+        if (e->halfW >= 2.2f) return e->halfW * 0.50f; // 598 (592): Hauptstrasse-Spurmitte +-1,5 m (vorher 0,85 m, Spuren lagen 1,7 m auseinander)
         return 0.0f; // Einspur: Mitte (Ausweichen im Schritt)
     }
     if (kind == LB494_K_RAD) {
@@ -713,7 +713,7 @@ static void lb494StepAgent(Lb494State *st, const Lb494Graph *g,
         tx = a->fleeX; ty = a->fleeY;
     } else if (!staring) {
         float look = lb494Lookahead(g, a);
-        if (a->evade > 0.05f || a->evade < -0.05f) look *= 0.4f;
+        if ((isFuss || a->kind == LB494_K_RAD) && (a->evade > 0.05f || a->evade < -0.05f)) look *= 0.4f; // 598 (592): Fahrzeuge behalten die Vorschau (kein Quer-Yaw beim Ausweichen)
         arrived = lb494RouteTarget(a, look, &tx, &ty, &distNext, &distTurn);
     }
 
@@ -735,10 +735,11 @@ static void lb494StepAgent(Lb494State *st, const Lb494Graph *g,
         // Spieler im Korridor vor dem Fahrzeug: bremsen (+ Hupe).
         float aheadP = pdx * fx + pdy * fy;
         float latP = pdx * rx + pdy * ry;
-        float limAhead = (a->kind == LB494_K_RAD) ? 6.0f : 9.0f;
+        float limAhead = (a->kind == LB494_K_RAD) ? 6.0f : 20.0f; // 598 (592i): Fenster wie Verkehr (vorher 9,0 binaer)
         float limLat = (a->kind == LB494_K_RAD) ? 1.0f : 1.35f;
         if (aheadP > 0.0f && aheadP < limAhead && fabsf(latP) < limLat) {
-            targetSpeed = 0.0f;
+            if (a->kind == LB494_K_RAD) targetSpeed = 0.0f;
+            else { float fP494 = (aheadP - 12.8f) / 4.3f; if (fP494 < 0.0f) fP494 = 0.0f; else if (fP494 > 1.0f) fP494 = 1.0f; targetSpeed = a->maxSpeed * fP494; } // 598 (592i): proportional Stopp 12,8 m Mitte (8,4-m-Kamera-Auge bleibt frei)
             blockedByPlayer = 1;
         }
         if (a->brakeT > 0.0f) targetSpeed = 0.0f;
@@ -833,6 +834,10 @@ static void lb494StepAgent(Lb494State *st, const Lb494Graph *g,
                 }
             }
         }
+        if (doReverse && a->segIdx >= 1 && a->segIdx < a->nSeq) { // 598 (592): auf breiter Strasse nicht wenden (Kriech-Passage statt U-Turn quer ueber die Fahrbahn)
+            int cei598 = lb494FindEdge(g, a->seq[a->segIdx - 1], a->seq[a->segIdx]);
+            if (cei598 >= 0 && g->edges[cei598].halfW >= 2.2f) { doReverse = 0; a->blockedT = 0.0f; a->honkCd = 6.0f; }
+        }
         if (doReverse) {
             lb494ReverseRoute(g, a, st);
             a->blockedT = 0.0f;
@@ -916,6 +921,13 @@ static void lb494StepAgent(Lb494State *st, const Lb494Graph *g,
         float shX = rx * totLat;
         float shY = ry * totLat;
         wantYaw = atan2f((ty + shY) - a->y, (tx + shX) - a->x);
+        if ((a->kind == LB494_K_AUTO || a->kind == LB494_K_TRAKTOR) && a->segIdx >= 1 && a->segIdx < a->nSeq) { // 598 (592 P0-2): Gier hoechstens 25 Grad zur Spurrichtung - kein Querstehen nach Ausweichen/Kollision
+            int sg598 = a->segIdx - 1;
+            float segYaw598 = atan2f(a->laneBy[sg598] - a->laneAy[sg598], a->laneBx[sg598] - a->laneAx[sg598]);
+            float dSeg598 = lb494WrapAngle(wantYaw - segYaw598);
+            if (dSeg598 > 0.45f) wantYaw = segYaw598 + 0.45f;
+            else if (dSeg598 < -0.45f) wantYaw = segYaw598 - 0.45f;
+        }
         if (isVeh && !fleeing) {
             float dyaw0 = lb494WrapAngle(wantYaw - a->yaw);
             float ad = fabsf(dyaw0);
@@ -979,7 +991,8 @@ static void lb494StepAgent(Lb494State *st, const Lb494Graph *g,
             a->stuckT += dt;
             if (a->stuckT > 6.0f && !blockedByPlayer && a->brakeT <= 0.0f &&
                 a->honkCd <= 0.0f && a->segIdx >= 1) {
-                lb494ReverseRoute(g, a, st);
+                int ceiW598 = lb494FindEdge(g, a->seq[a->segIdx - 1], a->seq[a->segIdx]);
+                if (ceiW598 < 0 || g->edges[ceiW598].halfW < 2.2f) lb494ReverseRoute(g, a, st); // 598 (592): breite Strasse = kein Wenden, nur Stuck-Ruecksetzen unten
                 a->stuckT = 0.0f;
                 a->stuckX = a->x; a->stuckY = a->y;
                 a->blockedT = 0.0f;
@@ -1591,15 +1604,15 @@ static const Lb494Node kLb494CoreNodes[44] = {
 // Kirchenweg/Ostweg (daRoute-396-Spuren x=40/x=46.25) und
 // Hofgasse-Ost ab x=50 (Haus bei (60,-55.5) an der Nordspur).
 static const Lb494Edge kLb494CoreEdges[36] = {
-    {0, 1, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {1, 2, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {2, 3, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {3, 4, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {4, 5, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {5, 6, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {6, 7, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {7, 8, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {8, 9, 2.5f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
+    {0, 1, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {1, 2, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {2, 3, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {3, 4, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {4, 5, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {5, 6, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {6, 7, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {7, 8, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
+    {8, 9, 3.0f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD}, // 598 (592) Fahrbahn 6,0 m
     {4, 10, 1.8f, LB494_E_PED | LB494_E_RAD},
     {10, 11, 1.8f, LB494_E_PED | LB494_E_RAD},
     {11, 12, 1.8f, LB494_E_PED | LB494_E_RAD},
