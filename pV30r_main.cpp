@@ -13325,7 +13325,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addCollisionBox(17.2f, 26.2f, 2.8f, 0.8f);
         gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Tankstellen-Vorplatz bleibt aussen
         // Vorplatz, Saeulen, Dach, zwei Zapfsaeulen, Preisschild, Auto.
-        addBoxPTex(20, 19.9f, -0.04f, 13.0f, 7.0f, 0.06f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // 596: Vorhof bis zur Regerstrasse // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
+        addBoxPTex(20, 22.2f, -0.04f, 13.0f, 2.4f, 0.06f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // 605: Vorhof kompakt 13x2,4 m (SO-Ecke vorher ueber Reger-Fahrbahn); 596: Vorhof-Regerbezug // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
         { int s488=numCpuBoxes; pumpFirst488[0]=s488+4; pumpFirst488[1]=s488+11;
         Shop476(20,21.35f,0).pumps(12.4f,3.0f,false); // 586/W7.17: Reihe noerdlich, Koerper/Sockel/Kollision frei von der Hauptstrasse (Kante -29,5)
         pumpEnd488[0]=pumpFirst488[0]+7<numCpuBoxes?pumpFirst488[0]+7:numCpuBoxes; // V22 R3-H7
@@ -13374,7 +13374,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         int limo559 = addMeshInst(kCar559NearA[0], 20.0f, 19.6f, 0.0f, 0.394f, 1.0f, 1.0f, 1.0f, // 559
                     116, 121, 131, 100.0f); // 559
         car574CreateFollowers(0, limo559, 20.0f, 19.6f, 0.0f, 116, 121, 131, 0); // 574a: LIMO-Folgen (statisch)
-        addCollisionBox(20.0f, 19.6f, 5.2f, 3.7f); // 596: AABB zum gedrehten Wagen
+        addCollisionBox(18.4f, 19.4f, 3.6f, 2.2f);
+        addCollisionBox(21.5f, 20.6f, 3.2f, 2.2f); // 605: Rotations-AABB zweigeteilt (vorher SO-Ecke 1,43 m ab Reger-Mittellinie = auf der Fahrbahn)
     }
     gBuildOffX = 0.0f; gBuildOffY = 0.0f;
 }
@@ -17439,10 +17440,10 @@ static const T349Rect t349Rects[] = {
     {-42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, // 536a-Fix A5
     {42.0f, -18.85f, 14.0f, 0.55f, 0.25f},  // 536a-Fix A5
     {346.0f, -400.3f, 1.8f, 34.0f, 1.2f},   // 522d4: Gleisbett HES-03
-    {0.0f, 17.0f, 11.0f, 3.0f, 0.8f},      { -26.0f, 4.0f, 3.5f, 10.0f, 0.8f},
+    {0.0f, 18.5f, 11.0f, 3.0f, 0.8f},      { -34.0f, 6.0f, 3.5f, 10.0f, 0.8f},
     {19.0f, -19.5f, 2.5f, 2.0f, 0.8f},     { 26.0f, -20.0f, 2.5f, 2.0f, 0.8f},
-    {17.0f, 9.5f, 4.5f, 1.5f, 0.8f},       { 17.0f, 13.3f, 4.5f, 1.5f, 0.8f},
-    {27.0f, 14.0f, 5.5f, 2.5f, 0.8f},      { 0.0f, 0.0f, 14.5f, 8.5f, 0.8f},
+    {26.0f, 2.2f, 4.5f, 1.5f, 0.8f},       { 26.0f, 6.0f, 4.5f, 1.5f, 0.8f},
+    {34.0f, 30.0f, 5.5f, 2.5f, 0.8f},      { 0.0f, 0.0f, 14.5f, 8.5f, 0.8f},
     {-25.5f, -15.9f, 1.1f, 0.8f, 0.8f},    {-10.5f, -15.9f, 1.1f, 0.8f, 0.8f},
     {10.5f, -15.9f, 1.1f, 0.8f, 0.8f},     { 25.5f, -15.9f, 1.1f, 0.8f, 0.8f},
     {-48.0f, -43.4f, 1.1f, 0.8f, 0.8f},    { 24.0f, -43.4f, 1.1f, 0.8f, 0.8f},
@@ -20325,18 +20326,19 @@ static void buildVillage() {
         // einer 224-m-Platte; Fernsicht endet im Nebel bei 224 m) // 353-sicht.
         RGBA asphaltB = makeColor(88, 88, 92), seamC = makeColor(52, 52, 56);
         RGBA paveB = makeColor(150, 142, 122), curbC = makeColor(188, 182, 166);
+        // 605: Bord-/Pflaster-Segmente auf der Regerstrasse West (S1/S2) ausgelassen (validate605).
         for (int si = 0; si < 30; si++) {
             float cx3 = -145.0f + (float)si * 10.0f;
             // 596: Asphaltplatten entfallen - echte Regerstrasse (PAK/kOsmRoadSegs) traegt den Verkehr
             // 596: Plattennaht entfaellt mit den Platten
-            addBox(cx3, -29.58f, -0.06f, 10.0f, 0.18f, 0.12f, curbC);
-            addBox(cx3, -34.42f, -0.06f, 10.0f, 0.18f, 0.12f, curbC);
+            if (si != 8 && si != 9) addBox(cx3, -29.58f, -0.06f, 10.0f, 0.18f, 0.12f, curbC);
+            if (si != 7 && si != 8) addBox(cx3, -34.42f, -0.06f, 10.0f, 0.18f, 0.12f, curbC);
         }
         for (int si = 0; si < 50; si++) {
             float cx3 = -147.0f + (float)si * 6.0f;
-            addBoxPTex(cx3, -29.2f, -0.08f, 6.0f, 1.2f, 0.05f,
+            if (si != 14 && si != 15) addBoxPTex(cx3, -29.2f, -0.08f, 6.0f, 1.2f, 0.05f,
                        (si % 2 == 0) ? pave : paveB, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-            addBoxPTex(cx3, -34.8f, -0.08f, 6.0f, 1.2f, 0.05f,
+            if (si != 12 && si != 13 && si != 14) addBoxPTex(cx3, -34.8f, -0.08f, 6.0f, 1.2f, 0.05f,
                        (si % 2 == 0) ? paveB : pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         }
         // 596: Kanaldeckel/Gullys auf alter Fahrbahn entfallen (584-Tabelle entfernt)
@@ -20362,12 +20364,12 @@ static void buildVillage() {
         addBoxPTex(hx3, -13.95f, -0.08f, 3.6f, 0.55f, 0.62f, hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE); // Hecke: CC0-Heckenbild
     }
     // Hintergrundbauten und Suedost-Haeuser bekommen Grundrisse.
-    addCollisionBox(0, 17.0f, 22.0f, 6.0f);
-    addCollisionBox(-26.0f, 4.0f, 7.0f, 20.0f);
+    addCollisionBox(0, 18.5f, 22.0f, 6.0f);
+    addCollisionBox(-34.0f, 6.0f, 7.0f, 20.0f);
     addCollisionBox(19.0f, -19.5f, 5.0f, 4.0f);
     addCollisionBox(26.0f, -20.0f, 5.0f, 4.0f);
-    addCollisionBox(17.0f, 9.5f, 9.0f, 3.0f);
-    addCollisionBox(17.0f, 13.3f, 9.0f, 3.0f);
+    addCollisionBox(26.0f, 2.2f, 9.0f, 3.0f);
+    addCollisionBox(26.0f, 6.0f, 9.0f, 3.0f);
     if (!gPakGeoTried) { // V22 R1-H05: PAK-Probe fuer Fallback-Gates (buildVillage laeuft vor init473)
         FILE *pf473=openGeometry473();
         if (pf473) { gPakProbeOk473=pakReadHeader(pf473); fclose(pf473); }
@@ -20494,13 +20496,13 @@ static void buildVillage() {
         // 549-Ortstafeln entfernt (V60/W1): DIN-Schilder 310/311 von 558 ersetzen sie.
         // 558c DIN-Ortsschilder (nach Vorlage aus der Parallel-Linie):
         // je Tor 310 zur einfahrenden Seite, 311 rueckwaertig, eigene Pfosten.
-        addBox(-58.0f, -28.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(-58.0f, -26.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(-58.0f, -27.6f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
-        addCollisionBox(-58.0f, -28.6f, 0.35f, 0.35f);
-        addCollisionBox(-58.0f, -26.6f, 0.35f, 0.35f);
-        addOrts558Quad(ORTS558_HESEPE310, -58.06f, -27.6f, 2.6f, 2.4f, 1.6f, 3.14159265f);
-        addOrts558Quad(ORTS558_HESEPE311, -57.94f, -27.6f, 2.6f, 2.4f, 1.6f, 0.0f);
+        addBox(-60.1f, -25.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(-60.1f, -23.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(-60.1f, -24.4f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
+        addCollisionBox(-60.1f, -25.4f, 0.35f, 0.35f);
+        addCollisionBox(-60.1f, -23.4f, 0.35f, 0.35f);
+        addOrts558Quad(ORTS558_HESEPE310, -60.16f, -24.4f, 2.6f, 2.4f, 1.6f, 3.14159265f);
+        addOrts558Quad(ORTS558_HESEPE311, -60.04f, -24.4f, 2.6f, 2.4f, 1.6f, 0.0f);
         // 585-A: Ortsrand-West-Boden. Westlich des Schildes fehlt die PAK-Grundflaechen-Sektion (blaue Leere ab Schildkante).
         // Ergaenzungs-Gras 7-11 cm unter Fallback-Gras (OK -0.25) und 26 cm unter Strasse (OK -0.08): kein Z-Fighting, Strasse bleibt frei. Nah-Box in Schild-Sektion, Fern-Box dahinter.
         addBoxTex(-95.0f, -30.0f, -0.37f, 76.0f, 100.0f, 0.10f, makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A nah: x -133..-57, y -80..20, OK -0.32
@@ -20532,7 +20534,7 @@ static void buildVillage() {
         // zwischen den Nordhaeusern), Gehwege an der Ringstrasse und
         // Rueckgasse hinter der zweiten Hausreihe (y=-49).
         // 596: Nordring-/Verbindungs-Asphalt entfaellt (echte Strassen: Reger/Liszt/Offenbach)
-        addBoxTex(-42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
+        // 605: Gehweg-Westplatte entfernt (kreuzte die Regerstrasse West diagonal, validate605).
         addBoxTex(42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
         // 596: Rueckgasse-West-Platte entfernt (keine echte Strasse)
         // 536a: Nordring-Aussenstuecke (Mitte +/-70, x 56..84) entfallen - sie
@@ -20604,7 +20606,7 @@ static void buildVillage() {
     }
     {   // Weitere Baeume in den Frontluecken, Laternen dichter an
         // beiden Gehwegseiten und geparkte Autos an den Ringstrassen.
-        static const float treeXY2[8][2] = {{-54, -28.3f}, {-18, -28.3f}, {13.5f, -28.3f}, {37.5f, -28.3f},
+        static const float treeXY2[8][2] = {{-57.15f, -23.43f}, {-18, -28.3f}, {13.5f, -28.3f}, {37.5f, -28.3f},
                                             {-54, -36.0f}, {54, -45.0f}, {-54, -45.0f}, {48, -20.3f}};
         static const RGBA leafPal2[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
         for (int i = 0; i < 8; i++) {
@@ -20638,16 +20640,16 @@ static void buildVillage() {
         // flache Flaechen ohne Kollision, Hecken/Schuppen mit Box.
         RGBA hedgeC2 = makeColor(60, 94, 56);
         // Gartenweg hinter den Nordhaeusern (Rueckwand y=-21,5).
-        addBoxPTex(-44.0f, -20.6f, -0.09f, 24.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        // 605: Gartenweg-Westplatte entfernt (kreuzte die Regerstrasse West diagonal, validate605).
         addBoxPTex(-18.5f, -20.6f, -0.09f, 19.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addBoxPTex(19.0f, -20.6f, -0.09f, 34.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addBoxPTex(48.0f, -20.6f, -0.09f, 16.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        // Heckenlinie der Rueckgaerten (y=-19,6) in 9-m-Stuecken.
-        static const float gHedge2[9][2] = { // 596: Bank-Segmente entfallen (neuer Shop-Platz)
-            {-51.5f, 9.0f}, {-42.5f, 9.0f}, {-35.0f, 6.0f},
+        // Heckenlinie der Rueckgaerten (y=-19,6) in Stuecken (605: auf der Regerstrasse gekuerzt/gestrichen).
+        static const float gHedge2[8][2] = { // 596: Bank-Segmente entfallen (neuer Shop-Platz)
+            {-53.5f, 5.0f}, {-35.0f, 6.0f},
             {7.3f, 8.2f}, {15.5f, 8.2f}, {23.7f, 8.2f}, {31.9f, 8.2f},
             {44.0f, 8.0f}, {52.0f, 8.0f}};
-        for (int hi2 = 0; hi2 < 9; hi2++) {
+        for (int hi2 = 0; hi2 < 8; hi2++) {
             RGBA hc2 = (hi2 % 2 == 0) ? hedgeC2 : makeColor(66, 100, 60);
             addBoxPTex(gHedge2[hi2][0], -19.6f, 0.0f, gHedge2[hi2][1], 0.35f, 0.55f, hc2, 0, hc2, TEX_HEDGE, TEX_HEDGE);
             addCollisionBox(gHedge2[hi2][0], -19.6f, gHedge2[hi2][1], 0.5f);
@@ -20678,7 +20680,7 @@ static void buildVillage() {
     }
     {   // Dichte2: Einfahrten, Parken, Baum-/Laternenreihen, Unterstaende.
         static const float driveXY2[6][2] = {{-52.0f, -15.5f}, {28.0f, -15.5f},
-                                             {-60.0f, -28.0f}, {-70.0f, -45.4f},
+                                             {-72.0f, -31.5f}, {-70.0f, -45.4f},
                                              {60.0f, -52.2f}, {30.0f, -52.2f}};
         static const float driveWD2[6][2] = {{4.0f, 3.4f}, {4.0f, 3.4f}, {4.0f, 1.6f},
                                              {4.0f, 1.6f}, {4.0f, 1.6f}, {4.0f, 1.6f}};
@@ -20798,8 +20800,8 @@ static void buildVillage() {
                makeColor(kAus584C[i584][0], kAus584C[i584][1], kAus584C[i584][2]));
 }
         addCollisionBox(1.9f, -20.2f, 0.6f, 0.5f);
-        addMeshInst(MESH_HYDRANT, -48.0f, -19.05f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
-        addCollisionBox(-48.0f, -19.05f, 0.5f, 0.5f);
+        addMeshInst(MESH_HYDRANT, -48.9f, -17.7f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
+        addCollisionBox(-48.9f, -17.7f, 0.5f, 0.5f);
         // 586/W7.17: Tankmauern kuerzer + noerdlich (Suedende -28,6
         // statt -30,2 auf der Hauptstrasse).
         addBox(13.2f, -27.9f, 0.0f, 0.3f, 1.4f, 0.8f, makeColor(168, 160, 140));
@@ -21475,7 +21477,7 @@ static void buildRoom() {
             }
         }
         // Parkplatz (West) mit drei Fahrzeugen (echte 3D-Autos) und Linien.
-        addBoxPTex(-22, -14.0f, -0.12f, 11, 6, 0.08f, makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1); // 596: Bucht suedlich der Regerstrasse
+        addBoxPTex(-22, -15.5f, -0.12f, 11, 6, 0.08f, makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1); // 596: Bucht suedlich der Regerstrasse
         addBox(-24.0f, -14.0f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
         addBox(-20.0f, -14.0f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
         makeCar(-25.5f, -14.0f, makeColor(150, 152, 158)); // 596
@@ -21541,32 +21543,32 @@ static void buildRoom() {
         // LAB522 B24: Spielplatz/Freiflaeche am Altort abgebaut.
         // Hintergrundbebauung: langer Block Nord, Langer Block West.
         // Fassaden mit Quader-Muster, Schindeldach mit Muster 7.
-        addBoxPTex(0, 17, -0.15f, 22, 6, 3.2f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(0, 17, 3.05f, 21, 5, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
-        addBoxPTex(0, 17, 3.55f, 19, 3.2f, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
-        addBoxTex(0, 17, 3.95f, 19.0f, 0.55f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordblock
-        addBoxTex(0, 17 - 2.50f, 3.05f, 21.0f, 0.09f, 0.30f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nord (Schattenkante)
-        addBox(0, 13.94f, 1.3f, 20, 0.12f, 0.9f, bandCol);
-        addBoxPTex(-26, 4, -0.15f, 7, 20, 3.2f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(-26, 4, 3.05f, 6, 19, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
-        addBoxPTex(-26, 4, 3.55f, 4.2f, 17, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
-        addBoxTex(-26, 4, 3.95f, 0.55f, 17.0f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Westblock
-        addBoxTex(-26 + 3.00f, 4, 3.05f, 0.09f, 19.0f, 0.30f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe West (Schattenkante)
-        addBox(-22.44f, 4, 1.3f, 0.12f, 18, 0.9f, bandCol);
-        // Helle Systemcontainer (Nordost, wie im Satellitenbild): Bretter/Riefen.
-        addBoxPTex(17, 9.5f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
-        addBoxTex(17, 9.5f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
-        addBoxTex(17, 9.5f - 1.62f, 2.38f, 9.0f, 0.07f, 0.27f, makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
-        addBoxPTex(17, 13.3f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
-        addBoxTex(17, 13.3f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
-        addBoxTex(17, 13.3f - 1.62f, 2.38f, 9.0f, 0.07f, 0.27f, makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
+        addBoxPTex(0, 18.5f, -0.15f, 22, 6, 3.2f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(0, 18.5f, 3.05f, 21, 5, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(0, 18.5f, 3.55f, 19, 3.2f, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBoxTex(0, 18.5f, 3.95f, 19.0f, 0.55f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordblock
+        addBoxTex(0, 18.5f - 2.50f, 3.05f, 21.0f, 0.09f, 0.30f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nord (Schattenkante)
+        addBox(0, 15.44f, 1.3f, 20, 0.12f, 0.9f, bandCol);
+        addBoxPTex(-34, 6, -0.15f, 7, 20, 3.2f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(-34, 6, 3.05f, 6, 19, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(-34, 6, 3.55f, 4.2f, 17, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBoxTex(-34, 6, 3.95f, 0.55f, 17.0f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Westblock
+        addBoxTex(-34 + 3.00f, 6, 3.05f, 0.09f, 19.0f, 0.30f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe West (Schattenkante)
+        addBox(-30.44f, 6, 1.3f, 0.12f, 18, 0.9f, bandCol);
+        // Helle Systemcontainer (605: von der Reger-Fahrbahn nach Suedost versetzt, vorher 17,9.5 / 17,13.3): Bretter/Riefen.
+        addBoxPTex(26, 2.2f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
+        addBoxTex(26, 2.2f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
+        addBoxTex(26, 2.2f - 1.62f, 2.38f, 9.0f, 0.07f, 0.27f, makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
+        addBoxPTex(26, 6.0f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
+        addBoxTex(26, 6.0f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
+        addBoxTex(26, 6.0f - 1.62f, 2.38f, 9.0f, 0.07f, 0.27f, makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
         // Weiterer Block Nordost und zwei Haeuser jenseits des Zauns
         // (Suedost = Wohngebiet am Gelaende, nur Kulisse).
-        addBoxPTex(27, 14, -0.15f, 11, 5, 3.0f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(27, 14, 2.85f, 10, 4, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
-        addBoxTex(27, 14, 3.35f, 10.0f, 0.55f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordost
-        addBoxTex(27, 14 - 2.04f, 2.85f, 10.0f, 0.09f, 0.28f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nordost (Schattenkante)
-        addBox(27, 11.44f, 1.2f, 9.5f, 0.12f, 0.9f, bandCol);
+        addBoxPTex(34, 30, -0.15f, 11, 5, 3.0f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(34, 30, 2.85f, 10, 4, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxTex(34, 30, 3.35f, 10.0f, 0.55f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordost
+        addBoxTex(34, 30 - 2.04f, 2.85f, 10.0f, 0.09f, 0.28f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nordost (Schattenkante)
+        addBox(34, 27.44f, 1.2f, 9.5f, 0.12f, 0.9f, bandCol);
         addBoxPTex(19, -19.5f, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
         addBoxPTex(19, -19.5f, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
         addBoxTex(19, -19.5f, 2.60f, 5.4f, 0.50f, 0.14f, makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 1
@@ -21575,7 +21577,7 @@ static void buildRoom() {
         addBoxTex(26, -20, 2.60f, 5.4f, 0.50f, 0.14f, makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 2
         // Zusaetzliche Baumreihen (Waldkulisse) + Felsen als 3D-Modelle.
         {
-            static const float treeXY[6][2] = {{-32, 6}, {-30, 16}, {33, 18},
+            static const float treeXY[6][2] = {{-32, 6}, {-30, 16}, {33, 24.5f},
                                                {32, 2}, {-16, -18}, {12, -19}};
             for (int i = 0; i < 6; i++) {
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
@@ -21588,7 +21590,7 @@ static void buildRoom() {
             addMeshInst(MESH_ROCK, -18.0f, -12.5f, 0.0f, 0.5f, 1.3f, 1.3f, 1.1f, 160, 160, 155, 58.0f);
             addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, 1.6f, 1.1f, 1.1f, 0.9f, 155, 155, 150, 58.0f);
             addMeshInst(MESH_ROCK, 24.0f, 2.0f, 0.0f, 2.4f, 1.5f, 1.5f, 1.2f, 165, 165, 160, 58.0f);
-            addMeshInst(MESH_ROCK, -28.0f, -6.0f, 0.0f, 0.9f, 1.2f, 1.2f, 1.0f, 158, 158, 152, 58.0f);
+            addMeshInst(MESH_ROCK, -28.9f, -4.4f, 0.0f, 0.9f, 1.2f, 1.2f, 1.0f, 158, 158, 152, 58.0f);
         }
     }
 
