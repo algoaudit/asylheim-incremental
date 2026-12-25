@@ -6,17 +6,17 @@ extern const signed char kFig574PHdNorm[];
 extern const unsigned char kFig574PHdBone[];
 extern const unsigned char kFig574PHdUv[];
 extern const unsigned short kFig574PHdTri[][3];
-#define FIG574P_HD_VERTS 1922
-#define FIG574P_HD_TRIS 1155
-#define FIG574P_HD_MAINTRIS 1155
+#define FIG574P_HD_VERTS 2065
+#define FIG574P_HD_TRIS 1441
+#define FIG574P_HD_MAINTRIS 1441
 extern const short kFig574PMidVert[][3];
 extern const signed char kFig574PMidNorm[];
 extern const unsigned char kFig574PMidBone[];
 extern const unsigned char kFig574PMidUv[];
 extern const unsigned short kFig574PMidTri[][3];
-#define FIG574P_MID_VERTS 1656
-#define FIG574P_MID_TRIS 900
-#define FIG574P_MID_MAINTRIS 900
+#define FIG574P_MID_VERTS 1796
+#define FIG574P_MID_TRIS 1180
+#define FIG574P_MID_MAINTRIS 1180
 extern const short kFig574AHdVert[][3];
 extern const signed char kFig574AHdNorm[];
 extern const unsigned char kFig574AHdBone[];

@@ -149,10 +149,10 @@ static const GtaGfxHallArchP32Box kGtaGfxHallArchP32Boxes[
     {3.40f, 7.72f, 0.00f, 0.96f, 0.06f, 2.20f, 124, 94, 56, 0, GFX_HALL_ARCH_KIND_REGAL}, // Regal Rueckwand
     {3.40f, 7.5075f, 1.06f, 0.96f, 0.365f, 0.08f, 140, 108, 66, 0, GFX_HALL_ARCH_KIND_REGAL}, // Regal Bord
     // Empfangs-Aufsatz auf Ost-Anmeldetisch: Oberkante 1,88 m.
-    {-7.62f, -4.50f, 0.92f, 0.08f, 0.08f, 0.86f, 106, 78, 46, 0, GFX_HALL_ARCH_KIND_TRESEN}, // Tresen Pfosten W
-    {-6.58f, -4.50f, 0.92f, 0.08f, 0.08f, 0.86f, 106, 78, 46, 0, GFX_HALL_ARCH_KIND_TRESEN}, // Tresen Pfosten O
-    {-7.10f, -4.50f, 1.02f, 0.96f, 0.04f, 0.66f, 168, 198, 208, 0, GFX_HALL_ARCH_KIND_TRESEN}, // Tresen Glas
-    {-7.10f, -4.50f, 1.78f, 1.12f, 0.14f, 0.10f, 128, 96, 58, 0, GFX_HALL_ARCH_KIND_TRESEN}, // Tresen Balken
+    {-6.67f, -4.50f, 0.874f, 0.08f, 0.08f, 0.906f, 106, 78, 46, 0, GFX_HALL_ARCH_KIND_TRESEN}, // Tresen Pfosten W (600: auf D2-Platte 0.874)
+    {-5.63f, -4.50f, 0.874f, 0.08f, 0.08f, 0.906f, 106, 78, 46, 0, GFX_HALL_ARCH_KIND_TRESEN}, // Tresen Pfosten O (600)
+    {-6.15f, -4.50f, 1.02f, 0.96f, 0.04f, 0.66f, 168, 198, 208, 0, GFX_HALL_ARCH_KIND_TRESEN}, // Tresen Glas (600)
+    {-6.15f, -4.50f, 1.78f, 1.12f, 0.14f, 0.10f, 128, 96, 58, 0, GFX_HALL_ARCH_KIND_TRESEN}, // Tresen Balken (600)
 };
 
 static inline void gtaGfxHallArchP32Build(void) {

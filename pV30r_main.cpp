@@ -10564,7 +10564,7 @@ static void loadCheckpoint() {
         if(s_pakActive408 || secSX(playerX)!=s_lastSecX || secSY(playerY)!=s_lastSecY) updateSections(true);
         else updateSecStates408(secSX(playerX),secSY(playerY));
         slide482(&playerX,&playerY,0.38f,playerX,playerY);
-        float deskX482, deskY482; lab522World(-8.0f, -4.5f, deskX482, deskY482); // LAB522 (LAB-b C16): Anmelde-Schreibtisch lokal (-8,-4.5)
+        float deskX482, deskY482; lab522World(-7.13f, -4.5f, deskX482, deskY482); // LAB522/600 (LAB-b C16): Anmelde-Schreibtisch lokal (-7.13,-4.5)
         float cx482=playerX-deskX482,cy482=playerY-deskY482;
         checkpointInside=cx482*cx482+cy482*cy482<2.6f*2.6f;
         poseFigure(&playerFig,playerX,playerY,playerYaw,0.0f);
@@ -20926,24 +20926,24 @@ static void buildRoom() {
     }
     // LAB522: Einrichtung im Hallenframe (Mitte/Yaw transformiert,
     // Masse unveraendert). Anmeldung:
-    lab522.mesh(MESH_DESK, -8.9f, -4.5f, 0.0f, 0.0f, 1.35f, 1.35f, 1.15f, 137, 131, 123, 30.0f);
-    lab522.mesh(MESH_DESK, -7.1f, -4.5f, 0.0f, 0.0f, 1.35f, 1.35f, 1.15f, 137, 131, 123, 30.0f);
-    lab522.mesh(MESH_CHAIR, -8.0f, -3.85f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 133, 133, 133, 30.0f);
-    lab522.mesh(MESH_COMPUTER, -8.7f, -4.35f, 0.88f, 0.0f, 1.5f, 1.5f, 1.3f, 144, 144, 144, 30.0f);
-    lab522.mesh(MESH_LAMP_FLOOR, -6.1f, -3.9f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 144, 143, 136, 30.0f);
-    lab522.obst(-8, -4.5f, 1.7f);
-    markerCpuIdx = lab522.box(-8, -4.5f, 3.0f, 0.45f, 0.45f, 0.45f, goldCol, -1, -1, 0, goldCol, 0); // LAB522: CPU-Box (Frame nil, Pose je Bild ueber CpuBox)
+    lab522.mesh(MESH_DESK, -8.11f, -4.5f, 0.0f, 0.0f, 1.35f, 1.35f, 1.15f, 137, 131, 123, 30.0f); // 600: buendig D6|D1|D2
+    lab522.mesh(MESH_DESK, -6.15f, -4.5f, 0.0f, 0.0f, 1.35f, 1.35f, 1.15f, 137, 131, 123, 30.0f); // 600
+    lab522.mesh(MESH_CHAIR, -7.13f, -3.85f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 133, 133, 133, 30.0f); // 600
+    lab522.mesh(MESH_COMPUTER, -5.95f, -4.35f, 0.88f, 0.0f, 1.5f, 1.5f, 1.3f, 144, 144, 144, 30.0f); // 600: auf D2-Platte (0.874), von Empfangskamera sichtbar auf Theke
+    lab522.mesh(MESH_LAMP_FLOOR, -4.35f, -3.85f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 144, 143, 136, 30.0f); // 600: frei von D2
+    lab522.obst(-7.13f, -4.5f, 1.7f); // 600
+    markerCpuIdx = lab522.box(-7.13f, -4.5f, 3.0f, 0.45f, 0.45f, 0.45f, goldCol, -1, -1, 0, goldCol, 0); // LAB522: CPU-Box (Frame nil, Pose je Bild ueber CpuBox)
     markerFrame = nil;
-    lab522.sign(SIGN_ANMELDUNG, -8.0f, -5.3f, 2.90f, 2.6f, 0.6346f, -1.5708f);
+    lab522.sign(SIGN_ANMELDUNG, -7.13f, -5.3f, 2.90f, 2.6f, 0.6346f, -1.5708f); // 600
     // Wartebereich: Bankreihen (3er) + Pflanze + Muelleimer
     for (int bi = 0; bi < 3; bi++) {
-        lab522.mesh(MESH_BENCH, -3.95f + (float)bi * 0.75f, -6.3f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 30.0f);
-        lab522.mesh(MESH_BENCH, 0.05f + (float)bi * 0.75f, -6.3f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 30.0f);
+        lab522.mesh(MESH_BENCH, -3.95f + (float)bi * 0.85f, -5.8f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 30.0f);
+        lab522.mesh(MESH_BENCH, 0.05f + (float)bi * 0.85f, -5.8f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 30.0f);
     }
-    lab522.mesh(MESH_POT, -4.6f, -6.35f, 0.0f, 0.0f, 2.4f, 2.4f, 1.9f, 133, 138, 128, 30.0f);
-    lab522.mesh(MESH_TRASH_BIN, 1.85f, -6.35f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 30.0f);
-    lab522.obst(-3.2f, -6.3f, 1.2f);
-    lab522.obst(0.8f, -6.3f, 1.2f);
+    lab522.mesh(MESH_POT, -4.75f, -6.3f, 0.0f, 0.0f, 2.4f, 2.4f, 1.9f, 133, 138, 128, 30.0f); // 600
+    lab522.mesh(MESH_TRASH_BIN, 2.5f, -5.8f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 30.0f); // 600: oestlich Bankreihe, Sektor frei
+    lab522.obst(-3.1f, -5.8f, 1.2f); // 600
+    lab522.obst(0.9f, -5.8f, 1.2f); // 600
     // Schlafzimmer: 8 Betten (lokale Slots wie frueher, transformiert)
     {
         static const float bedX[4] = {-11.5f, -9.0f, -6.5f, -4.0f};
@@ -20970,13 +20970,13 @@ static void buildRoom() {
     lab522.mesh(MESH_STOVE, 6.6f, 5.3f, 0.0f, -1.5708f, 1.5f, 1.3f, 1.05f, 170, 170, 170, 30.0f);
     lab522.mesh(MESH_SINK, 8.2f, 5.3f, 0.0f, -1.5708f, 1.7f, 1.3f, 1.15f, 180, 185, 185, 30.0f);
     lab522.mesh(MESH_TABLE, 9.9f, 5.3f, 0.0f, 0.0f, 1.1f, 1.15f, 1.2f, 139, 136, 129, 30.0f);
-    lab522.mesh(MESH_POT, 6.6f, 5.3f, 0.95f, 0.0f, 2.2f, 2.2f, 1.4f, 143, 133, 123, 30.0f);
+    lab522.mesh(MESH_POT, 6.6f, 5.3f, 0.75f, 0.0f, 2.2f, 2.2f, 1.4f, 143, 133, 123, 30.0f); // 600: Herdplatte 0.746
     lab522.mesh(MESH_POT, 8.2f, 5.35f, 1.03f, 0.0f, 1.9f, 1.9f, 1.2f, 141, 141, 141, 30.0f);
     lab522.obst(8, 5.3f, 2.1f);
     lab522.mesh(MESH_FRIDGE, 12.6f, 6.6f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 185, 190, 195, 30.0f);
-    lab522.mesh(MESH_CRATE, 11.1f, 5.7f, 0.0f, 0.3f, 1.7f, 1.7f, 1.5f, 143, 131, 120, 30.0f);
-    lab522.mesh(MESH_CRATE, 11.1f, 5.7f, 0.82f, 0.7f, 1.5f, 1.5f, 1.3f, 143, 133, 122, 30.0f);
-    lab522.obst(11.2f, 5.8f, 0.8f);
+    lab522.mesh(MESH_CRATE, 11.5f, 5.7f, 0.0f, 0.3f, 1.7f, 1.7f, 1.5f, 143, 131, 120, 30.0f); // 600
+    lab522.mesh(MESH_CRATE, 11.5f, 5.7f, 0.82f, 0.7f, 1.5f, 1.5f, 1.3f, 143, 133, 122, 30.0f); // 600
+    lab522.obst(11.5f, 5.8f, 0.8f); // 600
     lab522.sign(SIGN_KUECHE, 8.0f, 6.35f, 2.90f, 2.8f, 0.6835f, -1.5708f);
     // Duschen
     lab522.mesh(MESH_SHOWER, 12.3f, 2.6f, 0.0f, -1.5708f, 1.6f, 1.6f, 1.0f, 150, 185, 190, 30.0f);
@@ -20984,29 +20984,30 @@ static void buildRoom() {
     lab522.mesh(MESH_SHOWER, 12.3f, -1.4f, 0.0f, -1.5708f, 1.6f, 1.6f, 1.0f, 150, 185, 190, 30.0f);
     lab522.obst(12.3f, -1.4f, 1.15f);
     lab522.mesh(MESH_TOILET, 13.3f, 4.3f, 0.0f, 3.14159265f, 1.4f, 1.4f, 1.2f, 200, 205, 205, 30.0f);
-    lab522.mesh(MESH_SINK, 13.5f, 0.6f, 0.0f, 1.5708f, 1.2f, 1.2f, 1.1f, 190, 195, 195, 30.0f);
+    lab522.mesh(MESH_SINK, 13.45f, 0.6f, 0.0f, 1.5708f, 1.2f, 1.2f, 1.1f, 190, 195, 195, 30.0f); // 600: Wandabstand
     lab522.sign(SIGN_DUSCHEN, 11.0f, 3.62f, 2.90f, 2.6f, 0.6346f, -1.5708f);
     // Beratung
     lab522.mesh(MESH_DESK, 8.2f, -4.8f, 0.0f, 0.0f, 1.3f, 1.3f, 1.15f, 131, 126, 120, 30.0f);
-    lab522.mesh(MESH_DESK, 9.9f, -4.8f, 0.0f, 0.0f, 1.3f, 1.3f, 1.15f, 131, 126, 120, 30.0f);
-    lab522.mesh(MESH_CHAIR, 9.0f, -4.0f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 133, 133, 133, 30.0f);
-    lab522.mesh(MESH_COMPUTER, 9.6f, -4.7f, 0.9f, 0.0f, 1.5f, 1.5f, 1.3f, 144, 144, 144, 30.0f);
+    lab522.mesh(MESH_DESK, 10.08f, -4.8f, 0.0f, 0.0f, 1.3f, 1.3f, 1.15f, 131, 126, 120, 30.0f); // 600: buendig D3|D4
+    lab522.mesh(MESH_CHAIR, 9.14f, -4.0f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 133, 133, 133, 30.0f); // 600
+    lab522.mesh(MESH_COMPUTER, 9.78f, -4.7f, 0.9f, 0.0f, 1.5f, 1.5f, 1.3f, 144, 144, 144, 30.0f); // 600
     lab522.mesh(MESH_LAMP_FLOOR, 10.6f, -5.7f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 144, 142, 136, 30.0f);
-    lab522.obst(9, -4.8f, 1.6f);
-    lab522.sign(SIGN_BERATUNG, 9.0f, -5.45f, 2.90f, 2.6f, 0.6346f, 1.5708f);
+    lab522.obst(9.14f, -4.8f, 1.6f); // 600
+    lab522.sign(SIGN_BERATUNG, 9.14f, -5.45f, 2.90f, 2.6f, 0.6346f, 1.5708f); // 600
     // Polizeiburo
     lab522.mesh(MESH_DESK, -11.7f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 120, 124, 131, 30.0f);
-    lab522.mesh(MESH_DESK, -10.3f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 120, 124, 131, 30.0f);
-    lab522.mesh(MESH_CHAIR, -11.0f, -4.5f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 128, 131, 134, 30.0f);
+    lab522.mesh(MESH_DESK, -9.96f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 120, 124, 131, 30.0f); // 600: buendig an D5 (kein Ueberlapp)
+    lab522.mesh(MESH_CHAIR, -10.83f, -4.5f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 128, 131, 134, 30.0f); // 600
     lab522.mesh(MESH_COMPUTER, -11.4f, -5.35f, 0.9f, 0.0f, 1.4f, 1.4f, 1.25f, 141, 144, 144, 30.0f);
     lab522.mesh(MESH_LAMP_FLOOR, -12.6f, -4.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 141, 142, 143, 30.0f);
-    lab522.obst(-11, -5.3f, 1.5f);
-    lab522.sign(SIGN_POLIZEI, -11.0f, -5.95f, 2.90f, 2.6f, 0.6346f, 1.5708f);
+    lab522.obst(-10.83f, -5.3f, 1.5f); // 600
+    lab522.sign(SIGN_POLIZEI, -10.83f, -5.95f, 2.90f, 2.6f, 0.6346f, 1.5708f); // 600
     // Werkstatt
     for (int shi = 0; shi < 3; shi++)
         lab522.mesh(MESH_SHELF, -1.15f + (float)shi * 1.15f, 6.55f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 137, 131, 122, 30.0f);
-    lab522.mesh(MESH_CRATE, -0.9f, 6.5f, 0.55f, 0.2f, 1.4f, 1.4f, 1.2f, 144, 126, 121, 30.0f);
-    lab522.mesh(MESH_CRATE, 0.9f, 6.5f, 0.55f, 0.6f, 1.4f, 1.4f, 1.2f, 138, 141, 137, 30.0f);
+    lab522.mesh(MESH_CRATE, -2.2f, 6.3f, 0.0f, 0.2f, 1.4f, 1.4f, 1.2f, 144, 126, 121, 30.0f); // 600: Boden statt Regal-Bord
+    lab522.mesh(MESH_CRATE, 3.1f, 6.35f, 0.0f, 0.6f, 1.4f, 1.4f, 1.2f, 138, 141, 137, 30.0f); // 600
+    lab522.obst(-2.2f, 6.3f, 0.5f); lab522.obst(3.1f, 6.35f, 0.5f); // 600
     lab522.obst(0, 6.3f, 1.7f);
     lab522.mesh(MESH_TABLE, 0.8f, 5.3f, 0.0f, 0.0f, 1.25f, 1.1f, 1.2f, 139, 134, 126, 30.0f);
     lab522.mesh(MESH_COMPUTER, 1.5f, 5.15f, 0.92f, 0.0f, 1.4f, 1.4f, 1.25f, 142, 144, 143, 30.0f);
@@ -21451,7 +21452,7 @@ static void buildRoom() {
     // Residents (asylum seekers), police and security officers.
     // LAB522 (LAB-b D01-D07/C07): Homes/Yaws lokal -> LAB-Frame.
     float labNx, labNy;
-    lab522World(-8.0f, -3.1f, labNx, labNy);
+    lab522World(-7.13f, -3.1f, labNx, labNy); // 600
     makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
             makeColor(92, 84, 78), makeColor(178, 84, 62),
             makeColor(198, 136, 80), makeColor(178, 58, 46), "SARA");
@@ -29212,7 +29213,7 @@ static void updateGame(float dt, float elapsed) {
     { // LAB522 (LAB-b C16): Werkbank lokal (0.8,5), Anmeldung lokal (-8,-4.5)
         float wbX522, wbY522, anX522, anY522;
         lab522World(0.8f, 5.0f, wbX522, wbY522);
-        lab522World(-8.0f, -4.5f, anX522, anY522);
+        lab522World(-7.13f, -4.5f, anX522, anY522); // 600
         float ux = playerX - wbX522, uy = playerY - wbY522;
         float vx = playerX - anX522, vy = playerY - anY522;
         atUpgSpot = (ux * ux + uy * uy < 7.8f) || (vx * vx + vy * vy < 7.8f);
@@ -30093,7 +30094,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // Checkpoint at the registration desk (not with litter pending).
     { // LAB522 (LAB-b C16): lokal (-8,-4.5)
-        float deskX522, deskY522; lab522World(-8.0f, -4.5f, deskX522, deskY522);
+        float deskX522, deskY522; lab522World(-7.13f, -4.5f, deskX522, deskY522); // 600
         float dx = playerX - deskX522;
         float dy = playerY - deskY522;
         float d = sqrtf(dx * dx + dy * dy);
@@ -30128,7 +30129,7 @@ static void updateGame(float dt, float elapsed) {
                && paperChannelNpc < 0 && tagesChannel < 0) { // LAB522 (LAB-b C16): lokal (0.8,5)/(-8,-4.5)
         float wbX522, wbY522, anX522, anY522;
         lab522World(0.8f, 5.0f, wbX522, wbY522);
-        lab522World(-8.0f, -4.5f, anX522, anY522);
+        lab522World(-7.13f, -4.5f, anX522, anY522); // 600
         float ux = playerX - wbX522, uy = playerY - wbY522;
         float vx = playerX - anX522, vy = playerY - anY522;
         if (ux * ux + uy * uy < 7.8f || vx * vx + vy * vy < 7.8f) {
@@ -30269,7 +30270,7 @@ static void updateGame(float dt, float elapsed) {
     // Synagoge, sonst naechste offene Station, sonst offener Bewohner.
     { // LAB522 (LAB-b C16): Standardziel Anmeldung lokal (-8,-4.5)
         float bx, by;
-        lab522World(-8.0f, -4.5f, bx, by);
+        lab522World(-7.13f, -4.5f, bx, by); // 600
         char bn[16];
         strcpy(bn, "ANMELDUNG");
         bool found = false;
@@ -38502,8 +38503,10 @@ static void emitSignQuads() {
         nv[1] = ca * viewUp[0] + sa * viewUp[1];
         nv[2] = ca * viewFwd[0] + sa * viewFwd[1];
         const float *uv = kSignUv[sq->slot];
-        float uvBL[2] = {uv[0], uv[3]}, uvBR[2] = {uv[2], uv[3]};
-        float uvTR[2] = {uv[2], uv[1]}, uvTL[2] = {uv[0], uv[1]};
+        float uLeft = uv[0], uRight = uv[2];
+        if (sq->slot == 20) { float uTmp = uLeft; uLeft = uRight; uRight = uTmp; } // 600: BAHNHOF-HESEPE-Zelle gespiegelt -> U tauschen
+        float uvBL[2] = {uLeft, uv[3]}, uvBR[2] = {uRight, uv[3]};
+        float uvTR[2] = {uRight, uv[1]}, uvTL[2] = {uLeft, uv[1]};
         int signTex = TEX_SIGN; // 428-logoqualitaet: Bank/Baumarkt eigene 256x64-Texturen
         if (sq->slot == SIGN_SPARKASSE || sq->slot == SIGN_BAUMARKT || sq->slot == SIGN_TANKSTELLE) {
             // 476: crop unused colour only. Physical size follows texel centres.

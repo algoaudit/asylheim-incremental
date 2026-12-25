@@ -136,18 +136,18 @@ static const GtaGfxHallInteriorBox kGtaGfxHallInteriorBoxes[
     {-13.35f,  7.35f, 0.42f, 0.44f, 0.44f, 0.05f,  74,  54,  38, 0, GFX_HALL_KIND_PLANT_SOIL}, // NW Erde
     {-13.35f,  7.35f, 0.47f, 0.78f, 0.78f, 0.42f,  70, 130,  74, 0, GFX_HALL_KIND_PLANT_LEAF1}, // NW Blatt 1
     {-13.35f,  7.35f, 0.89f, 0.52f, 0.52f, 0.42f,  96, 158,  88, 0, GFX_HALL_KIND_PLANT_LEAF2}, // NW Blatt 2
-    { 13.55f,  7.45f, 0.00f, 0.52f, 0.52f, 0.42f, 176,  96,  64, 0, GFX_HALL_KIND_PLANT_POT},  // NO Topf
-    { 13.55f,  7.45f, 0.42f, 0.44f, 0.44f, 0.05f,  74,  54,  38, 0, GFX_HALL_KIND_PLANT_SOIL}, // NO Erde
-    { 13.55f,  7.45f, 0.47f, 0.78f, 0.78f, 0.42f,  70, 130,  74, 0, GFX_HALL_KIND_PLANT_LEAF1}, // NO Blatt 1
-    { 13.55f,  7.45f, 0.89f, 0.52f, 0.52f, 0.42f,  96, 158,  88, 0, GFX_HALL_KIND_PLANT_LEAF2}, // NO Blatt 2
+    { 13.35f,  7.45f, 0.00f, 0.52f, 0.52f, 0.42f, 176,  96,  64, 0, GFX_HALL_KIND_PLANT_POT},  // NO Topf
+    { 13.35f,  7.45f, 0.42f, 0.44f, 0.44f, 0.05f,  74,  54,  38, 0, GFX_HALL_KIND_PLANT_SOIL}, // NO Erde
+    { 13.35f,  7.45f, 0.47f, 0.78f, 0.78f, 0.42f,  70, 130,  74, 0, GFX_HALL_KIND_PLANT_LEAF1}, // NO Blatt 1
+    { 13.35f,  7.45f, 0.89f, 0.52f, 0.52f, 0.42f,  96, 158,  88, 0, GFX_HALL_KIND_PLANT_LEAF2}, // NO Blatt 2
     {-13.35f, -7.35f, 0.00f, 0.52f, 0.52f, 0.42f, 176,  96,  64, 0, GFX_HALL_KIND_PLANT_POT},  // SW Topf
     {-13.35f, -7.35f, 0.42f, 0.44f, 0.44f, 0.05f,  74,  54,  38, 0, GFX_HALL_KIND_PLANT_SOIL}, // SW Erde
     {-13.35f, -7.35f, 0.47f, 0.78f, 0.78f, 0.42f,  70, 130,  74, 0, GFX_HALL_KIND_PLANT_LEAF1}, // SW Blatt 1
     {-13.35f, -7.35f, 0.89f, 0.52f, 0.52f, 0.42f,  96, 158,  88, 0, GFX_HALL_KIND_PLANT_LEAF2}, // SW Blatt 2
-    { 13.55f, -7.35f, 0.00f, 0.52f, 0.52f, 0.42f, 176,  96,  64, 0, GFX_HALL_KIND_PLANT_POT},  // SO Topf
-    { 13.55f, -7.35f, 0.42f, 0.44f, 0.44f, 0.05f,  74,  54,  38, 0, GFX_HALL_KIND_PLANT_SOIL}, // SO Erde
-    { 13.55f, -7.35f, 0.47f, 0.78f, 0.78f, 0.42f,  70, 130,  74, 0, GFX_HALL_KIND_PLANT_LEAF1}, // SO Blatt 1
-    { 13.55f, -7.35f, 0.89f, 0.52f, 0.52f, 0.42f,  96, 158,  88, 0, GFX_HALL_KIND_PLANT_LEAF2}, // SO Blatt 2
+    { 13.35f, -7.35f, 0.00f, 0.52f, 0.52f, 0.42f, 176,  96,  64, 0, GFX_HALL_KIND_PLANT_POT},  // SO Topf
+    { 13.35f, -7.35f, 0.42f, 0.44f, 0.44f, 0.05f,  74,  54,  38, 0, GFX_HALL_KIND_PLANT_SOIL}, // SO Erde
+    { 13.35f, -7.35f, 0.47f, 0.78f, 0.78f, 0.42f,  70, 130,  74, 0, GFX_HALL_KIND_PLANT_LEAF1}, // SO Blatt 1
+    { 13.35f, -7.35f, 0.89f, 0.52f, 0.52f, 0.42f,  96, 158,  88, 0, GFX_HALL_KIND_PLANT_LEAF2}, // SO Blatt 2
 };
 
 static inline void gtaGfxHallInteriorBuild(void) {
@@ -167,9 +167,9 @@ static inline void gtaGfxHallInteriorBuild(void) {
     // 2.45/2.4 -> Topf-Ø ~0,45 m, Blattreichweite ~0,39 m, Hoehe ~1,22 m
     // (Fussabdruck wie alt, Wandabstand >= 0,20 m, keine neue Kollision).
     lab522.mesh(MESH_POT, -13.35f,  7.35f, 0.0f, 0.3f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f);
-    lab522.mesh(MESH_POT,  13.55f,  7.45f, 0.0f, 1.9f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f);
+    lab522.mesh(MESH_POT,  13.35f,  7.45f, 0.0f, 1.9f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f); // 600: Blattfaecher frei von Ostwand
     lab522.mesh(MESH_POT, -13.35f, -7.35f, 0.0f, 3.8f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f);
-    lab522.mesh(MESH_POT,  13.55f, -7.35f, 0.0f, 5.2f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f);
+    lab522.mesh(MESH_POT,  13.35f, -7.35f, 0.0f, 5.2f, 2.45f, 2.45f, 2.40f, 128, 128, 128, 30.0f); // 600
     printf("gta gfx hall interior built boxes=%d\n", numCpuBoxes - before);
     fflush(stdout);
 }
