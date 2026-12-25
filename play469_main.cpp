@@ -41489,7 +41489,12 @@ static void tex502PackClut(const Tex502Desc *d) {
     tex502Sources(d, &pal, &idx);
     for (int i = 0; i < 256; i++) {
         if (i >= d->palCount) { tex502Clut[i] = texPack(0, 0, 0); continue; }
-        const unsigned char *c = pal + i * d->palStride;
+        // CSM1 swaps index bits 3/4. Undo it only for civilian RGB palettes.
+        // Keep shared atlas indices and the separate uniform CLUTs intact.
+        int ci = i;
+        if (d->texId == TEX_FIG557A || d->texId == TEX_FIG557B || d->texId == TEX_FIG557F)
+            ci = (i & 0xe7) | ((i & 8) << 1) | ((i & 16) >> 1);
+        const unsigned char *c = pal + ci * d->palStride;
         if (d->palStride == 4) {
             unsigned int aGs = ((unsigned int)c[3] + 1u) >> 1;
             if (aGs > 0x80u) aGs = 0x80u;
