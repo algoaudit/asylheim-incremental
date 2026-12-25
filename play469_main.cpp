@@ -13032,6 +13032,8 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     }
 }
 
+// 613: Positionen und Masse im Datensegment (Stock -G8).
+static float cockpit613[] = {316,314,304,90, 6,1.8f,0.9f, 0.84f,1.9f,1.28f, 0.01f,0.8f, 519,0.85f};
 static void buildVillageBuilding(const VillageBuilding *b) {
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA sign = makeColor(b->sr, b->sg, b->sb);
@@ -13251,7 +13253,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
                      gap, 2.50f, 0, makeColor(58, 48, 38), makeColor(255, 196, 105));
     }
     if(b->typ!=3) { float foF596 = b->tuerNord ? 1.0f : -1.0f; // 596: Vorhof zur Regerstrasse
-        addBoxPTex(x, doorY + foF596 * 2.6f, -0.045f, w * 0.92f, 4.8f, 0.05f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1);
+        addBoxPTex(x, doorY + foF596 * cockpit613[6], -0.045f, cockpit613[4], cockpit613[5], 0.05f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1);
     }
     if(b->typ!=2) {
         Shop476 core(x,doorY,b->tuerNord?3.14159265f:0.f);
@@ -43908,6 +43910,42 @@ static void neben499DrawShop(qword_t **q) {
     }
     drawUiText(q, sx + 12.0f, oy + 2.0f, "D-PAD WAHL - KREUZ KAUF - KREIS ZU", 160, 170, 185, 0.75f);
 }
+static void drawCockpit613(qword_t **q) {
+    static const char *names[]={"LIMOUSINE","KLEINWAGEN","TRANSPORTER","STREIFE","KOMBI","BUNDESWEHR","BULLI","KOMPAKT"};
+    const float x=cockpit613[0], y=cockpit613[1], sc=cockpit613[7];
+    char buf[64];
+    emitScreenQuadA(q,x,y,cockpit613[2],cockpit613[3],10,18,26,103);
+    emitScreenQuad(q,x,y,3,90,64,222,204);
+    snprintf(buf,sizeof(buf),"%d",(int)(ahMpsToKmh(fabsf(bulliSpeed))+0.5f));
+    drawUiTextFit(q,x+10,y+1,buf,248,251,255,58,cockpit613[8]);
+    drawUiTextFit(q,x+69,y+11,"KM/H",130,229,219,38,sc);
+    drawUiTextFit(q,x+119,y+4,names[stolenCarIdx<0?6:trafficCars[stolenCarIdx].kind],248,251,255,162,cockpit613[9]);
+    const int fuel=(int)(bulliFuelPercent()+0.5f);
+    const int hp=100-(int)(bulliCrashDmg+0.5f);
+    for(int i=0;i<2;++i) {
+        float left=x+11+i*147;
+        int n=i?hp:fuel;
+        if(n<0)n=0;
+        if(n>100)n=100;
+        bool red=i?bulliCrashDmg>=65:bulliFuelPercent()<15;
+        bool amber=i?bulliCrashDmg>=25:n<35;
+        snprintf(buf,sizeof(buf),"%s %d%%",i?"ZUSTAND":"SPRIT",n);
+        drawUiTextFit(q,left,y+29,buf,231,237,242,135,sc);
+        emitScreenQuad(q,left,y+44,135,5,53,66,79);
+        bool blink=!i && red && ((int)(gameClock*4)&1);
+        if(n) emitScreenQuad(q,left,y+44,135*n*cockpit613[10],5,red?(blink?155:255):amber?251:60,red?52:amber?196:226,red?48:amber?62:i?125:208);
+    }
+    drawUiTextFit(q,x+11,y+52,rebStationName(ahpRadioMode),126,229,221,136,sc);
+    if(bulliCrashDmg>=65 || bulliCrashWreck561)
+        drawUiTextFit(q,x+158,y+52,bulliCrashWreck561?"AUSGEBRANNT":bulliCrashDmg>=100?"EXPLOSION!":"SCHWER - NOTLAUF",255,114,83,137,sc);
+    else if(stolenCarIdx<0) {
+        snprintf(buf,sizeof(buf),"LADUNG %d/%d",bulliCargo,bulliMaxLoad());
+        drawUiTextFit(q,x+158,y+52,buf,219,229,241,137,sc);
+    }
+    emitScreenQuad(q,x+11,y+69,282,1,69,87,98);
+    drawUiTextFit(q,x+11,y+72,"L1/O Handbremse . R1 Radio . /\\ Aussteigen",223,231,240,284,cockpit613[11]);
+}
+
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (intro479>0) {
@@ -44106,22 +44144,33 @@ static void drawHud(qword_t **q) {
                                hpF480 > 0.35f ? 90 : 255, hpF480 > 0.35f ? 230 : 80,
                                hpF480 > 0.35f ? 130 : 70);
             if (notorietyStars > 0) {
-            emitScreenQuadA(q,395,kH512WantY,219,17,10,16,24,185); // 512: y=104 unter der Kapsel (16..100) statt 97 (3 px Ueberlappung)
-            for(int i=0;i<6;i++) {
-                float x=404+i*14;
-                int r=i<notorietyStars?255:74,g=i<notorietyStars?201:83,b=i<notorietyStars?55:99;
-                emitScreenQuad(q,x-1,kH512WantY+2,2,10,r,g,b);
-                emitScreenQuad(q,x-6,kH512WantY+5,12,2,r,g,b);
-                emitScreenQuad(q,x-4,kH512WantY+7,8,2,r,g,b);
-                emitScreenQuad(q,x-3,kH512WantY+9,6,2,r,g,b);
-                for(int k=-1;k<=1;k+=2) emitScreenQuad(q,x+k*3-1.5f,kH512WantY+11,3,3,r,g,b);
-            }
-            const Hunt490 &h=hunt490;
-            const char *label=h.hold>0?"FESTNAHME":(notorietyQuietT>0?"VERSTECKT":notorietyName(notorietyStars));
-            if(drivingBulli && range490(bulliX,bulliY,20,-25.2)<14.44f /* V22 R3-H8 */ && h.hold==0) label="R3 LACKIEREN";
-            drawUiTextFit(q,485,kH512WantY+3,label,255,235,184,125,0.78f);
-            if(h.hold>0) emitScreenQuad(q,485,kH512WantY+14,120*h.hold/3.0f,2,255,85,58);
-            else if(notorietyQuietT>0) emitScreenQuad(q,485,kH512WantY+14,10*notorietyQuietT,2,116,231,173);
+                // 613: fuenf Sterne, sechste Eskalationsstufe als Stufe 6 markiert.
+                static signed char pts[][2]={{0,-10},{3,-3},{10,-3},{5,2},{6,9},{0,5},{-6,9},{-5,2},{-10,-3},{-3,-3},{0,-10}};
+                const Hunt490 &h=hunt490;
+                const float track=cockpit613[12];
+                const bool quiet=!h.seen && notorietyQuietT>0;
+                int phase=(int)(gameClock*4)&3;
+                emitScreenQuadA(q,395,kH512WantY,229,27,10,16,24,106);
+                for(int i=0;i<5;i++) {
+                    float x=409+i*23, y=kH512WantY+13;
+                    int r=67,g=78,b=92;
+                    if(i<notorietyStars) {
+                        if(quiet) r=g=b=phase<2?208:143;
+                        else { r=255; g=208; b=63;
+                            if(h.seen && phase==1){g=86;b=70;}
+                            if(h.seen && phase==3){r=91;g=169;b=255;}
+                        }
+                    }
+                    for(int j=0;j<10;j++)
+                        emitPacketTri(q,x,y,x+pts[j][0],y+pts[j][1],x+pts[j+1][0],y+pts[j+1][1],r,g,b);
+                }
+                const char *label=h.hold>0?"FESTNAHME":quiet?"FLUCHT":notorietyStars>5?"STUFE 6":h.seen?"IM BLICK":"GESUCHT";
+                if(drivingBulli && range490(bulliX,bulliY,20,-25.2)<14.44f && h.hold==0) label="R3 LACKIEREN";
+                drawUiTextFit(q,track,kH512WantY+2,label,255,235,184,99,cockpit613[13]);
+                emitScreenQuad(q,track,kH512WantY+19,96,4,58,70,85);
+                if(h.hold>0) emitScreenQuad(q,track,kH512WantY+19,32*h.hold,4,255,85,58);
+                else if(quiet) emitScreenQuad(q,track,kH512WantY+19,8*notorietyQuietT,4,103,229,188);
+                else emitScreenQuad(q,track,kH512WantY+19,96,4,250,184,65);
             } else {
                 char lpbuf480[32];
                 snprintf(lpbuf480, sizeof(lpbuf480), "LP %.0f", (double)playerHp);
@@ -44492,22 +44541,14 @@ static void drawHud(qword_t **q) {
         static float hud480LastT = -100.0f;
         if (gameClock < hud480LastT) hud480LastT = gameClock; // Uhr-Neustart
         const char *pill = nil;
-        bool bulliPill = false;
-        if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal && !(hud480ObjText[0] && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil)) {
-            int kmh = (int)(ahMpsToKmh(fabsf(bulliSpeed)) + 0.5f); // 351-tempo: Anzeige via ahMpsToKmh
-            if(stolenCarIdx>=0) {
-                static const char *names489[]={"Limousine","Kleinwagen","Transporter","Streife","Kombi","Bundeswehr","Bulli","Kompakt"}; // 509 + 595c kind7
-                snprintf(pbuf,sizeof(pbuf),"%s %d km/h . Tank %d%% . R1 Radio",
-                         names489[trafficCars[stolenCarIdx].kind],kmh,(int)(bulliFuelPercent()+.5f));
-            } else snprintf(pbuf, sizeof(pbuf),
-                     "Bulli %d km/h . Tank %d%% . Ladung %d/%d . [Dreieck] Aus",
-                     kmh, (int)(bulliFuelPercent() + 0.5f), bulliCargo, bulliMaxLoad());
-            if (route479==1 || route479==2)
-                snprintf(pbuf,sizeof(pbuf),"%s %dm . %ds . %d km/h . Tank %d%%",
-                         tgtName,tgtDist,(int)(left479+.99f),kmh,(int)bulliFuelPercent());
-            if (bulliCrashDmg >= 1.0f) strncat(pbuf, bulliCrashWreck561 ? " . AUSGEBRANNT" : (bulliCrashDmg >= 100.0f ? " . TOTAL - EXPLOSION!" : (bulliCrashDmg >= 65.0f ? " . SCHWER - NOTLAUF" : (bulliCrashDmg >= 25.0f ? " . SCHADEN MITTEL" : " . SCHADEN LEICHT"))), sizeof(pbuf) - strlen(pbuf) - 1); // 561b Schadensstufe im HUD
-            pill = pbuf;
-            bulliPill = true;
+        const bool car613 = drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal;
+        if(car613 && !ahpPhotoOn && !williShopOpen && !nb499ShopOpen && !trIsShowing()) drawCockpit613(q);
+        if (car613 && !(hud480ObjText[0] && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil)) {
+            if (route479==1 || route479==2) {
+                snprintf(pbuf,sizeof(pbuf),"%s %dm . %ds",tgtName,tgtDist,(int)(left479+.99f));
+                pill=pbuf;
+                pillGold=true;
+            }
             hud480LastT = gameClock; // Objective-Uhr haelt waehrend der Fahrt an
         } else if (gameState == GS_PLAY && !pauseOpen && !msgModal) {
             bool hintMission = hintText[0] && hud480MissionLike(hintText);
@@ -44591,12 +44632,12 @@ static void drawHud(qword_t **q) {
             if (bx + bw > 620.0f) bx = 620.0f - bw; // 480-HUD: PAL-Rand rechts
             if (bx < 120.0f) bx = 120.0f; // 480-HUD: 12 px Abstand zum Radar (bis x=108)
             emitGlassPanel(q, bx, 408.0f, bw, 24.0f,
-                           bulliPill ? 60 : (pillGold ? 255 : 150),
-                           bulliPill ? 220 : (pillGold ? 210 : 160),
-                           bulliPill ? 230 : (pillGold ? 90 : 175));
+                           (pillGold ? 255 : 150),
+                           (pillGold ? 210 : 160),
+                           (pillGold ? 90 : 175));
             drawUiTextSh(q, bx + 10.0f, 412.0f, pill,
-                         bulliPill ? 180 : 240, bulliPill ? 245 : 240,
-                         bulliPill ? 250 : 240, sc);
+                         240, 240,
+                         240, sc);
         }
     }
     // 480-HUD: Wetter steht in der Geld-Kapsel oben rechts; kein separates Baettel.
