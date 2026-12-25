@@ -22541,7 +22541,7 @@ static const volatile float kWc589LitArr[82] = { // volatile: kein Wegfalten zu 
     46.0f, 13.8f, 33.4f, 4.84f, 26.0f, 0.4f,
     25.0f, 1.12f, 1.22f, 1.32f, 7.0f, 6.0f,
     8.0f, 3.0f, 4.0f, 5.0f, 1.93f, 15.5f,
-    18.9f, 0.81f, 16.6f, 20.05f, -2.33f, 324.2f,
+    18.9f, 0.81f, 15.85f, 20.05f, -2.33f, 324.2f,
     -409.3f, 3.14159265f, 4900.0f, 324.0f, 1.7f, 0.055f,
     0.8f, 2.3f, 0.001f, 0.55f};
 #define kWc589Lit00 (kWc589LitArr[0])
