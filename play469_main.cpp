@@ -3864,7 +3864,17 @@ static float weatherDim = 1.0f;           // Tageslicht-Faktor (geglattet)
 static float weatherCool = 0.0f;          // Kaelte/Entsaettigung 0..1
 static float weatherGlowZusatz = 0.0f;    // Extra-Leuchten (Laternen/Fenster)
 static const char *kWeatherName[3] = {"KLAR", "BEWOELKT", "REGEN"};
-static const char *kWeatherBadge[3] = {"Klar", "Wolken", "Regen"};
+static const char *kWeatherBadge[3] = {"Klar", "Bewölkt", "Regen"}; // 608
+static const float kRegen608[56] = { // 608 .data-Tabelle: alle neuen Konstanten
+    128.0f, 15.0f, 9.0f, 6.0f, 9.5f, 0.7f, 0.028f, 125.0f,      // 0 N, 1 Box, 2 Zyklus, 3 TopZ, 4 Falltempo, 5 Laenge, 6 Breite, 7 Alpha
+    175.0f, 205.0f, 235.0f, -1.1f, -7.5f, 0.55f, 28.0f, 126.0f, // 8-10 Regenfarbe, 11 WindX, 12 FallZ, 13 Fahrtwind, 14 NassAlpha, 15 NassR
+    142.0f, 164.0f, 0.04f, 5.0f, 3.0f, 6.0f, 55.0f, 0.10f,      // 16 NassG, 17 NassB, 18 NassZ, 19 FleckL, 20 FleckB, 21 Schritt, 22 Reichweite, 23 BlendRate
+    0.30f, 0.5f, 0.4f, 0.22f, 0.28f, 0.72f, 0.60f, 0.12f,      // 24 Aufklar, 25 NassNacht, 26 RegenNacht, 27 HorDunkel, 28 ZenDunkel, 29 cw, 30 zw, 31 BlendBw
+    1.0f, 0.0f, 25.0f, 18.0f, 5.0f, 0.35f, 0.6f, 0.4f,        // 32 BlendRegen, 33 BlendKlar, 34 NassFade, 35 RegenAus, 36 RegenEin, 37 Drift, 38 AlphaVarA, 39 AlphaVarB
+    0.45f, 0.03f, 70.0f, 0.0f, 0.34f, 0.38f, 0.25f, 0.10f,
+    8.0f, 0.78539816f, 1.15f, 0.70f, 0.10f, 0.0f, 0.0f, 0.0f};   // 48 FanSeg, 49 FanWinkel, 50 LateralMax, 51 ScaleMin, 52 ScaleStep, 53-55 frei (608b)   // 40 UntenAlpha, 41 BlendTor, 42 ProjFern, 43 frei, 44 WarmR, 45 WarmB, 46 AlphaVarC, 47 NahFade
+static float weatherBlend608 = 0.0f; // 608: 1 = voller Regen (updateWeather, weich)
+static float rainTime608 = 0.0f;     // 608: Fallphase in s (updateWeather)
 static int weatherNextFor(int s) { return (s + 1) % 3; }
 static int clampBulliLv(int v) { return v < 0 ? 0 : (v > 3 ? 3 : v); }
 // ---- Fahrbarer Heim-Bulli (MESH_CAR_VAN, Incremental-Lieferwagen) ----
@@ -10325,6 +10335,7 @@ static void loadCheckpoint() {
     weatherTimer=current482?checkpoint.weatherT482:0;
     weatherDim=current482?checkpoint.dim482:1; weatherCool=current482?checkpoint.cool482:0;
     weatherGlowZusatz=current482?checkpoint.light482:0;
+    weatherBlend608=weatherState==2?kRegen608[32]:kRegen608[33]; // 608
     msgPulse=comicActive=comicPenaltyDone=sprinting=false;
     comicTimer=peelerArmT=vmMuzzleT=gainTtl=0;
     gainShown=msgCount=comicPhase=tgtDist=tgtDir=0;
@@ -33239,8 +33250,8 @@ static const DayKey kDayKeys[] = {
     { 7.5f,  70, 120, 190,  200, 205, 200,  255, 220, 170, 0.55f, 0.80f, 0.15f, 0.1f},
     { 9.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
     {16.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
-    {17.5f,  55,  80, 160,  240, 165,  90,  255, 180,  90, 0.52f, 0.95f, 0.35f, 0.7f},
-    {19.0f,  38,  45,  95,  250, 120,  55,  255, 140,  60, 0.40f, 0.55f, 0.80f, 1.0f},
+    {17.5f,  55,  80, 160,  248, 158,  78,  255, 180,  90, 0.56f, 1.00f, 0.35f, 0.85f}, // 608 Goldene Stunde
+    {19.0f,  38,  45,  95,  252, 112,  48,  255, 140,  60, 0.44f, 0.60f, 0.80f, 1.0f}, // 608 spaete Goldstunde
     {20.0f,  16,  20,  45,   90,  55,  70,  200, 110,  70, 0.40f, 0.12f, 1.00f, 0.2f}, // 590-D: Nacht lesbar (amb hoch)
     {21.0f,  10,  16,  38,   26,  34,  58,  120, 140, 180, 0.44f, 0.04f, 1.00f, 0.0f},
     {24.0f,  10,  16,  38,   26,  34,  58,  120, 140, 180, 0.44f, 0.04f, 1.00f, 0.0f},
@@ -33275,6 +33286,8 @@ static void updateWeather(float dt) {
     weatherDim += (kDim[weatherState] - weatherDim) * k;
     weatherCool += (kCool[weatherState] - weatherCool) * k;
     weatherGlowZusatz += (kGlow[weatherState] - weatherGlowZusatz) * k;
+    { float bt608 = weatherState == 2 ? kRegen608[32] : (weatherState == 1 ? kRegen608[31] : kRegen608[33]); // 608
+      weatherBlend608 += (bt608 - weatherBlend608) * fminf(1.0f, dt * kRegen608[23]); rainTime608 += dt; }
 }
 static void fillBands569r(); // 580f: vor updateDayLighting deklariert (Def. bei fogSkyRow569r)
 static void updateDayLighting() {
@@ -33316,9 +33329,9 @@ static void updateDayLighting() {
     daySunDir[0] = sx / sl; daySunDir[1] = sy / sl; daySunDir[2] = sz / sl;
     nightAmt = clampf((0.08f - daySunDir[2]) * 2.2f, 0.0f, 1.0f);
     // Lichtton je Kanal: Sonnenfarbe, Golden-Hour-Waerme, Nachtblau.
-    dayLightR = 0.86f + 0.26f * ((float)sunColR / 255.0f) + warm * 0.28f - nightAmt * 0.10f;
+    dayLightR = 0.86f + 0.26f * ((float)sunColR / 255.0f) + warm * kRegen608[44] - nightAmt * 0.10f; // 608 Goldlicht
     dayLightG = 0.86f + 0.20f * ((float)sunColG / 255.0f) - warm * 0.04f + nightAmt * 0.04f;
-    dayLightB = 0.84f + 0.22f * ((float)sunColB / 255.0f) - warm * 0.30f + nightAmt * 0.18f;
+    dayLightB = 0.84f + 0.22f * ((float)sunColB / 255.0f) - warm * kRegen608[45] + nightAmt * 0.18f; // 608 Goldlicht
     dayLightR = clampf(dayLightR, 0.30f, 1.30f);
     dayLightG = clampf(dayLightG, 0.30f, 1.30f);
     dayLightB = clampf(dayLightB, 0.30f, 1.30f);
@@ -33326,14 +33339,20 @@ static void updateDayLighting() {
     // Laternen und Fenster leuchten im Regen staerker (glowAmt).
     if (weatherCool > 0.001f) {
         int hm = (horR + horG + horB) / 3;
-        float cw = weatherCool * 0.55f;
+        float cw = weatherCool * kRegen608[29]; // 608 staerker
         horR = (int)(horR + (hm * 0.92f - (float)horR) * cw + 0.5f);
         horG = (int)(horG + (hm * 0.97f - (float)horG) * cw + 0.5f);
         horB = (int)(horB + (hm * 1.04f - (float)horB) * cw + 0.5f);
-        float zw = weatherCool * 0.45f;
+        float zw = weatherCool * kRegen608[30]; // 608 staerker
         skyZenR = (int)(skyZenR + (hm * 0.55f - (float)skyZenR) * zw + 0.5f);
         skyZenG = (int)(skyZenG + (hm * 0.62f - (float)skyZenG) * zw + 0.5f);
         skyZenB = (int)(skyZenB + (hm * 0.72f - (float)skyZenB) * zw + 0.5f);
+        if (weatherBlend608 > 0.001f) { // 608: Regen-Himmel dunkler/grauer (Dunst)
+            float dk1 = 1.0f - weatherBlend608 * kRegen608[27];
+            float dk2 = 1.0f - weatherBlend608 * kRegen608[28];
+            horR = (int)(horR * dk1 + 0.5f); horG = (int)(horG * dk1 + 0.5f); horB = (int)(horB * dk1 + 0.5f);
+            skyZenR = (int)(skyZenR * dk2 + 0.5f); skyZenG = (int)(skyZenG * dk2 + 0.5f); skyZenB = (int)(skyZenB * dk2 + 0.5f);
+        }
         if (horR < 0) horR = 0; else if (horR > 255) horR = 255;
         if (horG < 0) horG = 0; else if (horG > 255) horG = 255;
         if (horB < 0) horB = 0; else if (horB > 255) horB = 255;
@@ -39984,7 +40003,7 @@ static void fx500Tick(float dt) {
       }
     }
     // Regen (Wetterzustand 2): Spritzringe am Boden + fallende Striche.
-    if (weatherState == 2 && !insideEnterableBuilding(playerX, playerY, 0)) {
+    if (weatherState == 2 && weatherBlend608 <= kRegen608[41] && !playerInHall() && !insideEnterableBuilding(playerX, playerY, 0)) { // 608b: FX500-Regen aus, sobald emitRain608 aktiv (Blend-Gate wie dort); 608: LAB-Halle innen trocken
         float cx = drivingBulli ? bulliX : playerX, cy = drivingBulli ? bulliY : playerY;
         fx500RainAcc += dt * 15.0f;
         while (fx500RainAcc >= 1.0f) {
@@ -43771,7 +43790,7 @@ static void drawHud(qword_t **q) {
     // (viewEye[1] < -9.5), keine 3D-Geometrie, nur 64 Dreiecke.
     if (gameState == GS_PLAY && !pauseOpen && !msgModal
         && !insideEnterableBuilding(playerX, playerY, 0)
-        && weatherState == 2 && viewEye[1] < -9.5f) {
+        && weatherState == 2 && weatherBlend608 <= kRegen608[41] && viewEye[1] < -9.5f) { // 608b: alte 2D-Regen-Quads aus, sobald emitRain608 aktiv
         for (int ri = 0; ri < 32; ri++) {
             float yy = fmodf((float)(ri * 37) + gameClock * 340.0f, 470.0f) - 12.0f;
             float xx = fmodf(8.0f + (float)((ri * 197) % 624) + yy * 0.18f, 632.0f);
@@ -43886,7 +43905,7 @@ static void drawHud(qword_t **q) {
         // Pille unten Mitte + Radar-Goldmarker. LP/Sterne (vorher unten
         // links) stehen jetzt in der Statuszeile der Kapsel.
         emitGlassPanel(q, 444.0f, 16.0f, 178.0f, 84.0f, 120, 220, 150);
-        const char *wbadge = kWeatherBadge[weatherState]; // 480-HUD
+        const char *wbadge = (weatherState == 0 && weatherCool > kRegen608[24]) ? "Aufklarend" : kWeatherBadge[weatherState]; // 480-HUD + 608
         float wbX = 614.0f - uiTextWidth(wbadge, 0.8f); // 480-HUD: Wetter endet x=614
         float moneyMax = hud395MoneyMaxW(wbX); // 480-HUD: Geld haelt Abstand zum Wetter
         snprintf(tbuf, sizeof(tbuf), "%d EUR", geld);
@@ -45265,6 +45284,163 @@ static int shadowOccluded578(float tx, float ty, float tz) {
     return 0;
 }
 static float nightF590of(void); // 590b Nacht-Daempfung (Def. im 590-Block)
+// ---- 608 GTA-IV-Wetter: nasser Asphalt + Regenstreifen ----------
+// Beide Paesse laufen VOR emitContactShadows578 (Aufrufreihenfolge am
+// Frame-Ende): GEQUAL-Test wie 578/580, kein Z-Schreiben -> keine
+// X-Ray-Vierecke und keine Zehneck-Stanzen (die Kontaktschatten
+// testen danach unveraendert gegen die Szenen-Z). Bei KLAR
+// (weatherBlend608 ~0) null Draws; Innenraum-Guard wie FX500-Regen.
+static int wetProj608(const float w[3], float *sx, float *sy, unsigned int *gz) {
+    float vv[3]; toView(w, vv);
+    if (vv[2] < 0.9f || vv[2] > kRegen608[42]) return 0;
+    float iz = 1.0f / vv[2];
+    *sx = 320.0f + kFocal * vv[0] * iz;
+    *sy = 224.0f - kFocal * vv[1] * iz;
+    unsigned int g2 = gsZFromInvZSt524f(iz, kGsZScale, 0);
+    *gz = g2 > 65519u ? 65535u : g2 + 16u;
+    return 1;
+}
+static void wetTri608(qword_t **pq, float x0, float y0, float z0, int a0,
+                      float x1, float y1, float z1, int a1,
+                      float x2, float y2, float z2, int a2, int cr, int cg, int cb) {
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) return; // 608-Pass entbehrlich, nie als Drop zaehlen
+    float w0[3] = {x0, y0, z0}, w1[3] = {x1, y1, z1}, w2[3] = {x2, y2, z2};
+    float sx0, sy0, sx1, sy1, sx2, sy2; unsigned int gz0, gz1, gz2;
+    if (!wetProj608(w0, &sx0, &sy0, &gz0) || !wetProj608(w1, &sx1, &sy1, &gz1) || !wetProj608(w2, &sx2, &sy2, &gz2)) return;
+    prim_t prim;
+    prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
+    prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
+    prim.blending = DRAW_ENABLE; prim.antialiasing = DRAW_DISABLE;
+    prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
+    color_t color;
+    color.r = (u8)cr; color.g = (u8)cg; color.b = (u8)cb;
+    color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = 1.0f;
+    qword_t *pktStart = *pq;
+    u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
+    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a0, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0);
+    *dw++ = GIF_SET_XYZ((int)((sx0 + 2048.0f) * 16.0f), (int)((sy0 + 2048.0f) * 16.0f), (int)gz0);
+    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a1, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0);
+    *dw++ = GIF_SET_XYZ((int)((sx1 + 2048.0f) * 16.0f), (int)((sy1 + 2048.0f) * 16.0f), (int)gz1);
+    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a2, floatBits(1.0f));
+    *dw++ = GIF_SET_ST(0, 0);
+    *dw++ = GIF_SET_XYZ((int)((sx2 + 2048.0f) * 16.0f), (int)((sy2 + 2048.0f) * 16.0f), (int)gz2);
+    if ((unsigned int)dw & 15u) *dw++ = 0;
+    *pq = emitPrimEndDirect(pktStart, dw, 3);
+}
+static void wetTest608(qword_t **pq) { // TEST-Block wie der Schattenpass (578)
+    qword_t *q = *pq;
+    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+    *pq = q;
+}
+static void emitWetRoad608(qword_t **pq) {
+    if (gameState != GS_PLAY || weatherBlend608 <= kRegen608[41] || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return;
+    const float *T = kRegen608;
+    float cx = drivingBulli ? bulliX : playerX, cy = drivingBulli ? bulliY : playerY;
+    int baseA = (int)(T[14] * weatherBlend608 * (1.0f - nightAmt * T[25]));
+    if (baseA < 4) return;
+    if (*pq + 6 > gifPkt + kGifPktCap - 16) return;
+    wetTest608(pq);
+    int segN = (int)(sizeof(kRoad596Pts) / sizeof(kRoad596Pts[0])) - 1;
+    for (int s = 0; s < segN; s++) {
+        float x0 = kRoad596Pts[s][0], y0 = kRoad596Pts[s][1], x1 = kRoad596Pts[s + 1][0], y1 = kRoad596Pts[s + 1][1];
+        float dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy;
+        if (len2 < 0.02f) continue;
+        float len = sqrtf(len2), ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+        float ryMax = T[20] * 0.5f, rxMax = T[19] * 0.5f; // 608b: Ellipsen-Radien max (Pfuetzen statt Rechteck)
+        int nStep = (int)(len / T[21]); if (nStep < 1) nStep = 1;
+        int nSeg = (int)T[48]; if (nSeg < 3) nSeg = 3; if (nSeg > 16) nSeg = 16;
+        for (int i = 0; i < nStep; i++) {
+            float tc = ((float)i + 0.5f) * T[21]; if (tc > len) tc = len;
+            float px = x0 + ux * tc, py = y0 + uy * tc;
+            float ddx = px - cx, ddy = py - cy, dd = ddx * ddx + ddy * ddy;
+            if (dd > T[22] * T[22]) continue;
+            unsigned int hsh = (unsigned int)(s * 131 + i * 17 + 7);
+            hsh ^= hsh << 13; hsh ^= hsh >> 17; hsh *= 0x5bd1e995u;
+            if ((hsh % 3u) == 2u) continue; // Pfuetzen-Luecken wie Asphalt-Flecken
+            float fade = 1.0f, d1 = sqrtf(dd);
+            if (d1 > T[34]) fade = (T[22] - d1) / (T[22] - T[34]);
+            int coreA = (int)(baseA * fade); // 608b Kern-Alpha (T[14]=28 bei Vollregen)
+            if (coreA < 3) continue;
+            float zz = T[18];
+            int cr = (int)T[15], cg = (int)T[16], cb = (int)T[17];
+            float sc = T[51] + T[52] * (float)((hsh >> 3) % 4u); // 0.70..1.00 Groesse je Pfuetze
+            float rx = rxMax * sc, ry = ryMax * (T[51] + T[52] * (float)((hsh >> 5) % 4u));
+            float lat = ((float)((hsh >> 7) % 1000u) / (float)1000u - 0.5f) * 2.0f * T[50]; // natuerlicher Seitenversatz
+            float qx = px + nx * lat, qy = py + ny * lat; // Pfuetzenzentrum
+            float rpx[16], rpy[16];
+            for (int k = 0; k < nSeg; k++) {
+                float ca = cosf((float)k * T[49]), sa = sinf((float)k * T[49]);
+                rpx[k] = qx + ux * rx * ca + nx * ry * sa;
+                rpy[k] = qy + uy * rx * ca + ny * ry * sa;
+            }
+            for (int k = 0; k < nSeg; k++) {
+                int k2 = k + 1; if (k2 >= nSeg) k2 = 0;
+                wetTri608(pq, qx, qy, zz, coreA, rpx[k], rpy[k], zz, 0, rpx[k2], rpy[k2], zz, 0, cr, cg, cb); // Rand-Alpha 0 = weicher Auslauf, 0 harte Kanten
+            }
+        }
+    }
+    emitTest1(pq, 0, 0, 1);
+}
+static void emitRain608(qword_t **pq) {
+    if (gameState != GS_PLAY || weatherBlend608 <= kRegen608[41] || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return;
+    const float *T = kRegen608;
+    float cx = drivingBulli ? bulliX : playerX, cy = drivingBulli ? bulliY : playerY;
+    static float p608x = 0.0f, p608y = 0.0f; static int p608init = 0;
+    float vx = T[11], vy = 0.0f; // Basis-Wind + Fahrtwind des Traegers (sanfte Neigung)
+    if (drivingBulli) { vx -= cosf(bulliYaw) * bulliSpeed * T[13]; vy -= sinf(bulliYaw) * bulliSpeed * T[13]; }
+    else if (p608init) { vx -= (cx - p608x) * T[13] * 2.0f; vy -= (cy - p608y) * T[13] * 2.0f; }
+    p608x = cx; p608y = cy; p608init = 1;
+    if (vx > 14.0f) vx = 14.0f; else if (vx < -14.0f) vx = -14.0f;
+    if (vy > 14.0f) vy = 14.0f; else if (vy < -14.0f) vy = -14.0f;
+    float fz = T[12];
+    float fl = sqrtf(vx * vx + vy * vy + fz * fz);
+    if (fl < 0.02f) return;
+    float fx = vx / fl, fy = vy / fl, fzz = fz / fl;
+    int baseA = (int)(T[7] * weatherBlend608 * (1.0f - nightAmt * T[26]));
+    if (baseA < 6) return;
+    if (*pq + 6 > gifPkt + kGifPktCap - 16) return;
+    wetTest608(pq);
+    int cr = (int)T[8], cg = (int)T[9], cb = (int)T[10];
+    int nR = (int)T[0];
+    for (int i = 0; i < nR; i++) {
+        unsigned int h1 = (unsigned int)(i * 2654435761u + 12345u);
+        h1 ^= h1 >> 13; h1 *= 0x5bd1e995u; h1 ^= h1 >> 15;
+        unsigned int h2 = (unsigned int)(i * 40503 + 77);
+        h2 ^= h2 << 9; h2 ^= h2 >> 11;
+        float ox = ((float)(h1 % 10000u) / (float)10000u - 0.5f) * 2.0f * T[1];
+        float oy = ((float)(h2 % 10000u) / (float)10000u - 0.5f) * 2.0f * T[1];
+        float ph = fmodf(rainTime608 * T[4] + (float)(h1 % 1000u) / (float)1000u * T[2], T[2]);
+        float txp = cx + ox + fx * ph * T[37], typ = cy + oy + fy * ph * T[37], tzp = T[3] - ph;
+        float bx = txp + fx * T[5], by = typ + fy * T[5], bz = tzp + fzz * T[5];
+        float ex = viewEye[0], ey = viewEye[1], ez = viewEye[2];
+        float tvx = txp - ex, tvy = typ - ey, tvz = tzp - ez;
+        float dist = sqrtf(tvx * tvx + tvy * tvy);
+        if (dist > T[35]) continue;
+        float rx = fy * tvz - fzz * tvy, ry = fzz * tvx - fx * tvz, rz = fx * tvy - fy * tvx;
+        float rl = sqrtf(rx * rx + ry * ry + rz * rz);
+        if (rl < 0.001f) continue;
+        rx /= rl; ry /= rl; rz /= rl;
+        float hw = T[6] * 0.5f;
+        float fade = (dist < T[36]) ? T[47] : (T[35] - dist) / (T[35] - T[36]);
+        float avf = T[38] + T[39] * ((float)((h1 >> 8) % 5u) * T[46]);
+        int al = (int)(baseA * fade * avf);
+        if (al < 4) continue;
+        int alB = (int)(al * T[40]);
+        float ax0 = txp - rx * hw, ay0 = typ - ry * hw, az0 = tzp - rz * hw;
+        float ax1 = txp + rx * hw, ay1 = typ + ry * hw, az1 = tzp + rz * hw;
+        float bx0 = bx - rx * hw, by0 = by - ry * hw, bz0 = bz - rz * hw;
+        float bx1 = bx + rx * hw, by1 = by + ry * hw, bz1 = bz + rz * hw;
+        wetTri608(pq, ax0, ay0, az0, al, ax1, ay1, az1, al, bx1, by1, bz1, alB, cr, cg, cb);
+        wetTri608(pq, ax0, ay0, az0, al, bx1, by1, bz1, alB, bx0, by0, bz0, alB, cr, cg, cb);
+    }
+    emitTest1(pq, 0, 0, 1);
+}
+
 static void emitContactShadows578(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall()) return;
     int aCar = (int)(72.0f * (1.0f - nightAmt * 0.45f)); // 578n: K13 im Dorf zu blass
@@ -46381,7 +46557,9 @@ s_figTex548 = 0; // 548
 #endif
     fx500Emit500(&q);
     emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
+    emitWetRoad608(&q); // 608 nasser Asphalt: vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitNight590(&q); // 590c Nacht-Lichtinseln ZUERST: warme Inseln auf Asphalt, Schatten legt sich weich drueber (keine Zehneck-Stanze)
+    emitRain608(&q); // 608 Regenstreifen: vor Kontaktschatten (Interior-Guard)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
