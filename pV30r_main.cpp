@@ -43364,13 +43364,14 @@ static void part490(float x,float y,float z,float w,float d,float h,RGBA col,flo
     if(cpuBoxVisible(&b)) emitCpuBox(&b);
 }
 // 610: all dimensions in metres. Shared body/light visibility.
+static void __attribute__((noinline)) worldBox616(const CpuBox *b){if(cpuBoxVisible(b))emitCpuBox(b); }
 static void __attribute__((noinline)) box610(float x,float y,float z,float w,float d,float h,RGBA col,float yaw=0,int glow=0) {
     CpuBox b={};
     b.cen[0]=x;b.cen[1]=y;b.cen[2]=z;
     b.ax0[0]=b.ax1[1]=cosf(yaw);b.ax0[1]=sinf(yaw);b.ax1[0]=-b.ax0[1];b.ax2[2]=k610[25];
     b.hx=w*k610[16];b.hy=d*k610[16];b.hz=h*k610[16];b.rad=sqrtf(w*w+d*d+h*h)*k610[16];
     b.texTop=b.texSide=-1;b.col=b.colB=col;b.glow=glow;
-    if(cpuBoxVisible(&b))emitCpuBox(&b);
+    worldBox616(&b);
 }
 
 // 616: share the existing outdoor test to avoid duplicating LAB literals.
@@ -43383,7 +43384,7 @@ static void __attribute__((noinline)) beam616(float x,float y,float z,float c,fl
     b.ax0[0]=k616[1];b.ax1[1]=c;b.ax1[2]=s;b.ax2[1]=-s;b.ax2[2]=c;
     b.hx=k616[2];b.hy=len*k616[0];b.hz=thick*k616[0];b.rad=b.hy+thick;
     b.texTop=b.texSide=-1;b.col=b.colB=color;
-    if(cpuBoxVisible(&b))emitCpuBoxImpl524(&b);
+    worldBox616(&b);
 }
 static void __attribute__((noinline)) crossing616() {
     // North of platform. Crossing spans both tracks, tied to the road at x=335.
@@ -43458,7 +43459,7 @@ static void __attribute__((noinline)) tyres616(){
             b.cen[0]=x+fx*c*k616[99];b.cen[1]=y+fy*c*k616[99];b.cen[2]=k616[49]+s*k616[99];
             b.ax0[0]=fx*s;b.ax0[1]=fy*s;b.ax0[2]=-c;
             b.ax2[0]=fx*c;b.ax2[1]=fy*c;b.ax2[2]=s;
-            if(cpuBoxVisible(&b))emitCpuBoxImpl524(&b);
+            worldBox616(&b);
         }
     }
 }
