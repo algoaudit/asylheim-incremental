@@ -45136,8 +45136,11 @@ static void emitContactShadows578(qword_t **pq) {
         CpuMeshInst &mi578 = cpuMeshes[c.meshIdx]; if (mi578.hidden || mi578.secSt == 2 || mi578.z < -1.0f) continue; // 578q: nur sichtbare Wagen-Instanz
         float yw = (c.stolen || i >= numTrafficCars) ? c.angle : (c.dir > 0 ? 0.0f : 3.14159265f);
         float cdx578 = c.x - playerX, cdy578 = c.y - playerY; float cd578 = sqrtf(cdx578 * cdx578 + cdy578 * cdy578); // 578s: Auto-Fade
-        if (c.kind == 3 && patrol607(i,c) && (c.stolen ? fabsf(bulliSpeed) : c.speed) > kLit598[2] &&
-            cd578 < kLit598[19] && !shadowOccluded578(c.x,c.y,mi578.z+tune607[11])) {
+        // The pursuit can brake to zero while the occupied patrol's roof bar still flashes.
+        bool moving607 = c.kind == 3 && patrol607(i,c) && (c.stolen ? fabsf(bulliSpeed) : c.speed) > kLit598[2];
+        bool responding607 = i == 3 && i < numTrafficCars && c.kind == 3 && !c.stolen && notorietyStars >= 1;
+        if ((moving607 || responding607) && cd578 < kLit598[19] &&
+            !shadowOccluded578(c.x,c.y,mi578.z+tune607[11])) {
             bool blue = blue607();
             tint607[0] = blue ? 30 : 255; tint607[1] = blue ? 98 : 38; tint607[2] = blue ? 255 : 22;
             shadowBlob578(pq,c.x,c.y,mi578.z+tune607[11],kLit598[23],kLit598[12],c.angle,48,kLit598[12],kLit598[0]);
