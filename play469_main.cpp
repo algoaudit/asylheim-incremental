@@ -11992,58 +11992,72 @@ static void buildKircheInnen522d2(const VillageBuilding *b) {
     }
 }
 static void buildKirche522d2(const VillageBuilding *b) {
-    float hw = b->w * 0.5f, hd = b->d * 0.5f;
-    const float wallH = 7.53f; // LoD2-Traufe Mittel (52,814-45,284); First 10,641
-    const float wt = 0.35f;
+    // Stock -G8: keep building dimensions outside the GP literal pool.
+    static volatile float lit88[] __attribute__((section(".data"))) = {
+        0.5f, 7.53f, 0.35f, 1.037f, 0.06f, 0.08f, 5.425f, 8.85f, 2.50f, 2.24f,
+        0.82f, 0.3f, 0.58f, 2.0f, 0.1f, 0.34f, 0.6f, 1.6f, 0.12f, 0.2f,
+        6.0f, 0.19f, 1.1f, 1.14f, 3.8f, 0.26f, 1.2f, 0.98f, 3.6f, 2.5f,
+        4.4f, 1.3f, 1.7f, 4.5f, 1.5f, 5.5f, 0.28f, 0.9f, 0.55f, 6.2f,
+        2.52f, 2.06f, 2.85f, 0.85f, 2.6f, 0.94f, 2.77f, 0.7f, 2.2f, 0.18f,
+        0.8f, 2.4f, 0.09f, 4.6f, 0.07f, 1.8f, 1.9f, 0.24f, 0.11f, 3.42f,
+        0.43f, 9.2f, 140.0f, 208.4f, 20.4f, 129.5f, 250.0f, 0.924f, 0.381f, 0.15f,
+        2.3f, 5.0f, 0.4f, 19.0f, 4.2f, 2.56f, 7.0f, 0.36f, 13.0f, 2.66f,
+        1.05f, 2.1f, 3.05f, 4.3f, 2.35f, 19.7f, 3.2f, 2.62f, 22.95f, 2.7f,
+        19.3f, 0.38f, 24.0f, 5.9f, 5.6f, 1.12f, 24.5f, 1.22f, 30.35f, 0.10f,
+        1.55f, 31.3f,
+    };
+    float hw = b->w * lit88[0], hd = b->d * lit88[0];
+    const float wallH = lit88[1]; // LoD2-Traufe Mittel (52,814-45,284); First 10,641
+    const float wt = lit88[2];
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA wallB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
     RGBA roofA = makeColor(170, 98, 76), roofB = makeColor(146, 82, 64);
     RGBA roofC = makeColor(150, 86, 68), roofD = makeColor(128, 72, 56);
     RGBA trim = makeColor(92, 76, 58);
     RGBA winGlass = makeColor(255, 196, 105);
-    float sT = 1.037f; // 3 x 1,037 = 3,111 Aufstieg: 7,53 + 3,111 = 10,641 (LoD2)
+    float sT = lit88[3]; // 3 x 1,037 = 3,111 Aufstieg: 7,53 + 3,111 = 10,641 (LoD2)
     int i, s;
     hausBelegInitTables357();
     s_kircheX522d2 = b->x; s_kircheY522d2 = b->y;
     s_kircheCos522d2 = cosf(b->yaw); s_kircheSin522d2 = sinf(b->yaw);
     // Boden (Kirchenmuster Typ 4 wie in der achsparallelen Huelle).
-    addBoxK522d2(0.0f, 0.0f, -0.06f, b->w, b->d, 0.08f, makeColor(172, 164, 148), 4, makeColor(134, 128, 115), TEX_STONE, -1, 0); // Boden wie Kirchengrund in buildEnterableShell
+    addBoxK522d2(0.0f, 0.0f, -lit88[4], b->w, b->d, lit88[5], makeColor(172, 164, 148), 4, makeColor(134, 128, 115), TEX_STONE, -1, 0); // Boden wie Kirchengrund in buildEnterableShell
     // Langwaende NW (+v) und SE (-v), SW-Giebelwand, NE-Tuerwand mit Luecke.
     addWallK522d2(0.0f, hd, b->w + wt, wt, wallH, wall, wallB, TEX_PLASTER);
     addWallK522d2(0.0f, -hd, b->w + wt, wt, wallH, wall, wallB, TEX_PLASTER);
     addWallK522d2(-hw, 0.0f, wt, b->d, wallH, wall, wallB, TEX_PLASTER);
-    addWallK522d2(hw, -5.425f, wt, 8.85f, wallH, wall, wallB, TEX_PLASTER);
-    addWallK522d2(hw, 5.425f, wt, 8.85f, wallH, wall, wallB, TEX_PLASTER);
-    addBoxK522d2(hw, 0.0f, 2.50f, wt, 2.24f, wallH - 2.50f, wallB, 0, wallB, -1, -1, 0); // Sturz
+    addWallK522d2(hw, -lit88[6], wt, lit88[7], wallH, wall, wallB, TEX_PLASTER);
+    addWallK522d2(hw, lit88[6], wt, lit88[7], wallH, wall, wallB, TEX_PLASTER);
+    addBoxK522d2(hw, 0.0f, lit88[8], wt, lit88[9], wallH - lit88[8], wallB, 0, wallB, -1, -1, 0); // Sturz
     // Decke unter der Traufe (Innenraum geschlossen).
-    addBoxK522d2(0.0f, 0.0f, wallH - 0.08f, b->w, b->d, 0.08f, makeColor(196, 182, 158), 0, makeColor(196, 182, 158), -1, -1, 0);
+    addBoxK522d2(0.0f, 0.0f, wallH - lit88[5], b->w, b->d, lit88[5], makeColor(196, 182, 158), 0, makeColor(196, 182, 158), -1, -1, 0);
     // Gestuftes Satteldach entlang der Achse (First bei v=0, Summe 10,641 m).
-    addBoxK522d2(0.0f, 0.0f, wallH, b->w + 0.5f, b->d * 0.82f, sT, roofA, 7, roofB, TEX_ROOF, TEX_ROOF, 0);
-    addBoxK522d2(0.0f, 0.0f, wallH + sT, b->w + 0.3f, b->d * 0.58f, sT, roofC, 7, roofD, TEX_ROOF, TEX_ROOF, 0);
-    addBoxK522d2(0.0f, 0.0f, wallH + 2.0f * sT, b->w + 0.1f, b->d * 0.34f, sT, roofA, 7, roofB, TEX_ROOF, TEX_ROOF, 0);
+    addBoxK522d2(0.0f, 0.0f, wallH, b->w + lit88[0], b->d * lit88[10], sT, roofA, 7, roofB, TEX_ROOF, TEX_ROOF, 0);
+    addBoxK522d2(0.0f, 0.0f, wallH + sT, b->w + lit88[11], b->d * lit88[12], sT, roofC, 7, roofD, TEX_ROOF, TEX_ROOF, 0);
+    addBoxK522d2(0.0f, 0.0f, wallH + lit88[13] * sT, b->w + lit88[14], b->d * lit88[15], sT, roofA, 7, roofB, TEX_ROOF, TEX_ROOF, 0);
     // Giebelstufen an beiden Endwaenden.
     for (i = 0; i < 3; i++) {
-        float gw = b->d - 0.6f - i * 1.6f;
-        addBoxK522d2(hw + 0.12f, 0.0f, wallH + i * sT, 0.2f, gw, sT, wallB, 0, wallB, -1, -1, 0);
-        addBoxK522d2(-hw - 0.12f, 0.0f, wallH + i * sT, 0.3f, gw, sT, wallB, 0, wallB, -1, -1, 0);
+        float gw = b->d - lit88[16] - i * lit88[17];
+        addBoxK522d2(hw + lit88[18], 0.0f, wallH + i * sT, lit88[19], gw, sT, wallB, 0, wallB, -1, -1, 0);
+        addBoxK522d2(-hw - lit88[18], 0.0f, wallH + i * sT, lit88[11], gw, sT, wallB, 0, wallB, -1, -1, 0);
     }
     // Kirchenfenster: je Langwand drei hohe Leuchtfenster mit Zarge,
     // eines ueber der Tuer, zwei an der SW-Wand.
     for (s = -1; s <= 1; s += 2) {
         for (i = -1; i <= 1; i++) {
-            addBoxK522d2(i * 6.0f, s * (hd + 0.19f), 1.1f, 1.14f, 0.1f, 3.8f, trim, 0, trim, -1, -1, 0);
-            addBoxK522d2(i * 6.0f, s * (hd + 0.26f), 1.2f, 0.98f, 0.08f, 3.6f, winGlass, 0, winGlass, -1, -1, 1);
+            addBoxK522d2(i * lit88[20], s * (hd + lit88[21]), lit88[22], lit88[23], lit88[14], lit88[24], trim, 0, trim, -1, -1, 0);
+            addBoxK522d2(i * lit88[20], s * (hd + lit88[25]), lit88[26], lit88[27], lit88[5], lit88[28], winGlass, 0, winGlass, -1, -1, 1);
         }
-        addBoxK522d2(-hw - 0.19f, s * 2.5f, 1.1f, 0.1f, 1.14f, 3.8f, trim, 0, trim, -1, -1, 0);
-        addBoxK522d2(-hw - 0.26f, s * 2.5f, 1.2f, 0.08f, 0.98f, 3.6f, winGlass, 0, winGlass, -1, -1, 1);
+        addBoxK522d2(-hw - lit88[21], s * lit88[29], lit88[22], lit88[14], lit88[23], lit88[24], trim, 0, trim, -1, -1, 0);
+        addBoxK522d2(-hw - lit88[25], s * lit88[29], lit88[26], lit88[5], lit88[27], lit88[28], winGlass, 0, winGlass, -1, -1, 1);
     }
-    addBoxK522d2(hw + 0.19f, 0.0f, 4.4f, 0.1f, 1.3f, 1.7f, trim, 0, trim, -1, -1, 0);
-    addBoxK522d2(hw + 0.26f, 0.0f, 4.5f, 0.08f, 1.14f, 1.5f, winGlass, 0, winGlass, -1, -1, 1);
+    addBoxK522d2(hw + lit88[21], 0.0f, lit88[30], lit88[14], lit88[31], lit88[32], trim, 0, trim, -1, -1, 0);
+    addBoxK522d2(hw + lit88[25], 0.0f, lit88[33], lit88[5], lit88[23], lit88[34], winGlass, 0, winGlass, -1, -1, 1);
     // Strebepfeiler an beiden Langwaenden (Altbau-Motiv, orientiert).
     for (s = -1; s <= 1; s += 2) {
         for (i = -1; i <= 1; i += 2) {
-            addBoxK522d2(i * 5.5f, s * (hd + 0.28f), 0.0f, 0.9f, 0.55f, 6.2f, wallB, 0, wallB, -1, TEX_PLASTER, 0);
-            addTileColK522d2(i * 5.5f, s * (hd + 0.28f), 0.9f, 0.55f);
+            addBoxK522d2(i * lit88[35], s * (hd + lit88[36]), 0.0f, lit88[37], lit88[38], lit88[39], wallB, 0, wallB, -1, TEX_PLASTER, 0);
+            addTileColK522d2(i * lit88[35], s * (hd + lit88[36]), lit88[37], lit88[38]);
         }
     }
     // Tuer an der NE-Front: Scharnier bei (u=+10,9, v=-1,0), Blatt laeuft
@@ -12053,35 +12067,35 @@ static void buildKirche522d2(const VillageBuilding *b) {
         kircheWelt522d2(hw, -1.0f, &hx, &hy);
         registerDoor(b->id, hx, hy, -s_kircheSin522d2, s_kircheCos522d2,
                      -s_kircheCos522d2, -s_kircheSin522d2,
-                     2.0f, 2.50f, 0, makeColor(58, 48, 38), makeColor(255, 196, 105));
+                     lit88[13], lit88[8], 0, makeColor(58, 48, 38), makeColor(255, 196, 105));
     }
     // Tuerzargen, Vordach mit Leuchtlippe, Stufen vor der Schwelle.
-    addBoxK522d2(hw + 0.2f, -1.0f, 0.0f, 0.1f, 0.12f, 2.50f, trim, 0, trim, -1, -1, 0);
-    addBoxK522d2(hw + 0.2f, 1.0f, 0.0f, 0.1f, 0.12f, 2.50f, trim, 0, trim, -1, -1, 0);
-    addBoxK522d2(hw + 0.2f, 0.0f, 2.52f, 0.1f, 2.06f, 0.12f, trim, 0, trim, -1, -1, 0);
-    addBoxK522d2(hw + 0.55f, 0.0f, 2.85f, 0.85f, 2.6f, 0.08f, makeColor(150, 86, 68), 0, makeColor(150, 86, 68), -1, -1, 0);
-    addBoxK522d2(hw + 0.94f, 0.0f, 2.77f, 0.08f, 2.6f, 0.2f, makeColor(195, 21, 34), 0, makeColor(195, 21, 34), -1, -1, 1);
-    addBoxK522d2(hw + 0.35f, 0.0f, 0.0f, 0.7f, 2.2f, 0.18f, makeColor(150, 144, 128), 0, makeColor(150, 144, 128), TEX_STONE, -1, 0);
-    addBoxK522d2(hw + 0.85f, 0.0f, 0.0f, 0.8f, 2.4f, 0.09f, makeColor(150, 144, 128), 0, makeColor(150, 144, 128), TEX_STONE, -1, 0);
+    addBoxK522d2(hw + lit88[19], -1.0f, 0.0f, lit88[14], lit88[18], lit88[8], trim, 0, trim, -1, -1, 0);
+    addBoxK522d2(hw + lit88[19], 1.0f, 0.0f, lit88[14], lit88[18], lit88[8], trim, 0, trim, -1, -1, 0);
+    addBoxK522d2(hw + lit88[19], 0.0f, lit88[40], lit88[14], lit88[41], lit88[18], trim, 0, trim, -1, -1, 0);
+    addBoxK522d2(hw + lit88[38], 0.0f, lit88[42], lit88[43], lit88[44], lit88[5], makeColor(150, 86, 68), 0, makeColor(150, 86, 68), -1, -1, 0);
+    addBoxK522d2(hw + lit88[45], 0.0f, lit88[46], lit88[5], lit88[44], lit88[19], makeColor(195, 21, 34), 0, makeColor(195, 21, 34), -1, -1, 1);
+    addBoxK522d2(hw + lit88[2], 0.0f, 0.0f, lit88[47], lit88[48], lit88[49], makeColor(150, 144, 128), 0, makeColor(150, 144, 128), TEX_STONE, -1, 0);
+    addBoxK522d2(hw + lit88[43], 0.0f, 0.0f, lit88[50], lit88[51], lit88[52], makeColor(150, 144, 128), 0, makeColor(150, 144, 128), TEX_STONE, -1, 0);
     // Vorplatz (ersetzt P33-Kirchenvorhof am Altstand): Pflaster, Poller
     // mit Kette, zwei Laternen.
-    addBoxK522d2(hw + 2.6f, 0.0f, -0.09f, 3.8f, 4.6f, 0.07f, makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
+    addBoxK522d2(hw + lit88[44], 0.0f, -lit88[52], lit88[24], lit88[53], lit88[54], makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
     for (i = 0; i < 2; i++) {
         for (s = -1; s <= 1; s += 2) {
-            float pu = hw + 1.8f + i * 1.6f;
-            addBoxK522d2(pu, s * 1.9f, 0.0f, 0.18f, 0.18f, 0.85f, makeColor(172, 166, 152), 0, makeColor(172, 166, 152), -1, -1, 0);
-            addTileColK522d2(pu, s * 1.9f, 0.24f, 0.24f);
+            float pu = hw + lit88[55] + i * lit88[17];
+            addBoxK522d2(pu, s * lit88[56], 0.0f, lit88[49], lit88[49], lit88[43], makeColor(172, 166, 152), 0, makeColor(172, 166, 152), -1, -1, 0);
+            addTileColK522d2(pu, s * lit88[56], lit88[57], lit88[57]);
         }
     }
     for (s = -1; s <= 1; s += 2) {
-        addBoxK522d2(hw + 2.6f, s * 2.6f, 0.0f, 0.11f, 0.11f, 3.42f, makeColor(46, 58, 50), 0, makeColor(46, 58, 50), -1, -1, 0);
-        addBoxK522d2(hw + 2.6f, s * 2.6f, 3.42f, 0.3f, 0.3f, 0.43f, makeColor(255, 214, 140), 0, makeColor(255, 214, 140), -1, -1, 1);
-        addTileColK522d2(hw + 2.6f, s * 2.6f, 0.3f, 0.3f);
+        addBoxK522d2(hw + lit88[44], s * lit88[44], 0.0f, lit88[58], lit88[58], lit88[59], makeColor(46, 58, 50), 0, makeColor(46, 58, 50), -1, -1, 0);
+        addBoxK522d2(hw + lit88[44], s * lit88[44], lit88[59], lit88[11], lit88[11], lit88[60], makeColor(255, 214, 140), 0, makeColor(255, 214, 140), -1, -1, 1);
+        addTileColK522d2(hw + lit88[44], s * lit88[44], lit88[11], lit88[11]);
     }
     // Kirchenweg: Streifen entlang der Achse ab der Tuer, dann ostwaerts
     // zur Lisztstrasse (Fahrbahnmitte ~30 m oestlich, s. BERICHT_522d2).
-    addBoxK522d2(hw + 4.6f, 0.0f, -0.09f, 9.2f, 2.0f, 0.07f, makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
-    addBoxTex(140.0f, -208.4f, -0.09f, 20.4f, 2.0f, 0.07f, makeColor(176, 168, 150), TEX_STONE, -1); // WEICH-7: endet an der Lisztstr.-Westkante (~149,8), nicht auf Fahrbahnmitte
+    addBoxK522d2(hw + lit88[53], 0.0f, -lit88[52], lit88[61], lit88[13], lit88[54], makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
+    addBoxTex(lit88[62], -lit88[63], -lit88[52], lit88[64], lit88[13], lit88[54], makeColor(176, 168, 150), TEX_STONE, -1); // WEICH-7: endet an der Lisztstr.-Westkante (~149,8), nicht auf Fahrbahnmitte
     // Innenraum: Altar, Baenke, Teppich (eigenbau, achsparallel-Teil oben).
     buildKircheInnen522d2(b);
     // Glockenturm (LoD2 DENILD7700005Hql): freistehend bei (129,5,-250,0),
@@ -12099,54 +12113,54 @@ static void buildKirche522d2(const VillageBuilding *b) {
         RGBA woodT = makeColor(96, 70, 44), goldT = makeColor(150, 128, 72);
         RGBA helmA = makeColor(150, 86, 68), helmB = makeColor(128, 72, 56);
         int sx, sy, s2;
-        s_kircheX522d2 = 129.5f; s_kircheY522d2 = -250.0f;
-        s_kircheCos522d2 = 0.924f; s_kircheSin522d2 = -0.381f; // WEICH-6: Achse -22,4 Grad (LoD2-Ecken), nicht -46,4
+        s_kircheX522d2 = lit88[65]; s_kircheY522d2 = -lit88[66];
+        s_kircheCos522d2 = lit88[67]; s_kircheSin522d2 = -lit88[68]; // WEICH-6: Achse -22,4 Grad (LoD2-Ecken), nicht -46,4
         // Sockel + Schaftwaende (orientierte Kollision wie Kirche).
-        addBoxK522d2(0.0f, 0.0f, -0.15f, 5.5f, 5.5f, 1.0f, stoneB, 7, stoneB, TEX_STONE, -1, 0);
-        addTileColK522d2(0.0f, 0.0f, 5.5f, 5.5f);
-        addWallK522d2(0.0f, 2.3f, 5.0f, 0.4f, 19.0f, stone, stoneB, TEX_STONE);
-        addWallK522d2(0.0f, -2.3f, 5.0f, 0.4f, 19.0f, stone, stoneB, TEX_STONE);
-        addWallK522d2(2.3f, 0.0f, 0.4f, 4.2f, 19.0f, stone, stoneB, TEX_STONE);
-        addWallK522d2(-2.3f, 0.0f, 0.4f, 4.2f, 19.0f, stone, stoneB, TEX_STONE);
+        addBoxK522d2(0.0f, 0.0f, -lit88[69], lit88[35], lit88[35], 1.0f, stoneB, 7, stoneB, TEX_STONE, -1, 0);
+        addTileColK522d2(0.0f, 0.0f, lit88[35], lit88[35]);
+        addWallK522d2(0.0f, lit88[70], lit88[71], lit88[72], lit88[73], stone, stoneB, TEX_STONE);
+        addWallK522d2(0.0f, -lit88[70], lit88[71], lit88[72], lit88[73], stone, stoneB, TEX_STONE);
+        addWallK522d2(lit88[70], 0.0f, lit88[72], lit88[74], lit88[73], stone, stoneB, TEX_STONE);
+        addWallK522d2(-lit88[70], 0.0f, lit88[72], lit88[74], lit88[73], stone, stoneB, TEX_STONE);
         // Schlitzfenster an den Langseiten des Schafts.
         for (s2 = -1; s2 <= 1; s2 += 2) {
-            addBoxK522d2(0.0f, s2 * 2.56f, 7.0f, 0.36f, 0.12f, 1.3f, dark, 0, dark, -1, -1, 0);
-            addBoxK522d2(0.0f, s2 * 2.56f, 13.0f, 0.36f, 0.12f, 1.3f, dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(0.0f, s2 * lit88[75], lit88[76], lit88[77], lit88[18], lit88[31], dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(0.0f, s2 * lit88[75], lit88[78], lit88[77], lit88[18], lit88[31], dark, 0, dark, -1, -1, 0);
         }
         // Turmtuer an der +v-Seite (zur Kirche hin), geschlossen, mit Stufe.
-        addBoxK522d2(-1.5f, 2.56f, 0.15f, 1.3f, 0.12f, 2.3f, makeColor(36, 30, 24), 0, makeColor(36, 30, 24), -1, -1, 0);
-        addBoxK522d2(-1.5f, 2.66f, 0.2f, 1.05f, 0.08f, 2.1f, woodT, 0, woodT, -1, TEX_WOOD, 0);
-        addBoxK522d2(-1.5f, 3.05f, 0.0f, 1.7f, 0.8f, 0.18f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
-        addTileColK522d2(-1.5f, 3.05f, 1.7f, 0.8f);
+        addBoxK522d2(-lit88[34], lit88[75], lit88[69], lit88[31], lit88[18], lit88[70], makeColor(36, 30, 24), 0, makeColor(36, 30, 24), -1, -1, 0);
+        addBoxK522d2(-lit88[34], lit88[79], lit88[19], lit88[80], lit88[5], lit88[81], woodT, 0, woodT, -1, TEX_WOOD, 0);
+        addBoxK522d2(-lit88[34], lit88[82], 0.0f, lit88[32], lit88[50], lit88[49], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+        addTileColK522d2(-lit88[34], lit88[82], lit88[32], lit88[50]);
         // Glockenstube: Kern, Eckpfeiler, Schalloeffnungen je Seite.
-        addBoxK522d2(0.0f, 0.0f, 19.0f, 4.3f, 4.3f, 5.0f, core, 0, core, TEX_STONE, -1, 0);
+        addBoxK522d2(0.0f, 0.0f, lit88[73], lit88[83], lit88[83], lit88[71], core, 0, core, TEX_STONE, -1, 0);
         for (sx = -1; sx <= 1; sx += 2) {
             for (sy = -1; sy <= 1; sy += 2) {
-                addBoxK522d2(sx * 2.35f, sy * 2.35f, 19.0f, 0.8f, 0.8f, 5.0f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+                addBoxK522d2(sx * lit88[84], sy * lit88[84], lit88[73], lit88[50], lit88[50], lit88[71], stoneL, 0, stoneL, TEX_STONE, -1, 0);
             }
         }
         for (s2 = -1; s2 <= 1; s2 += 2) {
             // +v/-v-Seiten: Oeffnung, Mittelpfeiler, Bogenband, Sohlbank.
-            addBoxK522d2(0.0f, s2 * 2.35f, 19.7f, 2.2f, 0.5f, 3.2f, dark, 0, dark, -1, -1, 0);
-            addBoxK522d2(-0.55f, s2 * 2.62f, 19.7f, 0.18f, 0.12f, 3.2f, stoneL, 0, stoneL, -1, -1, 0);
-            addBoxK522d2(0.55f, s2 * 2.62f, 19.7f, 0.18f, 0.12f, 3.2f, stoneL, 0, stoneL, -1, -1, 0);
-            addBoxK522d2(0.0f, s2 * 2.5f, 22.95f, 2.7f, 0.35f, 0.4f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
-            addBoxK522d2(0.0f, s2 * 2.5f, 19.3f, 2.7f, 0.35f, 0.38f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(0.0f, s2 * lit88[84], lit88[85], lit88[48], lit88[0], lit88[86], dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(-lit88[38], s2 * lit88[87], lit88[85], lit88[49], lit88[18], lit88[86], stoneL, 0, stoneL, -1, -1, 0);
+            addBoxK522d2(lit88[38], s2 * lit88[87], lit88[85], lit88[49], lit88[18], lit88[86], stoneL, 0, stoneL, -1, -1, 0);
+            addBoxK522d2(0.0f, s2 * lit88[29], lit88[88], lit88[89], lit88[2], lit88[72], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(0.0f, s2 * lit88[29], lit88[90], lit88[89], lit88[2], lit88[91], stoneL, 0, stoneL, TEX_STONE, -1, 0);
             // +u/-u-Seiten.
-            addBoxK522d2(s2 * 2.35f, 0.0f, 19.7f, 0.5f, 2.2f, 3.2f, dark, 0, dark, -1, -1, 0);
-            addBoxK522d2(s2 * 2.62f, -0.55f, 19.7f, 0.12f, 0.18f, 3.2f, stoneL, 0, stoneL, -1, -1, 0);
-            addBoxK522d2(s2 * 2.62f, 0.55f, 19.7f, 0.12f, 0.18f, 3.2f, stoneL, 0, stoneL, -1, -1, 0);
-            addBoxK522d2(s2 * 2.5f, 0.0f, 22.95f, 0.35f, 2.7f, 0.4f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
-            addBoxK522d2(s2 * 2.5f, 0.0f, 19.3f, 0.35f, 2.7f, 0.38f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(s2 * lit88[84], 0.0f, lit88[85], lit88[0], lit88[48], lit88[86], dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(s2 * lit88[87], -lit88[38], lit88[85], lit88[18], lit88[49], lit88[86], stoneL, 0, stoneL, -1, -1, 0);
+            addBoxK522d2(s2 * lit88[87], lit88[38], lit88[85], lit88[18], lit88[49], lit88[86], stoneL, 0, stoneL, -1, -1, 0);
+            addBoxK522d2(s2 * lit88[29], 0.0f, lit88[88], lit88[2], lit88[89], lit88[72], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(s2 * lit88[29], 0.0f, lit88[90], lit88[2], lit88[89], lit88[91], stoneL, 0, stoneL, TEX_STONE, -1, 0);
         }
         // Gesims, gestufter Helm (Zeltform) bis 30,6 m, Turmkreuz.
-        addBoxK522d2(0.0f, 0.0f, 24.0f, 5.9f, 5.9f, 0.5f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+        addBoxK522d2(0.0f, 0.0f, lit88[92], lit88[93], lit88[93], lit88[0], stoneL, 0, stoneL, TEX_STONE, -1, 0);
         for (i = 0; i < 5; i++) {
-            float sz = 5.6f - 1.12f * i;
-            addBoxK522d2(0.0f, 0.0f, 24.5f + 1.22f * i, sz, sz, 1.22f, helmA, 7, helmB, TEX_ROOF, TEX_ROOF, 0);
+            float sz = lit88[94] - lit88[95] * i;
+            addBoxK522d2(0.0f, 0.0f, lit88[96] + lit88[97] * i, sz, sz, lit88[97], helmA, 7, helmB, TEX_ROOF, TEX_ROOF, 0);
         }
-        addBoxK522d2(0.0f, 0.0f, 30.35f, 0.10f, 0.10f, 1.55f, goldT, 0, goldT, -1, -1, 0);
-        addBoxK522d2(0.0f, 0.0f, 31.3f, 0.7f, 0.09f, 0.09f, goldT, 0, goldT, -1, -1, 0);
+        addBoxK522d2(0.0f, 0.0f, lit88[98], lit88[99], lit88[99], lit88[100], goldT, 0, goldT, -1, -1, 0);
+        addBoxK522d2(0.0f, 0.0f, lit88[101], lit88[47], lit88[52], lit88[52], goldT, 0, goldT, -1, -1, 0);
         s_kircheX522d2 = saveX; s_kircheY522d2 = saveY;
         s_kircheCos522d2 = saveC; s_kircheSin522d2 = saveS;
     }
@@ -12578,102 +12592,118 @@ static void block522d3(float cx, float cy, float angDeg, float L, float B,
     f.tiles(L, B);
 }
 static void buildSchule522d3(const VillageBuilding *b) {
+    // Stock -G8: keep building dimensions outside the GP literal pool.
+    static volatile float lit88[] __attribute__((section(".data"))) = {
+        0.62832f, 20.8f, 276.8f, 11.0f, 9.0f, 5.0f, 1.8f, 0.35f, 0.06f, 0.08f,
+        0.5f, 2.50f, 0.24f, 0.28f, 0.22f, 1.15f, 1.25f, 0.1f, 0.10f, 0.25f,
+        0.33f, 1.7f, 0.55f, 0.34f, 1.6f, 0.32f, 0.82f, 0.3f, 0.58f, 0.12f,
+        0.6f, 0.2f, 0.8f, 0.18f, 0.03f, 0.4f, 0.95f, 2.85f, 0.85f, 5.2f,
+        1.45f, 1.4f, 0.78f, 1.9f, 0.9f, 2.0f, 3.4f, 1.35f, 0.65f, 0.72f,
+        1.2f, 0.45f, 1.5f, 0.38f, 30.0f, 0.30f, 3.95f, 3.2f, 0.7f, 0.40f,
+        4.30f, 2.3f, 1.57080f, 14.9f, 6.6f, 1.69f, 6.28f, 0.04f, 0.19f, 6.09f,
+        5.90f, 32.1f, 275.7f, 36.0f, 7.0f, 8.0f, 16.1f, 269.6f, 266.0f, 25.0f,
+        4.6f, 273.6f, 24.8f, 288.3f, 62.0f, 24.6f, 295.0f, 63.7f, 34.1f, 8.8f,
+        7.68f, 6.2f, 279.7f, 154.4f, 19.0f, 4.8f, 3.71f, 11.2f, 297.7f, 17.2f,
+        2.8f, 2.58f, 40.0f, 317.9f, 26.1f, 30.1f, 13.2f, 6.63f, 34.2f, 304.0f,
+        26.7f, 20.0f, 4.2f, 2.25f, 5.5f, 292.8f, 0.07f, 28.0f, 18.0f, 43.5f,
+        280.0f, 0.287f, 28.2f, 2.2f, 24.1f, 282.2f, 0.297f, 12.6f,
+    };
     // Hauptbaukoerper: 14OpO-Zentrum (LoD2 40x25,7 m ist eine gebogene
     // Bandform aus 3 Pavillons; Huelle = Mittelblock 11x9 m @36 Grad,
     // Rest als Kulissen-Rechtecke entlang des Polygons, s. Bericht).
-    const float ANG = 0.62832f; // 36 Grad
-    Frame522d3 f(-20.8f, -276.8f, ANG);
-    const float W = 11.0f, D = 9.0f, wallH = 5.0f, gap = 1.8f, wt = 0.35f;
+    const float ANG = lit88[0]; // 36 Grad
+    Frame522d3 f(-lit88[1], -lit88[2], ANG);
+    const float W = lit88[3], D = lit88[4], wallH = lit88[5], gap = lit88[6], wt = lit88[7];
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
     RGBA roofA = makeColor(170, 98, 76), roofB = makeColor(146, 82, 64);
-    f.box(0, 0, -0.06f, W, D, 0.08f, makeColor(196, 192, 178), TEX_FLOOR_TILE, -1, 1, 0); // Boden
-    float segW = (W - gap) * 0.5f;
-    f.box(-gap * 0.5f - segW * 0.5f, -D * 0.5f, 0, segW, wt, wallH, wall, -1, TEX_PLASTER, 7, 0); // Tuerwand SE links
-    f.box(gap * 0.5f + segW * 0.5f, -D * 0.5f, 0, segW, wt, wallH, wall, -1, TEX_PLASTER, 7, 0);
-    f.wallCol(-gap * 0.5f - segW * 0.5f, -D * 0.5f, segW, wt);
-    f.wallCol(gap * 0.5f + segW * 0.5f, -D * 0.5f, segW, wt);
-    f.box(0, -D * 0.5f, 2.50f, gap + 0.24f, wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0); // Sturz
-    f.box(0, D * 0.5f, 0, W, wt, wallH, wall, -1, TEX_PLASTER, 7, 0); // NW-Wand
-    f.wallCol(0, D * 0.5f, W, wt);
-    f.box(-W * 0.5f, 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Westgiebel
-    f.wallCol(-W * 0.5f, 0, wt, D);
-    f.box(W * 0.5f, 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Ostgiebel
-    f.wallCol(W * 0.5f, 0, wt, D);
+    f.box(0, 0, -lit88[8], W, D, lit88[9], makeColor(196, 192, 178), TEX_FLOOR_TILE, -1, 1, 0); // Boden
+    float segW = (W - gap) * lit88[10];
+    f.box(-gap * lit88[10] - segW * lit88[10], -D * lit88[10], 0, segW, wt, wallH, wall, -1, TEX_PLASTER, 7, 0); // Tuerwand SE links
+    f.box(gap * lit88[10] + segW * lit88[10], -D * lit88[10], 0, segW, wt, wallH, wall, -1, TEX_PLASTER, 7, 0);
+    f.wallCol(-gap * lit88[10] - segW * lit88[10], -D * lit88[10], segW, wt);
+    f.wallCol(gap * lit88[10] + segW * lit88[10], -D * lit88[10], segW, wt);
+    f.box(0, -D * lit88[10], lit88[11], gap + lit88[12], wt, wallH - lit88[11], wallB, -1, TEX_PLASTER, 0, 0); // Sturz
+    f.box(0, D * lit88[10], 0, W, wt, wallH, wall, -1, TEX_PLASTER, 7, 0); // NW-Wand
+    f.wallCol(0, D * lit88[10], W, wt);
+    f.box(-W * lit88[10], 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Westgiebel
+    f.wallCol(-W * lit88[10], 0, wt, D);
+    f.box(W * lit88[10], 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Ostgiebel
+    f.wallCol(W * lit88[10], 0, wt, D);
     // Fenster: Tuerwand zwei, Rueckseite zwei, Giebel je eins (warm).
-    f.box(-W * 0.28f, -D * 0.5f - 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(W * 0.28f, -D * 0.5f - 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(-W * 0.22f, D * 0.5f + 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(W * 0.24f, D * 0.5f + 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(-W * 0.5f - 0.22f, 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(W * 0.5f + 0.22f, 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * lit88[13], -D * lit88[10] - lit88[14], 1.0f, lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * lit88[13], -D * lit88[10] - lit88[14], 1.0f, lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * lit88[14], D * lit88[10] + lit88[14], 1.0f, lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * lit88[12], D * lit88[10] + lit88[14], 1.0f, lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * lit88[10] - lit88[14], 0, 1.0f, lit88[9], lit88[15], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * lit88[10] + lit88[14], 0, 1.0f, lit88[9], lit88[15], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
     // Decke, Leuchten, gestuftes Dach (wie buildEnterableShell).
-    f.box(0, 0, wallH - 0.08f, W - 0.1f, D - 0.1f, 0.10f, makeColor(206, 198, 180), -1, -1, 0, 0);
-    f.box(-W * 0.25f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
-    f.box(W * 0.25f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
-    float roofRise = wallH * 0.34f; if (roofRise < 1.6f) roofRise = 1.6f;
-    float rT1 = roofRise * 0.34f, rT2 = roofRise * 0.32f, rT3 = roofRise * 0.24f;
-    f.box(0, 0, wallH, W + 0.5f, D * 0.82f, rT1, roofA, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + rT1, W + 0.3f, D * 0.58f, rT2, roofB, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + rT1 + rT2, W + 0.1f, D * 0.34f, rT3, roofA, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + rT1 + rT2 + rT3, W + 0.1f, 0.28f, 0.10f, makeColor(96, 82, 70), -1, -1, 0, 0);
-    f.box(0, -D * 0.5f - 0.12f, wallH, W - 0.6f, 0.2f, rT1, wallB, -1, TEX_PLASTER, 7, 0);
-    f.box(0, D * 0.5f + 0.12f, wallH, W - 0.8f, 0.3f, rT1 + 0.18f, wallB, -1, TEX_PLASTER, 7, 0);
+    f.box(0, 0, wallH - lit88[9], W - lit88[17], D - lit88[17], lit88[18], makeColor(206, 198, 180), -1, -1, 0, 0);
+    f.box(-W * lit88[19], 0, wallH - lit88[20], lit88[21], lit88[22], lit88[18], makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(W * lit88[19], 0, wallH - lit88[20], lit88[21], lit88[22], lit88[18], makeColor(255, 214, 140), -1, -1, 0, 1);
+    float roofRise = wallH * lit88[23]; if (roofRise < lit88[24]) roofRise = lit88[24];
+    float rT1 = roofRise * lit88[23], rT2 = roofRise * lit88[25], rT3 = roofRise * lit88[12];
+    f.box(0, 0, wallH, W + lit88[10], D * lit88[26], rT1, roofA, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1, W + lit88[27], D * lit88[28], rT2, roofB, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1 + rT2, W + lit88[17], D * lit88[23], rT3, roofA, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1 + rT2 + rT3, W + lit88[17], lit88[13], lit88[18], makeColor(96, 82, 70), -1, -1, 0, 0);
+    f.box(0, -D * lit88[10] - lit88[29], wallH, W - lit88[30], lit88[31], rT1, wallB, -1, TEX_PLASTER, 7, 0);
+    f.box(0, D * lit88[10] + lit88[29], wallH, W - lit88[32], lit88[27], rT1 + lit88[33], wallB, -1, TEX_PLASTER, 7, 0);
     // Eingang SE (Hofseite): Stufen, Vordach, physische Tuer (gedreht).
-    f.box(0, -D * 0.5f - 0.55f, -0.03f, gap + 0.4f, 0.95f, 0.10f, makeColor(150, 146, 136), -1, -1, 0, 0);
-    f.box(0, -D * 0.5f - 0.55f, 2.85f, gap + 0.8f, 1.0f, 0.08f, roofB, TEX_ROOF, -1, 0, 0);
-    float hx, hy; f.pt(-gap * 0.5f, -D * 0.5f, hx, hy);
-    registerDoor(b->id, hx, hy, f.c, f.s, -f.s, f.c, gap, 2.50f, 0,
+    f.box(0, -D * lit88[10] - lit88[22], -lit88[34], gap + lit88[35], lit88[36], lit88[18], makeColor(150, 146, 136), -1, -1, 0, 0);
+    f.box(0, -D * lit88[10] - lit88[22], lit88[37], gap + lit88[32], 1.0f, lit88[9], roofB, TEX_ROOF, -1, 0, 0);
+    float hx, hy; f.pt(-gap * lit88[10], -D * lit88[10], hx, hy);
+    registerDoor(b->id, hx, hy, f.c, f.s, -f.s, f.c, gap, lit88[11], 0,
                  makeColor(52, 72, 86), makeColor(255, 196, 105));
     // Einrichtung (Slot 6, gedreht): Tafel NW, Lehrer-Pult, 6 Pulte.
     RGBA woodL = makeColor(178, 152, 108);
-    f.box(0, D * 0.5f - 0.5f, 0.85f, 5.2f, 0.12f, 1.45f, makeColor(62, 96, 80), -1, -1, 0, 0); // 522d3fix: Tafel als dunkles Brett (ohne Holz-Textur)
-    f.box(0, D * 0.5f - 1.4f, 0, 1.8f, 0.8f, 0.78f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD, 0, 0);
-    f.colAt(0, D * 0.5f - 1.4f, 1.9f, 0.9f);
+    f.box(0, D * lit88[10] - lit88[10], lit88[38], lit88[39], lit88[29], lit88[40], makeColor(62, 96, 80), -1, -1, 0, 0); // 522d3fix: Tafel als dunkles Brett (ohne Holz-Textur)
+    f.box(0, D * lit88[10] - lit88[41], 0, lit88[6], lit88[32], lit88[42], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD, 0, 0);
+    f.colAt(0, D * lit88[10] - lit88[41], lit88[43], lit88[44]);
     for (int r2 = 0; r2 < 2; r2++) {
-        float vv = 1.4f - (float)r2 * 2.0f;
+        float vv = lit88[41] - (float)r2 * lit88[45];
         for (int c2 = 0; c2 < 3; c2++) {
-            float uu = -3.4f + (float)c2 * 3.4f;
-            f.box(uu, vv, 0, 1.35f, 0.65f, 0.72f, woodL, TEX_WOOD, TEX_WOOD, 0, 0);
-            f.box(uu, vv - 0.55f, 0, 1.2f, 0.3f, 0.45f, makeColor(210, 185, 140), TEX_WOOD, TEX_WOOD, 0, 0);
-            f.colAt(uu, vv, 1.5f, 0.9f);
+            float uu = -lit88[46] + (float)c2 * lit88[46];
+            f.box(uu, vv, 0, lit88[47], lit88[48], lit88[49], woodL, TEX_WOOD, TEX_WOOD, 0, 0);
+            f.box(uu, vv - lit88[22], 0, lit88[50], lit88[27], lit88[51], makeColor(210, 185, 140), TEX_WOOD, TEX_WOOD, 0, 0);
+            f.colAt(uu, vv, lit88[52], lit88[44]);
         }
     }
-    float px2, py2; f.pt(-W * 0.38f, D * 0.5f - 0.9f, px2, py2);
-    addMeshInst(MESH_POT, px2, py2, 0.0f, ANG, 2.0f, 2.0f, 1.6f, 133, 138, 128, 30.0f);
+    float px2, py2; f.pt(-W * lit88[53], D * lit88[10] - lit88[44], px2, py2);
+    addMeshInst(MESH_POT, px2, py2, 0.0f, ANG, lit88[45], lit88[45], lit88[24], 133, 138, 128, lit88[54]);
     // Schulschild an der Tuerwand + gedrehte Texttafel (Slot 22).
-    f.box(0, -D * 0.5f - 0.30f, 3.95f, 3.2f, 0.12f, 0.7f, makeColor(238, 240, 236), -1, -1, 0, 0);
-    float sx2, sy2; f.pt(0, -D * 0.5f - 0.40f, sx2, sy2);
-    addSignQuad(22, sx2, sy2, 4.30f, 2.3f, 0.5f, ANG - 1.57080f);
+    f.box(0, -D * lit88[10] - lit88[55], lit88[56], lit88[57], lit88[29], lit88[58], makeColor(238, 240, 236), -1, -1, 0, 0);
+    float sx2, sy2; f.pt(0, -D * lit88[10] - lit88[59], sx2, sy2);
+    addSignQuad(22, sx2, sy2, lit88[60], lit88[61], lit88[10], ANG - lit88[62]);
     // Fahnenmast im Hof (wie alt, gedreht mitgefuehrt).
-    float fx2, fy2; f.pt(1.0f, -14.9f, fx2, fy2);
-    f.box(1.0f, -14.9f, 0, 0.10f, 0.10f, 6.6f, makeColor(150, 154, 158), -1, -1, 0, 0);
-    f.box(1.69f, -14.9f, 6.28f, 1.25f, 0.04f, 0.19f, makeColor(30, 30, 32), -1, -1, 0, 0);
-    f.box(1.69f, -14.9f, 6.09f, 1.25f, 0.04f, 0.19f, makeColor(200, 40, 36), -1, -1, 0, 0);
-    f.box(1.69f, -14.9f, 5.90f, 1.25f, 0.04f, 0.19f, makeColor(230, 190, 60), -1, -1, 0, 0);
-    f.colAt(1.0f, -14.9f, 0.3f, 0.3f);
+    float fx2, fy2; f.pt(1.0f, -lit88[63], fx2, fy2);
+    f.box(1.0f, -lit88[63], 0, lit88[18], lit88[18], lit88[64], makeColor(150, 154, 158), -1, -1, 0, 0);
+    f.box(lit88[65], -lit88[63], lit88[66], lit88[16], lit88[67], lit88[68], makeColor(30, 30, 32), -1, -1, 0, 0);
+    f.box(lit88[65], -lit88[63], lit88[69], lit88[16], lit88[67], lit88[68], makeColor(200, 40, 36), -1, -1, 0, 0);
+    f.box(lit88[65], -lit88[63], lit88[70], lit88[16], lit88[67], lit88[68], makeColor(230, 190, 60), -1, -1, 0, 0);
+    f.colAt(1.0f, -lit88[63], lit88[27], lit88[27]);
     (void)fx2; (void)fy2;
     // Kulissen aus den LoD2-Teilbauten (14OpO-Rest + F0h/EBH/13Zlh/EZw/EIA).
     RGBA wallK = makeColor(b->wr * 92 / 100, b->wg * 92 / 100, b->wb * 92 / 100);
     RGBA roofD = makeColor(100, 104, 108);
-    block522d3(-32.1f, -275.7f, 36.0f, 7.0f, 8.0f, 5.0f, wallK, roofA, TEX_PLASTER); // NW-Pavillon
-    block522d3(-16.1f, -269.6f, 36.0f, 8.0f, 7.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Link Nord
-    block522d3(-11.0f, -266.0f, -25.0f, 11.0f, 9.0f, 5.0f, wallK, roofA, TEX_PLASTER); // NE-Pavillon
-    block522d3(-4.6f, -273.6f, 36.0f, 11.0f, 7.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Ostfluegel
-    block522d3(-24.8f, -288.3f, 62.0f, 11.0f, 5.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Westzunge
-    block522d3(24.6f, -295.0f, 63.7f, 34.1f, 8.8f, 7.68f, wallK, roofD, TEX_PLASTER); // F0h Ostbau
-    block522d3(6.2f, -279.7f, 154.4f, 19.0f, 4.8f, 3.71f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // EBH
-    block522d3(11.2f, -297.7f, 63.7f, 17.2f, 2.8f, 2.58f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // 13Zlh
-    block522d3(-40.0f, -317.9f, -26.1f, 30.1f, 13.2f, 6.63f, wallK, roofD, TEX_PLASTER); // EZw Halle SW
-    block522d3(-34.2f, -304.0f, -26.7f, 20.0f, 4.2f, 2.25f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // EIA
+    block522d3(-lit88[71], -lit88[72], lit88[73], lit88[74], lit88[75], lit88[5], wallK, roofA, TEX_PLASTER); // NW-Pavillon
+    block522d3(-lit88[76], -lit88[77], lit88[73], lit88[75], lit88[74], lit88[5], wallK, roofA, TEX_PLASTER); // Link Nord
+    block522d3(-lit88[3], -lit88[78], -lit88[79], lit88[3], lit88[4], lit88[5], wallK, roofA, TEX_PLASTER); // NE-Pavillon
+    block522d3(-lit88[80], -lit88[81], lit88[73], lit88[3], lit88[74], lit88[5], wallK, roofA, TEX_PLASTER); // Ostfluegel
+    block522d3(-lit88[82], -lit88[83], lit88[84], lit88[3], lit88[5], lit88[5], wallK, roofA, TEX_PLASTER); // Westzunge
+    block522d3(lit88[85], -lit88[86], lit88[87], lit88[88], lit88[89], lit88[90], wallK, roofD, TEX_PLASTER); // F0h Ostbau
+    block522d3(lit88[91], -lit88[92], lit88[93], lit88[94], lit88[95], lit88[96], wallK, makeColor(140, 140, 135), TEX_PLASTER); // EBH
+    block522d3(lit88[97], -lit88[98], lit88[87], lit88[99], lit88[100], lit88[101], wallK, makeColor(140, 140, 135), TEX_PLASTER); // 13Zlh
+    block522d3(-lit88[102], -lit88[103], -lit88[104], lit88[105], lit88[106], lit88[107], wallK, roofD, TEX_PLASTER); // EZw Halle SW
+    block522d3(-lit88[108], -lit88[109], -lit88[110], lit88[111], lit88[112], lit88[113], wallK, makeColor(140, 140, 135), TEX_PLASTER); // EIA
     // Hofplatte + kurzer Zugang von der Rudolf-Harbig-Str. (Gehweg).
     RGBA pave522 = makeColor(168, 160, 140);
-    Frame522d3 hof(-5.5f, -292.8f, ANG);
-    hof.box(0, 0, -0.07f, 28.0f, 18.0f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
-    Frame522d3 weg1(-43.5f, -280.0f, -0.287f);
-    weg1.box(0, 0, -0.06f, 28.2f, 2.2f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
-    Frame522d3 weg2(-24.1f, -282.2f, 0.297f);
-    weg2.box(0, 0, -0.06f, 12.6f, 2.2f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
+    Frame522d3 hof(-lit88[114], -lit88[115], ANG);
+    hof.box(0, 0, -lit88[116], lit88[117], lit88[118], lit88[18], pave522, TEX_STONE, -1, 4, 0);
+    Frame522d3 weg1(-lit88[119], -lit88[120], -lit88[121]);
+    weg1.box(0, 0, -lit88[8], lit88[122], lit88[123], lit88[18], pave522, TEX_STONE, -1, 4, 0);
+    Frame522d3 weg2(-lit88[124], -lit88[125], lit88[126]);
+    weg2.box(0, 0, -lit88[8], lit88[127], lit88[123], lit88[18], pave522, TEX_STONE, -1, 4, 0);
 }
 static void buildSport522d3(const VillageBuilding *b) {
     // Spielfeld HES-12: 61,4x43,1 m @-33,7 Grad, Mitte (-75,5,-181,1).
