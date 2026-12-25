@@ -27465,6 +27465,7 @@ static void lb494PushPlayerFromCar(const Lb494Agent *a) {
     }
 }
 
+static float k616[] __attribute__((section(".data"))) = {0.5f, 1.0f, 0.042f, 361.0f, 4.0f, 29.0f, 3.0f, 0.0f, 1.48353f, 2.0f, 347.0f, 0.084f, 24.0f, 5.6f, 0.054f, 10.0f, 2.7f, 0.59f, 0.43f, 0.39f, 1.3f, 1.12f, 0.46f, 0.41f, 0.24f, 1.16f, 0.48f, 0.16f, 0.65f, 0.52f, 1.26f, 0.13f, 2.65f, 0.14f, 0.047f, 2.35f, 0.8f, 0.6f, 0.55f, 0.275f, 0.19f, 3.21f, 0.27f, 0.96f, 0.53f, 0.35f, 32.0f, 0.22f, 0.31f, 0.34f, 342.0f, 38.0f, 406.0f, 341.51f, 406.5f, 1.345f, 0.035f, 0.49f, 341.55f, 1.21f, 0.085f, 0.018f, 0.37f, 0.028f, 58.0f, 60.0f, 0.12f, 0.026f, 0.055f, 0.082f, 1.5f, 1.145f, 0.4f, 0.3f, 14.8f, 25.0f, 20.8f, 2.3f, 1.55f, 0.17f, 1.02f, 14.32f, 2.54f, 2.08f, 0.093f, 20.7f, 0.21f, 0.034f, 0.02f, 0.032f, 0.145f, 0.147f, 0.036f, 0.04f, 0.087f, 0.024f, 0.022f, 0.115f, 0.5235988f, 0.315f, 348.0f, 55.0f, 0.25f, 3.65f, 0.32051f, 0.94725f};
 static void updateLeben494(float dt) {
     if (!lb494In || dt <= 0.0f) return;
     if (lb494PrintT > 0.0f) lb494PrintT -= dt;
@@ -27484,6 +27485,18 @@ static void updateLeben494(float dt) {
         int band = (sd2 < 3600.0f) ? 1 : ((sd2 < 14400.0f) ? 2 : 4);
         lb494StepAcc[i] += dt;
         if (lb494StepAcc[i] >= dt * (float)band) {
+            // 616: steer bicycles on edge 8-9 along the verge instead of the car lane.
+            if(a->kind==LB494_K_RAD){
+                for(int j=0;j+1<a->nSeq;j++){
+                    int u=a->seq[j],v=a->seq[j+1];
+                    if(!((u==8 && v==9)||(u==9 && v==8)))continue;
+                    float off=u==8?k616[103]:-k616[103];
+                    a->laneAx[j]=kLb494CoreNodes[u].x+k616[104]*off;
+                    a->laneAy[j]=kLb494CoreNodes[u].y-k616[105]*off;
+                    a->laneBx[j]=kLb494CoreNodes[v].x+k616[104]*off;
+                    a->laneBy[j]=kLb494CoreNodes[v].y-k616[105]*off;
+                }
+            }
             lb494StepAgent(&lb494St, &kLb494CoreGraph, a, playerX, playerY,
                            dayClock, notorietyStars, lb494StepAcc[i]);
             lb494StepAcc[i] = 0.0f;
@@ -27556,7 +27569,7 @@ static void updateLeben494(float dt) {
                 float off = (w2 == 0) ? 0.55f : -0.55f;
                 poseWeaponBox(lb494RadBike[a->slot][w2],
                               a->x + fx * off, a->y + fy * off, 0.34f,
-                              a->yaw, 0.34f, 0.03f, 0.34f, true);
+                              a->yaw, k616[2], k616[2], k616[2], true);
             }
             poseWeaponBox(lb494RadBike[a->slot][2], a->x, a->y, 0.55f,
                           a->yaw, 0.55f, 0.03f, 0.05f, true);
@@ -43746,6 +43759,94 @@ static void __attribute__((noinline)) box610(float x,float y,float z,float w,flo
     b.texTop=b.texSide=-1;b.col=b.colB=col;b.glow=glow;
     if(cpuBoxVisible(&b))emitCpuBox(&b);
 }
+
+// 616: local Y/Z rotation about the hinge. Keep both faces visible from either approach.
+static void __attribute__((noinline)) beam616(float x,float y,float z,float c,float s,float start,float len,float thick,RGBA color) {
+    CpuBox b={};
+    float u=start+len*k616[0];
+    b.cen[0]=x;b.cen[1]=y+c*u;b.cen[2]=z+s*u;
+    b.ax0[0]=k616[1];b.ax1[1]=c;b.ax1[2]=s;b.ax2[1]=-s;b.ax2[2]=c;
+    b.hx=k616[2];b.hy=len*k616[0];b.hz=thick*k616[0];b.rad=b.hy+thick;
+    b.texTop=b.texSide=-1;b.col=b.colB=color;
+    if(cpuBoxVisible(&b))emitCpuBox(&b);
+}
+static void __attribute__((noinline)) crossing616() {
+    // North of platform. Crossing spans both tracks, tied to the road at x=335.
+    float y=-k616[3],x=track610(y),t=clock610[1];
+    float open=clampf(fmaxf(k616[4]-t,t-k616[5])/k616[6],k616[7],k616[1]);
+    float a=k616[8]*open*open*(k616[6]-k616[9]*open);
+    float c=cosf(a),s=sinf(a);
+    RGBA red=makeColor(226,24,17),white=makeColor(247,244,218),dark=makeColor(46,52,59);
+    box610(k616[10],y,-k616[11],k616[12],k616[13],k616[14],makeColor(101,98,93));
+    for(int dir=-1;dir<=1;dir+=2){
+        float px=x+(dir<0?-k616[4]:k616[15]),py=y+dir*k616[16];
+        box610(px,py,k616[17],k616[18],k616[19],k616[20],red);
+        box610(px,py,k616[21],k616[22],k616[23],k616[24],white);
+        for(int i=0;i<6;i++)beam616(px,py,k616[25],-dir*c,s,i*k616[26],k616[26],k616[27],i&1?red:white);
+        float mx=px-dir*k616[28],my=py+dir*k616[29];
+        box610(mx,my,k616[30],k616[31],k616[31],k616[32],dark);
+        for(int j=-1;j<=1;j+=2){
+            float bx=mx+dir*(k616[33]+j*k616[34]);
+            for(int k=-1;k<=1;k++)
+                beam616(bx,my,k616[35],k616[36],j*k616[37],k*k616[38]-k616[39],k616[38],k616[40],k?red:white);
+        }
+        box610(mx,my,k616[41],k616[42],k616[43],k616[44],dark);
+        for(int j=-1;j<=1;j+=2){
+            int on=t>k616[45] && t<k616[46] && j==(((int)(t*k616[9])&1)?1:-1);
+            box610(mx,my+j*k616[47],k616[41],k616[48],k616[49],k616[49],on?makeColor(255,24,7):makeColor(82,14,9),0,on);
+        }
+    }
+}
+static void __attribute__((noinline)) nightSigns616() {
+    RGBA warm=makeColor(255,201,97),red=makeColor(255,43,32);
+    if(fabsf(viewEye[0]-k616[50])<k616[51] && fabsf(viewEye[1]+k616[52])<k616[51]){
+        // Backlit timetable on the existing ticket machine, looking east.
+        box610(k616[53],-k616[54],k616[55],k616[56],k616[57],k616[18],makeColor(191,232,248),0,1);
+        for(int i=0;i<4;i++)box610(k616[58],-k616[54],k616[59]+i*k616[60],k616[61],k616[62],k616[63],makeColor(27,65,112));
+    }
+    if(fabsf(viewEye[0])>k616[64] || fabsf(viewEye[1])>k616[65])return;
+    for(int i=0;i<numSignQuads;i++){
+        const SignQuad *p=&signQuads[i];
+        if(p->slot!=SIGN_SPARKASSE && p->slot!=SIGN_BAUMARKT)continue;
+        float c=cosf(p->yaw),s=sinf(p->yaw),x=p->x+c*k616[66],y=p->y+s*k616[66];
+        bool bank=p->slot==SIGN_SPARKASSE;
+        for(int j=-1;j<=1;j+=2)
+            box610(x,y,p->z+j*(p->h*k616[0]+k616[67]),k616[68],p->w,k616[69],bank?red:warm,p->yaw,1);
+        if(bank)box610(x+s*k616[70]+c*k616[24],y-c*k616[70]+s*k616[24],k616[71],k616[67],k616[72],k616[73],makeColor(150,241,255),p->yaw,1);
+    }
+    if(fabsf(viewEye[0]-k616[74])>k616[75] || fabsf(viewEye[1]-k616[76])>k616[75])return;
+    // Two seven-segment price rows, seen from the forecourt.
+    box610(k616[74],k616[76],k616[77],k616[78],k616[79],k616[80],makeColor(29,40,47));
+    for(int i=0;i<8;i++){
+        int mask=(i%4==0)?6:(i==1?127:i==5?7:111);
+        float x=k616[81]+(i%4)*k616[48],z=i<4?k616[82]:k616[83];
+        for(int j=0;j<7;j++)if(mask&(1<<j)){
+            bool h=j==0||j==3||j==6;
+            float dx=h?k616[7]:(j<3?k616[84]:-k616[84]),dz=j==6?k616[7]:j==0?k616[79]:j==3?-k616[79]:(j==1||j==5?k616[60]:-k616[60]);
+            box610(x+dx,k616[85],z+dz,h?k616[86]:k616[87],k616[88],h?k616[89]:k616[90],warm,0,1);
+        }
+        if(i%4==0)box610(x+k616[91],k616[85],z-k616[79],k616[92],k616[88],k616[93],warm,0,1);
+    }
+}
+
+// 616: use the former square wheels as hubs. Segment the tyre around each axle.
+static void __attribute__((noinline)) tyres616(){
+    for(int i=0;i<LB494_KIND_RAD_CAP;i++)for(int j=0;j<2;j++){
+        int id=lb494RadBike[i][j];
+        if(id<0)continue;
+        CpuBox b=cpuBoxes[id];
+        if(b.hidden || fabsf(b.cen[0]-viewEye[0])>k616[46] || fabsf(b.cen[1]-viewEye[1])>k616[46])continue;
+        float x=b.cen[0],y=b.cen[1],fx=b.ax0[0],fy=b.ax0[1];
+        b.hx=k616[94];b.hy=k616[95];b.hz=k616[96];b.rad=k616[97];
+        for(int k=0;k<12;k++){
+            float a=k*k616[98],c=cosf(a),s=sinf(a);
+            b.cen[0]=x+fx*c*k616[99];b.cen[1]=y+fy*c*k616[99];b.cen[2]=k616[49]+s*k616[99];
+            b.ax0[0]=fx*s;b.ax0[1]=fy*s;b.ax0[2]=-c;
+            b.ax2[0]=fx*c;b.ax2[1]=fy*c;b.ax2[2]=s;
+            if(cpuBoxVisible(&b))emitCpuBox(&b);
+        }
+    }
+}
 static bool railVisible610() {
     return fabsf(viewEye[0]-k610[21])<k610[26] && fabsf(viewEye[1]+k610[18])<k610[27]
         && fabsf(viewEye[1]-clock610[2])<k610[28] && fabsf(clock610[2]+k610[18])<k610[19];
@@ -46476,6 +46577,11 @@ s_figTex548 = 0; // 548
     }
 #endif
     emit610();
+    if(gameState==GS_PLAY && !hallOccludes478 && !playerInHall()){
+        tyres616();
+        if(fabsf(viewEye[0]-k616[100])<k616[101] && fabsf(viewEye[1]+k616[3])<k616[101])crossing616();
+        if(glowAmt>NL590(12)+k616[102]*NL590(31))nightSigns616();
+    }
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
     // Prioritaet zeichnen: Figuren -> nahe Helden (<32 m) -> Ferne/LOD.
