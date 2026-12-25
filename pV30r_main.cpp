@@ -960,6 +960,7 @@ static int addMeshInst(int meshId, float x, float y, float z, float yaw,
     memset(m, 0, sizeof(*m));
     m->meshId = (short)meshId;
     m->x = x + gBuildOffX; m->y = y + gBuildOffY; m->z = z; m->yaw = yaw;
+    if ((meshId == 115 || meshId == 126 || meshId == 137 || meshId == 148 || meshId == 159 || meshId == 166 || meshId == 173 || meshId == MESH_CAR568) && x >= -88.0f && x <= -58.0f && y >= -16.0f && y <= 20.0f) { m->x = 9999.0f; m->y = 9999.0f; m->z = -100.0f; } // 601: Parker-Karosserien in der Tasche hinter der NW-Hauserreihe unterdrueckt (nur Dachbalken/Lichtfragmente durch die Luecke sichtbar = Plattenpaar)
     m->sx = sx; m->sy = sy; m->sz = sz;
     m->tr = (uint8)(tr < 0 ? 0 : (tr > 255 ? 255 : tr));
     m->tg = (uint8)(tg < 0 ? 0 : (tg > 255 ? 255 : tg));
@@ -11708,16 +11709,7 @@ static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
         p489=&park489[parkCount489++];
         p489->mesh=mesh489; p489->wall=wall489; p489->kind=kind509; for (int pf489 = 0; pf489 < 10; pf489++) p489->part[pf489] = partArr489[pf489]; // 574a // 559
     }
-    // R12: Scheinwerfer vorn (+X, Mesh-Front) und Rueckleuchten
-    // hinten als Leuchtboxen - am Tag dezent, abends sichtbar.
-    addGlowBox(cx + kCarHeadNah509[kind509], cy - latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130)); // 539d: Tiefe/Breite + buendig
-    if(p489) p489->lights[0]=lastCpuBoxIdx;
-    addGlowBox(cx + kCarHeadNah509[kind509], cy + latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130));
-    if(p489) p489->lights[1]=lastCpuBoxIdx;
-    addGlowBox(cx + kCarTailNah509[kind509], cy - latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
-    if(p489) p489->lights[2]=lastCpuBoxIdx;
-    addGlowBox(cx + kCarTailNah509[kind509], cy + latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
-    if(p489) p489->lights[3]=lastCpuBoxIdx;
+    if(p489) { p489->lights[0]=-1; p489->lights[1]=-1; p489->lights[2]=-1; p489->lights[3]=-1; } // 601: keine Park-Leuchtboxen (abgestellte Wagen: Licht aus; Leuchtboxen ohne sichtbare Karosserie wirkten als lose Platten)
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
     addBoxPTex(cx, cy, 0, 7.0f, 0.7f, 0.9f, frameCol, 3, makeColor(94, 72, 46), -1, TEX_WOOD);
@@ -21626,6 +21618,15 @@ static void buildRoom() {
     fflush(stdout);
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
+    // 601: Wellblech-Altzylinder vor Hausfronten ausblenden (hohe
+    // Metall-Boxen mit sattem Blaugrau; Alt-Raster vor 596, Fensterbereich).
+    // Container (222,222,216) und Fallrohre (duenn) bleiben unberuehrt.
+    for (int i601 = 0; i601 < numCpuBoxes; i601++) { // 601v6: Zylinder entsteht im Spieler-Bauabschnitt (>= playerCpuStart)
+        CpuBox *pb601 = &cpuBoxes[i601];
+        if (pb601->hidden || pb601->texSide != TEX_METAL) continue;
+        if (pb601->hz <= 0.8f || pb601->cen[2] <= 1.0f || pb601->hx < 0.08f) continue;
+        if (pb601->cen[0] >= -80.0f && pb601->cen[0] <= -20.0f && pb601->cen[1] >= -40.0f && pb601->cen[1] <= 5.0f) pb601->hidden = 1; // 601v7: Wellblech-Zylinder NW-Hauserfronten (Diagnose-Signatur); Fallrohre (hx 0.06) bleiben
+    }
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
     meshGridBoot398(); // 398-MESHGRID: Raster ueber allen Statik-Meshes bis hierher (Boot-Zahl), vor dynamischen Anhaengungen
     portBulliBoot(); // PORT-BULLI: Anbauteile im dynamischen Bereich
@@ -24766,31 +24767,33 @@ static void tick490(float dt,bool stationary) {
 // ---- 509: Lichter, Stellungen und Teile-Erzeugung je Fahrzeug ----
 static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven, const CpuMeshInst *body509) { // 569n: body509 waehlt Proxy/Vollmesh-Station
     const Car509Dim &d = kCar509Dim[c->kind];
+    float dxl509 = c->x - playerX, dyl509 = c->y - playerY;
+    bool lightVis509 = (dxl509 * dxl509 + dyl509 * dyl509) <= 625.0f; // 601: Leuchtboxen nur bis 25 m (ferne Karosserie faellt ins Dreieck-Budget -> verwaiste Platten)
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
     bool proxy509 = body509 && (body509->lodProxy >= 2 || body509->secSt == 1); // 569n: Proxy zeigt AABB-Kasten (alte Werte), Vollmesh die Huelle
     bool mid509 = !proxy509 && body509 && body509->lodProxy == 1; // 569n: Stufe 1 = Mitte-Mesh, sonst Nah
     float hl = proxy509 ? (d.len * 0.5f - kCarRecess539d[c->kind]) : (mid509 ? kCarLightHead509[c->kind][0] : kCarHeadNah509[c->kind]); // 539d/569n
     float hlt = proxy509 ? -hl : (mid509 ? kCarLightTail509[c->kind][0] : kCarTailNah509[c->kind]); // 569n: Heck-Mitte (negativ)
     float lat = proxy509 ? 0.30f * d.wid : kCarLightHead509[c->kind][1]; // 569n
-    poseWeaponBox(c->lights[0], c->x + fx * hl + rx * lat, c->y + fy * hl + ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
-    poseWeaponBox(c->lights[1], c->x + fx * hl - rx * lat, c->y + fy * hl - ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
-    poseWeaponBox(c->lights[2], c->x + fx * hlt + rx * lat, c->y + fy * hlt + ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, true); // 569n: Heck-Station
-    poseWeaponBox(c->lights[3], c->x + fx * hlt - rx * lat, c->y + fy * hlt - ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, true); // 569n
+    poseWeaponBox(c->lights[0], c->x + fx * hl + rx * lat, c->y + fy * hl + ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, lightVis509); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
+    poseWeaponBox(c->lights[1], c->x + fx * hl - rx * lat, c->y + fy * hl - ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, lightVis509); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
+    poseWeaponBox(c->lights[2], c->x + fx * hlt + rx * lat, c->y + fy * hlt + ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, lightVis509); // 569n: Heck-Station
+    poseWeaponBox(c->lights[3], c->x + fx * hlt - rx * lat, c->y + fy * hlt - ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, lightVis509); // 569n
     bool tailBright = driven && brake509Light > 0.5f;
     if (c->lights[2] >= 0) cpuBoxes[c->lights[2]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
     if (c->lights[3] >= 0) cpuBoxes[c->lights[3]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
     float bla = proxy509 ? 0.44f * d.wid : kCarBlink509[c->kind][1]; // 569n: Ecke der Vollmesh-Huelle
     float hlB = proxy509 ? (hl - 0.17f) : (mid509 ? kCarBlink509[c->kind][0] : kCarBlinkNah509[c->kind]); // 555/569n: Blinker-Station
-    poseWeaponBox(c->blink509[0], c->x + fx * hlB - rx * bla, c->y + fy * hlB - ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, true);
-    poseWeaponBox(c->blink509[1], c->x + fx * hlB + rx * bla, c->y + fy * hlB + ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, true);
+    poseWeaponBox(c->blink509[0], c->x + fx * hlB - rx * bla, c->y + fy * hlB - ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, lightVis509);
+    poseWeaponBox(c->blink509[1], c->x + fx * hlB + rx * bla, c->y + fy * hlB + ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, lightVis509);
     bool ph509 = blinkPhase509();
     if (c->blink509[0] >= 0) cpuBoxes[c->blink509[0]].col = (driven && steer509Vis < -0.08f && ph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
     if (c->blink509[1] >= 0) cpuBoxes[c->blink509[1]].col = (driven && steer509Vis > 0.08f && ph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
     if (c->kind == 3) {
         bool akt509 = driven || (!c->stolen && notorietyStars >= 4);
         float by = 0.02f * d.len;
-        poseWeaponBox(c->bar509[0], c->x + fx * by - rx * 0.26f, c->y + fy * by - ry * 0.26f, d.hgt - 0.05f, yaw, 0.22f, 0.14f, 0.07f, true);
-        poseWeaponBox(c->bar509[1], c->x + fx * by + rx * 0.26f, c->y + fy * by + ry * 0.26f, d.hgt - 0.05f, yaw, 0.22f, 0.14f, 0.07f, true);
+        poseWeaponBox(c->bar509[0], c->x + fx * by - rx * 0.26f, c->y + fy * by - ry * 0.26f, d.hgt - 0.05f, yaw, 0.22f, 0.14f, 0.07f, lightVis509 && driven); // 601: Balken nur fahrend+nah (geparkter Polizei-Wagen hinter der Gartenmauer: nur Balken ueber der Mauer sichtbar = Plattenpaar)
+        poseWeaponBox(c->bar509[1], c->x + fx * by + rx * 0.26f, c->y + fy * by + ry * 0.26f, d.hgt - 0.05f, yaw, 0.22f, 0.14f, 0.07f, lightVis509 && driven);
         float ph2 = gameClock * 2.6f;
         bool linksAn = (ph2 - floorf(ph2)) < 0.5f;
         if (c->bar509[0] >= 0) cpuBoxes[c->bar509[0]].col = (akt509 && linksAn) ? makeColor(70, 110, 255) : makeColor(35, 55, 120);
@@ -37265,7 +37268,7 @@ static void vu1551Init(void);
 #endif
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
-    { int k583 = car583KindOf(id); if (k583 == -2) return; if (k583 >= 0) { id = MESH_CAR583_BULLI + k583; m->lodProxy = 0; } } // 583: ein geschlossenes Ziel-Mesh, keine LOD-/Proxy-Stufen
+    { int k583 = car583KindOf(id); if (k583 == -2) return; if (k583 >= 0) { if (vz > 25.0f && ((id >= 115 && id <= 177) || (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW))) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; } id = MESH_CAR583_BULLI + k583; m->lodProxy = 0; } } // 583: ein geschlossenes Ziel-Mesh; 601: >25 m geformter Proxy statt Dreieck-Bruchstuecke/Lichtbalken-Fragmente hinter Ecken (als Plattenpaare)
 
 #ifdef ASYLHEIM_FIG550
     if (emitFig550Hook(m, vz)) return; // 550: echte Spieler/NPC-Figur (rigid skinning)
@@ -37285,7 +37288,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
-        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK) || (id >= 115 && id <= 177))) { if (id >= 115 && id <= 161 && (kind574of(id) >= 0 && kCar574Role[id] == 0)) m->lodProxy = 2; emitMeshProxy510(m, vz); return; } // 559n: Koerper meldet Proxy-Stufe (Tueren/Raeder aus) // 559 // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
+        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK))) { emitMeshProxy510(m, vz); return; } // 601: 574-Koerper (115-177) ohne secSt-Proxy (Stufenlogik unten: voll/proxy nach Distanz) // 559n: Koerper meldet Proxy-Stufe (Tueren/Raeder aus) // 559 // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
     // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=17 m, Mitte bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
     bool body559 = false; // 559o: Koerper mit eigener 3-Stufen-LOD (allgemeiner Distanzblock unten entfaellt)
     if (id >= 115 && id <= 177) { // 574a: Auto-Segmente mit Rolle/Kind (Tabellen kCar574Kind/Role)
@@ -37323,8 +37326,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
                 s_carMid509++;
             }
             m->lodProxy = (uint8)tier559;
-            body559 = true; // 559o
-            id = (tier559 == 0) ? id : kCar574MidA[kind559]; // 574a: Mitte = erstes Mid-Segment
+            body559 = true; // 559o (601: Mitte-Stufe zeichnet den vollen Koerper statt einzelnem Mid-Segment; Folge-Segmente seit 583 deaktiviert -> lose Platten)
         }
     }
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) {

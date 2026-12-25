@@ -1584,18 +1584,18 @@ static const Lb494Node kLb494CoreNodes[44] = {
     {84.0f, -16.5f, 0},
     {-130.0f, -68.0f, 0}, {-62.0f, -68.0f, 0}, {0.0f, -68.0f, 0},
     {43.0f, -68.0f, 0}, {130.0f, -68.0f, 0},
-    {-104.0f, -53.8f, 0}, {-62.0f, -53.8f, 0}, {0.0f, -53.8f, 0},
+    {-104.0f, -53.8f, 0}, {-62.0f, -44.3f, 0}, {0.0f, -44.3f, 0}, // 601: 24/25 auf Rueckgasse (Heimweg-Spur lief durch haus47/596-Reihe)
     {43.0f, -53.8f, 0}, {50.0f, -53.8f, LB494_N_HOME}, {61.0f, -53.8f, 0},
     {40.0f, -43.2f, LB494_N_SHOP}, {46.25f, -43.2f, 0}, {46.25f, -53.5f, 0},
     {-47.0f, -27.2f, LB494_N_SCHOOL},
     {-66.0f, -44.3f, 0}, {34.0f, -44.3f, 0}, {36.0f, -43.2f, 0},
-    {-56.0f, -20.6f, 0}, {-30.0f, -20.6f, 0}, {-8.0f, -20.6f, 0},
+    {-56.0f, -20.6f, 0}, {-30.0f, -20.8f, 0}, {-10.5f, -20.8f, 0}, // 601: 37/38 im Hofgasse-Korridor (Bank suedlich / haus5+20 noerdlich frei)
     {38.0f, -20.6f, 0}, {56.0f, -20.6f, 0},
     {-127.0f, -23.0f, 0}, {-107.9f, -36.6f, 0}, {-88.7f, -50.1f, 0} // 599: Feldweg-Slots = West-Anschluss (OSM, wie Navi598)
 };
 // Kanten: Hauptstrasse(9) Torweg(4) Verbinder(4: je 2 Teilstuecke
 // ueber die Gartenweg-Knoten) Ring(2) Hofgasse(2) Kirchenweg(1)
-// Ostweg(3) Schulweg(1) Gartenweg(2) Feldweg(2) = 36 Eintraege.
+// Ostweg(3) Schulweg(1) Gartenweg(2) Feldweg(2) = 39 Eintraege (601: +3 Rueckgasse-Links).
 // 536a-Fix: Suedring(4)/Links(2)/Ring-Aussen(2)/Rueckgasse-West(1)
 // auf Flag 0 stillgelegt (Knoten/Indizes unveraendert) - Agenten
 // betreten diese Kanten nicht mehr (Spawn/PickNext pruefen Flags).
@@ -1606,7 +1606,7 @@ static const Lb494Node kLb494CoreNodes[44] = {
 // West x=-56..-30 (Schule). Erreichbarkeit bleibt ueber
 // Kirchenweg/Ostweg (daRoute-396-Spuren x=40/x=46.25) und
 // Hofgasse-Ost ab x=50 (Haus bei (60,-55.5) an der Nordspur).
-static const Lb494Edge kLb494CoreEdges[36] = {
+static const Lb494Edge kLb494CoreEdges[39] = { // 601: 39 (Rueckgasse y=-44.3 statt Heimweg durch 596-Reihe)
     {0, 1, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
     {1, 2, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
     {2, 3, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
@@ -1616,7 +1616,7 @@ static const Lb494Edge kLb494CoreEdges[36] = {
     {6, 7, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
     {7, 8, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
     {8, 9, 2.75f, LB494_E_CAR | LB494_E_RAD}, // 599 Regerstrasse Kl.2 (5,5 m), Fuss nicht auf Fahrbahn
-    {4, 10, 1.8f, LB494_E_PED | LB494_E_RAD},
+    {4, 10, 1.8f, 0}, // 601: Torweg-Diagonale stillgelegt (Spur in Bank-NE-Ecke + platz; Torweg-Komponente wandert lokal, 599-Muster)
     {10, 11, 1.8f, LB494_E_PED | LB494_E_RAD},
     {11, 12, 1.8f, LB494_E_PED | LB494_E_RAD},
     {12, 13, 1.8f, LB494_E_PED | LB494_E_RAD},
@@ -1633,18 +1633,21 @@ static const Lb494Edge kLb494CoreEdges[36] = {
     {19, 24, 1.8f, 0}, // 536a-Fix: Sued-Link gestrichen
     {20, 25, 1.8f, 0}, // 536a-Fix: Sued-Link gestrichen
     {23, 24, 1.1f, 0}, // 536a-Fix: Rueckgasse-West gestrichen
-    {24, 25, 1.1f, LB494_E_PED | LB494_E_RAD | LB494_E_NORTHSIDE},
+    {24, 25, 0.55f, LB494_E_PED}, // 601: Rueckgasse-Spur zwischen 596-Reihen (y=-49/-39.5 frei), keine Fahrbahn
     {6, 29, 1.0f, 0}, // 599: Hofgasse-Anschluss aus (Diagonal 64 m ab Reger; Suedost-Komponente wandert lokal)
     {29, 30, 0.55f, LB494_E_PED},
     {30, 31, 0.75f, LB494_E_PED},
     {31, 27, 0.75f, LB494_E_PED},
     {2, 32, 1.0f, LB494_E_PED},
-    {37, 38, 0.8f, LB494_E_PED},
+    {37, 38, 0.35f, LB494_E_PED}, // 601: schmale Spur im Korridor y=-20.8 (Bank/haus5/haus20 mit 0,3m-Puffer frei)
     {39, 40, 0.8f, LB494_E_PED},
     {41, 42, 2.75f, LB494_E_TRAKTOR | LB494_E_PED},
-    {42, 43, 2.75f, LB494_E_TRAKTOR | LB494_E_PED}
+    {42, 43, 2.75f, LB494_E_TRAKTOR | LB494_E_PED},
+    {24, 33, 1.0f, LB494_E_PED}, // 601: Rueckgasse West (N24<->N33, y=-44.3)
+    {2, 33, 1.0f, LB494_E_PED}, // 601: Reger R2 -> Rueckgasse West (x=-66 frei)
+    {25, 13, 1.8f, LB494_E_PED | LB494_E_RAD} // 601: Rueckgasse Ost -> Torweg (x=0, Bank/Baumarkt frei)
 };
-static const Lb494Graph kLb494CoreGraph = {kLb494CoreNodes, 44, kLb494CoreEdges, 36, 1.0f};
+static const Lb494Graph kLb494CoreGraph = {kLb494CoreNodes, 44, kLb494CoreEdges, 39, 1.0f};
 
 // Parkende Autos als Hindernisse (Kreis r=1.5): alle makeCar-
 // Standorte des Bestands (Heim-Parkplatz, Ring innen, Hofgasse,
