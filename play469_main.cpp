@@ -21625,7 +21625,7 @@ static void buildRoom() {
         // Buesche an der SE-Fassade und zwei Tonnen (LAB522 B25):
         lab522.mesh(MESH_BUSH, -7.5f, -14.5f, 0.0f, 0.3f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         lab522.mesh(MESH_BUSH, -4.2f, -14.5f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, 4.2f, -14.5f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_BUSH, 10.5f, -14.5f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         lab522.mesh(MESH_BUSH, 7.5f, -14.5f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         lab522.mesh(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 125, 125, 125, 58.0f);
         lab522.mesh(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 58.0f);
