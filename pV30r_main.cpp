@@ -32779,23 +32779,23 @@ struct DayKey {
     float amb, sunI, glow, warm;
 };
 static const DayKey kDayKeys[] = {
-    { 0.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
-    { 5.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+    { 0.0f,  10,  16,  38,   26,  34,  58,  120, 140, 180, 0.44f, 0.04f, 1.00f, 0.0f},
+    { 5.0f,  10,  16,  38,   26,  34,  58,  120, 140, 180, 0.44f, 0.04f, 1.00f, 0.0f},
     { 6.0f,  40,  60, 105,  215, 150, 110,  255, 170, 100, 0.42f, 0.35f, 0.80f, 0.3f},
     { 7.5f,  70, 120, 190,  200, 205, 200,  255, 220, 170, 0.55f, 0.80f, 0.15f, 0.1f},
     { 9.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
     {16.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
     {17.5f,  55,  80, 160,  240, 165,  90,  255, 180,  90, 0.52f, 0.95f, 0.35f, 0.7f},
     {19.0f,  38,  45,  95,  250, 120,  55,  255, 140,  60, 0.40f, 0.55f, 0.80f, 1.0f},
-    {20.0f,  16,  20,  45,   90,  55,  70,  200, 110,  70, 0.34f, 0.12f, 1.00f, 0.2f},
-    {21.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
-    {24.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+    {20.0f,  16,  20,  45,   90,  55,  70,  200, 110,  70, 0.40f, 0.12f, 1.00f, 0.2f}, // 590-D: Nacht lesbar (amb hoch)
+    {21.0f,  10,  16,  38,   26,  34,  58,  120, 140, 180, 0.44f, 0.04f, 1.00f, 0.0f},
+    {24.0f,  10,  16,  38,   26,  34,  58,  120, 140, 180, 0.44f, 0.04f, 1.00f, 0.0f},
 };
 // dayClock: Definition oben bei den Vermoegens-Werten (frueh noetig).            // Spielstunde (HUD: HH:MM)
 static float dayAmb = 0.62f;              // Umgebungslicht der Phase
 static float daySunI = 1.0f;              // Sonnenanteil der Phase
 static float glowAmt = 0.0f;              // 1 = Fenster/Laternen leuchten
-static float nightAmt = 0.0f;             // 1 = tiefe Nacht (Mond/Sterne)
+static float nightAmt = 0.0f;
 static float dayLightR = 1.0f, dayLightG = 1.0f, dayLightB = 1.0f;
 static float daySunDir[3] = {0.42f, -0.32f, 0.85f};
 static int horR = 176, horG = 205, horB = 226;       // Nebel-/Horizontfarbe
@@ -35215,6 +35215,7 @@ struct Irreg505 {
         s_triSoftCap=cap;
     }
 };
+static const int kWin590[3][3] = {{252, 198, 112}, {236, 166, 82}, {148, 184, 224}}; // 590: Fenster-Nachtfarben Warm/Amber/TV (Int-Tabelle, kein .lit4)
 static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
@@ -35434,7 +35435,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                   thin402 <= 0.30f && mid402 >= 0.30f && mid402 <= 1.05f &&
                   b->hz >= 0.30f && b->hz <= 1.05f; // 402-GLAS
     float gm402 = glowAmt < 0.0f ? 0.0f : (glowAmt > 1.0f ? 1.0f : glowAmt); // 402-GLAS
-    bool winLit402 = ((hash >> 16) & 0xff) < 140; // 402-GLAS: ~55 % nachts beleuchtet
+    bool winLit402 = ((hash >> 16) & 0xff) < 122; // 590b: ~48 % nachts beleuchtet (590: 102 = 40 %)
     float winGv402 = 0.82f + 0.36f * (float)((hash >> 24) & 0xff) / 255.0f; // 402-GLAS
     for (int f = 0; f < 6; f++) {
         const int *fq = faces[f];
@@ -35466,9 +35467,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
         }
         float effR402 = b->col.red, effG402 = b->col.green, effB402 = b->col.blue; // 402-GLAS
         if (win402) { // Tag: schieferfarbenes Glas; Nacht: warm (beleuchtet) oder dunkel
-            float nR402 = winLit402 ? 252.0f : 40.0f;
-            float nG402 = winLit402 ? 198.0f : 52.0f;
-            float nB402 = winLit402 ? 112.0f : 62.0f;
+            float nR402 = 40.0f, nG402 = 52.0f, nB402 = 62.0f; // 590: dunkles Fenster
+            if (winLit402) { int hb402 = (hash >> 8) & 0xff; // 590: Farbton je Fenster-Hash
+                int wi402 = hb402 < 200 ? 0 : (hb402 < 232 ? 1 : 2);
+                nR402 = (float)kWin590[wi402][0]; nG402 = (float)kWin590[wi402][1]; nB402 = (float)kWin590[wi402][2]; }
             float om402 = 1.0f - gm402;
             effR402 = 64.0f * winGv402 * om402 + nR402 * gm402;
             effG402 = 86.0f * winGv402 * om402 + nG402 * gm402;
@@ -36437,7 +36439,7 @@ static void emitQuad389(const CpuMeshInst *m, const float a[3], const float b[3]
     float objVary = 0.94f + 0.12f * (float)((mhash >> 8) & 0xff) / 255.0f;
     float gm = glowAmt < 0.0f ? 0.0f : (glowAmt > 1.0f ? 1.0f : glowAmt);
     float gv = 0.82f + 0.36f * (float)((seed >> 24) & 0xff) / 255.0f;
-    int lit = ((seed >> 16) & 0xff) < 140; // 389-ferne: ~55 % nachts warm
+    int lit = ((seed >> 16) & 0xff) < 122; // 590b: ~48 % nachts warm (590: 102 = 40 %)
     {
         if (numCpuTris >= 12288) return;
         const float *A = a, *B = b, *C = c;
@@ -36459,9 +36461,10 @@ static void emitQuad389(const CpuMeshInst *m, const float a[3], const float b[3]
         float er = (float)br, eg = (float)bg, eb = (float)bb;
         if (glow) { // 389-ferne: Tag schiefer, Nacht warm/dunkel (wie 378-E2)
             float omg = 1.0f - gm;
-            float nR = lit ? 252.0f : 40.0f;
-            float nG = lit ? 198.0f : 52.0f;
-            float nB = lit ? 112.0f : 62.0f;
+            float nR = 40.0f, nG = 52.0f, nB = 62.0f; // 590: dunkles Fenster
+            if (lit) { int hb389 = (seed >> 8) & 0xff; // 590: Farbton je Fenster-Seed
+                int wi389 = hb389 < 200 ? 0 : (hb389 < 232 ? 1 : 2);
+                nR = (float)kWin590[wi389][0]; nG = (float)kWin590[wi389][1]; nB = (float)kWin590[wi389][2]; }
             er = (float)br * gv * omg + nR * gm;
             eg = (float)bg * gv * omg + nG * gm;
             eb = (float)bb * gv * omg + nB * gm;
@@ -44689,14 +44692,16 @@ static int shadowOccluded578(float tx, float ty, float tz) {
     }
     return 0;
 }
+static float nightF590of(void); // 590b Nacht-Daempfung (Def. im 590-Block)
 static void emitContactShadows578(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall()) return;
     int aCar = (int)(72.0f * (1.0f - nightAmt * 0.45f)); // 578n: K13 im Dorf zu blass
     int aFig = (int)(60.0f * (1.0f - nightAmt * 0.45f));
     int aTree = (int)(62.0f * (1.0f - nightAmt * 0.45f));
     if (aCar < 26) aCar = 26; if (aFig < 22) aFig = 22; if (aTree < 18) aTree = 18;
+    { float dk590 = nightF590of(); aCar = (int)(aCar * dk590); aFig = (int)(aFig * dk590); aTree = (int)(aTree * dk590); } // 590b: nachts sanft daempfen (Tag dk=1 bitgleich)
     if (*pq + 6 > gifPkt + kGifPktCap - 16) return;
-    { // GEQUAL gegen Szenen-Z, kein Z-Schreiben, Standard-Alpha-Blending
+    { // GEQUAL gegen Szenen-Z, Standard-Alpha-Blending (590c: echtes ZMSK=ZBUF_1-Bit32 im RW-Treiber, kein Readback; TEST-Bit19 ist Pad - Stanze durch Insel-vor-Schatten verhindert)
         qword_t *q = *pq;
         PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
         PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
@@ -44891,6 +44896,314 @@ static void emitLampHalos580(qword_t **pq) {
             lampTri580(pq, mx580[k], my580[k], gzB580, aMid580, mx580[k2], my580[k2], gzB580, aMid580, px580[k2], py580[k2], gzB580, aCore580);
             lampTri580(pq, mx580[k], my580[k], gzB580, aMid580, ox580[k], oy580[k], gzB580, 0, mx580[k2], my580[k2], gzB580, aMid580);
             lampTri580(pq, ox580[k], oy580[k], gzB580, 0, ox580[k2], oy580[k2], gzB580, 0, mx580[k2], my580[k2], gzB580, aMid580);
+        }
+    }
+    emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie im Schattenpass
+}
+// ---- 590: GTA-IV-Abend/Nacht-Lichtinseln (M5-Abschluss) -------
+// Warme Laternen-Bodeninseln (A) und Fahrzeug-Scheinwerferkegel mit
+// Ruecklicht-Schimmer (C) als weiche Gouraud-Alphaflaetten auf
+// Bodenhoehe: GEQUAL gegen Szenen-Z, +0,03 m (590c: Pass vor 578-Schatten, s. Caller)
+// ueber Grund plus 16 Z-Bias wie die 578-Schatten (kein Flackern).
+// nightF590 == 0 (voller Tag) -> Pass aus, 0 Extra-Draws; Fenster
+// (B) laufen ueber 402-GLAS/389 im Box-/Mesh-Pfad (590b: ~48 %
+// beleuchtet, Farbton je Fenster-Hash, tags bitgleich). Keine
+// neue GS-Textur, keine PAK-Aenderung, Automeshes unangetastet.
+// GP-Budget (590-Fix): ALLE Float-Literale dieses Blocks stehen in
+// kLit590 (.data) statt als .lit4-Eintraege im TU - die V81-Ship-ELF
+// liegt hart an der 64K-GP-Grenze, ~43 neue Literale (172 B) kippen
+// sonst den Link (R_MIPS_GPREL16, s. diag590). Indizes: 0=1.0,
+// 1=2048, 2=0.9, 3=1.08, 4=0.756, 5=320, 6=224, 7=0.5, 8=0.6283185,
+// 9=0.45, 10=2.35, 11=0.03, 12=0.05, 13=46, 14=1.2, 15=22, 16=24,
+// 17=68, 18=2.65(590b), 19=1.7, 20=5.0(590b), 21=0.92, 22=0.55, 23=34, 24=16,
+// 25=18, 26=72, 27=36(590b), 28=5.0, 29=3.15(590b), 30=1.05(590b), 31=0.95, 32=1.10(590b).
+static float kLit590[43] = {1.0f, 2048.0f, 0.9f, 1.08f, 0.756f, 320.0f, 224.0f, 0.5f, 0.6283185f, 0.45f, 2.35f, 0.03f, 0.05f, 46.0f, 1.2f, 22.0f, 24.0f, 68.0f, 2.65f, 1.7f, 5.0f, 0.92f, 0.55f, 34.0f, 16.0f, 18.0f, 72.0f, 36.0f, 5.0f, 3.15f, 1.05f, 0.95f, 1.10f, 16.0f, 47.0f, 2116.0f, 0.18f, 0.16f, 3.14159265f, -1.0f, 0.0f, 415.0f, 39321.0f};
+#define NL590(i) (kLit590[i])
+static void __attribute__((noinline)) nightTri590(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
+                        float x1, float y1, unsigned int z1, int a1,
+                        float x2, float y2, unsigned int z2, int a2,
+                        int rC, int gC, int bC) {
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) return; // Lichtinseln entbehrlich, nie als Drop zaehlen
+    prim_t prim;
+    prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
+    prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
+    prim.blending = DRAW_ENABLE; prim.antialiasing = DRAW_DISABLE;
+    prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
+    color_t color;
+    color.r = (u8)rC; color.g = (u8)gC; color.b = (u8)bC;
+    color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = NL590(0);
+    qword_t *pktStart = *pq;
+    u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
+    *dw++ = GIF_SET_RGBAQ(rC, gC, bC, a0, floatBits(NL590(0)));
+    *dw++ = GIF_SET_ST(0, 0);
+    *dw++ = GIF_SET_XYZ((int)((x0 + NL590(1)) * NL590(33)), (int)((y0 + NL590(1)) * NL590(33)), (int)z0);
+    *dw++ = GIF_SET_RGBAQ(rC, gC, bC, a1, floatBits(NL590(0)));
+    *dw++ = GIF_SET_ST(0, 0);
+    *dw++ = GIF_SET_XYZ((int)((x1 + NL590(1)) * NL590(33)), (int)((y1 + NL590(1)) * NL590(33)), (int)z1);
+    *dw++ = GIF_SET_RGBAQ(rC, gC, bC, a2, floatBits(NL590(0)));
+    *dw++ = GIF_SET_ST(0, 0);
+    *dw++ = GIF_SET_XYZ((int)((x2 + NL590(1)) * NL590(33)), (int)((y2 + NL590(1)) * NL590(33)), (int)z2);
+    if ((unsigned int)dw & 15u) *dw++ = 0;
+    *pq = emitPrimEndDirect(pktStart, dw, 3);
+}
+// Sichtraum-Clipping wie shadowClipTri578 (Nahkante z>=0,9 plus
+// 1,4x-Frustum, Alpha interpoliert), Farbe fest je Flaeche.
+static void __attribute__((noinline)) nightClipTri590(qword_t **pq, float vv[31][3], float va[31], int i0, int i1, int i2, int rC, int gC, int bC) {
+    float poly[14][4], poly2[14][4];
+    int n = 3;
+    const int idx[3] = {i0, i1, i2};
+    for (int i = 0; i < 3; i++) { poly[i][0] = vv[idx[i]][0]; poly[i][1] = vv[idx[i]][1]; poly[i][2] = vv[idx[i]][2]; poly[i][3] = va[idx[i]]; }
+    for (int pl = 0; pl < 5 && n >= 3; pl++) {
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            const float *cur = poly[i];
+            const float *nxt = poly[(i + 1) % n];
+            float dc, dn;
+            switch (pl) {
+                case 0: dc = cur[2] - NL590(2); dn = nxt[2] - NL590(2); break;
+                case 1: dc = NL590(3) * cur[2] - cur[0]; dn = NL590(3) * nxt[2] - nxt[0]; break;
+                case 2: dc = NL590(3) * cur[2] + cur[0]; dn = NL590(3) * nxt[2] + nxt[0]; break;
+                case 3: dc = NL590(4) * cur[2] - cur[1]; dn = NL590(4) * nxt[2] - nxt[1]; break;
+                default: dc = NL590(4) * cur[2] + cur[1]; dn = NL590(4) * nxt[2] + nxt[1]; break;
+            }
+            bool inC = dc >= NL590(40), inN = dn >= NL590(40);
+            if (inC) { poly2[m][0] = cur[0]; poly2[m][1] = cur[1]; poly2[m][2] = cur[2]; poly2[m][3] = cur[3]; m++; }
+            if (inC != inN) {
+                float t = dc / (dc - dn);
+                poly2[m][0] = cur[0] + (nxt[0] - cur[0]) * t; poly2[m][1] = cur[1] + (nxt[1] - cur[1]) * t;
+                poly2[m][2] = cur[2] + (nxt[2] - cur[2]) * t; poly2[m][3] = cur[3] + (nxt[3] - cur[3]) * t; m++;
+            }
+        }
+        n = m;
+        for (int i = 0; i < n; i++) { poly[i][0] = poly2[i][0]; poly[i][1] = poly2[i][1]; poly[i][2] = poly2[i][2]; poly[i][3] = poly2[i][3]; }
+    }
+    if (n < 3) return;
+    float X0, Y0, X1, Y1, X2, Y2; unsigned int G0, G1, G2; int A0, A1, A2;
+    { float z = poly[0][2]; float iz = NL590(0) / z; X0 = NL590(5) + NL590(41) * poly[0][0] * iz; Y0 = NL590(6) - NL590(41) * poly[0][1] * iz; unsigned int gz = gsZFromInvZSt524f(NL590(0) / (z), NL590(42), 0); G0 = gz > 65519u ? 65535u : gz + 16u; A0 = (int)(poly[0][3] + NL590(7)); }
+    for (int i = 1; i + 1 < n; i++) {
+        { float z = poly[i][2]; float iz = NL590(0) / z; X1 = NL590(5) + NL590(41) * poly[i][0] * iz; Y1 = NL590(6) - NL590(41) * poly[i][1] * iz; unsigned int gz = gsZFromInvZSt524f(NL590(0) / (z), NL590(42), 0); G1 = gz > 65519u ? 65535u : gz + 16u; A1 = (int)(poly[i][3] + NL590(7)); }
+        { float z = poly[i + 1][2]; float iz = NL590(0) / z; X2 = NL590(5) + NL590(41) * poly[i + 1][0] * iz; Y2 = NL590(6) - NL590(41) * poly[i + 1][1] * iz; unsigned int gz = gsZFromInvZSt524f(NL590(0) / (z), NL590(42), 0); G2 = gz > 65519u ? 65535u : gz + 16u; A2 = (int)(poly[i + 1][3] + NL590(7)); }
+        nightTri590(pq, X0, Y0, G0, A0, X1, Y1, G1, A1, X2, Y2, G2, A2, rC, gC, bC);
+    }
+}
+// Projektion + Outcodes (0,9 m Nahkante, 1,4x-Frustum) fuer bis zu
+// 31 Bodenpunkte wie shadowBlob578; 0 = Punkt 0 hinter der Nahkante.
+static int __attribute__((noinline)) nightProj590(float wv[31][3], float va[31], int nPts, float vv[31][3], float sx[31], float syv[31], unsigned int gv[31], int oc[31]) {
+    (void)va; (void)nPts;
+    for (int k = 0; k < 31; k++) toView(wv[k], vv[k]);
+    if (vv[0][2] < NL590(2)) return 0;
+    for (int k = 0; k < 31; k++) {
+        float vz = vv[k][2];
+        int o = 0;
+        if (vz < NL590(2)) o |= 1;
+        if (vv[k][0] > NL590(3) * vz) o |= 2; else if (vv[k][0] < -NL590(3) * vz) o |= 4;
+        if (vv[k][1] > NL590(4) * vz) o |= 8; else if (vv[k][1] < -NL590(4) * vz) o |= 16;
+        oc[k] = o;
+        if (vz >= NL590(2)) {
+            float invZ = NL590(0) / vz;
+            sx[k] = NL590(5) + NL590(41) * vv[k][0] * invZ;
+            syv[k] = NL590(6) - NL590(41) * vv[k][1] * invZ;
+            unsigned int gz = gsZFromInvZSt524f(NL590(0) / vz, NL590(42), 0);
+            gv[k] = gz > 65519u ? 65535u : gz + 16u; // 578-Bias gegen Z-Flackern auf ebenem Grund
+        } else { sx[k] = NL590(40); syv[k] = NL590(40); gv[k] = 0; }
+    }
+    return 1;
+}
+static void __attribute__((noinline)) nightEmit590(qword_t **pq, float vv[31][3], float va[31], float sx[31], float syv[31], unsigned int gv[31], int oc[31], int ia, int ib, int ic, int rC, int gC, int bC) {
+    if (((oc[ia] | oc[ib] | oc[ic]) == 0))
+        nightTri590(pq, sx[ia], syv[ia], gv[ia], (int)(va[ia] + NL590(7)), sx[ib], syv[ib], gv[ib], (int)(va[ib] + NL590(7)), sx[ic], syv[ic], gv[ic], (int)(va[ic] + NL590(7)), rC, gC, bC);
+    else nightClipTri590(pq, vv, va, ia, ib, ic, rC, gC, bC);
+}
+// Weiche farbige Boden-Ellipse wie shadowBlob578 (Kern/Mittel/Saum
+// mit Alpha 45 %/0, 10 Segmente), Farbe je Flaeche (590 A/C).
+static void __attribute__((noinline)) nightBlob590(qword_t **pq, float cx, float cy, float cz,
+                         float hx, float hy, float yaw, int aCore,
+                         int rC, int gC, int bC, float fringe) {
+    float ca = cosf(yaw), sa = sinf(yaw);
+    float fx = ca, fy = sa;
+    float rx = -sa, ry = ca;
+    const int seg = 10;
+    float wv[31][3];
+    float vv[31][3];
+    float va[31];
+    float sx[31], syv[31];
+    unsigned int gv[31];
+    int oc[31];
+    float aMid = aCore * 45 / 100;
+    wv[0][0] = cx; wv[0][1] = cy; wv[0][2] = cz; va[0] = (float)aCore;
+    float ringHx[3], ringHy[3], ringA[3];
+    ringHx[0] = hx; ringHy[0] = hy; ringA[0] = (float)aCore;
+    ringHx[1] = hx + fringe * NL590(9); ringHy[1] = hy + fringe * NL590(9); ringA[1] = aMid;
+    ringHx[2] = hx + fringe; ringHy[2] = hy + fringe; ringA[2] = NL590(40);
+    for (int r = 0; r < 3; r++) {
+        for (int k = 0; k < seg; k++) {
+            float a = (float)k * NL590(8);
+            float cs = cosf(a), sn = sinf(a);
+            int id = 1 + r * seg + k;
+            wv[id][0] = cx + fx * cs * ringHx[r] + rx * sn * ringHy[r];
+            wv[id][1] = cy + fy * cs * ringHx[r] + ry * sn * ringHy[r];
+            wv[id][2] = cz; va[id] = ringA[r];
+        }
+    }
+    if (!nightProj590(wv, va, 31, vv, sx, syv, gv, oc)) return;
+    for (int k = 0; k < seg; k++) {
+        int k2 = (k + 1) % seg;
+        nightEmit590(pq, vv, va, sx, syv, gv, oc, 0, 1 + k, 1 + k2, rC, gC, bC);
+        nightEmit590(pq, vv, va, sx, syv, gv, oc, 1 + k, 11 + k, 1 + k2, rC, gC, bC);
+        nightEmit590(pq, vv, va, sx, syv, gv, oc, 11 + k, 11 + k2, 1 + k2, rC, gC, bC);
+        nightEmit590(pq, vv, va, sx, syv, gv, oc, 11 + k, 21 + k, 11 + k2, rC, gC, bC);
+        nightEmit590(pq, vv, va, sx, syv, gv, oc, 21 + k, 21 + k2, 11 + k2, rC, gC, bC);
+    }
+}
+// Scheinwerfer-Bodenkegel (590 C): Apex an der Stossstange (Wagen-
+// Halblaege 2,35 m), 3 Ringe bis 8,5 m davor, Halbbreite
+// 0,85/1,35/1,85 m, Alpha laengs 0,72/0,45/0.18 und quer weich auf 0.
+static const float kConeD590[3] = {2.8f, 5.7f, 8.5f};
+static const float kConeW590[3] = {0.85f, 1.35f, 1.85f};
+static const float kConeA590[3] = {0.72f, 0.45f, 0.18f};
+static const float kConeOff590[5] = {-1.0f, -0.5f, NL590(40), 0.5f, 1.0f};
+static const float kConeSide590[5] = {NL590(40), 0.55f, 1.0f, 0.55f, NL590(40)};
+static void __attribute__((noinline)) nightCone590(qword_t **pq, float cx, float cy, float cz, float yaw, int aCore, int rC, int gC, int bC) {
+    float ca = cosf(yaw), sa = sinf(yaw);
+    float fx = ca, fy = sa;
+    float rx = -sa, ry = ca;
+    float frontX = cx + fx * NL590(10), frontY = cy + fy * NL590(10);
+    float wv[31][3];
+    float vv[31][3];
+    float va[31];
+    float sx[31], syv[31];
+    unsigned int gv[31];
+    int oc[31];
+    wv[0][0] = frontX; wv[0][1] = frontY; wv[0][2] = cz; va[0] = (float)aCore;
+    for (int r = 0; r < 3; r++) {
+        float bx = frontX + fx * kConeD590[r], by = frontY + fy * kConeD590[r];
+        for (int c = 0; c < 5; c++) {
+            int id = 1 + r * 5 + c;
+            float off = kConeOff590[c] * kConeW590[r];
+            wv[id][0] = bx + rx * off; wv[id][1] = by + ry * off; wv[id][2] = cz;
+            va[id] = (float)aCore * kConeA590[r] * kConeSide590[c];
+        }
+    }
+    for (int k = 16; k < 31; k++) { wv[k][0] = frontX; wv[k][1] = frontY; wv[k][2] = cz; va[k] = NL590(40); }
+    if (!nightProj590(wv, va, 16, vv, sx, syv, gv, oc)) return;
+    for (int c = 0; c < 4; c++)
+        nightEmit590(pq, vv, va, sx, syv, gv, oc, 0, 1 + c, 1 + c + 1, rC, gC, bC);
+    for (int r = 0; r < 2; r++) {
+        int b0 = 1 + r * 5, b1 = b0 + 5;
+        for (int c = 0; c < 4; c++) {
+            nightEmit590(pq, vv, va, sx, syv, gv, oc, b0 + c, b1 + c, b0 + c + 1, rC, gC, bC);
+            nightEmit590(pq, vv, va, sx, syv, gv, oc, b1 + c, b1 + c + 1, b0 + c + 1, rC, gC, bC);
+        }
+    }
+}
+// 590-Pass (A+C): Laternen-Bodeninseln unter den 568-Laternen (gleiche
+// Liste/Fade wie die 580-Halos, Radius 2,3*sz), Scheinwerferkegel +
+// Heck-Schimmer fuer Spieler-Bulli (fahrend) und aktive Verkehrs-
+// autos (Parkwagen/gestohlen/abgebrannt aus). nightF590 lokal aus
+// glowAmt (kein Global: GP-Budget); voller Tag -> 0 Draws/Kosten.
+// 590b: Nachtfaktor (wie emitNight590) als Daempfung 1,0..0,06 fuer
+// die 578-Kontaktschatten: bei Nacht stanzt der sonst harte
+// dunkle Schatten-Kern ein Zehneck in die warme Lichtinsel
+// (590-Schau schau1). Voller Tag (glowAmt<=0,05): exakt 1,0.
+static float nightF590of(void) {
+    float n590b = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
+    if (n590b > NL590(0)) n590b = NL590(0);
+    if (n590b < NL590(40)) n590b = NL590(40);
+    float dk590b = NL590(0) - NL590(4) * n590b; return dk590b * dk590b;
+}
+static void __attribute__((noinline)) emitNight590(qword_t **pq) {
+    float nightF590 = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
+    if (nightF590 > NL590(0)) nightF590 = NL590(0);
+    if (nightF590 <= NL590(12)) return;
+    if (gameState != GS_PLAY || playerInHall()) return;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    { // TEST/Alpha wie Schatten-/Halo-Pass: GEQUAL (590c: Insel-Pass laeuft VOR 578-Schatten)
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        *pq = q;
+    }
+    shOccNBox578 = 0; shOccNTrunk578 = 0; // Okklusionslisten wie 578t/580
+    { float ex590 = viewEye[0], ey590 = viewEye[1];
+      for (int i = 0; i < numCpuBoxes; i++) {
+          CpuBox &b = cpuBoxes[i];
+          if (b.hidden || b.secSt == 2) continue;
+          float dx590 = b.cen[0] - ex590, dy590 = b.cen[1] - ey590;
+          float rr590 = NL590(34) + b.rad;
+          if (dx590 * dx590 + dy590 * dy590 > rr590 * rr590) continue;
+          if (shOccNBox578 < 1024) shOccBox578[shOccNBox578++] = i;
+      }
+      for (int i = 0; i < numCpuMeshes; i++) {
+          CpuMeshInst &m = cpuMeshes[i];
+          if (m.hidden || m.secSt == 2) continue;
+          short id = m.meshId;
+          bool tree = (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+                       || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519
+                       || (id >= MESH_TREE576_A && id <= MESH_BUSCH576_MID));
+          if (!tree) continue;
+          float dx590 = m.x - ex590, dy590 = m.y - ey590;
+          if (dx590 * dx590 + dy590 * dy590 > NL590(35)) continue; // >46 m
+          if (shOccNTrunk578 < 256) { shOccTrunk578[shOccNTrunk578][0] = m.x; shOccTrunk578[shOccNTrunk578][1] = m.y; shOccTrunk578[shOccNTrunk578][2] = NL590(36) + NL590(37) * m.sx; shOccNTrunk578++; }
+      }
+    }
+    // A) Warme Laternen-Lichtinseln auf Strasse/Gehweg (+0,03 m).
+    for (int i = 0; i < numCpuMeshes; i++) {
+        CpuMeshInst &m = cpuMeshes[i];
+        if (m.hidden || m.secSt == 2) continue;
+        short id = m.meshId;
+        if (id != MESH_LAMP568 && id != MESH_LAMP568_MID) continue;
+        float dx590 = m.x - viewEye[0], dy590 = m.y - viewEye[1];
+        float d590 = sqrtf(dx590 * dx590 + dy590 * dy590);
+        if (d590 > NL590(13) || d590 < NL590(14)) continue;
+        float gz590 = m.z + NL590(11);
+        if (shadowOccluded578(m.x, m.y, gz590)) continue; // hinter Haus/Stamm keine Insel
+        float fade590 = d590 > NL590(15) ? (NL590(13) - d590) / NL590(16) : NL590(0);
+        int aCore590 = (int)(NL590(17) * nightF590 * fade590);
+        if (aCore590 < 3) continue;
+        float rPool590 = NL590(18) * m.sz;
+        if (rPool590 < NL590(19)) rPool590 = NL590(19); else if (rPool590 > NL590(20)) rPool590 = NL590(20);
+        nightBlob590(pq, m.x, m.y, gz590, rPool590, rPool590 * NL590(21), NL590(40), aCore590, 255, 178, 92, rPool590 * NL590(21) /*590b: Saumfeder breiter (0,92 statt 0,55) gegen harte Insel-Kante an Fuessen*/);
+    }
+    // C) Spieler-Bulli (nur fahrend, Licht an) + aktive Verkehrswagen.
+    if (drivingBulli && bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes
+        && !cpuMeshes[bulliMeshIdx].hidden && cpuMeshes[bulliMeshIdx].secSt != 2 && cpuMeshes[bulliMeshIdx].z > NL590(39)) {
+        float dx590 = bulliX - viewEye[0], dy590 = bulliY - viewEye[1];
+        float d590 = sqrtf(dx590 * dx590 + dy590 * dy590);
+        if (d590 <= NL590(23)) {
+            float fade590 = d590 > NL590(24) ? (NL590(23) - d590) / NL590(25) : NL590(0);
+            int aCone590 = (int)(NL590(26) * nightF590 * fade590);
+            int aRear590 = (int)(NL590(27) * nightF590 * fade590);
+            float gz590 = cpuMeshes[bulliMeshIdx].z + NL590(11);
+            float fx590 = cosf(bulliYaw), fy590 = sinf(bulliYaw);
+            if (aCone590 >= 3 && !shadowOccluded578(bulliX + fx590 * NL590(28), bulliY + fy590 * NL590(28), gz590)) {
+                nightCone590(pq, bulliX, bulliY, gz590, bulliYaw, aCone590, 255, 218, 165);
+                if (aRear590 >= 3) nightBlob590(pq, bulliX - fx590 * NL590(29), bulliY - fy590 * NL590(29), gz590, NL590(30), NL590(30), bulliYaw, aRear590, 214, 52, 36, NL590(32));
+            }
+        }
+    }
+    {
+        int nT590 = numTrafficCars; if (nT590 > 52) nT590 = 52;
+        for (int i = 0; i < nT590; i++) {
+            TrafficCar &c = trafficCars[i];
+            if (c.stolen || c.wreck561) continue; // kein KI-Verkehr bzw. ausgebrannt: Licht aus
+            if (c.meshIdx < 0 || c.meshIdx >= numCpuMeshes) continue;
+            CpuMeshInst &mi590 = cpuMeshes[c.meshIdx];
+            if (mi590.hidden || mi590.secSt == 2 || mi590.z < NL590(39)) continue;
+            float dx590 = c.x - viewEye[0], dy590 = c.y - viewEye[1];
+            float d590 = sqrtf(dx590 * dx590 + dy590 * dy590);
+            if (d590 > NL590(23)) continue;
+            float yw590 = c.dir > 0 ? NL590(40) : NL590(38);
+            float gz590 = mi590.z + NL590(11);
+            float fx590 = cosf(yw590), fy590 = sinf(yw590);
+            if (shadowOccluded578(c.x + fx590 * NL590(28), c.y + fy590 * NL590(28), gz590)) continue;
+            float fade590 = d590 > NL590(24) ? (NL590(23) - d590) / NL590(25) : NL590(0);
+            int aCone590 = (int)(NL590(26) * nightF590 * fade590);
+            int aRear590 = (int)(NL590(27) * nightF590 * fade590);
+            if (aCone590 < 3) continue;
+            nightCone590(pq, c.x, c.y, gz590, yw590, aCone590, 255, 218, 165);
+            if (aRear590 >= 3) nightBlob590(pq, c.x - fx590 * NL590(29), c.y - fy590 * NL590(29), gz590, NL590(30), NL590(30), yw590, aRear590, 214, 52, 36, NL590(32));
         }
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie im Schattenpass
@@ -45413,6 +45726,7 @@ s_figTex548 = 0; // 548
 #endif
     fx500Emit500(&q);
     emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
+    emitNight590(&q); // 590c Nacht-Lichtinseln ZUERST: warme Inseln auf Asphalt, Schatten legt sich weich drueber (keine Zehneck-Stanze)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
