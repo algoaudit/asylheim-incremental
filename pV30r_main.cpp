@@ -613,6 +613,22 @@ static void lb494OnShotAt(float x, float y); // 494-A2: 488-Hook (vorwaerts, s. 
 static void lb494OnBlastAt(float x, float y); // 494-A2: 488-Hook (vorwaerts)
 static void initRouteLeben465();           // 465-routeleben: Aufbau
 static void updateRouteLeben465(float dt); // 465-routeleben: je Bildfolge
+static void react591ResetModes(); // 591: Modi zuruecksetzen (Checkpoint-Reset)
+static void r591FleeAt(float x, float y, int tag); // 591: Flucht-Ausloeser (0 Schuss, 1 Explosion, 2 Nahkampf)
+static void react591Horn(float x, float y); // 591: Spielerhupe -> Ausweichen
+static void react591FrameTick(float dt); // 591: je Bildfolge (Hupen-Zeit)
+static int react591NpcTarget(float dt, int i, int canReact, float *tx, float *ty); // 591: NPC-Ziel ueberschreiben
+static void react591NpcYaw(float dt, int i, int canAttn, float mDist); // 591: NPC-Blick (Flucht/Ausweichen/Aufmerksamkeit)
+static void react591CancelNpc(int i); // 591: Ausweich-Anker verwerfen
+static int react591WalkerPre(float dt, int i); // 591: Passanten-Schritt vor Normalgang
+static float react591BrakeTarget(float dt, int i, float cur); // 591: Verkehrs-Brems-KI
+static void wallCrack589Init(); // 589: Wandriss-Ringpuffer anlegen
+static void wallCrack589OnShot(float x, float y, float a, float d); // 589: Schuss-Wandtreffer
+static void wallCrack589OnVehicle(float dvKmh); // 589: Fahrzeug-Aufprall
+static void wallCrack589PinArm(int level); // 589: QA-Pin scharf machen
+static void wallCrack589QaTick(); // 589: QA-Pin-Tick (nur QA/SCHAU-ELFs aktiv)
+static void ortsleben589Init(); // 589: Ortskern-Figuren anlegen
+static void updateOrtsleben589(float dt); // 589: je Bildfolge
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void sfxAt485(int kind,float x,float y);
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
@@ -7927,6 +7943,7 @@ static void tennisUpdate(float dt) {
 }
 
 static void meleeResolve526() {
+    r591FleeAt(playerX, playerY, 2); // 591: Nahkampf-Schreck (< 22 m)
     int equippedSlot = meleePendSlot526;
     int kindIdx = meleePendKind526;
     int quality = meleePendQual526;
@@ -21820,6 +21837,8 @@ static void buildRoom() {
     initLeben494();                 // 494-LEBEN: Ambient-Pools + Parkwagen
     neben499BuildMarkers(); // 499-NEBENAKTIVITAETEN
     initRouteLeben465(); // 465-routeleben
+    wallCrack589Init(); // 589: Wandriss-Ringpuffer
+    ortsleben589Init(); // 589: Ortskern-Figuren
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -22361,6 +22380,607 @@ static float assist488() {
 static int findAimTarget() {
     return trace488(assist488(),shotgun488?11.f:18.f).npc;
 }
+// ---- 589 WANDRISSE + ORTSKERN-LEBEN (Port 603 auf V85) ----
+// A) Hauswand-Aufprallrisse (W7.15/563): Fahrzeug-Aufprall (561b-Wandblock,
+//    dv>=42 km/h) und Schuss-Wandtreffer (shoot488) legen einen bleibenden
+//    3D-Riss aus duennen CpuBoxen exakt auf die getroffene Wandebene:
+//    Normalen-Offset 0,040 m aus der Wand, Klemmung auf die Wandflaeche
+//    (Face-Suche in WallCols + shape482-OBBs) und Hoehe 0,045 m bis
+//    Wandoberkante. Fester Ringpuffer 32 Risse x 23 Boxen aus dem
+//    statischen cpuBoxes-BSS (0 Heap); Zweig-/Routentabellen static const
+//    .rodata (GCC-3.2.3 _gp-sicher). Keine neuen GS-Texturen (tcUp 0);
+//    unmarkierte Boxen (pattern 0) bleiben shape482-kollisionsfrei.
+//    Stufe 1 (Schuss / ~45-80 km/h): feiner verzweigter Riss + dunkler
+//    Putzabplatzkern. Stufe 2 (>=~90 km/h): Sternriss, grosser Kern,
+//    Schuttbroeckchen am Wandfuss.
+// B) Ortskern-Leben (M6): 3 Gehende (Bank, Markt, Bahnhof,
+//    Punkte wie DorfAlltag latent geprueft) + Gespraechspaar Tankstelle +
+//    Wartender am Bahnhof. Bestehende Figuren (makeFigureCpuOnly +
+//    addCharMesh wie FRIDA/465), 70-m-Cull wie 465, Spieler wird wie im
+//    Bestand weich 0,55 m aus der Figur gedrueckt.
+
+// ---------- A) Wandriss-Komponente ----------
+// Boxen je Riss: [0]=Kern aussen, [1]=Kern innen, [2..19]=6 Zweige x 3
+// Segmente, [20..22]=Schutt (nur Stufe 2).
+#define WC589_MAX 32
+#define WC589_PER 23
+static int wc589Base[WC589_MAX];
+// Skalare als EIN nullinitialisiertes Array in .bss (kein .sdata-Wachstum:
+// GP-Fenster der Stock-Ship-ELF hat nur ~0x23 B Marge, s. BERICHT_589).
+static int wc589Scalars[7]; // 0=Next 1=Ok 2=PinLevel 3=PinTry 4=ortsT589 (Floatbits) 5/6=Schau-Anker-Latch
+#define wc589Next (wc589Scalars[0])
+#define wc589Ok (wc589Scalars[1]) // 1 = Ringpuffer bereit
+#define wc589PinLevel (wc589Scalars[2]) // QA-Pin: ausstehende Stufe (1/2), 0 = aus
+#define wc589PinTry (wc589Scalars[3])
+#define wc589SchauAutoDone (wc589Scalars[5])
+#define wc589SchauSchussDone (wc589Scalars[6])
+
+// Zweig-Polylinien (u entlang der Wand, v vertikal; Punkt 0 = Kernmitte).
+static const float kWc589Br1[6][4][2] = {
+    {{0.0f, 0.0f}, {0.06f, 0.28f}, {-0.05f, 0.55f}, {0.03f, 0.82f}},
+    {{0.0f, 0.0f}, {0.22f, 0.16f}, {0.40f, 0.30f}, {0.62f, 0.38f}},
+    {{0.0f, 0.0f}, {0.26f, -0.10f}, {0.48f, -0.16f}, {0.70f, -0.30f}},
+    {{0.0f, 0.0f}, {0.05f, -0.26f}, {-0.04f, -0.50f}, {0.02f, -0.74f}},
+    {{0.0f, 0.0f}, {-0.24f, -0.14f}, {-0.44f, -0.22f}, {-0.66f, -0.38f}},
+    {{0.0f, 0.0f}, {-0.20f, 0.20f}, {-0.36f, 0.42f}, {-0.58f, 0.52f}},
+};
+static const float kWc589Br2[6][4][2] = {
+    {{0.0f, 0.0f}, {0.10f, 0.48f}, {-0.08f, 0.95f}, {0.05f, 1.42f}},
+    {{0.0f, 0.0f}, {0.38f, 0.28f}, {0.68f, 0.52f}, {1.05f, 0.66f}},
+    {{0.0f, 0.0f}, {0.44f, -0.18f}, {0.82f, -0.28f}, {1.18f, -0.52f}},
+    {{0.0f, 0.0f}, {0.08f, -0.44f}, {-0.06f, -0.86f}, {0.03f, -1.26f}},
+    {{0.0f, 0.0f}, {-0.40f, -0.24f}, {-0.74f, -0.38f}, {-1.10f, -0.66f}},
+    {{0.0f, 0.0f}, {-0.34f, 0.34f}, {-0.60f, 0.70f}, {-0.96f, 0.88f}},
+};
+// Segment-Halbbreiten [Stufe-1][Segment 0..2], von innen nach aussen feiner.
+static const float kWc589SegW[2][3] = {{0.028f, 0.020f, 0.013f}, {0.040f, 0.030f, 0.020f}};
+// Schutt (nur Stufe 2): u-Versatz, Normalenabstand, Groesse, Drehung.
+static const float kWc589Debris[3][4] = {
+    {-0.35f, 0.34f, 0.11f, 0.4f}, {0.05f, 0.48f, 0.14f, 1.7f}, {0.42f, 0.30f, 0.09f, 2.9f}};
+
+// Literal-Werte als .rodata-Array (GP-Fenster-Marge der Stock-Ship-ELF ~0x23 B):
+// Makros lesen aus dem Array statt .lit4-Literale zu erzeugen.
+static const volatile float kWc589LitArr[82] = { // volatile: kein Wegfalten zu .lit4-Literalen
+    -30.0f, 0.05f, 1e9f, 1.45f, 1.35f, -0.75f,
+    -1.0f, 1.0f, -0.15f, 3.4f, 0.03f, 1.1f,
+    0.7f, 0.35f, 1.15f, 0.04f, 0.85f, 0.045f,
+    0.14f, 0.30f, 1.30f, 0.82f, 1.50f, 0.88f,
+    0.06f, 0.10f, 0.45f, 0.46f, 0.26f, 0.38f,
+    0.22f, 0.042f, 0.006f, 0.52f, 0.008f, 0.02f,
+    0.5f, 0.012f, 0.007f, 0.37f, 0.42f, 88.0f,
+    2.55f, 0.95f, 0.25f, -0.25f, 3.2f, 534.5f,
+    46.0f, 13.8f, 33.4f, 4.84f, 26.0f, 0.4f,
+    25.0f, 1.12f, 1.22f, 1.32f, 7.0f, 6.0f,
+    8.0f, 3.0f, 4.0f, 5.0f, 1.93f, 15.5f,
+    18.9f, 0.81f, 16.6f, 20.05f, -2.33f, 324.2f,
+    -409.3f, 3.14159265f, 4900.0f, 324.0f, 1.7f, 0.055f,
+    0.8f, 2.3f, 0.001f, 0.55f};
+#define kWc589Lit00 (kWc589LitArr[0])
+#define kWc589Lit01 (kWc589LitArr[1])
+#define kWc589Lit02 (kWc589LitArr[2])
+#define kWc589Lit03 (kWc589LitArr[3])
+#define kWc589Lit04 (kWc589LitArr[4])
+#define kWc589Lit05 (kWc589LitArr[5])
+#define kWc589Lit06 (kWc589LitArr[6])
+#define kWc589Lit07 (kWc589LitArr[7])
+#define kWc589Lit08 (kWc589LitArr[8])
+#define kWc589Lit09 (kWc589LitArr[9])
+#define kWc589Lit10 (kWc589LitArr[10])
+#define kWc589Lit11 (kWc589LitArr[11])
+#define kWc589Lit12 (kWc589LitArr[12])
+#define kWc589Lit13 (kWc589LitArr[13])
+#define kWc589Lit14 (kWc589LitArr[14])
+#define kWc589Lit15 (kWc589LitArr[15])
+#define kWc589Lit16 (kWc589LitArr[16])
+#define kWc589Lit17 (kWc589LitArr[17])
+#define kWc589Lit18 (kWc589LitArr[18])
+#define kWc589Lit19 (kWc589LitArr[19])
+#define kWc589Lit20 (kWc589LitArr[20])
+#define kWc589Lit21 (kWc589LitArr[21])
+#define kWc589Lit22 (kWc589LitArr[22])
+#define kWc589Lit23 (kWc589LitArr[23])
+#define kWc589Lit24 (kWc589LitArr[24])
+#define kWc589Lit25 (kWc589LitArr[25])
+#define kWc589Lit26 (kWc589LitArr[26])
+#define kWc589Lit27 (kWc589LitArr[27])
+#define kWc589Lit28 (kWc589LitArr[28])
+#define kWc589Lit29 (kWc589LitArr[29])
+#define kWc589Lit30 (kWc589LitArr[30])
+#define kWc589Lit31 (kWc589LitArr[31])
+#define kWc589Lit32 (kWc589LitArr[32])
+#define kWc589Lit33 (kWc589LitArr[33])
+#define kWc589Lit34 (kWc589LitArr[34])
+#define kWc589Lit35 (kWc589LitArr[35])
+#define kWc589Lit36 (kWc589LitArr[36])
+#define kWc589Lit37 (kWc589LitArr[37])
+#define kWc589Lit38 (kWc589LitArr[38])
+#define kWc589Lit39 (kWc589LitArr[39])
+#define kWc589Lit40 (kWc589LitArr[40])
+#define kWc589Lit41 (kWc589LitArr[41])
+#define kWc589Lit42 (kWc589LitArr[42])
+#define kWc589Lit43 (kWc589LitArr[43])
+#define kWc589Lit44 (kWc589LitArr[44])
+#define kWc589Lit45 (kWc589LitArr[45])
+#define kWc589Lit46 (kWc589LitArr[46])
+#define kWc589Lit47 (kWc589LitArr[47])
+#define kWc589Lit48 (kWc589LitArr[48])
+#define kWc589Lit49 (kWc589LitArr[49])
+#define kWc589Lit50 (kWc589LitArr[50])
+#define kWc589Lit51 (kWc589LitArr[51])
+#define kWc589Lit52 (kWc589LitArr[52])
+#define kWc589Lit53 (kWc589LitArr[53])
+#define kWc589Lit54 (kWc589LitArr[54])
+#define kWc589Lit55 (kWc589LitArr[55])
+#define kWc589Lit56 (kWc589LitArr[56])
+#define kWc589Lit57 (kWc589LitArr[57])
+#define kWc589Lit58 (kWc589LitArr[58])
+#define kWc589Lit59 (kWc589LitArr[59])
+#define kWc589Lit60 (kWc589LitArr[60])
+#define kWc589Lit61 (kWc589LitArr[61])
+#define kWc589Lit62 (kWc589LitArr[62])
+#define kWc589Lit63 (kWc589LitArr[63])
+#define kWc589Lit64 (kWc589LitArr[64])
+#define kWc589Lit65 (kWc589LitArr[65])
+#define kWc589Lit66 (kWc589LitArr[66])
+#define kWc589Lit67 (kWc589LitArr[67])
+#define kWc589Lit68 (kWc589LitArr[68])
+#define kWc589Lit69 (kWc589LitArr[69])
+#define kWc589Lit70 (kWc589LitArr[70])
+#define kWc589Lit71 (kWc589LitArr[71])
+#define kWc589Lit72 (kWc589LitArr[72])
+#define kWc589Lit73 (kWc589LitArr[73])
+#define kWc589Lit74 (kWc589LitArr[74])
+#define kWc589Lit75 (kWc589LitArr[75])
+#define kWc589Lit76 (kWc589LitArr[76])
+#define kWc589Lit77 (kWc589LitArr[77])
+#define kWc589Lit78 (kWc589LitArr[78])
+#define kWc589Lit79 (kWc589LitArr[79])
+#define kWc589Lit80 (kWc589LitArr[80])
+#define kWc589Lit81 (kWc589LitArr[81])
+
+static void wc589SetBox(int idx, const float *cen, const float *ax0, const float *ax1,
+                        const float *ax2, float hx, float hy, float hz, RGBA col) {
+    if (idx < 0 || idx >= numCpuBoxes) return;
+    CpuBox *b = &cpuBoxes[idx];
+    b->hidden = 0;
+    for (int i = 0; i < 3; i++) { b->cen[i] = cen[i]; b->ax0[i] = ax0[i]; b->ax1[i] = ax1[i]; b->ax2[i] = ax2[i]; }
+    b->hx = hx; b->hy = hy; b->hz = hz; b->czoff = 0.0f;
+    b->col = col; b->colB = col; b->pattern = 0; b->texTop = -1; b->texSide = -1;
+    b->glow = 0; b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    b->sec = secIndexOf(cen[0], cen[1]); b->secSt = 0;
+}
+
+static void wallCrack589Init() {
+    int boxesBefore = numCpuBoxes;
+    float cen[3] = {0.0f, 0.0f, kWc589Lit00};
+    float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+    for (int s = 0; s < WC589_MAX; s++) {
+        wc589Base[s] = -1;
+        int base = numCpuBoxes;
+        int ok = 1;
+        for (int k = 0; k < WC589_PER; k++) {
+            int idx = appendCpuBox(cen, ax0, ax1, ax2, kWc589Lit01, kWc589Lit01, kWc589Lit01, 0.0f, makeColor(50, 44, 38));
+            if (idx < 0) { ok = 0; break; }
+            s_boxHouse[idx] = -1; // keine Haus-Zuordnung (357-Tabellen)
+            hideCpuBox(idx);
+        }
+        if (ok) { wc589Base[s] = base; wc589Ok = 1; }
+    }
+    printf("wallcrack589 ready cracks=%d per=%d boxes_added=%d ok=%d\n", WC589_MAX, WC589_PER, numCpuBoxes - boxesBefore, wc589Ok ? 1 : 0);
+    fflush(stdout);
+}
+
+struct Wc589Face {
+    float nx, ny;   // Aussennormale (XY)
+    float ux, uy;   // Tangente entlang der Wand (XY), u = Weltpunkt . Tangente
+    float px, py;   // Punkt auf der Wandebene (ungeclampt, Treffernaehe)
+    float uMin, uMax; // gueltiger u-Bereich der Flaeche
+    float zMax;     // Wandoberkante (Klemmung)
+    int fromWallCol; // 1 = WallCol (zMax per Box-Sonde geprueft), 0 = shape482-OBB
+};
+
+// Wandflaeche zum Trefferpunkt (hx,hy) bei Einfallsrichtung (dx,dy).
+// Gewaehlt wird die Flaeche mit der kleinsten Eindringtiefe, deren Normale
+// gegen die Einfallsrichtung zeigt. Aufrufe sind selten (Aufprall/Schuss).
+static bool wc589FindFace(float hx, float hy, float dx, float dy, Wc589Face &f) {
+    float bestDepth = kWc589Lit02;
+    bool found = false;
+    for (int i = 0; i < numWallCols; i++) { // a) achsparallele Wandstuecke
+        const WallCol *wc = &wallCols[i];
+        if (hx < wc->minX - kWc589Lit03 || hx > wc->maxX + kWc589Lit03 || hy < wc->minY - kWc589Lit03 || hy > wc->maxY + kWc589Lit03) continue;
+        float dW = hx - wc->minX, dE = wc->maxX - hx, dS = hy - wc->minY, dN = wc->maxY - hy;
+        int face = 0; float dep = dW; // 0 West 1 Ost 2 Sued 3 Nord
+        if (dE < dep) { dep = dE; face = 1; }
+        if (dS < dep) { dep = dS; face = 2; }
+        if (dN < dep) { dep = dN; face = 3; }
+        if (dep >= bestDepth || dep > kWc589Lit04 || dep < kWc589Lit05) continue;
+        float fnx = face == 0 ? kWc589Lit06 : (face == 1 ? kWc589Lit07 : 0.0f);
+        float fny = face == 2 ? kWc589Lit06 : (face == 3 ? kWc589Lit07 : 0.0f);
+        if (fnx * dx + fny * dy > kWc589Lit08) continue;
+        f.nx = fnx; f.ny = fny; f.fromWallCol = 1; f.zMax = kWc589Lit09;
+        if (face < 2) {
+            f.ux = 0.0f; f.uy = kWc589Lit07;
+            f.px = face == 0 ? wc->minX : wc->maxX; f.py = clampf(hy, wc->minY, wc->maxY);
+            f.uMin = wc->minY; f.uMax = wc->maxY;
+        } else {
+            f.ux = kWc589Lit07; f.uy = 0.0f;
+            f.py = face == 2 ? wc->minY : wc->maxY; f.px = clampf(hx, wc->minX, wc->maxX);
+            f.uMin = wc->minX; f.uMax = wc->maxX;
+        }
+        bestDepth = dep; found = true;
+    }
+    int nSlots = MAX_CPU_BOXES + numCpuMeshes; // b) orientierte Formen (PAK)
+    for (int j = 0; j < nSlots; j++) {
+        Shape482 w;
+        if (!shape482(j, w)) continue;
+        float rx = hx - w.x, ry = hy - w.y;
+        if (fabsf(rx) > w.hx + w.hy + kWc589Lit03 || fabsf(ry) > w.hx + w.hy + kWc589Lit03) continue;
+        float lx = rx * w.c + ry * w.s, ly = ry * w.c - rx * w.s;
+        float dW = lx + w.hx, dE = w.hx - lx, dS = ly + w.hy, dN = w.hy - ly;
+        int face = 0; float dep = dW;
+        if (dE < dep) { dep = dE; face = 1; }
+        if (dS < dep) { dep = dS; face = 2; }
+        if (dN < dep) { dep = dN; face = 3; }
+        if (dep >= bestDepth || dep > kWc589Lit04 || dep < kWc589Lit05) continue;
+        float lnx = face == 0 ? kWc589Lit06 : (face == 1 ? kWc589Lit07 : 0.0f);
+        float lny = face == 2 ? kWc589Lit06 : (face == 3 ? kWc589Lit07 : 0.0f);
+        float fnx = lnx * w.c - lny * w.s, fny = lnx * w.s + lny * w.c; // lokal -> Welt wie resolve482
+        if (fnx * dx + fny * dy > kWc589Lit08) continue;
+        float ltx = face < 2 ? 0.0f : kWc589Lit07, lty = face < 2 ? kWc589Lit07 : 0.0f; // Tangente lokal
+        float ftx = ltx * w.c - lty * w.s, fty = ltx * w.s + lty * w.c;
+        float spx = face == 0 ? -w.hx : (face == 1 ? w.hx : lx);
+        float spy = face == 2 ? -w.hy : (face == 3 ? w.hy : ly);
+        float clx = face < 2 ? spx : clampf(lx, -w.hx, w.hx);
+        float cly = face < 2 ? clampf(ly, -w.hy, w.hy) : spy;
+        float e1x = face < 2 ? spx : -w.hx, e1y = face < 2 ? -w.hy : spy;
+        float e2x = face < 2 ? spx : w.hx, e2y = face < 2 ? w.hy : spy;
+        float w1x = w.x + e1x * w.c - e1y * w.s, w1y = w.y + e1x * w.s + e1y * w.c;
+        float w2x = w.x + e2x * w.c - e2y * w.s, w2y = w.y + e2x * w.s + e2y * w.c;
+        float u1 = w1x * ftx + w1y * fty, u2 = w2x * ftx + w2y * fty;
+        f.nx = fnx; f.ny = fny; f.ux = ftx; f.uy = fty; f.fromWallCol = 0;
+        f.px = w.x + clx * w.c - cly * w.s; f.py = w.y + clx * w.s + cly * w.c;
+        f.uMin = u1 < u2 ? u1 : u2; f.uMax = u1 < u2 ? u2 : u1;
+        if (j < MAX_CPU_BOXES) {
+            float top = cpuBoxes[j].cen[2] + cpuBoxes[j].hz - kWc589Lit10;
+            if (top < kWc589Lit11) continue; // Pfosten/Hecke: keine Hauswand
+            f.zMax = top > kWc589Lit09 ? kWc589Lit09 : top;
+        } else f.zMax = kWc589Lit09; // PAK-Haus-Mesh: Wandhoehe sicher unter 3,4 m geklemmt
+        bestDepth = dep; found = true;
+    }
+    if (!found) return false;
+    if (f.fromWallCol) { // Wandoberkante aus benachbarten Wandboxen sondieren
+        float maxTop = 0.0f;
+        for (int i = 0; i < numCpuBoxes; i++) {
+            const CpuBox *b = &cpuBoxes[i];
+            if (fabsf(b->ax2[2]) < kWc589Lit12) continue;
+            float ddx = f.px - b->cen[0], ddy = f.py - b->cen[1];
+            float rr = b->rad + kWc589Lit13;
+            if (ddx * ddx + ddy * ddy > rr * rr) continue;
+            float top = b->cen[2] + b->hz;
+            if (top > maxTop) maxTop = top;
+        }
+        if (maxTop < kWc589Lit14) return false; // niedriger Zaun/Hecke: kein Riss
+        if (maxTop - kWc589Lit15 < f.zMax) f.zMax = maxTop - kWc589Lit15;
+    }
+    return f.uMax - f.uMin >= kWc589Lit16;
+}
+
+static void wc589PlanePt(const Wc589Face &f, float cu, float cz, float off,
+                         float tu, float tv, float sc, float sgnU, float sgnV, float *out) {
+    float uu = cu + sgnU * tu * sc;
+    float zz = cz + sgnV * tv * sc;
+    uu = clampf(uu, f.uMin + kWc589Lit15, f.uMax - kWc589Lit15);
+    zz = clampf(zz, kWc589Lit17, f.zMax - kWc589Lit15);
+    out[0] = f.px + f.ux * (uu - cu) + f.nx * off;
+    out[1] = f.py + f.uy * (uu - cu) + f.ny * off;
+    out[2] = zz;
+}
+
+// Riss an der zu (hx,hy,dx,dy) gefundenen Wandflaeche spawnen (cz = Kernhoehe).
+static bool wallCrack589SpawnAt(float hx, float hy, float dx, float dy, float cz, int level) {
+    if (!wc589Ok) wallCrack589Init();
+    if (level < 1) level = 1;
+    if (level > 2) level = 2;
+    Wc589Face f;
+    if (!wc589FindFace(hx, hy, dx, dy, f)) return false;
+    float cu = f.px * f.ux + f.py * f.uy;
+    float availU = fminf(cu - f.uMin, f.uMax - cu) - kWc589Lit18;
+    if (availU < kWc589Lit19) return false;
+    float needU = level >= 2 ? kWc589Lit20 : kWc589Lit21;
+    float needZ = level >= 2 ? kWc589Lit22 : kWc589Lit23;
+    float sc = kWc589Lit07;
+    if (availU < needU) sc = availU / needU;
+    if (cz - needZ * sc < kWc589Lit24) sc = fminf(sc, (cz - kWc589Lit24) / needZ);
+    if (f.zMax - kWc589Lit25 - cz < needZ * sc) sc = fminf(sc, (f.zMax - kWc589Lit25 - cz) / needZ);
+    if (sc < kWc589Lit26) return false;
+    float hu = (level >= 2 ? kWc589Lit27 : kWc589Lit28) * sc;
+    float hv = (level >= 2 ? kWc589Lit29 : kWc589Lit30) * sc;
+    float huMax = fminf(cu - f.uMin, f.uMax - cu) - kWc589Lit01;
+    if (hu > huMax) hu = huMax;
+    if (hv > cz - kWc589Lit01) hv = cz - kWc589Lit01;
+    if (hv > f.zMax - kWc589Lit01 - cz) hv = f.zMax - kWc589Lit01 - cz;
+    if (hu < kWc589Lit01 || hv < kWc589Lit01) return false;
+    int slot = -1;
+    for (int t = 0; t < WC589_MAX; t++) {
+        int s = (wc589Next + t) % WC589_MAX;
+        if (wc589Base[s] >= 0) { slot = s; break; }
+    }
+    if (slot < 0) return false;
+    wc589Next = (slot + 1) % WC589_MAX;
+    int base = wc589Base[slot];
+    int variant = slot % 4;
+    float sgnU = (variant & 1) ? kWc589Lit06 : kWc589Lit07;
+    float sgnV = (variant & 2) ? kWc589Lit06 : kWc589Lit07;
+    float off = kWc589Lit31; // Sollbereich 0,035-0,05 m: kein Z-Fighting moeglich
+    int written[WC589_PER];
+    for (int i = 0; i < WC589_PER; i++) written[i] = 0;
+    float axU[3] = {f.ux, f.uy, 0.0f};
+    float axZ[3] = {0.0f, 0.0f, kWc589Lit07};
+    float axN[3] = {f.nx, f.ny, 0.0f};
+    float cen[3] = {f.px + f.nx * off, f.py + f.ny * off, cz};
+    wc589SetBox(base + 0, cen, axU, axZ, axN, hu, hv, kWc589Lit32, makeColor(level >= 2 ? 92 : 105, level >= 2 ? 84 : 96, level >= 2 ? 74 : 84));
+    written[0] = 1;
+    wc589SetBox(base + 1, cen, axU, axZ, axN, hu * kWc589Lit33, hv * kWc589Lit33, kWc589Lit34, makeColor(level >= 2 ? 50 : 58, level >= 2 ? 44 : 50, level >= 2 ? 38 : 44));
+    written[1] = 1;
+    const float (*br)[4][2] = level >= 2 ? kWc589Br2 : kWc589Br1;
+    RGBA crackCol = makeColor(52, 46, 40);
+    for (int b = 0; b < 6; b++) {
+        float pa[3], pb[3];
+        for (int s = 0; s < 3; s++) {
+            wc589PlanePt(f, cu, cz, off, br[b][s][0], br[b][s][1], sc, sgnU, sgnV, pa);
+            wc589PlanePt(f, cu, cz, off, br[b][s + 1][0], br[b][s + 1][1], sc, sgnU, sgnV, pb);
+            float ddx = pb[0] - pa[0], ddy = pb[1] - pa[1], ddz = pb[2] - pa[2];
+            float len = sqrtf(ddx * ddx + ddy * ddy + ddz * ddz);
+            if (len < kWc589Lit35) continue;
+            float dir[3] = {ddx / len, ddy / len, ddz / len};
+            float ax1[3] = {f.ny * dir[2], -f.nx * dir[2], f.nx * dir[1] - f.ny * dir[0]}; // Normal x Richtung
+            float mid[3] = {(pa[0] + pb[0]) * kWc589Lit36, (pa[1] + pb[1]) * kWc589Lit36, (pa[2] + pb[2]) * kWc589Lit36};
+            float hw = kWc589SegW[level - 1][s] * (kWc589Lit36 + kWc589Lit36 * sc);
+            int bi = 2 + b * 3 + s;
+            wc589SetBox(base + bi, mid, dir, ax1, axN, len * kWc589Lit36 + kWc589Lit37, hw, kWc589Lit38, crackCol);
+            written[bi] = 1;
+        }
+    }
+    if (level >= 2) { // Schuttbroeckchen am Wandfuss
+        RGBA debCol = makeColor(118, 108, 94);
+        for (int d = 0; d < 3; d++) {
+            float uu = clampf(cu + sgnU * kWc589Debris[d][0] * sc, f.uMin + kWc589Lit25, f.uMax - kWc589Lit25);
+            float sz = kWc589Debris[d][2] * (kWc589Lit12 + kWc589Lit19 * sc);
+            float yaw = kWc589Debris[d][3] + (float)slot * kWc589Lit39;
+            float cy2 = cosf(yaw), sy2 = sinf(yaw);
+            float dax0[3] = {cy2, sy2, 0.0f};
+            float dax1[3] = {-sy2, cy2, 0.0f};
+            float dcen[3] = {f.px + f.ux * (uu - cu) + f.nx * kWc589Debris[d][1],
+                             f.py + f.uy * (uu - cu) + f.ny * kWc589Debris[d][1], sz * kWc589Lit40};
+            wc589SetBox(base + 20 + d, dcen, dax0, dax1, axZ, sz * kWc589Lit36, sz * kWc589Lit29, sz * kWc589Lit40, debCol);
+            written[20 + d] = 1;
+        }
+    }
+    for (int i = 0; i < WC589_PER; i++) if (!written[i]) hideCpuBox(base + i);
+    printf("wallcrack589 spawn level=%d slot=%d sc=%.2f cz=%.2f n=%.2f,%.2f zmax=%.2f\n",
+           level, slot, (double)sc, (double)cz, (double)f.nx, (double)f.ny, (double)f.zMax);
+    fflush(stdout);
+    return true;
+}
+
+// Fahrzeug-Aufprall (561b-Wandblock): Trefferpunkt an der Wagenfront.
+static void wallCrack589OnVehicle(float dvKmh) {
+    float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
+    int level = dvKmh >= kWc589Lit41 ? 2 : 1;
+    wallCrack589SpawnAt(bulliX + fx * kWc589Lit42, bulliY + fy * kWc589Lit42, fx, fy, level >= 2 ? kWc589Lit43 : kWc589Lit21, level);
+}
+
+// Schuss-Wandtreffer (shoot488): Trefferpunkt + Schusshoehe wie trace488.
+static void wallCrack589OnShot(float x, float y, float a, float d) {
+    float pe = viewPitch > kWc589Lit44 ? viewPitch - kWc589Lit44 : (viewPitch < kWc589Lit45 ? viewPitch + kWc589Lit44 : 0.0f);
+    float hz = kWc589Lit03 + d * tanf(pe);
+    if (hz < kWc589Lit13) hz = kWc589Lit13;
+    if (hz > kWc589Lit46) hz = kWc589Lit46;
+    wallCrack589SpawnAt(x, y, cosf(a), sinf(a), hz, 1);
+}
+
+// QA-Pin (nur QA/SCHAU-Tick): Riss an der Wand in Blickrichtung des
+// Spielers spawnen, bis die PAK-Sektion geladen ist. Das Schau-Makro
+// (_566_SCHAU_ON, nur Schau-Build) aktiviert die Motiv-Anker unten;
+// der wörtliche Name darf in der Release-Main nicht stehen (521-Generator).
+static void wallCrack589PinArm(int level) { wc589PinLevel = level; wc589PinTry = 0; }
+static void wallCrack589QaTick() {
+#ifdef _566_SCHAU_ON
+    if (!wc589PinLevel) { // Motiv-Anker je einmal (Latch): wandriss_auto (PAK-Haus) / wandriss_schuss (Putzhaus)
+        float d1x = playerX - (float)1077 * kWc589Lit36, d1y = playerY - kWc589Lit48; // (538,5 / 46)
+        float d2x = playerX + (float)98 * kWc589Lit36, d2y = playerY + (float)185 * kWc589Lit25; // (-49 / -18,5): Strahl auf Klinkerwand Haus 41 (Ostfeld, Lateral-Suche)
+        if (!wc589SchauAutoDone && d1x * d1x + d1y * d1y < kWc589Lit51) { wc589SchauAutoDone = 1; wallCrack589PinArm(2); }
+        else if (!wc589SchauSchussDone && d2x * d2x + d2y * d2y < kWc589Lit51) { wc589SchauSchussDone = 1; wallCrack589PinArm(1); }
+    }
+#endif
+    if (!wc589PinLevel) return;
+    if (++wc589PinTry > 7200) {
+        printf("wallcrack589 pin giveup level=%d tries=%d\n", wc589PinLevel, wc589PinTry);
+        fflush(stdout);
+        wc589PinLevel = 0;
+        return;
+    }
+    float dx = cosf(playerYaw), dy = sinf(playerYaw);
+    float hz = wc589PinLevel >= 2 ? kWc589Lit43 : kWc589Lit03;
+    // Marsch gegen die echten Kollisionsformen (blocked482): world488
+    // sieht PAK-Haus-Meshes nicht zuverlaessig. Bis zu 3 Hindernisse je
+    // Tick ueberspringen (Zaun vor der Wand), sonst naechster Tick.
+    int hitCount = 0;
+    float d = kWc589Lit53 + kWc589Lit44;
+    while (d < kWc589Lit52) {
+        float px = playerX + dx * d, py = playerY + dy * d;
+        if (blocked482(px, py, kWc589Lit01)) { // r=0,05: Punkt in/nahe Kollision
+            // Seitlich versetzt suchen (nur Pin): Strahl kann Glas/Fenster statt Wandfeld treffen.
+            int latSteps[9] = {0, 1, -1, 2, -2, 3, -3, 4, -4};
+            bool spawned = false;
+            for (int li = 0; li < 9 && !spawned; li++) {
+                float lat = (float)latSteps[li] * kWc589Lit78; // 0,8-m-Schritte quer zur Blickrichtung
+                spawned = wallCrack589SpawnAt(px - dy * lat, py + dx * lat, dx, dy, hz, wc589PinLevel);
+            }
+            if (spawned) {
+                printf("wallcrack589 pin ok level=%d d=%.2f tries=%d\n", wc589PinLevel, (double)d, wc589PinTry);
+                fflush(stdout);
+                wc589PinLevel = 0;
+                return;
+            }
+            if (++hitCount >= 3) return;
+            d += kWc589Lit07;
+            continue;
+        }
+        d += kWc589Lit44;
+    }
+}
+
+// ---------- B) Ortskern-Leben (589) ----------
+// 603: roads596.h, suedliche Vorhoefe Bank/Thomas und Markt,
+// Nordseite Tankstelle und Bahnhof West (play469_village_data.h).
+static Figure ortsFig589[6];
+static const float kOrts589Route0[3][2] = {{-19.8f, -10.35f}, {-16.5f, -8.55f}, {-13.1f, -6.65f}};
+static const float kOrts589Route1[3][2] = {{8.0f, 4.75f}, {10.0f, 5.6f}, {12.0f, 6.4f}};
+static const float kOrts589Route2[3][2] = {{325.8f, -412.0f}, {325.8f, -410.5f}, {325.8f, -409.3f}};
+static const int kOrts589Col[6][12] = {
+    {84, 70, 96, 176, 92, 138, 224, 172, 105, 120, 130, 170},
+    {70, 84, 70, 108, 150, 84, 180, 130, 84, 52, 58, 66},
+    {58, 64, 78, 150, 110, 170, 224, 172, 105, 84, 70, 96},
+    {76, 76, 80, 120, 130, 170, 120, 84, 52, 44, 46, 54},
+    {96, 84, 70, 220, 120, 60, 198, 140, 90, 224, 172, 105},
+    {44, 46, 54, 84, 150, 84, 214, 196, 168, 176, 92, 138},
+};
+static const float (*kOrts589Routes[3])[2] = {kOrts589Route0, kOrts589Route1, kOrts589Route2};
+static const float kOrts589Speeds[3] = {1.12f, 1.22f, 1.32f};
+static const float kOrts589PauseEnd[3] = {7.0f, 6.0f, 8.0f};
+static const float kOrts589PauseStart[3] = {3.0f, 4.0f, 5.0f};
+typedef struct Orts589W {
+    float x, y, yaw, walkPhase;
+    float ax, ay, bx, by; // aktueller Gehabschnitt
+    float progr;          // zurueckgelegte Strecke im Abschnitt (m)
+    float speed, pauseEnd, pauseStart, pauseT;
+    int seg, rev, mode;   // mode 0 geht, 1 Pause, 2 steht (Gespraech/Warten)
+    int culled;
+    const float (*pts)[2];
+    int nPts;
+} Orts589W;
+static Orts589W ortsW589[6];
+#define ortsT589 (*(float *)&wc589Scalars[4])
+
+static void orts589Seg(int i) {
+    Orts589W *w = &ortsW589[i];
+    int a = w->rev ? (w->nPts - 1 - w->seg) : w->seg;
+    w->ax = w->pts[a][0]; w->ay = w->pts[a][1];
+    w->bx = w->pts[a + (w->rev ? -1 : 1)][0]; w->by = w->pts[a + (w->rev ? -1 : 1)][1];
+}
+
+static void ortsleben589Init() {
+    int boxesBefore = numCpuBoxes;
+    int meshesBefore = numCpuMeshes;
+    // Tabellen auf Dateiebene (kOrts589Routes/Speeds/Pause* unten): keine
+    // funktionslokalen Statics -> keine Init-Guards in .sdata (GP-Fenster).
+    for (int i = 0; i < 6; i++) {
+        Orts589W *w = &ortsW589[i];
+        const int *c = kOrts589Col[i];
+        w->walkPhase = (float)i * kWc589Lit64;
+        w->progr = 0.0f; w->pauseT = 0.0f; w->culled = 0;
+        ortsFig589[i] = makeFigureCpuOnly(makeColor(c[0], c[1], c[2]), makeColor(c[3], c[4], c[5]),
+                                          makeColor(c[6], c[7], c[8]), makeColor(c[9], c[10], c[11]));
+        if (i < 3) { // Gehende
+            w->pts = kOrts589Routes[i]; w->nPts = 3;
+            w->speed = kOrts589Speeds[i]; w->pauseEnd = kOrts589PauseEnd[i]; w->pauseStart = kOrts589PauseStart[i];
+            w->seg = (i == 2) ? 1 : 0; // WILMA startet am Bahnhofszugang
+            w->rev = 0; w->mode = 0;
+            orts589Seg(i);
+            w->x = w->ax; w->y = w->ay;
+            w->yaw = atan2f(w->by - w->ay, w->bx - w->ax);
+        } else if (i < 5) { // Gespraechspaar Tankstelle (einander zugewandt)
+            w->mode = 2; w->pts = kOrts589Routes[0]; w->nPts = 3; w->speed = 0.0f; w->seg = 0; w->rev = 0;
+            if (i == 3) { w->x = kWc589Lit65; w->y = kWc589Lit66; w->yaw = kWc589Lit67; }
+            else { w->x = kWc589Lit68; w->y = kWc589Lit69; w->yaw = kWc589Lit70; }
+        } else { // Wartender am Bahnhof (Westseite, Blick zur Ankunftsroute)
+            w->mode = 2; w->pts = kOrts589Routes[0]; w->nPts = 3; w->speed = 0.0f; w->seg = 0; w->rev = 0;
+            w->x = kWc589Lit71; w->y = kWc589Lit72; w->yaw = kWc589Lit73;
+        }
+        addCharMesh(&ortsFig589[i], w->x, w->y, w->yaw, makeColor(c[3], c[4], c[5]));
+        poseFigure(&ortsFig589[i], w->x, w->y, w->yaw, 0.0f);
+    }
+    printf("ortsleben589 ready figs=6 boxes_added=%d meshes_added=%d\n", numCpuBoxes - boxesBefore, numCpuMeshes - meshesBefore);
+    fflush(stdout);
+}
+
+static void updateOrtsleben589(float dt) {
+    ortsT589 += dt;
+    for (int i = 0; i < 6; i++) {
+        Orts589W *w = &ortsW589[i];
+        float dx = playerX - w->x, dy = playerY - w->y;
+        float d2 = dx * dx + dy * dy;
+        if (d2 > kWc589Lit74) { // 70-m-Cull wie 465
+            if (!w->culled) {
+                w->culled = 1;
+                if (ortsFig589[i].meshIdx >= 0 && ortsFig589[i].meshIdx < numCpuMeshes) cpuMeshes[ortsFig589[i].meshIdx].hidden = 1;
+                hideFigureBoxes(&ortsFig589[i], -1, -1);
+            }
+            continue;
+        }
+        if (w->culled) {
+            w->culled = 0;
+            if (ortsFig589[i].meshIdx >= 0 && ortsFig589[i].meshIdx < numCpuMeshes) cpuMeshes[ortsFig589[i].meshIdx].hidden = 0;
+        }
+        if (ortsFig589[i].meshIdx >= 0 && ortsFig589[i].meshIdx < numCpuMeshes && d2 < kWc589Lit75)
+            cpuMeshes[ortsFig589[i].meshIdx].lodProxy = 0; // Nah-Mesh wie 465
+        float yawNow = w->yaw;
+        float swing = 0.0f;
+        if (w->mode == 2) { // Stehen/Gespraech/Warten: ruhiges Schwanken, kein T-Pose
+            yawNow = w->yaw + sinf(ortsT589 * kWc589Lit26 + (float)i * kWc589Lit76) * kWc589Lit77;
+            swing = sinf(ortsT589 * kWc589Lit78 + (float)i * kWc589Lit79) * kWc589Lit10;
+        } else if (w->mode == 1) { // Pause am Routenende (Blick in Gehrichtung)
+            w->pauseT -= dt;
+            if (w->pauseT <= 0.0f) w->mode = 0;
+        } else { // Gehen auf festem Abschnitt (Rueckweg gespiegelt, Pause an beiden Enden)
+            float move = dt * w->speed;
+            int guard = 0;
+            while (move > 0.0f && w->mode == 0 && guard++ < 4) {
+                float sdx = w->bx - w->ax, sdy = w->by - w->ay;
+                float segLen = sqrtf(sdx * sdx + sdy * sdy);
+                if (segLen < kWc589Lit80) segLen = kWc589Lit80;
+                float left = segLen - w->progr;
+                if (move < left) { w->progr += move; move = 0.0f; }
+                else {
+                    move -= left; w->progr = 0.0f;
+                    int atEnd = w->seg >= w->nPts - 2; // seg zaehlt je Reiserichtung ab 0
+                    if (atEnd) {
+                        w->rev = w->rev ? 0 : 1;
+                        w->seg = 0;
+                        orts589Seg(i);
+                        w->x = w->ax; w->y = w->ay;
+                        w->mode = 1;
+                        w->pauseT = w->rev ? w->pauseEnd : w->pauseStart;
+                        w->yaw = atan2f(w->by - w->ay, w->bx - w->ax); // Pause schaut schon in Rueckrichtung
+                        yawNow = w->yaw;
+                        break;
+                    }
+                    w->seg += 1;
+                    orts589Seg(i);
+                }
+            }
+            if (w->mode == 0) {
+                float sdx = w->bx - w->ax, sdy = w->by - w->ay;
+                float segLen = sqrtf(sdx * sdx + sdy * sdy);
+                if (segLen < kWc589Lit80) segLen = kWc589Lit80;
+                float fr = w->progr / segLen;
+                w->x = w->ax + sdx * fr; w->y = w->ay + sdy * fr;
+                w->yaw = atan2f(sdy, sdx);
+                yawNow = w->yaw;
+                w->walkPhase += dt * w->speed * kWc589Lit09;
+            }
+            swing = sinf(w->walkPhase) * kWc589Lit29;
+        }
+        poseFigure(&ortsFig589[i], w->x, w->y, yawNow, swing);
+        float dd = sqrtf(d2);
+        if (dd > kWc589Lit80 && dd < kWc589Lit81) { // weich aus der Figur wie 396/465
+            playerX = w->x + dx / dd * kWc589Lit81;
+            playerY = w->y + dy / dd * kWc589Lit81;
+        }
+    }
+}
+
 static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueftschuss ohne Zielhilfe
     float range=shotgun488?11.f:18.f;
     float a;
@@ -22368,12 +22988,14 @@ static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueft
         a = playerYaw + (((float)(rand() % 1000) / kLit594[168]) - kLit594[58]) * kLit594[169];
     } else a = assist488();
     int count=0,target=-1,pump=-1,huntHit=-1,huntCount=0; // 525
+    int wcShot589=0; // 589: hoechstens ein Wandriss je Schuss
     float hitD560 = 1e9f; int hitHead560 = 0; // 560: Kopf/Naehe fuer Pistolen-Schaden
     for (int j=0;j<(shotgun488?5:1);j++) {
         Trace488 h=trace488(a+(j%2?1:-1)*((j+1)/2)*.048f,range);
         if (h.d>=range) continue;
         impact488[j].x=h.x;impact488[j].y=h.y;impact488[j].t=.19f;
         fx500Impact(h.x,h.y,h.npc>=0);
+        if (h.npc<0 && h.hunt<0 && h.pump<0 && !wcShot589) { wcShot589=1; wallCrack589OnShot(h.x,h.y,a+(j%2?1:-1)*((j+1)/2)*((float)48/(float)1000),h.d); } // 589: Wandpellet -> Wandriss (0,048 ohne neues .lit4-Literal)
         if (h.pump>=0 && burn488[h.pump]<0) pump=h.pump;
         if (h.npc>=0 && (target<0 || h.npc==target)) { target=h.npc;count++; hitD560=h.d; hitHead560=h.head; } // 560
         if (h.hunt>=0) { if(huntHit<0) huntHit=h.hunt; if(h.hunt==huntHit) huntCount++; hitD560=h.d; hitHead560=h.head; } // 525/560
@@ -25287,6 +25909,7 @@ static void ck393ResetPoliceCar393() {
 // Spawn-Werte wie initTrafficWalkers; auch abgestellte Autos zuruecksetzen.
 static void trafficReset482() {
     nearWalkerIdx=-1;
+    react591ResetModes(); // 591: Flucht/Ausweichen zuruecksetzen
     if(numTrafficCars>3) { trafficCars[3].stolen=0; ck393ResetPoliceCar393(); }
     static const float tCarX482[3] = {180.0f, 90.0f, 60.0f}; // 596: s auf Regerstrasse
     static const float tCarY482[3] = {0.0f, 0.0f, 0.0f}; // 596: ungenutzt (Pos aus s)
@@ -25424,6 +26047,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
                 target = fminf(target, o->speed * fG598);
             }
         }
+        target = react591BrakeTarget(dt, i, target); // 591: < 11 m voraus bremsen statt hineinrasen
         if (target > c->speed) c->speed += 2.8f * dt; // 351-tempo: vorher 7,0 m/s^2
         else c->speed -= 6.5f * dt; // 351-tempo: vorher 16,0 m/s^2 (Wandbremsung)
         if (c->speed < 0.0f) c->speed = 0.0f;
@@ -25480,11 +26104,13 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             w->tennisImpactT -= dt;
             if (w->tennisImpactT < 0.0f) w->tennisImpactT = 0.0f;
         } else {
+            if (!react591WalkerPre(dt, i)) { // 591: Flucht/Ausweichen erledigt den Schritt sonst selbst
             w->x += (float)w->dir * w->speed * dt;
             if (w->x > 140.0f) { w->x = 140.0f; w->dir = -1; }
             if (w->x < -140.0f) { w->x = -140.0f; w->dir = 1; }
             w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
             w->phase += dt * w->speed * 3.4f;
+            }
         }
         {
             TennisImpactPose wImp;
@@ -25574,6 +26200,314 @@ static void initDorfAlltag() {
            numCpuBoxes - boxesBefore454, numAtomics - atomicsBefore454);
     fflush(stdout);
 }
+// ---- 591 REAKTIVE WELT + STRASSEN-KI (603, V85) ----
+// A) Passanten-/Bewohner-Reaktionen (W3.3b): Ausweichen vor Fahrkorridor
+//    (< 8 m) und Hupe (< 14 m) seitwaerts zum Rand, wallgeprueft (0 Clipping);
+//    Flucht unbewaffneter Zivilisten bei Schuss/Explosion/Nahkampf (< 22 m),
+//    ~8 s Ruhe, dann Rueckkehr ins Normalverhalten (Wachen/Polizei/Security
+//    unveraendert); sanftes Zuwenden stehender Bewohner zum ruhig naehernden
+//    Spieler zu Fuss (< 4 m, ratenbegrenzt).
+// B) Vorausschauende Brems-KI: Verkehr prueft < 11 m voraus (Spieler zu
+//    Fuss, Passanten, stehende Fahrzeuge) und haelt mit Abstand davor an;
+//    Hupe nur nach laengerem Blockieren, gedrosselt.
+// Zustand nur in .bss-Arrays, Werte aus einer .rodata-Literaltabelle
+// (kein .lit4-/GP-Fenster-Wachstum, GCC 3.2.3 -G8-sicher). 0 neue Texturen.
+
+static const volatile float kR591Lit[40] = {
+    8.0f, 2.2f, 1.8f, 14.0f, 1.2f, 22.0f, 8.0f, 14.0f,
+    4.0f, 11.0f, 1.3f, 3.2f, 1.2f, 3.4f, 0.35f, 2.6f,
+    6.0f, 4.0f, 1.6f, 2.0f, 0.9f, -32.0f, 0.0f, 1.1f,
+    0.4f, 140.0f, -140.0f, -37.0f, -27.5f, 1000.0f, 5.0f, 0.5f,
+    0.01f, 0.0025f, 0.001f, 1.0f, -1.0f, 3.14159265f, 6.28318531f, 0.05f};
+#define R591L00 (kR591Lit[0])
+#define R591L01 (kR591Lit[1])
+#define R591L02 (kR591Lit[2])
+#define R591L03 (kR591Lit[3])
+#define R591L04 (kR591Lit[4])
+#define R591L05 (kR591Lit[5])
+#define R591L06 (kR591Lit[6])
+#define R591L07 (kR591Lit[7])
+#define R591L08 (kR591Lit[8])
+#define R591L09 (kR591Lit[9])
+#define R591L10 (kR591Lit[10])
+#define R591L11 (kR591Lit[11])
+#define R591L12 (kR591Lit[12])
+#define R591L13 (kR591Lit[13])
+#define R591L14 (kR591Lit[14])
+#define R591L15 (kR591Lit[15])
+#define R591L16 (kR591Lit[16])
+#define R591L17 (kR591Lit[17])
+#define R591L18 (kR591Lit[18])
+#define R591L19 (kR591Lit[19])
+#define R591L20 (kR591Lit[20])
+#define R591L21 (kR591Lit[21])
+#define R591L22 (kR591Lit[22])
+#define R591L23 (kR591Lit[23])
+#define R591L24 (kR591Lit[24])
+#define R591L25 (kR591Lit[25])
+#define R591L26 (kR591Lit[26])
+#define R591L27 (kR591Lit[27])
+#define R591L28 (kR591Lit[28])
+#define R591L29 (kR591Lit[29])
+#define R591L30 (kR591Lit[30])
+#define R591L31 (kR591Lit[31])
+#define R591L32 (kR591Lit[32])
+#define R591L33 (kR591Lit[33])
+#define R591L34 (kR591Lit[34])
+#define R591L35 (kR591Lit[35])
+#define R591L36 (kR591Lit[36])
+#define R591L37 (kR591Lit[37])
+#define R591L38 (kR591Lit[38])
+#define R591L39 (kR591Lit[39])
+
+static short r591NpcTX[28], r591NpcTY[28], r591NpcT[28]; // TX/TY in dm*11, T in ms (EE-Groesse)
+static unsigned char r591NpcMode[28]; // 0 normal, 1 ausweichen, 2 flucht
+static short r591WkTX[5], r591WkTY[5], r591WkT[5];
+static unsigned char r591WkMode[5];
+static short r591CarBlockT[52]; // ms
+static unsigned char r591CarBraking[52];
+static float r591GF[3]; // 0=Hupen-x 1=Hupen-y 2=Hupen-Restzeit
+static float r591Thr[3]; // Bedrohungs-Kratzer: 0=x 1=y 2=Seite (+1/-1 weg von der Spur)
+
+static void react591ResetModes() {
+    memset(r591NpcMode, 0, sizeof(r591NpcMode)); memset(r591NpcT, 0, sizeof(r591NpcT));
+    memset(r591WkMode, 0, sizeof(r591WkMode)); memset(r591WkT, 0, sizeof(r591WkT));
+    memset(r591CarBlockT, 0, sizeof(r591CarBlockT)); memset(r591CarBraking, 0, sizeof(r591CarBraking));
+    r591GF[2] = R591L22;
+}
+static void react591CancelNpc(int i) {
+    if (i < 0 || i >= 28) return;
+    if (r591NpcMode[i] == 1) r591NpcMode[i] = 0;
+    r591NpcT[i] = 0;
+}
+static void react591FrameTick(float dt) {
+    if (r591GF[2] > R591L22) { r591GF[2] -= dt; if (r591GF[2] < R591L22) r591GF[2] = R591L22; }
+}
+static __attribute__((noinline)) float r591YawStep(float cur, float tgt, float maxStep) {
+    if (maxStep < R591L22) maxStep = R591L22;
+    float d = tgt - cur;
+    if (d > R591L37) d -= R591L38; else if (d < -R591L37) d += R591L38;
+    if (d > maxStep) d = maxStep;
+    else if (d < -maxStep) d = -maxStep;
+    float r = cur + d;
+    if (r > R591L37) r -= R591L38; else if (r < -R591L37) r += R591L38;
+    return r;
+}
+// Ausweichen nur zur gewaehlten Seite (nie zurueck in die Spur): voll, sonst halb.
+static __attribute__((noinline)) int r591FreeSpotSide(float cx, float cy, float dx, float dy, float *ox, float *oy) {
+    float tx = cx + dx, ty = cy + dy;
+    if (!blocked482(tx, ty, R591L14)) { *ox = tx; *oy = ty; return 1; }
+    tx = cx + dx * R591L31; ty = cy + dy * R591L31;
+    if (!blocked482(tx, ty, R591L14)) { *ox = tx; *oy = ty; return 1; }
+    return 0;
+}
+static void r591FleeAt(float gx, float gy, int tag) { // tag 0 Schuss, 1 Explosion, 2 Nahkampf
+    for (int i = 0; i < numNpcs && i < 28; i++) {
+        Npc *n = &npcs[i];
+        if (!(n->kind == NPC_RESIDENT && n->joined && !n->dead && !n->offStage && !n->armed)) continue; // Wachen/Polizei/Security: unveraendert
+        float dx = n->curX - gx, dy = n->curY - gy;
+        float d2 = dx * dx + dy * dy;
+        float r2 = R591L05 * R591L05;
+        if (d2 >= r2) continue;
+        float d = sqrtf(d2);
+        float ax = R591L35, ay = R591L22;
+        if (d > R591L32) { ax = dx / d; ay = dy / d; }
+        float ox = n->curX, oy = n->curY;
+        int ok = r591FreeSpotSide(n->curX, n->curY, ax * R591L07, ay * R591L07, &ox, &oy);
+        if (!ok) continue; // ringsum Wand: stehen bleiben statt clippen
+        r591NpcMode[i] = 2;
+        r591NpcT[i] = (short)(R591L06 * R591L29);
+        r591NpcTX[i] = (short)(ox * R591L09); r591NpcTY[i] = (short)(oy * R591L09);
+    }
+    for (int i = 0; i < numWalkers && i < 5; i++) {
+        Walker *w = &walkers[i];
+        float dx = w->x - gx, dy = w->y - gy;
+        float d2 = dx * dx + dy * dy;
+        float r2 = R591L05 * R591L05;
+        if (d2 >= r2) continue;
+        float d = sqrtf(d2);
+        float ax = R591L35, ay = R591L22;
+        if (d > R591L32) { ax = dx / d; ay = dy / d; }
+        float ox = w->x, oy = w->y;
+        int ok = r591FreeSpotSide(w->x, w->y, ax * R591L07, ay * R591L07, &ox, &oy);
+        if (!ok) continue; // kein freier Fluchtweg: stehen bleiben statt clippen
+        int was = r591WkMode[i];
+        r591WkMode[i] = 2;
+        r591WkT[i] = (short)(R591L06 * R591L29);
+        r591WkTX[i] = (short)(ox * R591L09); r591WkTY[i] = (short)(oy * R591L09);
+        if (was != 2) {
+            printf("591 flee w%d t%d %d %d\n", i, tag, (int)ox, (int)oy);
+            fflush(stdout);
+        }
+    }
+}
+static void react591Horn(float x, float y) {
+    r591GF[0] = x; r591GF[1] = y; r591GF[2] = R591L04;
+}
+// Bedrohung aus Fahrkorridor/Hupe: 1 = Anker gesetzt, 2 = Hupe.
+static int r591ThreatAt(float px, float py, float latLim, int skip518, float *fx, float *fy, float *lx, float *ly) {
+    if (r591GF[2] > R591L22) {
+        float dx = px - r591GF[0], dy = py - r591GF[1];
+        float rr = R591L03 * R591L03;
+        float d2h = dx * dx + dy * dy;
+        if (d2h < rr) {
+            float dl = sqrtf(d2h);
+            if (dl > R591L32) { *fx = dx / dl; *fy = dy / dl; }
+            else { *fx = R591L35; *fy = R591L22; }
+            *lx = -*fy; *ly = *fx;
+            r591Thr[0] = r591GF[0]; r591Thr[1] = r591GF[1]; r591Thr[2] = R591L35;
+            return 2;
+        }
+    }
+    if (drivingBulli && !(skip518 >= 0 && h518g2DodgeActive518(skip518))) { // Spieler-Bulli: 518g2 hat Vorrang, wenn aktiv
+        if (bulliSpeed >= R591L19 || bulliSpeed <= -R591L19) {
+            float sgn = bulliSpeed >= R591L22 ? R591L35 : R591L36;
+            float sn = sinf(bulliYaw), cs = cosf(bulliYaw);
+            float mx = cs * sgn, my = sn * sgn;
+            float rx = px - bulliX, ry = py - bulliY;
+            float ahead = rx * mx + ry * my;
+            float lat = rx * (-sn) + ry * cs;
+            float alat = lat < R591L22 ? -lat : lat;
+            if (ahead > R591L36 && ahead < R591L00 && alat < latLim) {
+                *fx = mx; *fy = my; *lx = -sn; *ly = cs;
+                r591Thr[0] = bulliX; r591Thr[1] = bulliY;
+                r591Thr[2] = lat >= R591L22 ? R591L35 : R591L36;
+                return 1;
+            }
+        }
+    }
+    for (int j = 0; j < numTrafficCars; j++) {
+        TrafficCar *c = &trafficCars[j];
+        if (c->stolen || c->speed < R591L19) continue;
+        float ux = cosf(c->angle), uy = sinf(c->angle);
+        float ahead = (px - c->x) * ux + (py - c->y) * uy;
+        float lat = (py - c->y) * ux - (px - c->x) * uy;
+        float alat = lat < R591L22 ? -lat : lat;
+        if (ahead > R591L36 && ahead < R591L00 && alat < latLim) {
+            *fx = ux; *fy = uy; *lx = -uy; *ly = ux;
+            r591Thr[0] = c->x; r591Thr[1] = c->y;
+            r591Thr[2] = lat >= R591L22 ? R591L35 : R591L36;
+            return 1;
+        }
+    }
+    return 0;
+}
+static int react591NpcTarget(float dt, int i, int canReact, float *tx, float *ty) {
+    if (i < 0 || i >= 28 || i >= numNpcs) return 0;
+    Npc *n = &npcs[i];
+    if (!(n->kind == NPC_RESIDENT && n->joined && !n->dead && !n->offStage && !n->armed)) { r591NpcMode[i] = 0; r591NpcT[i] = 0; return 0; }
+    if (r591NpcMode[i] == 2) { // Flucht laeuft (Pause nur bei Kampfzuständen)
+        if (!canReact) return 0;
+        r591NpcT[i] = (short)(r591NpcT[i] - dt * R591L29);
+        if (r591NpcT[i] <= 0) { r591NpcMode[i] = 0; return 0; } // ~8 s Ruhe: zurueck in den Normalzustand
+        *tx = (float)r591NpcTX[i] / R591L09; *ty = (float)r591NpcTY[i] / R591L09;
+        return 1;
+    }
+    r591NpcMode[i] = 0; // kein eigener Ausweich-Anker fuer Bewohner (A1 gilt Passanten); Flucht laeuft oben weiter
+    return 0;
+}
+static void react591NpcYaw(float dt, int i, int canAttn, float mDist) {
+    if (i < 0 || i >= 28 || i >= numNpcs) return;
+    Npc *n = &npcs[i];
+    if (n->dead || n->offStage) return;
+    if (r591NpcMode[i] == 2) { // Flucht: Blick zum Fluchtziel
+        float dx = (float)r591NpcTX[i] / R591L09 - n->curX, dy = (float)r591NpcTY[i] / R591L09 - n->curY;
+        if (dx * dx + dy * dy > R591L33) n->yaw = r591YawStep(n->yaw, atan2f(dy, dx), R591L16 * dt);
+        return;
+    }
+    if (!canAttn || drivingBulli || mDist >= R591L14) return; // ruhig zu Fuss + stehender/langsamer Bewohner
+    float dx = playerX - n->curX, dy = playerY - n->curY;
+    float rr = R591L08 * R591L08;
+    if (dx * dx + dy * dy < rr && dx * dx + dy * dy > R591L33)
+        n->yaw = r591YawStep(n->yaw, atan2f(dy, dx), R591L18 * dt); // sanft, kein Zucken
+}
+static int react591WalkerPre(float dt, int i) { // 1 = Schritt hier erledigt (Flucht/Ausweichen)
+    if (i < 0 || i >= 5 || i >= numWalkers) return 0;
+    Walker *w = &walkers[i];
+    if (w->tennisImpactT > R591L22) return 0; // Trefferpose gewinnt
+    int flee591 = 0;
+    int src = 0;
+    if (r591WkMode[i] == 2) {
+        r591WkT[i] = (short)(r591WkT[i] - dt * R591L29);
+        if (r591WkT[i] <= 0) { r591WkMode[i] = 0; return 0; }
+        flee591 = 1;
+    } else {
+    // Ausweichen: Verkehrs-/Spielerkorridor oder Hupe (enger Korridor: Gehwegaeuger lat ~2,0 bleibt in Ruhe)
+    float fx = R591L22, fy = R591L22, lx = R591L22, ly = R591L22;
+    src = r591ThreatAt(w->x, w->y, R591L10 + R591L14, -1, &fx, &fy, &lx, &ly);
+    if (src) {
+        int was = r591WkMode[i];
+        if (was != 1) { // Anker einmal setzen, nur zur gewaehlten Seite
+            float lat = (w->x - r591Thr[0]) * lx + (w->y - r591Thr[1]) * ly;
+            float side = lat < R591L22 ? R591L36 : R591L35;
+            float ox = w->x, oy = w->y;
+            int ok = r591FreeSpotSide(w->x, w->y, lx * side * R591L15 + fx * R591L24, ly * side * R591L15 + fy * R591L24, &ox, &oy);
+            if (!ok) { r591WkMode[i] = 0; r591WkT[i] = 0; return 0; }
+            r591WkMode[i] = 1;
+            r591WkTX[i] = (short)(ox * R591L09); r591WkTY[i] = (short)(oy * R591L09);
+            printf("591 dodge w%d s%d %d %d\n", i, src, (int)ox, (int)oy);
+            fflush(stdout);
+        }
+    }
+    }
+    if (!flee591 && (!src || r591WkMode[i] != 1)) { r591WkMode[i] = 0; return 0; } // Bedrohung vorbei: weitergehen
+    float spd591 = flee591 ? R591L13 : w->speed * R591L02; // Flucht zuegig; Ausweichen im Geh-Tempo (stehende bleiben stehen)
+    float dx = (float)r591WkTX[i] / R591L09 - w->x, dy = (float)r591WkTY[i] / R591L09 - w->y;
+    float d = sqrtf(dx * dx + dy * dy);
+    if (d > R591L34) {
+        float step = spd591 * dt;
+        if (step > d) step = d;
+        w->x += dx / d * step;
+        w->y += dy / d * step;
+        if (!flee591) w->dir = dx >= R591L22 ? 1 : -1;
+        w->phase += dt * spd591 * R591L13;
+    }
+    if (flee591) { w->yaw = atan2f(dy, dx); }
+    else {
+        float tdx = r591Thr[0] - w->x, tdy = r591Thr[1] - w->y; // Bedrohungs-Kratzer aus ThreatAt (gleiche Bildfolge)
+        if (tdx * tdx + tdy * tdy > R591L33)
+            w->yaw = r591YawStep(w->yaw, atan2f(tdy, tdx), R591L17 * dt); // kurz umdrehen, dann weiter
+    }
+    return 1;
+}
+static __attribute__((noinline)) float r591Gap(float cx, float cy, float ux, float uy, float ox, float oy, float latLim) {
+    float ahead = (ox - cx) * ux + (oy - cy) * uy;
+    float lat = (oy - cy) * ux - (ox - cx) * uy; float alat = lat < R591L22 ? -lat : lat;
+    return (ahead > R591L22 && ahead < R591L09 && alat < latLim) ? ahead : R591L29;
+}
+static float react591BrakeTarget(float dt, int i, float curTarget) {
+    if (i < 0 || i >= 52 || i >= numTrafficCars) return curTarget;
+    TrafficCar *c = &trafficCars[i];
+    if (c->stolen) return curTarget;
+    if (i == 3 && notorietyStars >= 2) return curTarget; // Verfolgung unveraendert
+    float ux = cosf(c->angle), uy = sinf(c->angle); // 603: lokale Reger-Tangente
+    float best = R591L29, g591;
+    float ox591 = drivingBulli ? bulliX : playerX, oy591 = drivingBulli ? bulliY : playerY; // Spieler zu Fuss bzw. Spielerwagen
+    float lim591 = drivingBulli ? R591L10 + R591L14 : R591L10;
+    g591 = r591Gap(c->x, c->y, ux, uy, ox591, oy591, lim591); if (g591 < best) best = g591;
+    for (int j = 0; j < numWalkers; j++) { Walker *w = &walkers[j]; g591 = r591Gap(c->x, c->y, ux, uy, w->x, w->y, R591L10); if (g591 < best) best = g591; }
+    for (int j = 0; j < 52 && j < numTrafficCars + parkCount489; j++) { if (j == i) continue; TrafficCar *o = &trafficCars[j]; if (o->meshIdx < 0) continue; if (!o->stolen && o->speed >= R591L31) continue; g591 = r591Gap(c->x, c->y, ux, uy, o->x, o->y, R591L10); if (g591 < best) best = g591; } // fahrende Wagen: Bestands-Folgeabstand
+    if (best >= R591L09) { r591CarBlockT[i] = 0; r591CarBraking[i] = 0; return curTarget; }
+    float desired = (best - R591L11) * R591L23;
+    if (desired < R591L22) desired = R591L22;
+    if (desired > curTarget) desired = curTarget;
+    if (desired <= R591L32) {
+        if (r591CarBlockT[i] <= R591L12 * R591L29) r591CarBlockT[i] = (short)(r591CarBlockT[i] + dt * R591L29);
+        if (r591CarBlockT[i] > R591L12 * R591L29 && c->honkCd <= R591L22) { // kurzes Hupsignal, gedrosselt - kein Dauerton
+            c->honkCd = R591L30;
+            sfxAt485(8, c->x, c->y);
+        }
+    } else {
+        r591CarBlockT[i] = 0;
+    }
+    if (!r591CarBraking[i] && desired < curTarget) { // nur Eintritt ins Bremsen loggen (kein Frame-Spam)
+        printf("591 brake c%d %d\n", i, (int)(best * R591L09));
+        fflush(stdout);
+    }
+    r591CarBraking[i] = desired < curTarget ? 1 : 0;
+    return desired;
+}
+
 static void updateDorfAlltag(float dt) {
     if (!dorfState.inited) return;
     daStep(&dorfState, dt, dayClock);
@@ -25783,8 +26717,8 @@ static void lb494Event(int kind, float x, float y) {
 // Verdrahtungs-Empfaenger fuer 488 (s. VERDRAHTUNG_494.md):
 // shoot488 ruft lb494OnShotAt(playerX,playerY), blast488 die
 // Explosionsstelle ueber lb494OnBlastAt.
-static void lb494OnShotAt(float x, float y) { lb494Event(1, x, y); }
-static void lb494OnBlastAt(float x, float y) { lb494Event(2, x, y); }
+static void lb494OnShotAt(float x, float y) { lb494Event(1, x, y); r591FleeAt(x, y, 0); } // 591: Schuss-Flucht
+static void lb494OnBlastAt(float x, float y) { lb494Event(2, x, y); r591FleeAt(x, y, 1); } // 591: Explosions-Flucht
 
 // Bestands-Sichtlinie (Wandpruefung im selben TU; mit 504 aktiv
 // laeuft sie ueber dessen Budget/Cache, gleiche Signatur).
@@ -26477,6 +27411,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
       if (!hornBlock560 && ((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
         bulliHornCd = 0.4f;
         sfxPlay(8); // Hupe
+        react591Horn(bulliX, bulliY); // 591: Passanten weichen der Hupe (< 14 m)
         printf("bulli horn\n");
         fflush(stdout);
       } }
@@ -26748,6 +27683,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 bulliCrashCd = 1.0f;
                 printf("561b crash dv=%.0fkmh dmg=%.0f sf=%.0fkmh obj=wand mass=%.2f\n", (double)dvKmh561, (double)bulliCrashDmg, (double)(sf * 3.6f), (double)ownMass561); fflush(stdout);
                 if (dvKmh561 >= 80.0f) { printf("588 heavy wall dv=%.0f dmg=%.0f hp=%.0f notlauf=%d\n", (double)dvKmh561, (double)bulliCrashDmg, (double)playerHp, bulliCrashDmg >= 65.0f ? 1 : 0); fflush(stdout); } // 588 schwerer Unfall Wand
+                wallCrack589OnVehicle(dvKmh561); // 589: Wandriss an der Aufprallwand
                 fx500CrashBurst(bulliX + cosf(bulliYaw) * 1.5f, bulliY + sinf(bulliYaw) * 1.5f, dvKmh561);
                 sfxPlay(16);
                 if (dvKmh561 >= 35.0f) hurtPlayer(crash561HpForDv(dvKmh561), bulliX + cosf(bulliYaw) * 3.0f, bulliY + sinf(bulliYaw) * 3.0f, "CRASH561");
@@ -31325,6 +32261,10 @@ static void updateGame(float dt, float elapsed) {
         } else if (rr.flee>0 && !n->dead && !pursuing && !mobChasing && !n->offStage) {
             tx=n->curX+rr.vx*5; ty=n->curY+rr.vy*5;
         }
+        { float p591tx = tx, p591ty = ty; // 591: Flucht/Ausweichen (Verkehr/Hupe) ueberschreibt das Ziel, Wandprobe wie 518g2
+          int can591 = (!n->dead && !n->offStage && !pursuing && !mobChasing && rr.stagger <= 0.0f && !(cbtBoutActive && i == cbtBoutNpc) && !(demenzAktiv && i == demenzIdx) && !(tanzActive && tanzIsDancer(i)) && !(westeActive && i == westeNpc)) ? 1 : 0;
+          if (react591NpcTarget(dt, i, can591, &tx, &ty) && blocked482(tx, ty, 0.35f))
+              { tx = p591tx; ty = p591ty; react591CancelNpc(i); } }
         { float g2prevTx518 = tx, g2prevTy518 = ty; // 518g2: Rueckgabe nutzt Anker + Wandprobe (F4/W1)
           if (h518g2Dodge518(dt, i, n->curX, n->curY, drivingBulli ? 1 : 0, bulliX, bulliY, bulliYaw, bulliSpeed, (!n->dead && !n->offStage && !pursuing && !mobChasing && rr.stagger <= kLit594[0] && rr.flee <= kLit594[0] && !(cbtBoutActive && i == cbtBoutNpc) && !(demenzAktiv && i == demenzIdx) && !(tanzActive && tanzIsDancer(i)) && !(westeActive && i == westeNpc)) ? 1 : 0, &tx, &ty) && blocked482(tx, ty, kLit594[26]))
               { tx = g2prevTx518; ty = g2prevTy518; h518g2Cancel518(i); } // W1: Anker blockiert -> stehen bleiben, kein Spiegelziel je Frame
@@ -31399,6 +32339,8 @@ static void updateGame(float dt, float elapsed) {
                 n->yaw = h518g2YawStep518(yawBefore518g2, atan2f(g2dy518, g2dx518), dt);
         } else if (!n->dead && h518g2YawFade518(i)) // 518g2: Ablauf weich zum Arten-Yaw zurueck
             n->yaw = h518g2YawStep518(yawBefore518g2, n->yaw, dt);
+        { int canAttn591 = (!pursuing && !mobChasing && !(cbtBoutActive && i == cbtBoutNpc) && !(tanzActive && tanzIsDancer(i)) && !(demenzAktiv && i == demenzIdx) && !(westeActive && i == westeNpc)) ? 1 : 0;
+          react591NpcYaw(dt, i, canAttn591, mDist); } // 591: Flucht-/Ausweich-Blick + sanfte Aufmerksamkeit
         // Gliedmassen schwingen nach echter Bewegung dieses Bildes:
         // jede laufende Figur (Betreuer, Steueramt, Eindringlinge,
         // zurueckweichende Bewohner) bewegt Beine und Arme im Takt.
@@ -31806,6 +32748,11 @@ static void updateGame(float dt, float elapsed) {
     updateDorfAlltag(dt); // 396-alltag: Dorfleute zu bestehenden Zielen
     updateLeben494(dt);                // 494-LEBEN: Schritt + Pose
     updateRouteLeben465(dt); // 465-routeleben: FRIDA am Suedring-Aussenweg
+    react591FrameTick(dt); // 591: Hupen-Zeit je Bildfolge
+    updateOrtsleben589(dt); // 589 Ortskern-Leben
+#if defined(_566_SCHAU_ON) || defined(ASYLHEIM_QA546B)
+    wallCrack589QaTick(); // 589 QA-Pin Wandriss (nur QA-ELFs)
+#endif
     fxFrameHook(dt); // GTA-ACTIVE-FX-BUNDLE HOOK: dt fuer FX-Ticks im Renderer merken
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); portBulliFrame(dt); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
