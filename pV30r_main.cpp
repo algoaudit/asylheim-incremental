@@ -25504,6 +25504,14 @@ static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven, const Cp
     const Car509Dim &d = kCar509Dim[c->kind];
     float dxl509 = c->x - playerX, dyl509 = c->y - playerY;
     bool lightVis509 = (dxl509 * dxl509 + dyl509 * dyl509) <= 625.0f; // 601: Leuchtboxen nur bis 25 m (ferne Karosserie faellt ins Dreieck-Budget -> verwaiste Platten)
+    if (!lightVis509) {
+        for (int j = 0; j < 4; ++j) hideCpuBox(c->lights[j]);
+        for (int j = 0; j < 2; ++j) {
+            hideCpuBox(c->blink509[j]);
+            if (c->kind == 3) hideCpuBox(c->bar509[j]);
+        }
+        return;
+    }
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
     bool proxy509 = body509 && (body509->lodProxy >= 2 || body509->secSt == 1); // 569n: Proxy zeigt AABB-Kasten (alte Werte), Vollmesh die Huelle
     bool mid509 = !proxy509 && body509 && body509->lodProxy == 1; // 569n: Stufe 1 = Mitte-Mesh, sonst Nah
@@ -25548,12 +25556,16 @@ static void poseTraffic509(int ci) {
     if (c->kind == 7) { // Hof/Lot have no light slots. AI hatch has its own pair.
         if (ci < numTrafficCars) {
             float dx = playerX - c->x, dy = playerY - c->y;
+            if (dx*dx+dy*dy > kLit598[9]) {
+                hideCpuBox(c->lights[2]); hideCpuBox(c->lights[3]);
+                return;
+            }
             float fx = cosf(c->angle), fy = sinf(c->angle);
             for (int j = 2; j < 4; ++j) {
                 float side = j == 2 ? tune607[7] : -tune607[7];
                 float rear = kCar509Dim[7].len * kLit598[15];
                 poseWeaponBox(c->lights[j], c->x-fx*rear-fy*side, c->y-fy*rear+fx*side,
-                    kLit598[41], c->angle, tune607[4], tune607[5], tune607[6], dx*dx+dy*dy <= kLit598[9]);
+                    kLit598[41], c->angle, tune607[4], tune607[5], tune607[6], true);
             }
             tail607(c->lights, player607, !c->stolen && slowing607[ci]);
         }
@@ -26128,7 +26140,7 @@ static float project607(float x, float y) {
     }
     return result;
 }
-static float track607(TrafficCar &c, bool chase, float dt) {
+static float track607(TrafficCar &c, float dt) {
     Route607 &r = route607;
     if (!r.ready) {
         for (int i = 0; i < 56; ++i) {
@@ -26143,14 +26155,10 @@ static float track607(TrafficCar &c, bool chase, float dt) {
         r.s = project607(c.x,c.y); r.active = 1; r.refresh = kLit598[0];
     }
     r.refresh -= dt;
-    if (r.refresh <= kLit598[0] || r.returning == chase) {
-        r.returning = !chase;
-        r.goal = chase ? project607(playerX,playerY) : clampf(r.s,r.station[29],r.station[35]);
+    if (r.refresh <= kLit598[0] || r.returning) {
+        r.returning = 0;
+        r.goal = project607(playerX,playerY);
         r.refresh = kLit598[13];
-    }
-    if (!chase && fabsf(r.goal-r.s) < kLit598[11]) {
-        c.s596 = road596NearestS596(c.x,c.y);
-        r.active = 0;
     }
     return r.goal-r.s;
 }
@@ -26218,8 +26226,21 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             }
         }
         bool policePursuit = i == 3 && notorietyStars >= 1;
-        bool routeDrive = i == 3 && (policePursuit || route607.active);
-        float gap607 = routeDrive ? track607(*c, policePursuit, dt) : kLit598[0];
+        // After the chase, reuse the cached chain until the patrol rejoins the road.
+        bool routeDrive = policePursuit || (i == 3 && route607.active);
+        float gap607 = kLit598[0];
+        if (policePursuit) gap607 = track607(*c, dt);
+        else if (routeDrive) {
+            if (!route607.returning) {
+                route607.returning = 1;
+                route607.goal = clampf(route607.s,route607.station[29],route607.station[35]);
+            }
+            gap607 = route607.goal - route607.s;
+            if (fabsf(gap607) < kLit598[11]) {
+                c->s596 = road596NearestS596(c->x,c->y);
+                resetRoute607();
+            }
+        }
         routeDrive = routeDrive && route607.active;
         float tf596x = cosf(c->angle), tf596y = sinf(c->angle); // 596: Fahrtrichtung Regerstrasse
         float ahead = (playerX - c->x) * tf596x + (playerY - c->y) * tf596y;
