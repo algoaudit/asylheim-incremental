@@ -3172,6 +3172,7 @@ static void crash561TintWreckIdx(int meshIdx);              // 561b Wrack faerbe
 static void fx500Muzzle(float,float,float);
 static void fx500Impact(float,float,bool);
 static void fx500Tick(float);
+static void fx611BirdsTick(void); // 611 Vogel-Orbit (Def. bei emitSkid611)
 
 static int playerWeaponCpu = -1;
 static int playerWeaponCpuB = -1, playerWeaponCpuC = -1; // R12 Weltwaffe: Lauf/Spitze + Griff
@@ -12280,6 +12281,8 @@ static void buildPrivHausInterior(const VillageBuilding *b) {
 // 240/222-Dreiecke-Mesh): Vordach mit Leuchtkante, Haustuerlampe,
 // Blumenbeet, Schrittplatten, Fallrohr und Schornsteinkappe. Alle
 // Teile klein (Sichtweite 20-34 m) und ohne neue Kollision.
+static float fx611Chim[6][3]; // 611: Schornstein-Anker aus addHouseDetail (BSS)
+static float fx611SmokeState[4]; // 611: [0]=Akkumulator [1]=Zaehler (alt) [2]=Schornsteinzahl [3]=Rundlauf (BSS)
 static void addHouseDetail(const VillageBuilding *b, int hm, float mw, float md, float hsz) {
     float sx = b->w / mw, sy = b->d / md;
     float dir = b->tuerNord ? 1.0f : -1.0f;
@@ -12288,6 +12291,12 @@ static void addHouseDetail(const VillageBuilding *b, int hm, float mw, float md,
     float doorOffY = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 2.60f : 2.05f;
     float chimOffX = (hm == MESH_HOUSE_C_HD) ? 0.0f : ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 2.2f : -2.4f); // 566f: C-Schornstein x=0
     float chimTopZ = ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 4.81f : 4.51f) * hsz; // Schornstein in neuer Vertikalskalierung
+        float cdx611 = b->x, cdy611 = b->y + 12.0f; // 611: Schornstein nahe Ortskern (0,-12) sammeln
+        if (fx611SmokeState[2] < 6.0f && cdx611 * cdx611 + cdy611 * cdy611 < 55.0f * 55.0f) {
+            int cn611 = (int)fx611SmokeState[2];
+            fx611Chim[cn611][0] = b->x + flip * chimOffX * sx; fx611Chim[cn611][1] = b->y; fx611Chim[cn611][2] = chimTopZ;
+            fx611SmokeState[2] += 1.0f;
+        }
     float dx2 = b->x + flip * doorOffX * sx;
     float fy2 = b->y + dir * doorOffY * sy;
     RGBA roofD = makeColor(120, 74, 58), stone = makeColor(150, 146, 136);
@@ -27746,6 +27755,41 @@ static void carExitSpot588(float cx, float cy, float yaw, int selfIdx, float &ox
     }
     ox = cx - rx * 1.8f; oy = cy - ry * 1.8f; // Notnagel: bisherige linke Seite
 }
+static const float kUmwelt611[54] = { // 611 .data-Tabelle: Rauch/Voegel/Skid-Konstanten + Schornstein-/Schwarm-Anker
+    0.85f, 4.5f, 0.55f, 2.3f, 92.0f, 0.85f, 1.4f, 188.0f, // 0 RauchIntervall, 1 Leben, 2 Groesse0, 3 Groesse1, 4 Alpha, 5 Auftrieb, 6 WindX, 7 Grau
+    95.0f, 30.0f, 22.0f, 0.05f, 24.0f, 16.0f, -0.065f, 1.15f, // 8 RauchReichweite, 9 VogelHoeheA, 10 RadiusA, 11 WinkelA, 12 HoeheB, 13 RadiusB, 14 WinkelB, 15 Spannweite
+    6.5f, 0.38f, 215.0f, 32.0f, 35.0f, 42.0f, 2.5f, 118.0f, // 16 Fluegelschlag, 17 FluegelAmp, 18 VogelAlpha, 19-21 Vogelfarbe, 22 SkidMindestTempo, 23 SkidAlpha
+    0.23f, 0.42f, 26.0f, 6.0f, 0.025f, 0.72f, 6.0f, 1.55f, // 24 Spurbreite, 25 Ankerabstand, 26 Leben, 27 FadeDauer, 28 BodenOffset, 29 QuerLenken, 30 QuerTempo, 31 Hinterachse
+    0.80f, 0.55f, 0.35f, 0.75f, 0.3f, 1.6f, 0.0f, 0.0f, // 32 Halbspur, 33 NachtRauchDimm, 34 VogelNachtGrenze, 35 QuerAlphaFaktor, 36 Jitter, 37 BobAmp, 38-39 frei
+    0.0f, 2.1f, 5.4f, 2.7f, 2.2f, 3.8f, 0.2f, 0.4f, // 40 frei, 41 Phasenversatz, 42-47 Vogel-Literale
+    0.02f, 70.0f, 0.9f, 320.0f, 224.0f, 2048.0f}; // 48-53 Skid-/Proj-Literale (.lit4-Schutz)
+static float skid611Seg[64][10]; // 611 BSS-Ringpuffer: je Segment Hinterrad L/R (x0,y0,x1,y1), Geburt, Alpha - 0 Heap wie wallCrack589
+static float skid611State[8]; // 611: [0]=Head [1]=Count [2]=Active [3/4]=LastL [5/6]=LastR (ein >8B-Objekt: .bss statt .sdata)
+static void skid611Tick(bool braking, float steer) { // 611: Bremsspur-Anker bei Vollbremsung / hohem Quer-Schlupf setzen
+    const float *T = kUmwelt611;
+    float sf = fabsf(bulliSpeed);
+    bool hard = braking && sf > T[22];
+    bool lat = fabsf(steer) > T[29] && sf > T[30];
+    if (!hard && !lat) { skid611State[2] = 0.0f; return; }
+    float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
+    float rx = -fy, ry = fx; // Querachse (wie lat561)
+    float cx = bulliX - fx * T[31], cy = bulliY - fy * T[31]; // Hinterachsmitte
+    float lqx = cx + rx * T[32], lqy = cy + ry * T[32];
+    float rqx = cx - rx * T[32], rqy = cy - ry * T[32];
+    if (skid611State[2] > 0.5f) {
+        float dlx = lqx - skid611State[3], dly = lqy - skid611State[4];
+        float drx = rqx - skid611State[5], dry = rqy - skid611State[6];
+        if (dlx * dlx + dly * dly < T[25] * T[25] && drx * drx + dry * dry < T[25] * T[25]) return;
+    }
+    int i = (int)skid611State[0];
+    skid611Seg[i][0] = skid611State[2] > 0.5f ? skid611State[3] : lqx; skid611Seg[i][1] = skid611State[2] > 0.5f ? skid611State[4] : lqy;
+    skid611Seg[i][2] = lqx; skid611Seg[i][3] = lqy;
+    skid611Seg[i][4] = skid611State[2] > 0.5f ? skid611State[5] : rqx; skid611Seg[i][5] = skid611State[2] > 0.5f ? skid611State[6] : rqy;
+    skid611Seg[i][6] = rqx; skid611Seg[i][7] = rqy;
+    skid611Seg[i][8] = gameClock; skid611Seg[i][9] = hard ? T[23] : T[23] * T[35];
+    skid611State[0] = (float)((i + 1) % 64); if (skid611State[1] < 64.0f) skid611State[1] += 1.0f;
+    skid611State[3] = lqx; skid611State[4] = lqy; skid611State[5] = rqx; skid611State[6] = rqy; skid611State[2] = 1.0f;
+}
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
     if (bulliHornCd > 0.0f) bulliHornCd -= dt;
@@ -27972,6 +28016,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         }
         bulliX = curBX482; bulliY = curBY482;
     }
+    skid611Tick(brake509Light > 0.5f, bulliSteer); // 611 Bremsspuren bei Vollbremsung/Quer-Schlupf aufzeichnen
     bool eject561 = false; // 561b Schleuder-Flag (Anwendung am Funktionsende, s.u.)
     { // 561b Crash-Schaden: Delta-v aus Soll/Ist-Weg statt Tempo; Reihenfolge Auto-Auto, Figur, Wand/Baum
         if (bulliCrashCd > 0.0f) bulliCrashCd -= dt;
@@ -39320,6 +39365,16 @@ static void fx500Pixel(int x, int y, int *r, int *g, int *b, int *a) {
         float a2 = fx500Clamp01(1.0f - sqrtf((px - 5.0f) * (px - 5.0f) + (py - 3.0f) * (py - 3.0f)) * (1.0f / 4.5f));
         float a3 = fx500Clamp01(1.0f - sqrtf((px - 1.0f) * (px - 1.0f) + (py - 7.0f) * (py - 7.0f)) * (1.0f / 3.0f));
         alpha = fmaxf(a1, fmaxf(a2, a3)) * 255.0f;
+    } else if (cell == 15) {            // 611 Vogel-Silhouette: V-Fluegel (Billboard-Rot folgt Kurs)
+        float bd = 9.0f;
+        for (int sd = -1; sd <= 1; sd += 2) {
+            float ex = dx * sd, ey = dy - 0.14f;
+            float tt = fx500Clamp01((ex * 0.86f - ey * 0.46f) * 1.0513f);
+            float qx = ex - 0.86f * tt, qy = ey + 0.46f * tt;
+            bd = fminf(bd, sqrtf(qx * qx + qy * qy));
+        }
+        alpha = fx500Clamp01(1.0f - bd * 5.5f) * 255.0f;
+        cr = 32; cg = 35; cb = 42;
     }
     *r = (int)(cr * bright / 255.0f); *g = (int)(cg * bright / 255.0f);
     *b = (int)(cb * bright / 255.0f); *a = (int)(fx500Clamp01(alpha / 255.0f) * 255.0f);
@@ -39356,6 +39411,8 @@ int fx500Alive = 0; // extern in den Deklarationen oben (QA/Tick-Zugriff)
 static unsigned int fx500Rng = 123456789u;
 int fx500StatSpawn = 0, fx500StatBlast = 0, fx500StatMuzzle = 0, fx500StatImpact = 0;
 static float fx500SmokeAcc = 0.0f, fx500FlameAcc = 0.0f, fx500DustAcc = 0.0f;
+// 611: fx611SmokeState steht vor addHouseDetail (Schornstein-Sammlung)
+static float fx611ChimPuffer611[8]; // 611: BSS-Puffer (fx611Chim/fx611SmokeState vor addHouseDetail definiert)
 static float fx500ExhAcc = 0.0f, fx500RainAcc = 0.0f, fx500StreakAcc = 0.0f;
 static float fx500ShakeT = 0.0f, fx500ShakeAmp = 0.0f;
 struct Fx500Flash { float x, y, z, radius, inten, t, dur; };
@@ -39417,7 +39474,7 @@ static void fx500FlashAdd(float x, float y, float z, float radius, float inten, 
 static void fx500Reset() {
     fx500Alive = 0; fx500ShakeT = 0.0f; fx500ShakeAmp = 0.0f;
     fx500SmokeAcc = fx500FlameAcc = fx500DustAcc = 0.0f;
-    fx500ExhAcc = fx500RainAcc = fx500StreakAcc = 0.0f;
+    fx500ExhAcc = fx500RainAcc = fx500StreakAcc = 0.0f; fx611SmokeState[0] = 0.0f; fx611SmokeState[1] = 0.0f; // 611
     fx500Flashes[0].t = fx500Flashes[1].t = 0.0f;
     fx500Rng = 123456789u;
 }
@@ -39662,6 +39719,27 @@ static void fx500Tick(float dt) {
                 fx500FirePuff(pumpX488[pi], pumpY488[pi], fx500RndR(1.0f, 1.55f),
                               fx500RndR(-0.3f, 0.3f), fx500RndR(-0.3f, 0.3f), fx500RndR(1.0f, 2.0f),
                               fx500RndR(0.25f, 0.45f), 0.34f, 1.0f, 200);
+            }
+        }
+    }
+    fx611BirdsTick(); // 611: Vogel-Orbit (eigene Funktion, GP-Fenster)
+    { // 611: sanfte Schornstein-Rauchfahnen (weiche Puffs mit Wind-Drift, strikt nur draussen; Schornsteine sammelt addHouseDetail)
+        const float *T = kUmwelt611;
+        fx611SmokeState[0] += dt;
+        while (fx611SmokeState[0] >= T[0]) {
+            fx611SmokeState[0] -= T[0];
+            if (gameState == GS_PLAY && !playerInHall() && !insideEnterableBuilding(playerX, playerY, 0)) {
+                int nCh = (int)fx611SmokeState[2]; // von addHouseDetail gesammelt
+                if (nCh > 0) {
+                    int ci = (int)fx611SmokeState[3] % nCh; fx611SmokeState[3] += 1.0f;
+                    float cx = fx611Chim[ci][0], cy = fx611Chim[ci][1], cz = fx611Chim[ci][2];
+                    float ddx = cx - playerX, ddy = cy - playerY;
+                    if (ddx * ddx + ddy * ddy < T[8] * T[8]) {
+                        int aa = (int)(T[4] * (1.0f - nightAmt * T[33]));
+                        fx500SmokePuff(cx + fx500RndR(-T[36], T[36]), cy + fx500RndR(-T[36], T[36]), cz,
+                                       T[6], fx500RndR(-T[36], T[36]), T[5], T[1], T[2], T[3], (int)T[7], aa);
+                    }
+                }
             }
         }
     }
@@ -45399,6 +45477,52 @@ static void emitRain608(qword_t **pq) {
     emitTest1(pq, 0, 0, 1);
 }
 
+static void fx611BirdsTick(void) { // 611: Vogel-Schwaerme als FX500-Partikel (Zelle 15, Kreisbahn; Phase in rotV, Schwarm in bounce)
+    const float *T = kUmwelt611;
+    bool fly = gameState == GS_PLAY && nightAmt < T[34]; // 611: innen per Tiefentest verdeckt (Guard-Aufrufe kosten GP-Fenster)
+    if (fx611SmokeState[1] < 0.5f) {
+        fx611SmokeState[1] = 1.0f;
+        for (int bi = 0; bi < 8; bi++) {
+            Fx500P *bp = fx500New(FX500_PUFF);
+            bp->cellA = 15; bp->cellB = -1; bp->cellC = -1; bp->life = 100000.0f;
+            bp->size0 = bp->size1 = T[15]; bp->alpha = fly ? (int)T[18] : 0; bp->blend = 1;
+            bp->bounce = bi < 4 ? 0.0f : 1.0f; bp->rotV = bi * T[37] + bp->bounce * T[15];
+        }
+    }
+    for (int i = 0; i < fx500Alive; i++) {
+        Fx500P &bp = fx500Pool[i];
+        if (bp.cellA != 15 || bp.kind != FX500_PUFF) continue;
+        int fl = (int)bp.bounce;
+        float wsp = fl == 0 ? T[11] : T[14];
+        float a = gameClock * wsp + bp.rotV;
+        float ca = cosf(a), sa = sinf(a);
+        bp.x = (fl == 0 ? -5.0f : 0.0f) + ca * (fl == 0 ? T[10] : T[13]);
+        bp.y = (fl == 0 ? -18.0f : -5.0f) + sa * (fl == 0 ? T[10] : T[13]);
+        bp.z = (fl == 0 ? T[9] : T[12]) + sinf(a + a + a) * T[37];
+        bp.alpha = fly ? (int)T[18] : 0;
+        bp.rot = a;
+    }
+}
+static void emitSkid611(qword_t **pq) { // 611: Bremsspuren als laengliche Schatten-Bloebs (weiche Raender), im 578-Testblock
+    const float *T = kUmwelt611;
+    if (skid611State[1] < 0.5f) return;
+    float hw = T[24] * 0.5f, zz = T[28];
+    for (int i = 0; i < (int)skid611State[1]; i++) {
+        float age = gameClock - skid611Seg[i][8];
+        if (age < 0.0f || age > T[26]) continue;
+        float fade = 1.0f;
+        if (age > T[26] - T[27]) fade = (T[26] - age) / T[27];
+        int al = (int)(skid611Seg[i][9] * fade);
+        if (al < 4) continue;
+        for (int w = 0; w < 2; w++) {
+            float x0 = skid611Seg[i][w * 4 + 0], y0 = skid611Seg[i][w * 4 + 1];
+            float x1 = skid611Seg[i][w * 4 + 2], y1 = skid611Seg[i][w * 4 + 3];
+            float dx = x1 - x0, dy = y1 - y0, ll = sqrtf(dx * dx + dy * dy);
+            if (ll < T[48]) continue;
+            shadowBlob578(pq, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zz, ll * 0.5f + 0.14f, hw, atan2f(dy, dx), al, 0.85f, 0.0f);
+        }
+    }
+}
 static void emitContactShadows578(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall()) return;
     int aCar = (int)(72.0f * (1.0f - nightAmt * 0.45f)); // 578n: K13 im Dorf zu blass
@@ -45415,6 +45539,7 @@ static void emitContactShadows578(qword_t **pq) {
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
         *pq = q;
     }
+    emitSkid611(pq); // 611: Bremsspuren im GEQUAL-Testblock, vor den Kontakt-Bloebs
     shOccNBox578 = 0; shOccNTrunk578 = 0; // 578t: Okklusionslisten je Bild
     { float ex578 = viewEye[0], ey578 = viewEye[1];
       for (int i = 0; i < numCpuBoxes; i++) {
