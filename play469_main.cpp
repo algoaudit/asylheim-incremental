@@ -22993,10 +22993,11 @@ static void wallCrack589QaTick() {
 // ---------- B) Ortskern-Leben (589) ----------
 // 603: roads596.h, suedliche Vorhoefe Bank/Thomas und Markt,
 // Nordseite Tankstelle und Bahnhof West (play469_village_data.h).
+static float k610[] = {10.0f, 11.0f, 25.0f, 345.193f, 395.5f, 0.016f, 0.0f, 434.7f, 0.0019f, 28.0f, 4.2f, 18.8f, 20.0f, 44.0f, 16.0f, 8.0f, 0.5f, 4.0f, 404.5f, 78.0f, 16.5f, 345.0f, 6.0f, 4.1f, 1.86f, 1.0f, 68.0f, 64.0f, 70.0f, 48.0f, 0.51252f, 2.62907f, 10.328f, 1.6f, 1.069f, 2.0f, 0.072f, 0.38f, 2.18f, 0.025f, 2.05f, 1.3f, 0.13f, 2.85f, 0.28f, 0.52f, 1.38f, 3.28f, 0.43f, 0.23f, 0.18f, 0.26f, 0.42f, 0.045f, 0.17f, 0.10f, 0.055f, 0.235f, 0.31f, 0.101f, 0.35f, 7.9f, 1.5868f, 15.42f, 2.54f, 2.74f, 0.89f, 15.52f, 2.60f, 0.86f, 15.54f, 2.62f, 0.12f, 3.21f, 15.48f, 2.58f, 0.24f, 3.48f, 6.8f, 0.32f, 0.41f, 13.6f, 1.94f, 0.36f, 7.75f, 2.27f, 0.14f, 2.34f, 1.34f, 7.84f, 0.08f, 0.085f, 1.35f, 7.8f, 0.65f, 2.32f, 5.42f, 2.5f, 2.26f, 0.53f, 7.82f, 0.88f, 1.12f, 0.15f, 0.4f, 1.29f, 15.3f, 0.068f, 1.28f, 1.64f, 1.72f, 1.45f, 1.39f, 2.25f, 0.048f, 0.94f, 1.42f, 0.05f, 0.04f, 2.55f, 1.77f, 2.16f, 2.44f, 342.28f, 414.1f, 94.0f, 4.9f, 0.1f, 22.0f, 12.0f, 1.7f, 126.0f, 15.0f, 38.0f, 0.035f, 19.0f, 0.02f, 1.15f, 2.45f, 0.25f, 36.0f, 2.8f, 6.5f, 0.8f, 5.0f, 32.85f, 1.5f, 5.4f, 2.7f, 100.0f, 65.0f, 1.2f};
 static Figure ortsFig589[6];
 static const float kOrts589Route0[3][2] = {{-19.8f, -10.35f}, {-16.5f, -8.55f}, {-13.1f, -6.65f}};
 static const float kOrts589Route1[3][2] = {{8.0f, 4.75f}, {10.0f, 5.6f}, {12.0f, 6.4f}};
-static const float kOrts589Route2[3][2] = {{325.8f, -412.0f}, {325.8f, -410.5f}, {325.8f, -409.3f}};
+static const float kOrts589Route2[3][2] = {{342.25f, -412.0f}, {342.25f, -410.5f}, {342.25f, -409.3f}};
 static const int kOrts589Col[6][12] = {
     {84, 70, 96, 176, 92, 138, 224, 172, 105, 120, 130, 170},
     {70, 84, 70, 108, 150, 84, 180, 130, 84, 52, 58, 66},
@@ -23055,10 +23056,10 @@ static void ortsleben589Init() {
             else { w->x = kWc589Lit68; w->y = kWc589Lit69; w->yaw = kWc589Lit70; }
         } else { // Wartender am Bahnhof (Westseite, Blick zur Ankunftsroute)
             w->mode = 2; w->pts = kOrts589Routes[0]; w->nPts = 3; w->speed = 0.0f; w->seg = 0; w->rev = 0;
-            w->x = kWc589Lit71; w->y = kWc589Lit72; w->yaw = kWc589Lit73;
+            w->x = k610[123]; w->y = -k610[124]; w->yaw = k610[6];
         }
         addCharMesh(&ortsFig589[i], w->x, w->y, w->yaw, makeColor(c[3], c[4], c[5]));
-        poseFigure(&ortsFig589[i], w->x, w->y, w->yaw, 0.0f);
+        poseFigure(&ortsFig589[i], w->x, w->y, w->yaw, k610[6], (i==2 || i==5) ? k610[139] : k610[6]);
     }
     printf("ortsleben589 ready figs=6 boxes_added=%d meshes_added=%d\n", numCpuBoxes - boxesBefore, numCpuMeshes - meshesBefore);
     fflush(stdout);
@@ -23131,7 +23132,7 @@ static void updateOrtsleben589(float dt) {
             }
             swing = sinf(w->walkPhase) * kWc589Lit29;
         }
-        poseFigure(&ortsFig589[i], w->x, w->y, yawNow, swing);
+        poseFigure(&ortsFig589[i], w->x, w->y, yawNow, swing, (i==2 || i==5) ? k610[139] : k610[6]);
         float dd = sqrtf(d2);
         if (dd > kWc589Lit80 && dd < kWc589Lit81) { // weich aus der Figur wie 396/465
             playerX = w->x + dx / dd * kWc589Lit81;
@@ -26414,7 +26415,38 @@ static void move607(TrafficCar &c, float dt) {
         break;
     }
 }
+// 610: independent simulation clocks, station stop t=16..28, constant
+// acceleration over eight seconds at either end of the dwell.
+static float clock610[4] = {0,0,0,0};
+static int signal610() {
+    float t=clock610[0];
+    return t<k610[0] ? 1 : t<k610[1] ? 3 : t<k610[2] ? 4 : 2;
+}
+static float track610(float y) {
+    // West rail pair, PAK centreline. Join at the common sleeper.
+    return k610[3] + (y+k610[4])*k610[5] + fminf(k610[6],y+k610[7])*k610[8];
+}
+static void tick610(float dt) {
+    clock610[0]+=dt;
+    if(clock610[0]>=k610[9])clock610[0]-=k610[9];
+    // A vehicle occupying the track holds the service outside its envelope.
+    if(drivingBulli && fabsf(bulliX-track610(bulliY))<k610[10] &&
+       clock610[2]-bulliY>k610[11] && clock610[2]-bulliY<k610[12])return;
+    clock610[1]+=dt;
+    if(clock610[1]>=k610[13])clock610[1]-=k610[13];
+    float t=clock610[1], u=t<k610[14] ? k610[14]-t : fmaxf(k610[6],t-k610[9]);
+    float d=u<k610[15] ? k610[16]*u*u : k610[15]*(u-k610[17]);
+    clock610[2]=-k610[18]+(t<k610[14] ? d : -d);
+    if(fabsf(clock610[2]+k610[18])>=k610[19] || fabsf(playerY-clock610[2])>(drivingBulli?k610[11]:k610[20]) || fabsf(playerX-k610[21])>k610[22])return;
+    float x=track610(playerY), dx=playerX-x;
+    float margin=drivingBulli ? k610[23] : k610[24];
+    if(fabsf(dx)<margin){
+        playerX=x+(dx<0 && !drivingBulli ? -margin : margin);
+        if(drivingBulli){bulliX=playerX;bulliSyncMesh();}
+    }
+}
 static void updateTrafficWalkers(float dt, float elapsed) {
+    tick610(dt);
     (void)elapsed;
     for (int i = 0; i < numTrafficCars; i++) {
         TrafficCar *c = &trafficCars[i];
@@ -26475,8 +26507,8 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         bool blocked = !policePursuit && ahead > kLit598[0] && ahead < kLit598[19] && lat < kLit598[59]; // 598 (592i): Fenster 20 m, Stopp 12,8 m Mitte (8,4-m-Kamera-Auge bleibt frei)
         float target = c->maxSpeed;
         if (blocked) { float fP598 = (ahead - kLit598[57]) / kLit598[58]; if (fP598 < kLit598[0]) fP598 = kLit598[0]; else if (fP598 > kLit598[5]) fP598 = kLit598[5]; target = c->maxSpeed * fP598; } // 598 proportional statt binaer 7,5 m
-        if (c->crashDmg >= 100.0f) target = 0.0f; // 561b Fahrer verletzt/Wagen total: bleibt stehen
-        else if (c->crashDmg >= 65.0f && target > 1.2f) target = 1.2f; // 561b schwer beschaedigt: Kriechtempo
+        if (c->crashDmg >= k610[149]) target = k610[6]; // 561b Fahrer verletzt/Wagen total: bleibt stehen
+        else if (c->crashDmg >= k610[150] && target > k610[151]) target = k610[151]; // 561b schwer beschaedigt: Kriechtempo
         if (routeDrive) {
             float room = room607(*c,gap607,policePursuit);
             target = fminf(policePursuit ? kLit598[7] : c->maxSpeed, sqrtf(room*kLit598[48]));
@@ -26508,35 +26540,44 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             }
             if (o->dir != c->dir || !o->useYaw596 || !c->useYaw596) continue; // 596: s-Abstand
             float gap = (o->s596 - c->s596) * (float)c->dir;
+            // 610: approach a queue with the same camera clearance as the player.
+            if(gap>k610[6] && gap<k610[128] && fabsf(o->s596-k610[125])<k610[140])
+                target=fminf(target,fmaxf(k610[6],o->speed+(gap-kLit598[57])*k610[137]));
             if (gap > kLit598[0] && gap < kLit598[28]) { // 598 (592): Abstand 5,8 m Mitte proportional statt auf 5,0 auffahren
                 float fG598 = (gap - kLit598[60]) / kLit598[61]; if (fG598 < kLit598[0]) fG598 = kLit598[0]; else if (fG598 > kLit598[5]) fG598 = kLit598[5];
                 target = fminf(target, o->speed * fG598);
             }
         }
+        // 610: vehicles already committed to the crossing clear it.
+        float stop610=(k610[125]-c->s596)*c->dir-k610[126];
+        bool brake610=c->useYaw596 && !routeDrive && signal610()!=4 && stop610>=-k610[127]
+            && stop610<k610[128] && stop610+k610[103]>=c->speed*c->speed/k610[129];
+        if(brake610)target=fminf(target,fminf(k610[130]*stop610,sqrtf(fmaxf(k610[6],k610[15]*stop610))));
         target = react591BrakeTarget(dt, i, target); // 591: < 11 m voraus bremsen statt hineinrasen
         slowing607[i] = target < c->speed - kLit598[11] || target <= kLit598[11];
-        if (target > c->speed) c->speed += 2.8f * dt; // 351-tempo: vorher 7,0 m/s^2
-        else c->speed -= 6.5f * dt; // 351-tempo: vorher 16,0 m/s^2 (Wandbremsung)
-        if (c->speed < 0.0f) c->speed = 0.0f;
+        if (target > c->speed) c->speed += k610[141] * dt; // 351-tempo: vorher 7,0 m/s^2
+        else c->speed -= k610[142] * dt; // 351-tempo: vorher 16,0 m/s^2 (Wandbremsung)
+        if (c->speed < k610[6]) c->speed = k610[6];
         if (c->speed > c->maxSpeed && !policePursuit) c->speed = c->maxSpeed;
-        if (c->speed > 8.0f && !policePursuit) c->speed = 8.0f; // 351-tempo: harte Kappe 28,8 statt 37,8 km/h; 543 A1: Verfolgung ausgenommen (Ziel 10,0)
-        if (blocked && c->speed < 0.8f && c->honkCd <= 0.0f) {
-            c->honkCd = 5.0f;
+        if (c->speed > k610[15] && !policePursuit) c->speed = k610[15]; // 351-tempo: harte Kappe 28,8 statt 37,8 km/h; 543 A1: Verfolgung ausgenommen (Ziel 10,0)
+        if (blocked && c->speed < k610[143] && c->honkCd <= k610[6]) {
+            c->honkCd = k610[144];
             sfxAt485(8,c->x,c->y);
             printf("traffic honk car=%d x=%.1f blocked=player\n", i, c->x);
             fflush(stdout);
             luaEvent("traffic_honk", i, (int)c->x);
         }
-        if(hunt490.block && notorietyStars>=3 && fabsf(c->y+32.85f)<1.5f) {
+        if(hunt490.block && notorietyStars>=3 && fabsf(c->y+k610[145])<k610[146]) {
             float gap=(hunt490.road-c->x)*c->dir;
-            if(c->dir<0 && notorietyStars==6) gap-=5.4f;
-            if(gap>0 && gap<8) c->speed=fminf(c->speed,fmaxf(0,(gap-2.7f)*1.5f));
+            if(c->dir<0 && notorietyStars==6) gap-=k610[147];
+            if(gap>0 && gap<8) c->speed=fminf(c->speed,fmaxf(0,(gap-k610[148])*k610[146]));
         }
         if (routeDrive) {
             float room = room607(*c,gap607,policePursuit);
             if (dt > kLit598[0]) c->speed = fminf(c->speed, room / dt);
             if (room > kLit598[0]) move607(*c,dt);
         } else if (c->useYaw596) { // 596: Fahrt entlang Regerstrasse, Wrap an den Polyline-Enden
+            if(brake610 && stop610<k610[90])c->speed=k610[6];
             float tot596b = road596Total596();
             c->s596 += (float)c->dir * c->speed * dt;
             while (c->s596 > tot596b) c->s596 -= tot596b;
@@ -43694,6 +43735,74 @@ static void part490(float x,float y,float z,float w,float d,float h,RGBA col,flo
     b.texTop=b.texSide=-1; b.col=b.colB=col; b.glow=glow;
     if(cpuBoxVisible(&b)) emitCpuBox(&b);
 }
+// 610: all dimensions in metres. Shared body/light visibility.
+static void __attribute__((noinline)) box610(float x,float y,float z,float w,float d,float h,RGBA col,float yaw=0,int glow=0) {
+    CpuBox b={};
+    b.cen[0]=x;b.cen[1]=y;b.cen[2]=z;
+    b.ax0[0]=b.ax1[1]=cosf(yaw);b.ax0[1]=sinf(yaw);b.ax1[0]=-b.ax0[1];b.ax2[2]=k610[25];
+    b.hx=w*k610[16];b.hy=d*k610[16];b.hz=h*k610[16];b.rad=sqrtf(w*w+d*d+h*h)*k610[16];
+    b.texTop=b.texSide=-1;b.col=b.colB=col;b.glow=glow;
+    if(cpuBoxVisible(&b))emitCpuBox(&b);
+}
+static bool railVisible610() {
+    return fabsf(viewEye[0]-k610[21])<k610[26] && fabsf(viewEye[1]+k610[18])<k610[27]
+        && fabsf(viewEye[1]-clock610[2])<k610[28] && fabsf(clock610[2]+k610[18])<k610[19];
+}
+static void __attribute__((noinline)) emit610() {
+    if(gameState!=GS_PLAY || hallOccludes478)return;
+    RGBA black=makeColor(25,34,43), gold=makeColor(255,191,22), white=makeColor(234,239,243);
+    if(fabsf(viewEye[0]+k610[0])<k610[29] && fabsf(viewEye[1])<k610[29]){
+        for(int dir=-1;dir<=1;dir+=2){
+            // s=94, segment 3 -> 4. Same right-hand lane offset as road596.
+            float a=dir>0 ? k610[30] : -k610[31];
+            float fx=cosf(a),fy=sinf(a);
+            float x=-k610[32]+fy*k610[33],y=k610[34]-fx*k610[33];
+            box610(x-fx*k610[35],y-fy*k610[35],-k610[36],k610[37],k610[38],k610[39],white,a);
+            x+=fy*k610[40]; y-=fx*k610[40];
+            box610(x,y,k610[41],k610[42],k610[42],k610[43],makeColor(110,121,118),a);
+            box610(x,y,k610[43],k610[44],k610[45],k610[46],black,a);
+            for(int j=0;j<3;j++){
+                float z=k610[47]-j*k610[48];
+                int on=signal610()&(1<<j);
+                RGBA c=!on?makeColor(54,58,56):j==0?makeColor(255,24,12):j==1?gold:makeColor(12,255,86);
+                box610(x-fx*k610[49],y-fy*k610[49],z+k610[50],k610[51],k610[52],k610[53],black,a);
+                for(int k=-1;k<=1;k++)
+                    box610(x-fx*k610[54],y-fy*k610[54],z+k*k610[55],k610[56],k?k610[57]:k610[58],k610[59],c,a,on);
+            }
+        }
+    }
+    if(!railVisible610())return;
+    RGBA blue=makeColor(22,87,172), glass=makeColor(36,65,84);
+    bool night=glowAmt>k610[60];
+    for(int car=-1;car<=1;car+=2){
+        float y=clock610[2]-car*k610[61],x=track610(y),a=-k610[62];
+        // local longitudinal and transverse axes
+        #define RB610(u,v,z,l,w,h,c,g) box610(x-(u)*k610[5]+(v),y-(u)-(v)*k610[5],z,l,w,h,c,a,g)
+        RB610(0,0,k610[24],k610[63],k610[64],k610[65],white,0);
+        RB610(0,0,k610[66],k610[67],k610[68],k610[69],blue,0);
+        RB610(0,0,k610[46],k610[70],k610[71],k610[72],gold,0);
+        RB610(0,0,k610[73],k610[74],k610[75],k610[76],blue,0);
+        RB610(0,0,k610[77],k610[78],k610[24],k610[79],makeColor(116,131,144),0);
+        RB610(0,0,k610[80],k610[81],k610[82],k610[83],black,0);
+        RB610(car*k610[84],0,k610[85],k610[86],k610[87],k610[88],glass,0);
+        RB610(car*k610[89],0,k610[85],k610[90],k610[91],k610[92],black,0);
+        RB610(car*k610[93],0,k610[94],k610[49],k610[95],k610[58],black,0);
+        for(int s=-1;s<=1;s+=2){
+            RB610(s*k610[96],0,k610[76],k610[97],k610[98],k610[99],black,0);
+            RB610(car*k610[100],s*k610[101],k610[102],k610[103],k610[104],k610[76],car>0?makeColor(255,245,191):makeColor(245,30,18),1);
+            RB610(0,s*k610[105],k610[85],k610[106],k610[107],k610[108],black,0);
+            for(int j=-4;j<=4;j++){
+                float u=j*k610[109];
+                bool door=j==3||j==-3;
+                if(door)RB610(u,s*k610[88],k610[110],k610[111],k610[91],k610[64],gold,0);
+                RB610(u,s*k610[112],k610[113],door?k610[102]:k610[111],k610[114],k610[115],night?makeColor(255,205,126):glass,night);
+                if(door)RB610(u,s*k610[116],k610[110],k610[117],k610[118],k610[119],black,0);
+            }
+        }
+        #undef RB610
+    }
+    box610(track610(clock610[2]),clock610[2],k610[120],k610[121],k610[48],k610[122],black);
+}
 static void mesh490(int id,float x,float y,float yaw,int r,int g,int b) {
     CpuMeshInst m={}; float vz,rad;
     m.x=x; m.y=y; m.yaw=yaw; m.meshId=id; m.maxDist=85;
@@ -45929,12 +46038,16 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     if (nightF590 <= NL590(12)) return;
     if (gameState != GS_PLAY || playerInHall()) return;
     if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    // 610: transparent fringes may test scene depth but never own it.
+    // GS ZMSK is ZBUF bit 32, not TEST bit 19. Restore before 578.
     { // TEST/Alpha wie Schatten-/Halo-Pass: GEQUAL (590c: Insel-Pass laeuft VOR 578-Schatten)
         qword_t *q = *pq;
         PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
         PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
         PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
         PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 1), GS_REG_ZBUF_1); q++;
         *pq = q;
     }
     shOccNBox578 = 0; shOccNTrunk578 = 0; // Okklusionslisten wie 578t/580
@@ -45970,6 +46083,9 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
         float d590 = sqrtf(dx590 * dx590 + dy590 * dy590);
         if (d590 > NL590(13) || d590 < NL590(14)) continue;
         float gz590 = m.z + NL590(11);
+        // 610: lift the pool above the junction's overlapping road decks.
+        if(fabsf(m.x+k610[131])<k610[132] && fabsf(m.y+k610[133])<k610[132])
+            gz590=fmaxf(gz590,k610[134]);
         if (shadowOccluded578(m.x, m.y, gz590)) continue; // hinter Haus/Stamm keine Insel
         float fade590 = d590 > NL590(15) ? (NL590(13) - d590) / NL590(16) : NL590(0);
         int aCore590 = (int)(NL590(17) * nightF590 * fade590);
@@ -45977,6 +46093,10 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
         float rPool590 = NL590(18) * m.sz;
         if (rPool590 < NL590(19)) rPool590 = NL590(19); else if (rPool590 > NL590(20)) rPool590 = NL590(20);
         nightBlob590(pq, m.x, m.y, gz590, rPool590, rPool590 * NL590(21), NL590(40), aCore590, 255, 178, 92, rPool590 * NL590(21) /*590b: Saumfeder breiter (0,92 statt 0,55) gegen harte Insel-Kante an Fuessen*/);
+    }
+    if(railVisible610()){
+        float y=clock610[2]-k610[135];
+        nightBlob590(pq,track610(y),y,k610[136],k610[137],k610[138],NL590(40),(int)(nightF590*k610[26]),255,224,155,k610[33]);
     }
     // C) Spieler-Bulli (nur fahrend, Licht an) + aktive Verkehrswagen.
     if (drivingBulli && bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes
@@ -46017,6 +46137,12 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
             nightCone590(pq, c.x, c.y, gz590, yw590, aCone590, 255, 218, 165);
             if (aRear590 >= 3) nightBlob590(pq, c.x - fx590 * NL590(29), c.y - fy590 * NL590(29), gz590, NL590(30), NL590(30), yw590, aRear590, 214, 52, 36, NL590(32));
         }
+    }
+    {
+        qword_t *q=*pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 0), GS_REG_ZBUF_1); q++;
+        *pq=q;
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie im Schattenpass
 }
@@ -46308,6 +46434,7 @@ s_figTex548 = 0; // 548
                 emitLand478(i);
     }
 #endif
+    emit610();
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
     // Prioritaet zeichnen: Figuren -> nahe Helden (<32 m) -> Ferne/LOD.
