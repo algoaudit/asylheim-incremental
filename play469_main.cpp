@@ -486,6 +486,7 @@ static int nb499CollectCpu[NB499_COLLECT_COUNT];
 static int nb499CollectCpuCount[NB499_COLLECT_COUNT]; // 514b: Teile je Marker (Flasche)
 static int nb499DestCpu[NB499_DELIVER_DESTS];
 static int nb499RaceCpu[NB499_RACE_CP_COUNT];
+static int nb499RaceCpuCount[NB499_RACE_CP_COUNT]; // 622: Teile je Rennpfosten (Fuss/Pfosten/Kappe)
 static int nb499MarkBuilt = 0;
 // Lieferziele: Standpunkte der 396-Alltagstabelle (strassenseitig).
 static const char *kNb499DestName[NB499_DELIVER_DESTS] = {
@@ -3802,6 +3803,20 @@ static float stamina = 1.0f;       // Sprint-Ausdauer 0..1
 // Wohlstand = Hauswert + Autowert - Raubschaden (privSchaden).
 // stressStatus 0=gesund 1=Raucher 2=Alkoholiker 3=psych. Belastung.
 static float dayClock = 10.5f;            // Spielstunde 0..24 (Definition frueh, Sky nutzt sie spaet)
+// 622: P0-4 Welt-Politur. Alle neuen Floats in einer .data-Tabelle (GP/lit4-Schonung).
+static float k622[] = {
+    48.0f, 27.0f, 13.0f, 52.0f, 74.0f,              // 0 Halo-Radius,1 Mittel-Radius,2 Kern-Radius (px),3 Halo-Alpha max,4 Mittel-Alpha max (emitSky-Mond)
+    0.56f, 0.14f, 0.16f, 1.66f, 1.80f, 0.30f, 0.22f, // 5 Fuss-W,6 Fuss-H (=Pfosten-z0),7 Pfosten-W,8 Pfosten-H,9 Kappe-z0,10 Kappe-W,11 Kappe-H (Rennpfosten)
+    0.86f, 0.10f, 0.52f, 0.98f, 1.82f, 0.44f, 0.44f, 0.08f, 0.02f, // 12 Rahmen-Versatz,13 Rahmen-W,14 Rahmen-D,15 Rahmen-H,16 Sitz-W,17 Sitz-D,18 Sitz-z0,19 Sitz-H,20 Sitz-Vorversatz
+    1.82f, 0.08f, 0.58f, 0.44f, -0.22f, 1.9f, 0.6f,  // 21 Lehne-W,22 Lehne-D,23 Lehne-z0,24 Lehne-H,25 Lehne-Versatz,26 Bank-Koll-W,27 Bank-Koll-D
+    0.16f, 1.02f, 0.34f, 0.08f, 0.56f, 0.34f, 0.52f,  // 28 Kasten-Pfosten-W,29 Pfosten-H (=Kasten-z0),30 Platte-W,31 Platte-H,32 Kasten-W,33 Kasten-D,34 Kasten-H
+    0.60f, 0.38f, 1.54f, 0.07f, 0.40f, 0.04f, 1.38f, 0.06f, -0.19f, 0.5f, 0.4f, // 35 Deckel-W,36 Deckel-D,37 Deckel-z0,38 Deckel-H,39 Schlitz-W,40 Schlitz-D,41 Schlitz-z0,42 Schlitz-H,43 Schlitz-Versatz,44 Koll-W,45 Koll-D
+    1.15f, 0.72f, 1.02f, 1.05f, 0.60f, 0.22f, 1.19f, 0.76f, 1.24f, 0.08f, // 46 Glas-Koerper-W,47 -D,48 -H (=Oberteil-z0),49 Oberteil-W,50 -D,51 -H,52 Deckel-W,53 -D,54 Deckel-z0,55 Deckel-H
+    0.55f, 0.05f, 1.10f, 0.09f, -0.32f, 1.2f, 0.8f,  // 56 Glas-Schlitz-W,57 -D,58 -z0,59 -H,60 -Versatz,61 Koll-W,62 Koll-D
+    -21.0f, -28.6f, 20.5f, -28.6f, 0.5f, -21.5f, 27.5f, 12.0f, // 63..70 Baenke x/y (B1,B2,B3,B4)
+    -11.9f, -20.2f, 1.5f, -27.8f, 14.8f, -6.5f,      // 71..76 Briefkaesten x/y (K1,K2,K3)
+    -810.6532f, 547.5538f, -809.6667f, 548.5472f     // 77..80 Altglas x/y (weiss,gruen; LAB-Zufahrt Ost, lokal 3.9/5.3,-19.8)
+};
 static int privHausStufe = 0;
 static int privAutoStufe = 0;
 static int privSchaden = 0;
@@ -20599,6 +20614,60 @@ static void buildPickup508(int slot, int item, float px, float py) {
     invPickups[slot].cpu = first;
     invPickupParts508[slot] = (first >= 0) ? (numCpuBoxes - first) : 0;
 }
+// 622: Rennpfosten (Betonfuss + Stahlpfosten + orange Leuchtkappe) statt
+// 0,6 x 0,6 x 2,4 m Glow-Monolith (Start dauerhaft, Checkpoints nur aktiv).
+static void marker622Build(float x, float y) {
+    addBoxTex(x, y, 0.0f, k622[5], k622[5], k622[6], makeColor(150, 150, 146), TEX_STONE, TEX_STONE);
+    addBoxTex(x, y, k622[6], k622[7], k622[7], k622[8], makeColor(52, 56, 60), TEX_METAL, TEX_METAL);
+    addGlowBox(x, y, k622[9], k622[10], k622[10], k622[11], makeColor(255, 140, 40));
+}
+// 622: Parkbank (Gusseisen-Seitenrahmen, Holz-Sitz + Lehne). face 0 = Blick Nord, 1 = Blick West.
+static void bench622(float x, float y, int face622) {
+    RGBA iron622 = makeColor(38, 40, 44);
+    RGBA seat622 = makeColor(138, 102, 62);
+    RGBA back622 = makeColor(122, 86, 50);
+    if (face622 == 0) {
+        addBoxTex(x - k622[12], y, 0.0f, k622[13], k622[14], k622[15], iron622, TEX_METAL, TEX_METAL);
+        addBoxTex(x + k622[12], y, 0.0f, k622[13], k622[14], k622[15], iron622, TEX_METAL, TEX_METAL);
+        addBoxTex(x, y + k622[20], k622[18], k622[16], k622[17], k622[19], seat622, TEX_WOOD, TEX_WOOD);
+        addBoxTex(x, y + k622[25], k622[23], k622[21], k622[22], k622[24], back622, TEX_WOOD, TEX_WOOD);
+        addCollisionBox(x, y, k622[26], k622[27]);
+    } else {
+        addBoxTex(x, y - k622[12], 0.0f, k622[14], k622[13], k622[15], iron622, TEX_METAL, TEX_METAL);
+        addBoxTex(x, y + k622[12], 0.0f, k622[14], k622[13], k622[15], iron622, TEX_METAL, TEX_METAL);
+        addBoxTex(x - k622[20], y, k622[18], k622[17], k622[16], k622[19], seat622, TEX_WOOD, TEX_WOOD);
+        addBoxTex(x - k622[25], y, k622[23], k622[22], k622[21], k622[24], back622, TEX_WOOD, TEX_WOOD);
+        addCollisionBox(x, y, k622[27], k622[26]);
+    }
+}
+// 622: gelber Briefkasten auf dunklem Pfosten, Einwurfschlitz Front -Y.
+static void briefkasten622(float x, float y) {
+    addBoxTex(x, y, 0.0f, k622[28], k622[28], k622[29], makeColor(40, 42, 46), TEX_METAL, TEX_METAL);
+    addBoxTex(x, y, 0.0f, k622[30], k622[30], k622[31], makeColor(150, 150, 146), TEX_STONE, TEX_STONE);
+    addBoxTex(x, y, k622[29], k622[32], k622[33], k622[34], makeColor(250, 200, 20), TEX_METAL, TEX_METAL);
+    addBoxTex(x, y, k622[37], k622[35], k622[36], k622[38], makeColor(226, 176, 16), TEX_METAL, TEX_METAL);
+    addBoxTex(x, y + k622[43], k622[41], k622[39], k622[40], k622[42], makeColor(30, 30, 34), TEX_METAL, TEX_METAL);
+    addCollisionBox(x, y, k622[44], k622[45]);
+}
+// 622: Altglas-Container (Koerper, gestufte Einwurf-Blende, Deckelrand, Schlitz).
+static void altglas622(float x, float y, int gruen622) {
+    RGBA koerper622 = gruen622 ? makeColor(52, 122, 72) : makeColor(232, 232, 226);
+    RGBA ober622 = gruen622 ? makeColor(44, 104, 60) : makeColor(208, 208, 202);
+    addBox(x, y, 0.0f, k622[46], k622[47], k622[48], koerper622); // 622b: flache Farbe (Metallmuster wusch Weiss/Gruen grau)
+    addBox(x, y, k622[48], k622[49], k622[50], k622[51], ober622); // 622b: flache Farbe wie Koerper
+    addBoxTex(x, y, k622[54], k622[52], k622[53], k622[55], makeColor(60, 62, 66), TEX_METAL, TEX_METAL);
+    addBoxTex(x, y + k622[60], k622[58], k622[56], k622[57], k622[59], makeColor(30, 30, 34), TEX_METAL, TEX_METAL);
+    addCollisionBox(x, y, k622[61], k622[62]);
+}
+static const int k622BenchFace[4] = {0, 0, 1, 0}; // 622: B3 Blick West (Platz-Ostseite), Rest Nord
+static void buildMoebel622(void) { // 622: Strassenmoebel Ortskern + Altglas LAB-Zufahrt (statisch, 0 Tick)
+    for (int i622 = 0; i622 < 4; i622++)
+        bench622(k622[63 + i622 * 2], k622[64 + i622 * 2], k622BenchFace[i622]);
+    for (int i622 = 0; i622 < 3; i622++)
+        briefkasten622(k622[71 + i622 * 2], k622[72 + i622 * 2]);
+    altglas622(k622[77], k622[78], 0);
+    altglas622(k622[79], k622[80], 1);
+}
 static void buildVillage() {
     RGBA asphalt = makeColor(95, 95, 98);
     RGBA pave = makeColor(168, 160, 140);
@@ -21149,6 +21218,7 @@ static void buildVillage() {
         addCollisionBox(13.2f, -27.9f, 0.45f, 1.4f);
         addCollisionBox(26.8f, -27.9f, 0.45f, 1.4f);
     }
+    buildMoebel622(); // 622: Baenke/Briefkaesten/Altglas Ortskern+LAB (statisch)
     {   // R10-Welt: Suedring-Strasse (segmentiert) mit Verbindungswegen
         // von der Rueckgasse, Felder an den Ortsenden, Laternen/Baeume/
         // Autos/Haltestellen/Schilder an Haupt- und Ringstrassen und
@@ -29125,10 +29195,13 @@ static void neben499RefreshMarkers(void) {
         if (idx >= 0 && idx < numCpuBoxes)
             cpuBoxes[idx].hidden = (nb499DeliverActive && nb499DeliverDest == i) ? 0 : 1;
     }
-    for (int i = 0; i < NB499_RACE_CP_COUNT; i++) {
+    for (int i = 0; i < NB499_RACE_CP_COUNT; i++) { // 622: 3-teilige Rennpfosten gemeinsam schalten
         int idx = nb499RaceCpu[i];
-        if (idx >= 0 && idx < numCpuBoxes)
-            cpuBoxes[idx].hidden = (nb499RaceActive && nb499RaceCp == i) ? 0 : 1;
+        int cnt622 = nb499RaceCpuCount[i];
+        if (cnt622 < 1) cnt622 = 1;
+        for (int k622i = idx - cnt622 + 1; k622i <= idx; k622i++)
+            if (k622i >= 0 && k622i < numCpuBoxes)
+                cpuBoxes[k622i].hidden = (nb499RaceActive && nb499RaceCp == i) ? 0 : 1;
     }
 }
 static void neben499ResetVolatile(void) {
@@ -29182,8 +29255,7 @@ static void neben499BuildMarkers(void) {
     if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < numCpuBoxes) cpuBoxes[lastCpuBoxIdx].rad = 1.2f; // 514b Sichtradius wie die alte Leuchtsaeule
     addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY - 0.05f, 1.12f, 0.58f, 0.05f, 0.48f, makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514b Tafel (ohne Aufschrift)
     addGlowBox(kNb499DeliverStartX, kNb499DeliverStartY, 1.75f, 0.18f, 0.18f, 0.07f, makeColor(40, 190, 190)); // 514b Pfostenkappe
-    addGlowBox(kNb499RaceStartX, kNb499RaceStartY, 0.0f, 0.6f, 0.6f, 2.4f,
-               makeColor(255, 140, 40));
+    marker622Build(kNb499RaceStartX, kNb499RaceStartY); // 622: Startpfosten statt grellorangem Monolith (dauerhaft sichtbar wie bisher)
     for (int i = 0; i < NB499_DELIVER_DESTS; i++) {
         int nb499BoxesVorher = numCpuBoxes; // 499 A1: Index-Guard vor addGlowBox
         addGlowBox(kNb499DestX[i], kNb499DestY[i], 0.0f, 0.5f, 0.5f, 2.2f,
@@ -29192,13 +29264,14 @@ static void neben499BuildMarkers(void) {
         if (nb499DestCpu[i] >= 0 && nb499DestCpu[i] < numCpuBoxes)
             cpuBoxes[nb499DestCpu[i]].hidden = 1;
     }
-    for (int i = 0; i < NB499_RACE_CP_COUNT; i++) {
-        int nb499BoxesVorher = numCpuBoxes; // 499 A1: Index-Guard vor addGlowBox
-        addGlowBox(kNb499RaceX[i], kNb499RaceY[i], 0.0f, 0.6f, 0.6f, 2.4f,
-                   makeColor(255, 140, 40));
-        nb499RaceCpu[i] = (numCpuBoxes > nb499BoxesVorher) ? lastCpuBoxIdx : -1; // 499 A1
-        if (nb499RaceCpu[i] >= 0 && nb499RaceCpu[i] < numCpuBoxes)
-            cpuBoxes[nb499RaceCpu[i]].hidden = 1;
+    for (int i = 0; i < NB499_RACE_CP_COUNT; i++) { // 622: Zielpfosten Fuss+Pfosten+Leuchtkappe statt Glow-Monolith
+        int nb499BoxesVorher = numCpuBoxes; // 622: Index-Guard wie 514b
+        marker622Build(kNb499RaceX[i], kNb499RaceY[i]);
+        nb499RaceCpu[i] = (numCpuBoxes > nb499BoxesVorher) ? lastCpuBoxIdx : -1;
+        nb499RaceCpuCount[i] = numCpuBoxes - nb499BoxesVorher;
+        for (int k622i = nb499RaceCpu[i] - nb499RaceCpuCount[i] + 1; k622i <= nb499RaceCpu[i]; k622i++)
+            if (k622i >= 0 && k622i < numCpuBoxes)
+                cpuBoxes[k622i].hidden = 1;
     }
     nb499MarkBuilt = 1;
     printf("[nb499] markers built collect=%d dests=%d racecps=%d\n",
@@ -45417,6 +45490,7 @@ static void fxRenderTickHook() {
 static void fxCelQuadSink(void *ctx, float x, float y, float w, float h,
                           int r, int g, int b, int a) { // GTA-ACTIVE-FX-BUNDLE HOOK: Senke fuer celDrawSky (Alpha <= 128); 520-F3: grosse Glow-Quads als Scheiben
     int aa = a < 0 ? 0 : (a > 128 ? 128 : a);
+    if (nightAmt > 0.30f && w >= 40.0f && h >= 40.0f) return; // 622: cel-Mondhalo (geklammert versetzt) aus - emitSky-Mond ist die einzige Scheibe; Sterne (<40 px) bleiben
     if (w >= 40.0f && h >= 40.0f) {
         emitScreenCelDiscA((qword_t **)ctx, x + w * 0.5f, y + h * 0.5f, w * 0.5f, h * 0.5f, r, g, b, aa);
     } else {
@@ -45775,21 +45849,10 @@ static void emitSky(qword_t **pq) {
             }
         }
     }
-    // Mond: feste Richtung Suedost hoch, nur nachts sichtbar.
-    if (nightAmt > 0.30f) {
-        float md[3] = {viewEye[0] + k615[224] * k615[219], viewEye[1] - k615[225] * k615[219],
-                       viewEye[2] + k615[33] * k615[219]};
-        float mv[3];
-        toView(md, mv);
-        if (mv[2] > k615[221]) {
-            float sx = k615[217] + k615[223] * mv[0] / mv[2];
-            float sy = k615[218] - k615[223] * mv[1] / mv[2];
-            if (sx > -40.0f && sx < 680.0f && sy > -40.0f && sy < 488.0f) {
-                emitSkyDisc(pq, sx, sy, 18.0f, 172, 188, 214);
-                emitSkyDisc(pq, sx, sy, 13.0f, 224, 234, 248);
-            }
-        }
-    }
+    // Mond (615+622 Naht, V93): EIN Vollmond - fan615 in emitSkyBodies615
+    // (Halo+Kern, gleiche feste Richtung/Projektion) ist die einzige Scheibe.
+    // 622-cel-Unterdrueckung (fxCelQuadSink) bleibt; die alte emitSky-Disc
+    // (Halo-Puffs+Kernscheibe) ist entfernt, sonst Doppel-Mond (identisches Zentrum).
     // 578: dezente Wolken-Schichten hoch am Himmel (feste Kuppelrichtun-
     // gen, langsames Driften mit gameClock, alpha-weiche Scheiben wie die
     // cel-Halos): keine Rechtecke, kein Flackern, nachts fast unsichtbar.
