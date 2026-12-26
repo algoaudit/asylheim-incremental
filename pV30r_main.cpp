@@ -3902,6 +3902,51 @@ struct Automaten617 {
     float fountainT;  // Fontaeenen-Phase (s, k617[12]-skaliert)
 };
 static Automaten617 auto617 = {-1, 0.0f};
+// 625-SCHIRM/BAUSTELLE/WIMPEL: alle neuen Floats in einer .data-Tabelle (GP-Fenster-Schonung wie 624).
+static float k625[72] = {
+    0.35f,                  // 0 Regen-Gate weatherBlend608 (608: 1 = voller Regen)
+    3025.0f,                // 1 Schirm-Cullingradius^2 (55 m ab viewEye)
+    0.62f,                  // 2 Schirmdach-Radius
+    2.06f,                  // 3 Schirm-Apex-z ueber Grund (0)
+    1.87f,                  // 4 Schirmrand-z
+    0.55f,                  // 5 Mittelring-Radiusanteil (leichte Woelbung)
+    1.97f,                  // 6 Mittelring-z
+    1.02f,                  // 7 Griff-Unterkante-z (Handhoehe)
+    2.02f,                  // 8 Griff-Oberkante-z (bis unter den Apex)
+    0.16f,                  // 9 Griff-Versatz vor dem Passanten (Gehrichtung)
+    0.022f,                 // 10 Griff-Halbdicke
+    127.0f,                 // 11 Alpha Schirm/Griff (GEQUAL-Pass)
+    1.0472f,                // 12 Segment-Schritt (2 pi / 6)
+    2025.0f,                // 13 Bake-Cullingradius^2 (45 m)
+    -82.24f, -37.53f,       // 14,15 Warnbake Nordwest (Regerstr. West, Station t=0,12, +4,5 m von der Mittellinie)
+    -77.66f, -45.28f,       // 16,17 Warnbake Suedost (gleiche Station, Gegenseite)
+    0.5337f,                // 18 Strassen-Yaw Regerstr. West (Segment -81.8,-42.5 nach -66.4,-33.4)
+    -1.0f,                  // 19 Frontvorzeichen Bake 0 (Vorderseite zeigt zur Fahrbahnmitte)
+    1.0f,                   // 20 Frontvorzeichen Bake 1
+    0.48f, 0.26f, 0.07f, 0.07f, // 21..24 Gummifuss Halbe (u,n), Mitten-z, Halbe z
+    0.05f, 0.32f, 0.26f,    // 25..27 Pfosten Halbe, Mitten-z, Halbe z
+    0.55f, 0.035f, 0.80f, 0.28f, // 28..31 Schild Halbe u/n, Mitten-z, Halbe z
+    0.006f,                 // 32 Streifen-Frontversatz ueber der Schildvorderkante
+    -0.83f, 0.2767f, 6.0f,  // 33..35 Diagonalstreifen sMin (u+z), Bandbreite, Bandanzahl
+    0.10f, 0.07f, 1.15f, 0.07f, // 36..39 Leuchte Gehaeuse Halbe u/n, Mitten-z, Halbe z
+    0.85f, 0.5f, 0.5f,      // 40..42 Blinkrate je s, Tastgrad, Phasenversatz Bake 1
+    0.03f, 0.9f, 78.0f, 30.0f, 0.4f, // 43..47 Bodenschimmer z, Radius, Alpha an/aus, Saumfeder
+    2025.0f,                // 48 Wimpel-Cullingradius^2 (45 m)
+    -10.5f, -16.2f,         // 49,50 Wimpelpfosten West (Dorfplatz-Nordrand)
+    0.5f, -16.2f,           // 51,52 Wimpelpfosten Ost
+    3.3f,                   // 53 Aufhaengehoehe (3,3 m)
+    0.35f,                  // 54 Seildurchhang in der Mitte
+    0.02f,                  // 55 Seil-Halbstaerke (vertikal)
+    0.42f,                  // 56 Wimpeltiefe (Spitze unter dem Seil)
+    10.0f, 9.0f,            // 57,58 Seilsegmente, Wimpelanzahl
+    0.05f, 1.6f,            // 59,60 Wimpel-Schwung Amplitude (m) und Rate (rad/s)
+    0.055f,                 // 61 Griffknauf-Halbe laengs
+    6.2832f,                // 62 2 pi (Schwungphase je Seilparameter)
+    0.09f, 0.07f, 0.02f, 0.045f, // 63..66 Linse Versatz n, Halben u/n/z
+    3.42f, 0.045f,          // 67,68 Wimpelpfosten Oberkante-z, Halbe
+    0.5f, 2.0f,             // 69,70 Hilfswerte Halb/Zwei (keine Float-Literale im Code)
+    0.0f                    // 71 Reserve
+};
 static int privHausStufe = 0;
 static int privAutoStufe = 0;
 static int privSchaden = 0;
@@ -47402,6 +47447,271 @@ static void __attribute__((noinline)) emitTaxi620(qword_t **pq) { // 620 taxi620
     emitTest1(pq, 0, 0, 1);
 }
 
+// 625-EMIT-HELFER: Dreieck/Quader im GEQUAL-Pikte-Pass (nightClipTri590 wie 624, 0 neue Texturen).
+static void tri625(qword_t **pq, float vv[31][3], float va[31], int i0, int i1, int i2, int rC, int gC, int bC, int both) {
+    nightClipTri590(pq, vv, va, i0, i1, i2, rC, gC, bC);
+    if (both) nightClipTri590(pq, vv, va, i0, i2, i1, rC, gC, bC); // Rueckseite: Schirm/Wimpel beidseitig sichtbar
+}
+static void quad625(qword_t **pq, float vv[31][3], float va[31], int i0, int i1, int i2, int i3, int rC, int gC, int bC, int both) {
+    tri625(pq, vv, va, i0, i1, i2, rC, gC, bC, both);
+    tri625(pq, vv, va, i0, i2, i3, rC, gC, bC, both);
+}
+// Achsen-Box ab Vertex-Slot vb: 6 Flaechen fern->nah emittiert (kein Z-Schreiben im Pass, wie 624).
+static void __attribute__((noinline)) box625(qword_t **pq, float vv[31][3], float va[31], int vb,
+                                             float cx, float cy, float cz,
+                                             const float a1[3], const float a2[3], const float a3[3],
+                                             float h1, float h2, float h3, const int col[6][3], float alpha) {
+    for (int c625 = 0; c625 < 8; c625++) {
+        float s1 = (c625 & 1) ? h1 : -h1;
+        float s2 = (c625 & 2) ? h2 : -h2;
+        float s3 = (c625 & 4) ? h3 : -h3;
+        float w625[3];
+        w625[0] = cx + a1[0] * s1 + a2[0] * s2 + a3[0] * s3;
+        w625[1] = cy + a1[1] * s1 + a2[1] * s2 + a3[1] * s3;
+        w625[2] = cz + a1[2] * s1 + a2[2] * s2 + a3[2] * s3;
+        toView(w625, vv[vb + c625]);
+        va[vb + c625] = alpha;
+    }
+    static const int face625[6][4] = { // +a3,-a3,+a1,-a1,+a2,-a2 (Ecken: Bit0=+a1 Bit1=+a2 Bit2=+a3)
+        {4, 5, 7, 6}, {0, 1, 3, 2}, {1, 3, 7, 5}, {0, 2, 6, 4}, {2, 3, 7, 6}, {0, 1, 5, 4}};
+    int ford625[6] = {0, 1, 2, 3, 4, 5};
+    float fz625[6];
+    for (int f625 = 0; f625 < 6; f625++) {
+        fz625[f625] = vv[vb + face625[f625][0]][2] + vv[vb + face625[f625][1]][2] + vv[vb + face625[f625][2]][2] + vv[vb + face625[f625][3]][2];
+    }
+    for (int a625 = 1; a625 < 6; a625++) { // Einfuegesortierung: ferne Flaeche zuerst
+        int t625 = ford625[a625];
+        int b625 = a625 - 1;
+        while (b625 >= 0 && fz625[ford625[b625]] < fz625[t625]) { ford625[b625 + 1] = ford625[b625]; b625--; }
+        ford625[b625 + 1] = t625;
+    }
+    for (int o625 = 0; o625 < 6; o625++) {
+        int f625 = ford625[o625];
+        quad625(pq, vv, va, vb + face625[f625][0], vb + face625[f625][1], vb + face625[f625][2], vb + face625[f625][3],
+                col[f625][0], col[f625][1], col[f625][2], 1);
+    }
+}
+// 625-SCHIRM: 6-Segment-Regenschirm (Apex, Mittelring, Randring) + schlanker Griff mit Knauf.
+// Farbe je Passant per Index-Hash (Marineblau/Bordeaux/Tannengruen/Anthrazit), Segmente abwechselnd abgedunkelt.
+static void __attribute__((noinline)) schirm625(qword_t **pq, float vv[31][3], float va[31], float nx, float ny, float yaw, unsigned int hash625) {
+    static const int basis625[4][3] = {{38, 52, 96}, {112, 36, 44}, {44, 84, 58}, {52, 54, 58}};
+    int ci625 = (int)((hash625 >> 8) & 3u);
+    int cr625 = basis625[ci625][0], cg625 = basis625[ci625][1], cb625 = basis625[ci625][2];
+    float fx625 = cosf(yaw), fy625 = sinf(yaw);
+    float sx625 = nx + fx625 * k625[9], sy625 = ny + fy625 * k625[9];
+    float w625[3];
+    w625[0] = sx625; w625[1] = sy625; w625[2] = k625[3];
+    toView(w625, vv[0]); va[0] = k625[11];
+    for (int k625i = 0; k625i < 6; k625i++) {
+        float ang625 = yaw + (float)k625i * k625[12];
+        float ca625 = cosf(ang625), sa625 = sinf(ang625);
+        float rm625 = k625[2] * k625[5];
+        w625[0] = sx625 + ca625 * rm625; w625[1] = sy625 + sa625 * rm625; w625[2] = k625[6];
+        toView(w625, vv[1 + k625i]); va[1 + k625i] = k625[11];
+        w625[0] = sx625 + ca625 * k625[2]; w625[1] = sy625 + sa625 * k625[2]; w625[2] = k625[4];
+        toView(w625, vv[7 + k625i]); va[7 + k625i] = k625[11];
+    }
+    for (int k625i = 0; k625i < 6; k625i++) {
+        int kn625 = (k625i + 1) % 6;
+        int rr625 = (k625i & 1) ? cr625 * 78 / 100 : cr625;
+        int gg625 = (k625i & 1) ? cg625 * 78 / 100 : cg625;
+        int bb625 = (k625i & 1) ? cb625 * 78 / 100 : cb625;
+        tri625(pq, vv, va, 0, 1 + k625i, 1 + kn625, rr625, gg625, bb625, 1);
+        quad625(pq, vv, va, 1 + k625i, 1 + kn625, 7 + kn625, 7 + k625i, rr625, gg625, bb625, 1);
+    }
+    float ax625[3]; float ay625[3]; float az625[3] = {0.0f, 0.0f, 1.0f};
+    ax625[0] = fx625; ax625[1] = fy625; ax625[2] = 0.0f;
+    ay625[0] = -fy625; ay625[1] = fx625; ay625[2] = 0.0f;
+    static const int shaftCol625[6][3] = {{30, 30, 33}, {22, 22, 25}, {34, 34, 38}, {26, 26, 29}, {30, 30, 33}, {26, 26, 29}};
+    float shaftMid625 = (k625[7] + k625[8]) * k625[69];
+    float shaftHalf625 = (k625[8] - k625[7]) * k625[69];
+    box625(pq, vv, va, 13, sx625, sy625, shaftMid625, ax625, ay625, az625, k625[10], k625[10], shaftHalf625, shaftCol625, k625[11]);
+    box625(pq, vv, va, 21, sx625 - fx625 * k625[61], sy625 - fy625 * k625[61], k625[7], ax625, ay625, az625, k625[61], k625[10], k625[10], shaftCol625, k625[11]);
+}
+// 625-BAUSTELLE: rot-weisse Warnbake auf dunklem Gummifuss mit Diagonalstreifen und gelber Blinklampe.
+// Bodenschimmer nachts via nightBlob590 (warmgelb, an die Blinkphase gekoppelt), gleicher GEQUAL-Pass.
+static void __attribute__((noinline)) baustelle625(qword_t **pq, float vv[31][3], float va[31], int ib) {
+    float bx625 = k625[14 + 4 * ib], by625 = k625[15 + 4 * ib];
+    float sign625 = k625[19 + ib];
+    float yaw625 = k625[18];
+    float ca625 = cosf(yaw625), sa625 = sinf(yaw625);
+    float ax625[3] = {ca625, sa625, 0.0f};                       // u: laengs der Strasse
+    float ay625[3] = {-sa625 * sign625, ca625 * sign625, 0.0f};  // n: zur Fahrbahnmitte
+    float az625[3] = {0.0f, 0.0f, 1.0f};
+    float ph625 = fmodf(gameClock * k625[40] + (float)ib * k625[42], 1.0f);
+    int on625 = ph625 < k625[41] ? 1 : 0;
+    float blobA625 = nightAmt * (on625 ? k625[45] : k625[46]);
+    if (blobA625 > 1.0f) nightBlob590(pq, bx625, by625, k625[43], k625[44], k625[44], yaw625, (int)blobA625, 255, 196, 96, k625[47]);
+    static const int footCol625[6][3] = {{58, 58, 62}, {24, 24, 27}, {42, 42, 46}, {36, 36, 40}, {46, 46, 50}, {38, 38, 42}};
+    box625(pq, vv, va, 0, bx625, by625, k625[23], ax625, ay625, az625, k625[21], k625[22], k625[24], footCol625, k625[11]);
+    static const int postCol625[6][3] = {{84, 84, 88}, {40, 40, 44}, {66, 66, 70}, {58, 58, 62}, {70, 70, 74}, {62, 62, 66}};
+    box625(pq, vv, va, 8, bx625, by625, k625[26], ax625, ay625, az625, k625[25], k625[25], k625[27], postCol625, k625[11]);
+    static const int boardCol625[6][3] = {{228, 228, 224}, {150, 150, 146}, {214, 214, 208}, {188, 188, 182}, {236, 236, 232}, {196, 196, 190}};
+    box625(pq, vv, va, 16, bx625, by625, k625[30], ax625, ay625, az625, k625[28], k625[29], k625[31], boardCol625, k625[11]);
+    // Diagonalstreifen der Schildvorderseite: Band s = u+z, je Band Sutherland-Clipping (2 Halbebenen).
+    float frontOff625 = k625[29] + k625[32];
+    int nBand625 = (int)k625[35];
+    for (int b625 = 0; b625 < nBand625; b625++) {
+        float lo625 = k625[33] + (float)b625 * k625[34];
+        float hi625 = lo625 + k625[34];
+        float poly625[10][2]; float polyB625[10][2]; int np625 = 4;
+        poly625[0][0] = -k625[28]; poly625[0][1] = -k625[31];
+        poly625[1][0] = k625[28]; poly625[1][1] = -k625[31];
+        poly625[2][0] = k625[28]; poly625[2][1] = k625[31];
+        poly625[3][0] = -k625[28]; poly625[3][1] = k625[31];
+        for (int pl625 = 0; pl625 < 2 && np625 >= 3; pl625++) {
+            int m625 = 0;
+            for (int i625 = 0; i625 < np625; i625++) {
+                float cu625 = poly625[i625][0], cv625 = poly625[i625][1];
+                float nu625 = poly625[(i625 + 1) % np625][0], nv625 = poly625[(i625 + 1) % np625][1];
+                float dc625 = (pl625 == 0) ? (cu625 + cv625 - lo625) : (hi625 - cu625 - cv625);
+                float dn625 = (pl625 == 0) ? (nu625 + nv625 - lo625) : (hi625 - nu625 - nv625);
+                int inC625 = dc625 >= 0.0f ? 1 : 0;
+                int inN625 = dn625 >= 0.0f ? 1 : 0;
+                if (inC625) { polyB625[m625][0] = cu625; polyB625[m625][1] = cv625; m625++; }
+                if (inC625 != inN625) {
+                    float tt625 = dc625 / (dc625 - dn625);
+                    polyB625[m625][0] = cu625 + (nu625 - cu625) * tt625;
+                    polyB625[m625][1] = cv625 + (nv625 - cv625) * tt625;
+                    m625++;
+                }
+            }
+            np625 = m625;
+            for (int i625 = 0; i625 < np625; i625++) { poly625[i625][0] = polyB625[i625][0]; poly625[i625][1] = polyB625[i625][1]; }
+        }
+        if (np625 < 3) continue;
+        for (int i625 = 0; i625 < np625; i625++) {
+            float w625[3];
+            w625[0] = bx625 + ax625[0] * poly625[i625][0] + ay625[0] * frontOff625;
+            w625[1] = by625 + ax625[1] * poly625[i625][0] + ay625[1] * frontOff625;
+            w625[2] = k625[30] + poly625[i625][1];
+            toView(w625, vv[i625]); va[i625] = k625[11];
+        }
+        int rr625 = (b625 & 1) ? 236 : 206;
+        int gg625 = (b625 & 1) ? 236 : 32;
+        int bb625 = (b625 & 1) ? 232 : 28;
+        for (int i625 = 1; i625 + 1 < np625; i625++)
+            tri625(pq, vv, va, 0, i625, i625 + 1, rr625, gg625, bb625, 1);
+    }
+    static const int lampCol625[6][3] = {{34, 34, 38}, {20, 20, 23}, {40, 40, 45}, {30, 30, 34}, {44, 44, 49}, {32, 32, 36}};
+    box625(pq, vv, va, 0, bx625, by625, k625[38], ax625, ay625, az625, k625[36], k625[37], k625[39], lampCol625, k625[11]);
+    float lx625 = bx625 + ay625[0] * k625[63], ly625 = by625 + ay625[1] * k625[63];
+    if (on625) {
+        static const int lensOn625[6][3] = {{255, 214, 92}, {230, 180, 44}, {255, 205, 64}, {240, 190, 52}, {255, 210, 72}, {238, 186, 48}};
+        box625(pq, vv, va, 8, lx625, ly625, k625[38], ax625, ay625, az625, k625[64], k625[65], k625[66], lensOn625, k625[11]);
+    } else {
+        static const int lensOff625[6][3] = {{118, 94, 44}, {96, 76, 36}, {112, 88, 40}, {100, 80, 38}, {108, 86, 42}, {104, 82, 38}};
+        box625(pq, vv, va, 8, lx625, ly625, k625[38], ax625, ay625, az625, k625[64], k625[65], k625[66], lensOff625, k625[11]);
+    }
+}
+// 625-WIMPEL: leicht geschwungenes Seil (Parabel-Durchhang + sanfter Schwung) mit 9 bunten Wimpeln
+// zwischen zwei Holzpfosten am Dorfplatz-Nordrand, Aufhaengung in 3,3 m.
+static void ropePt625(float t625, float out625[3]) {
+    float dd625 = t625 + t625 - 1.0f;
+    float form625 = 1.0f - dd625 * dd625;
+    float sway625 = sinf(gameClock * k625[60] + t625 * k625[62]) * k625[59] * form625;
+    out625[0] = k625[49] + (k625[51] - k625[49]) * t625;
+    out625[1] = k625[50] + (k625[52] - k625[50]) * t625 + sway625;
+    out625[2] = k625[53] - k625[54] * form625;
+}
+static void __attribute__((noinline)) wimpel625(qword_t **pq, float vv[31][3], float va[31]) {
+    static const int postColW625[6][3] = {{132, 96, 58}, {60, 42, 26}, {108, 76, 44}, {92, 64, 38}, {116, 82, 48}, {98, 70, 42}};
+    float ax625[3] = {1.0f, 0.0f, 0.0f}; float ay625[3] = {0.0f, 1.0f, 0.0f}; float az625[3] = {0.0f, 0.0f, 1.0f};
+    float postMid625 = k625[67] * k625[69];
+    box625(pq, vv, va, 0, k625[49], k625[50], postMid625, ax625, ay625, az625, k625[68], k625[68], postMid625, postColW625, k625[11]);
+    box625(pq, vv, va, 8, k625[51], k625[52], postMid625, ax625, ay625, az625, k625[68], k625[68], postMid625, postColW625, k625[11]);
+    float pa625[3]; float pb625[3]; float w625[3];
+    int nSeg625 = (int)k625[57];
+    for (int si625 = 0; si625 < nSeg625; si625++) {
+        float t0 = (float)si625 / (float)nSeg625;
+        float t1 = (float)(si625 + 1) / (float)nSeg625;
+        ropePt625(t0, pa625); ropePt625(t1, pb625);
+        w625[0] = pa625[0]; w625[1] = pa625[1]; w625[2] = pa625[2] + k625[55];
+        toView(w625, vv[0]); va[0] = k625[11];
+        w625[0] = pb625[0]; w625[1] = pb625[1]; w625[2] = pb625[2] + k625[55];
+        toView(w625, vv[1]); va[1] = k625[11];
+        w625[2] = pb625[2] - k625[55];
+        toView(w625, vv[2]); va[2] = k625[11];
+        w625[0] = pa625[0]; w625[1] = pa625[1]; w625[2] = pa625[2] - k625[55];
+        toView(w625, vv[3]); va[3] = k625[11];
+        quad625(pq, vv, va, 0, 1, 2, 3, 74, 60, 46, 1);
+    }
+    static const int flagCol625[5][3] = {{206, 44, 40}, {240, 186, 52}, {46, 150, 80}, {48, 92, 196}, {238, 116, 36}};
+    int nFlag625 = (int)k625[58];
+    for (int fj625 = 0; fj625 < nFlag625; fj625++) {
+        float ta625 = ((float)fj625 + 1.0f) / ((float)nFlag625 + 1.0f);
+        float tb625 = ((float)fj625 + k625[70]) / ((float)nFlag625 + 1.0f);
+        ropePt625(ta625, pa625); ropePt625(tb625, pb625);
+        toView(pa625, vv[0]); va[0] = k625[11];
+        toView(pb625, vv[1]); va[1] = k625[11];
+        w625[0] = (pa625[0] + pb625[0]) * k625[69];
+        w625[1] = (pa625[1] + pb625[1]) * k625[69];
+        w625[2] = (pa625[2] + pb625[2]) * k625[69] - k625[56];
+        toView(w625, vv[2]); va[2] = k625[11];
+        int fc625 = fj625 % 5;
+        tri625(pq, vv, va, 0, 1, 2, flagCol625[fc625][0], flagCol625[fc625][1], flagCol625[fc625][2], 1);
+    }
+}
+// 625-GESAMT: Schirme nur bei Regen (weatherBlend608-Gate) und ausserhalb von Halle/Gebaeuden,
+// Distanz-Culling ab viewEye; Baken/Wimpelkette immer ausserhalb der Halle (GEQUAL-Pass vor 578).
+static void __attribute__((noinline)) emit625(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    int raining625 = (weatherBlend608 > k625[0] && !insideEnterableBuilding(playerX, playerY, 0)) ? 1 : 0;
+    int any625 = 0;
+    int bakeIn625[2] = {0, 0};
+    for (int ib625 = 0; ib625 < 2; ib625++) {
+        float dx625 = k625[14 + 4 * ib625] - viewEye[0], dy625 = k625[15 + 4 * ib625] - viewEye[1];
+        if (dx625 * dx625 + dy625 * dy625 <= k625[13]) { bakeIn625[ib625] = 1; any625 = 1; }
+    }
+    int wimpelIn625 = 0;
+    {
+        float dxa625 = k625[49] - viewEye[0], dya625 = k625[50] - viewEye[1];
+        float dxb625 = k625[51] - viewEye[0], dyb625 = k625[52] - viewEye[1];
+        if (dxa625 * dxa625 + dya625 * dya625 <= k625[48] || dxb625 * dxb625 + dyb625 * dyb625 <= k625[48]) { wimpelIn625 = 1; any625 = 1; }
+    }
+    if (raining625 && !any625) {
+        if (dorfState.inited) {
+            for (int i625 = 0; i625 < DA_MAX_WALKERS && !any625; i625++) {
+                const DaWalker *w625 = &dorfState.w[i625];
+                float dx625 = w625->x - viewEye[0], dy625 = w625->y - viewEye[1];
+                if (dx625 * dx625 + dy625 * dy625 <= k625[1]) any625 = 1;
+            }
+        }
+        for (int i625 = 0; i625 < LB494_MAX_AGENTS && !any625; i625++) {
+            const Lb494Agent *a625 = &lb494St.ag[i625];
+            if (!a625->active || a625->kind != LB494_K_FUSS) continue;
+            float dx625 = a625->x - viewEye[0], dy625 = a625->y - viewEye[1];
+            if (dx625 * dx625 + dy625 * dy625 <= k625[1]) any625 = 1;
+        }
+    }
+    if (!any625) return;
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // 625 GEQUAL gegen Szenen-Z, kein Z-Schreiben (kein X-Ray)
+    float vv[31][3]; float va[31];
+    for (int ib625 = 0; ib625 < 2; ib625++) if (bakeIn625[ib625]) baustelle625(pq, vv, va, ib625);
+    if (wimpelIn625) wimpel625(pq, vv, va);
+    if (raining625) {
+        static int dbg625 = 0;
+        if (dorfState.inited) {
+            for (int i625 = 0; i625 < DA_MAX_WALKERS; i625++) {
+                const DaWalker *w625 = &dorfState.w[i625];
+                if (w625->x == 0.0f && w625->y == 0.0f) continue;
+                float dx625 = w625->x - viewEye[0], dy625 = w625->y - viewEye[1];
+                if (dx625 * dx625 + dy625 * dy625 > k625[1]) continue;
+                schirm625(pq, vv, va, w625->x, w625->y, w625->yaw, (unsigned int)(i625 * 40503 + 77));
+                if (dbg625 < 3) { dbg625++; printf("[schirm625] dorf i=%d x=%.1f y=%.1f blend=%.2f\n", i625, (double)w625->x, (double)w625->y, (double)weatherBlend608); fflush(stdout); }
+            }
+        }
+        for (int i625 = 0; i625 < LB494_MAX_AGENTS; i625++) {
+            const Lb494Agent *a625 = &lb494St.ag[i625];
+            if (!a625->active || a625->kind != LB494_K_FUSS) continue;
+            float dx625 = a625->x - viewEye[0], dy625 = a625->y - viewEye[1];
+            if (dx625 * dx625 + dy625 * dy625 > k625[1]) continue;
+            schirm625(pq, vv, va, a625->x, a625->y, a625->yaw, (unsigned int)(i625 * 40503 + 9001));
+            if (dbg625 < 3) { dbg625++; printf("[schirm625] lb494 i=%d x=%.1f y=%.1f blend=%.2f\n", i625, (double)a625->x, (double)a625->y, (double)weatherBlend608); fflush(stdout); }
+        }
+    }
+    emitTest1(pq, 0, 0, 1);
+}
 static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     float nightF590 = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
     if (nightF590 > NL590(0)) nightF590 = NL590(0);
@@ -48169,6 +48479,7 @@ s_figTex548 = 0; // 548
     emitBusNight619(&q); // 619 Bus-Nachtlicht: vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitFountain617(&q); // 617-DORFBRUNNEN
     emitTaxi620(&q); // 620 taxi620 Bodenringe strikt vor emitContactShadows578
+    emit625(&q); // 625 schirm625/baustelle625/wimpel625
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
