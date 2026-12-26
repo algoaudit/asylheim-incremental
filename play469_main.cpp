@@ -3817,6 +3817,80 @@ static float k622[] = {
     -11.9f, -20.2f, 1.5f, -27.8f, 14.8f, -6.5f,      // 71..76 Briefkaesten x/y (K1,K2,K3)
     -810.6532f, 547.5538f, -809.6667f, 548.5472f     // 77..80 Altglas x/y (weiss,gruen; LAB-Zufahrt Ost, lokal 3.9/5.3,-19.8)
 };
+// 617-AUTOMATEN/BRUNNEN: alle neuen Floats in einer .data-Tabelle (GP-Fenster-Schonung wie 614).
+static float k617[72] = {
+    -17.5f, -10.34f,        // 0,1 Sparkasse-Geldautomat (Front-Nische part u=-1.5 v=-0.76)
+    341.105f, -406.494f,    // 2,3 Bahnhof-Getraenkeautomat (Frame522d4 u=6.2 v=-0.85)
+    -5.0f, -21.5f,          // 4,5 Dorfplatz-Brunnenzentrum (typ6)
+    4.84f,                  // 6 Interaktionsradius^2 (2,2 m)
+    4225.0f,                // 7 Brunnen-Cullingradius^2 (65 m)
+    15.0f, 5.0f, 25.0f, 100.0f, // 8,9,10,11 Tagesbonus EUR / Getraenk EUR / +LP / LP-Max
+    0.34f,                  // 12 Fontaeenen-Phasenrate (dt-Faktor)
+    0.0456038f,             // 13 Tropfen-Phasenschritt (614-Wert)
+    3.14159265f,            // 14 pi (u.a. PASS535-Yaw 617)
+    2.5f,                   // 15 Meldungsdauer s
+    0.02f,                  // 16 617b Blob-Bodenz (Kontaktschatten)
+    1.55f,                  // 17 Becken-Blobradius
+    45.0f,                  // 18 Becken-Blob-AlphaKern (617b dezent)
+    0.28f,                  // 19 Becken-Blob-Randsaum
+    0.920f,                 // 20 Tropfen-Stretch ry-Faktor puff617 (617b; 0 = entartet!)
+    0.95f,                  // 21 Bogenstrahl-Reichweite Basis (617b)
+    0.06f,                  // 22 Bogenstrahl-Reichweite Streuung (617b)
+    1.73f,                  // 23 Fontaeenenstart z = Duesenkronen-Oberkante (617b)
+    0.50f,                  // 24 Fontaeenenbogen z-Zusatz (617b)
+    0.48f,                  // 25 Fallende z = Wasserspiegel (617b)
+    0.22f,                  // 26 Tropfen-Groesse (617b: 0,20-0,24)
+    155.0f,                 // 27 Tropfen-Alpha (617b: 145-165)
+    40.0f,                  // 28 Tropfen-Anzahl (int-Cast)
+    400.0f,                 // 29 Fade-Beginn^2 (20 m)
+    1.50f,                  // 30 617b Brunnen-Aussenhalbe (3,0 m aussen)
+    0.28f,                  // 31 617b Wandstaerke
+    0.0f,                   // 32 Null (lokale 0er)
+    0.4f,                   // 33 617b Strahl-Winkelfaktor (Schritt = pi*0,4 = 72 Grad, 5 Strahlen)
+    0.58f,                  // 34 617b Wandhoehe
+    0.48f,                  // 35 617b Wasserspiegel-z
+    1.0f,                   // 36 Eins (Fade-/Formelbasis statt Literal)
+    0.45f,                  // 37 Baum-Einrueckung typ6 (617b: >=1,0 m vom Brunnenrand)
+    0.95f,                  // 38 Bank-Einrueckung x typ6 (617b)
+    0.30f,                  // 39 Bank-Einrueckung y typ6 (617b)
+    1.36f,                  // 40 Wand-Mittenversatz (1,50-0,14)
+    0.29f,                  // 41 Wand-z-Mitte
+    3.00f,                  // 42 Wandlaenge N/S
+    2.44f,                  // 43 Wandlaenge O/W (innen bündig)
+    1.29f,                  // 44 Eckkapitell-Versatz
+    0.42f,                  // 45 Eckkapitell-Groesse
+    0.12f,                  // 46 Eckkapitell-Hoehe
+    0.64f,                  // 47 Eckkapitell-z-Mitte
+    0.45f,                  // 48 Wasser-z-Mitte
+    0.06f,                  // 49 Wasser-Hoehe
+    0.55f,                  // 50 Mittelfuss-Groesse
+    0.85f,                  // 51 Mittelfuss-Hoehe
+    0.42f,                  // 52 Mittelfuss-z-Mitte
+    1.50f,                  // 53 Unterschale-Groesse
+    0.14f,                  // 54 Unterschale-Hoehe
+    0.92f,                  // 55 Unterschale-z-Mitte
+    1.30f,                  // 56 Unterschalen-Wasser-Groesse
+    0.03f,                  // 57 Unterschalen-Wasser-Hoehe
+    1.00f,                  // 58 Unterschalen-Wasser-z-Mitte
+    0.34f,                  // 59 Obersaeulchen-Groesse
+    0.40f,                  // 60 Obersaeulchen-Hoehe
+    1.19f,                  // 61 Obersaeulchen-z-Mitte
+    1.00f,                  // 62 Oberschale-Groesse
+    0.12f,                  // 63 Oberschale-Hoehe
+    1.45f,                  // 64 Oberschale-z-Mitte
+    0.45f,                  // 65 Duesenkrone-Groesse
+    0.22f,                  // 66 Duesenkrone-Hoehe
+    1.62f,                  // 67 Duesenkrone-z-Mitte (Oberkante 1,73)
+    0.125f,                 // 68 Tropfen-Phasenschritt je Bogen (1/8)
+    0.037f,                 // 69 Strahl-Phasenversatz
+    0.0f,                   // 70 Reserve
+    0.0f                    // 71 Reserve
+};
+struct Automaten617 {
+    int atmDay;       // dayNumber der letzten Abhebung (-1 = keine)
+    float fountainT;  // Fontaeenen-Phase (s, k617[12]-skaliert)
+};
+static Automaten617 auto617 = {-1, 0.0f};
 static int privHausStufe = 0;
 static int privAutoStufe = 0;
 static int privSchaden = 0;
@@ -13328,20 +13402,30 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     if (b->typ == 6) { // Dorfplatz: Kopfsteinplatte, Brunnen, Baenke, Baum
         addBoxPTex(x, y, -0.06f, w, d, 0.08f, makeColor(178, 172, 158), 4,
                    makeColor(148, 142, 128), TEX_STONE, -1);
-        addBoxPTex(x, y, 0.0f, 3.4f, 3.4f, 0.35f, makeColor(150, 148, 140), 4,
-                   makeColor(124, 122, 116), TEX_STONE, TEX_STONE);
-        addBoxTex(x, y, 0.35f, 2.6f, 2.6f, 0.16f, makeColor(70, 150, 245), TEX_PLASTER, -1); // 514 Wasser blau
-        addBoxTex(x, y, 0.51f, 1.7f, 1.7f, 0.015f, makeColor(140, 200, 250), TEX_PLASTER, -1); // 514 Wasser-Innenflaeche
-        addBoxTex(x, y, 0.35f, 0.5f, 0.5f, 0.9f, makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 508 Brunnensaeule
-        addBoxTex(x, y, 1.25f, 1.3f, 1.3f, 0.22f, makeColor(215, 210, 195), TEX_STONE, TEX_STONE); // 508 Brunnenkrone
+        // 617b: buendiger Quadrat-Brunnen 3,0x3,0 m (Wand 0,28, Hoehe 0,58) + Eckkapitelle
+        addBoxTex(x, y + k617[40], k617[41], k617[42], k617[31], k617[34], makeColor(168, 152, 124), TEX_STONE, TEX_STONE); // Nordwand
+        addBoxTex(x, y - k617[40], k617[41], k617[42], k617[31], k617[34], makeColor(168, 152, 124), TEX_STONE, TEX_STONE); // Suedwand
+        addBoxTex(x + k617[40], y, k617[41], k617[31], k617[43], k617[34], makeColor(168, 152, 124), TEX_STONE, TEX_STONE); // Ostwand
+        addBoxTex(x - k617[40], y, k617[41], k617[31], k617[43], k617[34], makeColor(168, 152, 124), TEX_STONE, TEX_STONE); // Westwand
+        addBoxTex(x + k617[44], y + k617[44], k617[47], k617[45], k617[45], k617[46], makeColor(188, 172, 144), TEX_STONE, TEX_STONE); // NO-Kapitell
+        addBoxTex(x - k617[44], y + k617[44], k617[47], k617[45], k617[45], k617[46], makeColor(188, 172, 144), TEX_STONE, TEX_STONE); // NW-Kapitell
+        addBoxTex(x + k617[44], y - k617[44], k617[47], k617[45], k617[45], k617[46], makeColor(188, 172, 144), TEX_STONE, TEX_STONE); // SO-Kapitell
+        addBoxTex(x - k617[44], y - k617[44], k617[47], k617[45], k617[45], k617[46], makeColor(188, 172, 144), TEX_STONE, TEX_STONE); // SW-Kapitell
+        addBoxTex(x, y, k617[48], k617[43], k617[43], k617[49], makeColor(62, 198, 232), TEX_PLASTER, -1); // 617b Wasserflaeche (Oberkante z=k617[35])
+        addBoxTex(x, y, k617[52], k617[50], k617[50], k617[51], makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 617b Mittelfuss
+        addBoxTex(x, y, k617[55], k617[53], k617[53], k617[54], makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 617b Unterschale
+        addBoxTex(x, y, k617[58], k617[56], k617[56], k617[57], makeColor(52, 170, 210), TEX_PLASTER, -1); // 617b Unterschalen-Wasser
+        addBoxTex(x, y, k617[61], k617[59], k617[59], k617[60], makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 617b Obersaeulchen
+        addBoxTex(x, y, k617[64], k617[62], k617[62], k617[63], makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 617b Oberschale
+        addBoxTex(x, y, k617[67], k617[65], k617[65], k617[66], makeColor(215, 210, 195), TEX_STONE, TEX_STONE); // 617b Duesenkrone
         addCollisionBox(x, y, 3.4f, 3.4f);
-        addMeshInst(MESH_BENCH, x - w * 0.5f + 1.2f, y - d * 0.5f + 1.0f, 0.0f,
+        addMeshInst(MESH_BENCH, x - w * 0.5f + k617[38], y - d * 0.5f + k617[39], 0.0f,
                     0.0f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 58.0f);
-        addCollisionBox(x - w * 0.5f + 1.2f, y - d * 0.5f + 1.0f, 1.9f, 0.6f);
-        addMeshInst(MESH_BENCH, x + w * 0.5f - 1.2f, y + d * 0.5f - 1.0f, 0.0f,
+        addCollisionBox(x - w * 0.5f + k617[38], y - d * 0.5f + k617[39], 1.9f, 0.6f);
+        addMeshInst(MESH_BENCH, x + w * 0.5f - k617[38], y + d * 0.5f - k617[39], 0.0f,
                     3.14159265f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 58.0f);
-        addCollisionBox(x + w * 0.5f - 1.2f, y + d * 0.5f - 1.0f, 1.9f, 0.6f);
-        float dx6 = x + w * 0.5f - 1.4f, dy6 = y - d * 0.5f + 1.4f;
+        addCollisionBox(x + w * 0.5f - k617[38], y + d * 0.5f - k617[39], 1.9f, 0.6f);
+        float dx6 = x + w * 0.5f - k617[37], dy6 = y - d * 0.5f + k617[37];
         tree349Relocate(&dx6, &dy6); // 349-FAHRBAHN
         addMeshInst(MESH_TREE_OAK, dx6, dy6, 0.0f,
                     0.7f, 1.56f, 1.56f, 1.90f, 107, 121, 98, 100.0f); // Dorfplatz-Eiche 10,5 m
@@ -22384,7 +22468,7 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
                n->offStage ? 1 : 0, n->dead ? 1 : 0);
         fflush(stdout); }
     if (n->dead || n->offStage) { for (int pi = 0; pi < 18; pi++) hideCpuBox(passProp535[pi]); return; }
-    { float px535, py535, dx535, dy535; lab522World(-0.9f, 1.6f, px535, py535); lab522World(0.0f, -8.15f, dx535, dy535); n->yaw = atan2f(dy535 - py535, dx535 - px535); } // 535 Front (Bart/Pass) fest zur Tuer/Suedseite (Checkpoint-Reset ueberschreibt homeYaw)
+    { float px535, py535, dx535, dy535; lab522World(-0.9f, 1.6f, px535, py535); lab522World(0.0f, -8.15f, dx535, dy535); n->yaw = atan2f(dy535 - py535, dx535 - px535) + k617[14]; } // 535 Front (Bart/Pass) fest zur Tuer/Suedseite (Checkpoint-Reset ueberschreibt homeYaw); 617: +pi wie Spawn, sonst Ruecken+Pass zur Kamera
     float fx = cosf(n->yaw), fy = sinf(n->yaw);
     float rx = -fy, ry = fx;
     float X = n->curX, Y = n->curY;
@@ -29551,6 +29635,67 @@ static void neben499FrameHook(float dt, unsigned int pressed) {
         }
     }
 }
+// 617-AUTOMATEN: Sparkasse-Tagesbonus + Bahnhof-Getraenk per KREUZ (X), nur zu Fuss.
+static int automaten617Zone(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dxA617 = playerX - k617[0], dyA617 = playerY - k617[1];
+    if (dxA617 * dxA617 + dyA617 * dyA617 <= k617[6]) return 1;
+    float dxB617 = playerX - k617[2], dyB617 = playerY - k617[3];
+    if (dxB617 * dxB617 + dyB617 * dyB617 <= k617[6]) return 2;
+    return 0;
+}
+static void automaten617FrameHook(float dt, unsigned int pressed) {
+    auto617.fountainT += dt * k617[12]; // Fontaeenen-Phase laeuft immer (Emit-Guard filtert)
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return; // Shop-UI (499) besitzt das Pad, solange offen
+    if (!(pressed & sk::PADCROSS)) return;
+    int zone617 = automaten617Zone();
+    if (zone617 == 1) {
+        if (auto617.atmDay == dayNumber) {
+            showMsg("GELDAUTOMAT", "HEUTE SCHON ABGEHOBEN", "TAGESBONUS MORGEN WIEDER", "", 255, 190, 120, k617[15], false);
+            audioTone(2);
+            printf("[auto617] atm day=%d schon abgehoben geld=%d\n", dayNumber, geld);
+        } else {
+            auto617.atmDay = dayNumber;
+            geld += (int)k617[8];
+            char l617[44];
+            snprintf(l617, sizeof(l617), "GELD: %d EUR", geld);
+            showMsg("GELDAUTOMAT", "+15 EUR ABGEHOBEN", l617, "", 140, 255, 160, k617[15], false);
+            audioTone(1);
+            printf("[auto617] atm bonus day=%d geld=%d x=%.2f y=%.2f\n", dayNumber, geld, (double)playerX, (double)playerY);
+        }
+        fflush(stdout);
+    } else if (zone617 == 2) {
+        if (playerHp >= k617[11]) {
+            showMsg("GETRAENKEAUTOMAT", "LP BEREITS VOLL", "KEIN KAUF NOETIG", "", 255, 190, 120, k617[15], false);
+            audioTone(2);
+        } else if (geld < (int)k617[9]) {
+            showMsg("GETRAENKEAUTOMAT", "ZU WENIG GELD", "GETRAENK KOSTET 5 EUR", "", 255, 120, 110, k617[15], false);
+            audioTone(2);
+        } else {
+            geld -= (int)k617[9];
+            playerHp += k617[10];
+            if (playerHp > k617[11]) playerHp = k617[11];
+            char l617[44];
+            snprintf(l617, sizeof(l617), "LP %.0f - GELD: %d EUR", (double)playerHp, geld);
+            showMsg("GETRAENKEAUTOMAT", "ERFRISCHT +25 LP", l617, "", 140, 255, 160, k617[15], false);
+            audioTone(1);
+            printf("[auto617] getraenk hp=%.0f geld=%d x=%.2f y=%.2f\n", (double)playerHp, geld, (double)playerX, (double)playerY);
+        }
+        fflush(stdout);
+    }
+}
+static void automaten617HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    int zone617 = automaten617Zone();
+    if (zone617 == 1) {
+        if (auto617.atmDay == dayNumber) strcpy(hintText, "GELDAUTOMAT: HEUTE SCHON ABGEHOBEN");
+        else strcpy(hintText, "X GELDAUTOMAT: TAGESBONUS +15 EUR");
+    } else if (zone617 == 2) {
+        strcpy(hintText, "X GETRAENK 5 EUR (+25 LP)");
+    }
+}
 static const char *nb499ShopTitle(int typ) {
     if (typ == 0) return "GELDAUTOMAT - BANK";
     if (typ == 1) return "BAUMARKT";
@@ -30737,6 +30882,7 @@ static void updateGame(float dt, float elapsed) {
     ahpTrFrameHook(dt); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen je Spielbild (Hauptmenue/Pause oben schon raus)
     dorf394FrameHook(dt); // 394-DORFMISSION: Nebenmission je Spielbild
     neben499FrameHook(dt, pressed); // 499-NEBENAKTIVITAETEN
+    automaten617FrameHook(dt, pressed); // 617-AUTOMATEN
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
     for (int i = 0; i < 9; i++) { // Welt-Pickups nach 180 s sanft zurueck (Rasier 240 s)
@@ -33066,6 +33212,7 @@ static void updateGame(float dt, float elapsed) {
     else strcpy(hintText, "ALLE STATIONEN OFFEN - WEITER SO");
     if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
     neben499HintOverride(); // 499-NEBENAKTIVITAETEN
+    automaten617HintOverride(); // 617-AUTOMATEN (nur in den 2,2-m-Zonen)
 
     if(service614.mist>0) service614.mist-=dt;
     for(int i=0;i<2;i++) if(service614.water[i]>0) service614.water[i]-=dt;
@@ -47067,6 +47214,56 @@ static void __attribute__((noinline)) emitService614(qword_t **pq) {
     }
     emitTest1(pq,0,0,1);
 }
+// 617-FONTAENE: weiche Tropfen wie 614 (puff614), GEQUAL ohne Z-Schreiben.
+static void __attribute__((noinline)) puff617(qword_t **pq,float x,float y,float z,float size,float stretch,int alpha) {
+    // 617b: weiche Tropfen wie puff614, aber schaumiges Weiss-Cyan (210,238,255)
+    float w[3]={x,y,z},v[3]; toView(w,v);
+    if(v[2]<NL590(2) || fabsf(v[0])>v[2]*NL590(3)+size || fabsf(v[1])>v[2]*NL590(4)+size) return;
+    float f=NL590(41)/v[2],cx=NL590(5)+v[0]*f,cy=NL590(6)-v[1]*f;
+    unsigned int depth=gsZFromInvZSt524f(NL590(0)/v[2],NL590(42),0);
+    float rx=f*size,ry=rx*stretch,px=cx+rx,py=cy;
+    for(int i=1;i<=8;i++) {
+        float t=(i%8)*k614[9]*3,nx=cx+rx*cosf(t),ny=cy+ry*sinf(t);
+        nightTri590(pq,cx,cy,depth,alpha,px,py,depth,0,nx,ny,depth,0,210,238,255);
+        px=nx; py=ny;
+    }
+}
+static void __attribute__((noinline)) emitFountain617(qword_t **pq) {
+    if (gameState != GS_PLAY) return;
+    if (playerInHall()) return; // strikt nur draussen
+    float dx617 = k617[4] - playerX, dy617 = k617[5] - playerY;
+    float dist2_617 = dx617 * dx617 + dy617 * dy617;
+    if (dist2_617 > k617[7]) return; // Distanz-Culling 65 m
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    float fad617 = k617[36];
+    if (dist2_617 > k617[29]) {
+        float d617 = sqrtf(dist2_617);
+        float d0_617 = sqrtf(k617[29]);
+        float d1_617 = sqrtf(k617[7]);
+        fad617 = (d1_617 - d617) / (d1_617 - d0_617);
+        if (fad617 < k617[32]) fad617 = k617[32];
+        if (fad617 > k617[36]) fad617 = k617[36];
+    }
+    int alpha617 = (int)(k617[27] * fad617);
+    if (alpha617 < 1) return;
+    emitTest1(pq, 1, 2, 1); // GEQUAL-Art wie 614 (Test 1,2,1)
+    fx500SetAlpha500(pq, 0); // kein Z-Schreiben (0 X-Ray-Lecks)
+    nightBlob590(pq, k617[4], k617[5], k617[16], k617[17], k617[17],
+                 k617[32], (int)k617[18], 36, 54, 72, k617[19]);
+    for (int jet617 = 0; jet617 < 5; jet617++) { // 617b: 5 feine Bogenstrahlen aus der Duesenkrone
+        float ang617 = (float)jet617 * k617[14] * k617[33];
+        for (int sk617 = 0; sk617 < 8; sk617++) {
+            float t617 = auto617.fountainT + (float)sk617 * k617[68] + (float)jet617 * k617[69];
+            t617 -= (float)(int)t617;
+            float rad617 = t617 * (k617[21] + (float)(sk617 % 3) * k617[22]);
+            float zz617 = (1 - t617) * k617[23] + t617 * k617[25]
+                + 4 * t617 * (1 - t617) * k617[24];
+            puff617(pq, k617[4] + cosf(ang617) * rad617,
+                    k617[5] + sinf(ang617) * rad617, zz617, k617[26], k617[20], alpha617);
+        }
+    }
+    emitTest1(pq, 0, 0, 1);
+}
 
 // 618 Regen-Gischt: weiche Spritzwasser-Faecher hinter den Hinterraedern.
 // Kameraparallele Gouraud-Faecher wie puff614, GEQUAL ohne Z-Schreiben
@@ -47963,6 +48160,7 @@ s_figTex548 = 0; // 548
     emitRainSplash618(&q); // 618 Gischt: nach 608-Regen, vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitService614(&q);
     emitBusNight619(&q); // 619 Bus-Nachtlicht: vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
+    emitFountain617(&q); // 617-DORFBRUNNEN
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
