@@ -3876,6 +3876,105 @@ static const float kRegen608[56] = { // 608 .data-Tabelle: alle neuen Konstanten
     8.0f, 0.78539816f, 1.15f, 0.70f, 0.10f, 0.05f, 0.0f, 0.0f};  // 48 FanSeg, 49 FanWinkel, 50 LateralMax, 51 ScaleMin, 52 ScaleStep, 53 Altregen-Grenze, 54-55 frei (608b)   // 40 UntenAlpha, 41 BlendTor, 42 ProjFern, 43 frei, 44 WarmR, 45 WarmB, 46 AlphaVarC, 47 NahFade
 static float weatherBlend608 = 0.0f; // 608: 1 = voller Regen (updateWeather, weich)
 static float rainTime608 = 0.0f;     // 608: Fallphase in s (updateWeather)
+// ---- 618: Regen-Gischt, Ortsbereichs-Banner, Markt-Deko (Basis V90) ----
+// Alle neuen Float-Konstanten in k618 (.data, Stock -G8); keine neuen
+// GS-Texturen, keine neuen lit4-Eintraege (GP-Fenster wie 613/614).
+static float k618[] = {
+    0.30f, 3.3333f, 11.111f, 1.52f, 0.76f, 0.06f, 11.0f, 0.42f,
+    3.4f, 1.35f, 0.9f, 0.16f, 0.68f, 84.0f, 16.0f, 35.0f, 2.0f, 6.0f,
+    388.0f, 276.0f, 232.0f, 30.0f, 2.5f, 6.0f, 0.35f, 0.6f,
+    3.0f, 2.0f, 1.15f, 168.0f,
+    28.0f, -30.0f, 18.0f, 6.0f, 40.0f, 8.0f, 20.0f, 6.0f,
+    25.0f, 8.0f, 12.0f, 4.0f, 334.1f, -409.5f, -88.7f, -50.1f,
+    -5.0f, -21.5f,
+    2.0f, 0.55f, 1.5f, 0.55f, 0.5f, 3.3f, 0.7f, 0.85f,
+    1.08f, 1.5f, 2.25f, 0.06f, 0.12f, 0.5f, 0.5f,
+    150.0f, 105.0f, 85.0f, 70.0f, 55.0f, 40.0f, 70.0f, 140.0f,
+    70.0f, 95.0f, 165.0f, 80.0f, 235.0f, 232.0f, 225.0f, 90.0f,
+    90.0f, 95.0f, 205.0f, 60.0f, 55.0f, 240.0f, 230.0f, 205.0f,
+    216.0f, 178.0f, 92.0f, 80.0f, 200.0f, 220.0f, 245.0f, 248.0f,
+    255.0f, 8.0f, 12.0f, 20.0f, 215.0f, 222.0f, 230.0f, 0.3f,
+    0.35f, 0.5f, 320.0f, 224.0f, 1.25f, 1.25f, 0.9f, 3.0f,
+    3.14159265f, 8.0f, 0.94f, 0.42f, 0.4f, 0.28f, 0.5f, 0.22f,
+    0.06f, 0.18f};
+// Indizes: 0 Regen-Tor, 1 Min-Tempo m/s (12 km/h), 2 Voll-Tempo, 3 Achse,
+// 4 Spur, 5 Kontakt-Z, 6 Partikel/Rad, 7 Leben, 8 Rueckdrift, 9 Auftrieb,
+// 10 Seitendrift, 11/12 Groesse, 13 Alpha, 14 Z-Offset, 15 Reichweite,
+// 16 max. Verkehr, 17 Faecher-Segmente; 18..21 Banner-Box, 22 Dauer,
+// 23 Cooldown, 24/25 Fade, 26 Gold, 27 Cyan, 28 Textskala, 29 Panel-Alpha;
+// 30..33 LAB (|u|, vMin, vMax, Hyst.), 34/35 Bahnhof R/Hyst., 36/37
+// Dorfplatz, 38/39 West, 40/41 Reger-Korridor, 42/43 Bahnhof-Mitte,
+// 44/45 West-Mitte, 46/47 Dorfplatz-Mitte; 48 Kuebel-|x|, 49 Kuebel-+y,
+// 50/51/52 Kuebel B/T/H, 53 Tisch-|x|, 54 Tisch-+y, 55 Platte, 56 Tisch-H,
+// 57 Schirm-Breite, 58 Schirm-Z, 59 Pfosten, 60 Platten-Dicke, 61 Gruen-H,
+// 62 Faktor halb; 63..65 Mauer, 66..68 Erde, 69..71 Gruen1, 72..74 Gruen2,
+// 75..77 Tischplatte, 78..80 Pfosten, 81..83 SchirmRot, 84..86 SchirmCreme,
+// 87..89 Gold, 90..92 Cyan, 93..95 Text, 96..98 Banner-BG, 99..101 Gischt,
+// 102 Nacht-Daempfung, 103/104 Streuung, 105/106 Screen-Mitte,
+// 107/108 Sichtfaktoren, 109 Nah-VZ, 110 Sitzradius, 111 PI, 112 Text-PadY,
+// 113 Erd-Inset, 114/115 Gruen-B/T, 116 Gruen-Versatz, 117 Fuss-Breite,
+// 118 Schirm-Kreuztiefe, 119 Schirm-Dicke, 120 Schirmknopf.
+static const char *kZoneName618[5] = {"LAB BRAMSCHE-HESEPE", "BAHNHOF HESEPE",
+                                      "ORTSAUSGANG WEST", "DORFPLATZ", "REGERSTRASSE"};
+static float roadDist618(float px, float py) { // Abstand zur Regerstrassen-Polyline (596)
+    float best = 1.0e18f;
+    int n618 = (int)(sizeof(kRoad596Pts) / sizeof(kRoad596Pts[0]));
+    for (int i = 1; i < n618; i++) {
+        float ax = kRoad596Pts[i - 1][0], ay = kRoad596Pts[i - 1][1];
+        float dx = kRoad596Pts[i][0] - ax, dy = kRoad596Pts[i][1] - ay;
+        float len2 = dx * dx + dy * dy;
+        float t = len2 > 0.0f ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0.0f;
+        if (t < 0.0f) t = 0.0f; else if (t > 1.0f) t = 1.0f;
+        float qx = ax + dx * t - px, qy = ay + dy * t - py;
+        float dd = qx * qx + qy * qy;
+        if (dd < best) best = dd;
+    }
+    return sqrtf(best);
+}
+static int zoneInner618(float px, float py) { // 0 LAB, 1 Bahnhof, 2 West, 3 Dorfplatz, 4 Reger
+    float u618, v618;
+    lab522Local(px, py, u618, v618);
+    if (fabsf(u618) <= k618[30] && v618 >= k618[31] && v618 <= k618[32]) return 0;
+    float dx = px - k618[42], dy = py - k618[43];
+    if (dx * dx + dy * dy <= k618[34] * k618[34]) return 1;
+    dx = px - k618[44]; dy = py - k618[45];
+    if (dx * dx + dy * dy <= k618[38] * k618[38]) return 2;
+    dx = px - k618[46]; dy = py - k618[47];
+    if (dx * dx + dy * dy <= k618[36] * k618[36]) return 3;
+    if (roadDist618(px, py) <= k618[40]) return 4;
+    return -1;
+}
+static bool zoneOuter618(int z618, float px, float py) { // Hysterese-Aussenradius je Zone
+    if (z618 == 0) {
+        float u618, v618;
+        lab522Local(px, py, u618, v618);
+        return fabsf(u618) <= k618[30] + k618[33] && v618 >= k618[31] - k618[33] && v618 <= k618[32] + k618[33];
+    }
+    float cx, cy, rr, hh;
+    if (z618 == 1) { cx = k618[42]; cy = k618[43]; rr = k618[34]; hh = k618[35]; }
+    else if (z618 == 2) { cx = k618[44]; cy = k618[45]; rr = k618[38]; hh = k618[39]; }
+    else if (z618 == 3) { cx = k618[46]; cy = k618[47]; rr = k618[36]; hh = k618[37]; }
+    else if (z618 == 4) return roadDist618(px, py) <= k618[40] + k618[41];
+    else return false;
+    float dx = px - cx, dy = py - cy, rad = rr + hh;
+    return dx * dx + dy * dy <= rad * rad;
+}
+static int zone618 = -1;
+static bool zoneInit618 = false;
+static int bannerZone618 = -1;
+static float bannerT618 = 0.0f, bannerCd618 = 0.0f;
+static void zoneBanner618Tick(float dt) { // nur echter Zonenwechsel loest das Banner aus
+    if (bannerT618 > 0.0f) bannerT618 -= dt;
+    if (bannerCd618 > 0.0f) bannerCd618 -= dt;
+    if (gameState != GS_PLAY) return;
+    int raw618 = zoneInner618(playerX, playerY);
+    if (!zoneInit618) { zone618 = raw618; zoneInit618 = true; return; } // Startzone still
+    if (zone618 >= 0 && !zoneOuter618(zone618, playerX, playerY)) zone618 = -1;
+    if (raw618 >= 0 && raw618 != zone618) {
+        zone618 = raw618;
+        if (bannerCd618 <= 0.0f) { bannerZone618 = raw618; bannerT618 = k618[22]; bannerCd618 = k618[23]; }
+    }
+}
 static int weatherNextFor(int s) { return (s + 1) % 3; }
 static int clampBulliLv(int v) { return v < 0 ? 0 : (v > 3 ? 3 : v); }
 // ---- Fahrbarer Heim-Bulli (MESH_CAR_VAN, Incremental-Lieferwagen) ----
@@ -20560,6 +20659,47 @@ static void buildVillage() {
         // Hydrant + Stromkasten auf dem Nord-Gruenstreifen.
         hydrant614[0] = addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
         addCollisionBox(6.5f, -28.85f, 0.5f, 0.5f);
+    {   // 618: Markt-Vorhof-Deko (Stehtische + Schirme, Blumenkuebel).
+        // Direkt an der Markt-Fassade (tuerNord), beidseits der Tuer:
+        // laeuft der Regerstrasse (Halbbreite 2,75 m) mit Abstand voraus
+        // und weit abseits vom Dorfplatz-Zentrum (disjunkt zu 617-Brunnen).
+        const VillageBuilding *mb618 = 0;
+        for (int i618 = 0; i618 < kNumVillageBuildings; i618++)
+            if (kVillageBuildings[i618].typ == 2) { mb618 = &kVillageBuildings[i618]; break; }
+        if (mb618) {
+            float doorY618 = mb618->y + mb618->d * k618[62];
+            RGBA mau618 = makeColor((int)k618[63], (int)k618[64], (int)k618[65]);
+            RGBA erd618 = makeColor((int)k618[66], (int)k618[67], (int)k618[68]);
+            RGBA gr1_618 = makeColor((int)k618[69], (int)k618[70], (int)k618[71]);
+            RGBA gr2_618 = makeColor((int)k618[72], (int)k618[73], (int)k618[74]);
+            RGBA pla618 = makeColor((int)k618[75], (int)k618[76], (int)k618[77]);
+            RGBA pfo618 = makeColor((int)k618[78], (int)k618[79], (int)k618[80]);
+            RGBA rot618 = makeColor((int)k618[81], (int)k618[82], (int)k618[83]);
+            RGBA cre618 = makeColor((int)k618[84], (int)k618[85], (int)k618[86]);
+            for (int s618 = -1; s618 <= 1; s618 += 2) {
+                float fs618 = (float)s618;
+                float px618 = mb618->x + fs618 * k618[48]; // Blumenkuebel
+                float py618 = doorY618 + k618[49];
+                addBox(px618, py618, 0.0f, k618[50], k618[51], k618[52], mau618);
+                addBox(px618, py618, k618[52], k618[50] * k618[113], k618[51] * k618[113], k618[60], erd618);
+                addBox(px618 - k618[116], py618, k618[52], k618[114], k618[115], k618[61], gr1_618);
+                addBox(px618 + k618[116], py618, k618[52], k618[114], k618[115], k618[61], gr2_618);
+                addBox(px618, py618, k618[52], k618[114], k618[115], k618[61] * k618[62] * (k618[62] + k618[62]), gr1_618);
+                addCollisionBox(px618, py618, k618[50] * k618[62], k618[51] * k618[62]);
+                float tx618 = mb618->x + fs618 * k618[53]; // Stehtisch mit Schirm
+                float ty618 = doorY618 + k618[54];
+                addBox(tx618, ty618, 0.0f, k618[117], k618[117], k618[60], pfo618);
+                addBox(tx618, ty618, k618[60], k618[59], k618[59], k618[56], pfo618);
+                addBox(tx618, ty618, k618[56], k618[55], k618[55], k618[60], pla618);
+                addBox(tx618, ty618, k618[56], k618[59], k618[59], k618[58] - k618[56], pfo618);
+                RGBA sch618 = s618 < 0 ? rot618 : cre618;
+                addBox(tx618, ty618, k618[58], k618[57], k618[118], k618[119], sch618);
+                addBox(tx618, ty618, k618[58], k618[118], k618[57], k618[119], sch618);
+                addBox(tx618, ty618, k618[58] + k618[119], k618[120], k618[120], k618[119], sch618);
+                addCollisionBox(tx618, ty618, k618[117] * k618[62], k618[117] * k618[62]);
+            }
+        }
+    }
         addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, 1.2f, 1.2f, 1.0f, 128, 128, 128, 58.0f);
         addCollisionBox(-24.0f, -28.85f, 0.55f, 0.45f);
         // Verkehrshelfer: Leitkegel am Torweg/Parkplatz, Schranke an der
@@ -43742,6 +43882,26 @@ static void neben499DrawShop(qword_t **q) {
     }
     drawUiText(q, sx + 12.0f, oy + 2.0f, "D-PAD WAHL - KREUZ KAUF - KREIS ZU", 160, 170, 185, 0.75f);
 }
+static void drawZoneBanner618(qword_t **q) { // 618: GTA-IV-Ortsbanner rechts ueber dem Cockpit
+    if (gameState != GS_PLAY || pauseOpen || msgModal || bannerT618 <= 0.0f || bannerZone618 < 0) return;
+    float fade = 1.0f;
+    float rest = k618[22] - bannerT618;
+    if (rest < k618[24]) fade = rest / k618[24];
+    if (bannerT618 < k618[25]) fade = bannerT618 / k618[25];
+    if (fade > 1.0f) fade = 1.0f; else if (fade < 0.0f) fade = 0.0f;
+    int a618 = (int)(k618[29] * fade);
+    if (a618 < 4) return;
+    float bx = k618[18], by = k618[19], bw = k618[20], bh = k618[21];
+    emitScreenQuadA(q, bx, by, bw, bh, (int)k618[96], (int)k618[97], (int)k618[98], a618);
+    emitScreenQuadA(q, bx, by, bw, k618[26], (int)k618[87], (int)k618[88], (int)k618[89], a618);
+    emitScreenQuadA(q, bx, by + bh - k618[27], bw, k618[27], (int)k618[90], (int)k618[91], (int)k618[92], a618);
+    emitScreenQuadA(q, bx, by, k618[26], bh, (int)k618[87], (int)k618[88], (int)k618[89], a618);
+    const char *name618 = kZoneName618[bannerZone618];
+    float sc618 = k618[28];
+    float tw618 = uiTextWidth(name618, sc618);
+    if (tw618 > bw - k618[26] * (k618[62] + k618[62]) * (k618[62] + k618[62])) { float f618 = (bw - k618[26] * (k618[62] + k618[62]) * (k618[62] + k618[62])) / tw618; sc618 *= f618; tw618 *= f618; }
+    drawUiText(q, bx + (bw - tw618) * k618[62], by + k618[112], name618, (int)k618[93], (int)k618[94], (int)k618[95], sc618);
+}
 static void drawCockpit613(qword_t **q) {
     static const char *names[]={"LIMOUSINE","KLEINWAGEN","TRANSPORTER","STREIFE","KOMBI","BUNDESWEHR","BULLI","KOMPAKT"};
     const float x=cockpit613[0], y=cockpit613[1], sc=cockpit613[7];
@@ -44486,6 +44646,7 @@ static void drawHud(qword_t **q) {
         drawUiTextFitSh(q, 120.0f, 343.0f, nbuf587, 255, 220, 130, 180.0f, 0.85f);
     }
 
+    drawZoneBanner618(q); // 618 Ortsbereichs-Banner (Box in k618, prueft Pause/Modal selbst)
     if (ahpPhotoOn && gameState == GS_PLAY && !pauseOpen && !msgModal) // GTA-ACTIVE-HUD-PHOTO HOOK
         ppDraw(ahpQuadA, q, ahpText, q, 0, dayClock); // GTA-ACTIVE-HUD-PHOTO HOOK: Rahmen ueber dem HUD (REIN = 0 Quads wie bisher)
     emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt    emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt
@@ -46019,6 +46180,101 @@ static void __attribute__((noinline)) emitService614(qword_t **pq) {
     emitTest1(pq,0,0,1);
 }
 
+// 618 Regen-Gischt: weiche Spritzwasser-Faecher hinter den Hinterraedern.
+// Kameraparallele Gouraud-Faecher wie puff614, GEQUAL ohne Z-Schreiben
+// (wetTest608/emitTest1 wie der 608-Regen): keine X-Ray-Quadrate, keine
+// scharfen Kanten (Rand-Alpha 0). Trocken/drin/langsam: Ruecksprung vor
+// jedem TEST-Block = exakt 0 Extra-Draws.
+static void __attribute__((noinline)) puff618(qword_t **pq, float x, float y, float z, float size, int alpha, int cr, int cg, int cb) {
+    float w[3]; w[0] = x; w[1] = y; w[2] = z;
+    float v[3]; toView(w, v);
+    if (v[2] < k618[109] || fabsf(v[0]) > v[2] * k618[107] + size || fabsf(v[1]) > v[2] * k618[108] + size) return;
+    float cx = k618[105] + kFocal * v[0] / v[2], cy = k618[106] - kFocal * v[1] / v[2];
+    unsigned int depth = gsZFromInvZSt524f(1.0f / v[2], kGsZScale, 0);
+    depth = depth > 65519u ? 65535u : depth + (unsigned int)k618[14];
+    float f = kFocal / v[2], rx = f * size;
+    int seg = (int)k618[17];
+    if (seg < 3) seg = 3;
+    float px = cx + rx, py = cy;
+    for (int i = 1; i <= seg; i++) {
+        float t = (float)(i % seg) * (k618[111] + k618[111]) / (float)seg;
+        float nx = cx + rx * cosf(t), ny = cy + rx * sinf(t);
+        nightTri590(pq, cx, cy, depth, alpha, px, py, depth, 0, nx, ny, depth, 0, cr, cg, cb);
+        px = nx; py = ny;
+    }
+}
+static void __attribute__((noinline)) splashWheel618(qword_t **pq, float wx, float wy, float fx, float fy,
+                                                      float lx, float ly, float outS, float spd, float ramp, unsigned seed) {
+    int n618 = (int)k618[6];
+    int cr = (int)k618[99], cg = (int)k618[100], cb = (int)k618[101];
+    float nightD = 1.0f - nightAmt * k618[102];
+    for (int i = 0; i < n618; i++) {
+        unsigned int h1 = seed * 2654435761u + (unsigned int)(i * 40503 + 77);
+        h1 ^= h1 >> 13; h1 *= 0x5bd1e995u; h1 ^= h1 >> 15;
+        unsigned int h2 = seed * 40503u + (unsigned int)(i * 97 + 12345);
+        h2 ^= h2 << 9; h2 ^= h2 >> 11;
+        unsigned int h3 = h1 * 31u + h2;
+        float hA = (float)(h1 % 10000u) / (float)10000u;
+        float hB = (float)(h2 % 10000u) / (float)10000u;
+        float hC = (float)(h3 % 10000u) / (float)10000u;
+        float hD = (float)((h3 >> 7) % 10000u) / (float)10000u;
+        float t618 = fmodf(rainTime608 * (1.0f - k618[103] + hA * k618[103] * (k618[62] + k618[62])) + hB * k618[7], k618[7]);
+        float age = t618 / k618[7];
+        float back = age * (k618[8] + spd * k618[62]);
+        float lat = outS * (hD - k618[62]) * k618[103] + outS * age * k618[10] * hC;
+        float zz = k618[5] + (age * k618[9] + hC * k618[104]) * (1.0f - age * k618[62]);
+        float px = wx - fx * back + lx * lat, py = wy - fy * back + ly * lat;
+        float size = k618[11] + (k618[12] - k618[11]) * age;
+        int al = (int)(k618[13] * weatherBlend608 * ramp * (1.0f - age) * (1.0f - age) * nightD);
+        if (al < 3) continue;
+        puff618(pq, px, py, zz, size, al, cr, cg, cb);
+    }
+}
+static void __attribute__((noinline)) emitRainSplash618(qword_t **pq) {
+    if (gameState != GS_PLAY || weatherBlend608 <= k618[0] || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    float vx618[3], vy618[3], vyaw618[3], vs618[3];
+    int nv618 = 0;
+    if (drivingBulli) {
+        if (fabsf(bulliSpeed) > k618[1]) { vx618[0] = bulliX; vy618[0] = bulliY; vyaw618[0] = bulliYaw; vs618[0] = fabsf(bulliSpeed); nv618 = 1; }
+    } else if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars) {
+        TrafficCar &sc = trafficCars[stolenCarIdx];
+        float dx = sc.x - playerX, dy = sc.y - playerY;
+        if (dx * dx + dy * dy < k618[110] * k618[110] && fabsf(bulliSpeed) > k618[1]) {
+            vx618[0] = sc.x; vy618[0] = sc.y; vyaw618[0] = sc.angle; vs618[0] = fabsf(bulliSpeed); nv618 = 1;
+        }
+    }
+    int maxT618 = (int)k618[16];
+    for (int i = 0; i < numTrafficCars && nv618 < 1 + maxT618; i++) {
+        TrafficCar &c618 = trafficCars[i];
+        if (i == stolenCarIdx || c618.stolen || c618.wreck561 || c618.meshIdx < 0) continue;
+        float sp618 = fabsf(c618.speed);
+        if (sp618 <= k618[1]) continue;
+        float dx = c618.x - playerX, dy = c618.y - playerY;
+        if (dx * dx + dy * dy > k618[15] * k618[15]) continue;
+        vx618[nv618] = c618.x; vy618[nv618] = c618.y;
+        vyaw618[nv618] = c618.useYaw596 ? c618.angle : (c618.dir > 0 ? 0.0f : k618[111]);
+        vs618[nv618] = sp618;
+        nv618++;
+    }
+    if (!nv618) return;
+    wetTest608(pq);
+    for (int v618 = 0; v618 < nv618; v618++) {
+        float ramp = (vs618[v618] - k618[1]) / (k618[2] - k618[1]);
+        if (ramp > 1.0f) ramp = 1.0f; else if (ramp < 0.0f) ramp = 0.0f;
+        if (ramp <= 0.0f) continue;
+        float fx = cosf(vyaw618[v618]), fy = sinf(vyaw618[v618]);
+        float lx = -fy, ly = fx;
+        unsigned seed = (unsigned int)(v618 * 7919 + 618);
+        for (int s618 = -1; s618 <= 1; s618 += 2) {
+            float fs = (float)s618;
+            float wx = vx618[v618] - fx * k618[3] + lx * k618[4] * fs;
+            float wy = vy618[v618] - fy * k618[3] + ly * k618[4] * fs;
+            splashWheel618(pq, wx, wy, fx, fy, lx, ly, fs, vs618[v618], ramp, seed + (unsigned int)((s618 + 1) / 2));
+        }
+    }
+    emitTest1(pq, 0, 0, 1);
+}
 static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     float nightF590 = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
     if (nightF590 > NL590(0)) nightF590 = NL590(0);
@@ -46715,6 +46971,7 @@ s_figTex548 = 0; // 548
     emitWetRoad608(&q); // 608 nasser Asphalt: vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitNight590(&q); // 590c Nacht-Lichtinseln ZUERST: warme Inseln auf Asphalt, Schatten legt sich weich drueber (keine Zehneck-Stanze)
     emitRain608(&q); // 608 Regenstreifen: vor Kontaktschatten (Interior-Guard)
+    emitRainSplash618(&q); // 618 Gischt: nach 608-Regen, vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitService614(&q);
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
@@ -47007,6 +47264,7 @@ AppEventHandler(sk::Event e, void *param)
             dayClock += step528 * (24.0f / cfgDaySeconds); // voller Tag in tag_dauer_sek (Standard 1440 s = 60 s je Spielstunde)
             if (dayClock >= 24.0f) dayClock -= 24.0f;
             updateWeather(step528); // Wetterzyklus KLAR/BEWOELKT/REGEN (CFG wetter_wechsel_sek)
+            zoneBanner618Tick(step528); // 618 Ortsbereichs-Banner Tick (Zonenwechsel + Cooldown)
             p42Tick(&p42FxState, step528); // GTA-PS2-GFX-P42-POSTFX HOOK: Tropfen-Gleitzeit
             {   // Stundennachweis fuer Pad-/Zeit-Tests: je Spielstunde eine
                 // Zeile mit gemessener Spielzeit; der Abstand zweier Zeilen
