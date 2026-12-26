@@ -2449,6 +2449,13 @@ static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WI
 static float gable609[7] = {0.03f,0.30f,0.20f,0.25f,0.025f,0.02f,0.4f};
 static int s_budget572=0; static unsigned int s_budgetTick572=0; // 572: Lazy-Suchbudget je Frame (cpu_ticks/9830 = 1/30s-Fenster)
 static void publish473() {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        0.2f, 122.9f, 227.1f, 0.366501f, 0.930418f, 12.9f, 11.85f, 11.4f,
+        10.35f, 129.5f, 0.924f, 0.381f, 832.3f, 563.5f, 0.704626f, 0.709579f,
+        19.9f, 27.05f, 23.3f, 19.2f, 334.1f, 409.5f, 0.9999f, 6.9f,
+        6.3f,
+    };
     for (int i=0;i<s_numPakHiddenSlabs357;++i) cpuBoxes[s_pakHiddenSlabs357[i]].hidden=1; /* 493 keep legacy slab hidden */
     s_numPakHiddenSlabs357=nHidden473;
     for (int i=0;i<nHidden473;++i) {
@@ -2507,7 +2514,7 @@ static void publish473() {
             {-35.7f,-154.8f,0.8168f,0.5772f,-4.0f,-3.0f,4.0f,3.0f,1.0f}};
         for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
             CpuBox &b=cpuBoxes[i];
-            if(b.cen[2]<=0.2f) continue;
+            if(b.cen[2]<=lit623[0]) continue;
             for(int r=0;r<3;r++) {
                 float dx=b.cen[0]-k522d3[r][0], dy=b.cen[1]-k522d3[r][1];
                 float u=dx*k522d3[r][2]+dy*k522d3[r][3], v=-dx*k522d3[r][3]+dy*k522d3[r][2];
@@ -2532,26 +2539,26 @@ static void publish473() {
     // Nachbarn ausserhalb des Fussabdrucks bleiben stehen.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &b522d2 = cpuBoxes[i];
-        if(b522d2.cen[2] <= 0.2f || b522d2.hx >= 45.0f || b522d2.hy >= 45.0f) continue;
-        float dx522d2 = b522d2.cen[0] - 122.9f, dy522d2 = b522d2.cen[1] + 227.1f;
-        float u522d2 = dx522d2 * 0.366501f + dy522d2 * 0.930418f;
-        float v522d2 = -dx522d2 * 0.930418f + dy522d2 * 0.366501f;
-        if(u522d2 >= -12.9f && u522d2 <= 12.9f && v522d2 >= -11.85f && v522d2 <= 11.85f) { b522d2.hidden = 1; continue; }
+        if(b522d2.cen[2] <= lit623[0] || b522d2.hx >= 45.0f || b522d2.hy >= 45.0f) continue;
+        float dx522d2 = b522d2.cen[0] - lit623[1], dy522d2 = b522d2.cen[1] + lit623[2];
+        float u522d2 = dx522d2 * lit623[3] + dy522d2 * lit623[4];
+        float v522d2 = -dx522d2 * lit623[4] + dy522d2 * lit623[3];
+        if(u522d2 >= -lit623[5] && u522d2 <= lit623[5] && v522d2 >= -lit623[6] && v522d2 <= lit623[6]) { b522d2.hidden = 1; continue; }
         if(b522d2.hidden) continue;
         float umin522d2 = 1e9f, umax522d2 = -1e9f, vmin522d2 = 1e9f, vmax522d2 = -1e9f;
         for(int e522d2 = 0; e522d2 < 4; e522d2++) {
             float su522d2 = (e522d2 & 1) ? 1.0f : -1.0f, sv522d2 = (e522d2 & 2) ? 1.0f : -1.0f;
             float cx522d2 = b522d2.cen[0] + su522d2 * b522d2.ax0[0] * b522d2.hx + sv522d2 * b522d2.ax1[0] * b522d2.hy;
             float cy522d2 = b522d2.cen[1] + su522d2 * b522d2.ax0[1] * b522d2.hx + sv522d2 * b522d2.ax1[1] * b522d2.hy;
-            float ex522d2 = cx522d2 - 122.9f, ey522d2 = cy522d2 + 227.1f;
-            float eu522d2 = ex522d2 * 0.366501f + ey522d2 * 0.930418f;
-            float ev522d2 = -ex522d2 * 0.930418f + ey522d2 * 0.366501f;
+            float ex522d2 = cx522d2 - lit623[1], ey522d2 = cy522d2 + lit623[2];
+            float eu522d2 = ex522d2 * lit623[3] + ey522d2 * lit623[4];
+            float ev522d2 = -ex522d2 * lit623[4] + ey522d2 * lit623[3];
             if(eu522d2 < umin522d2) umin522d2 = eu522d2;
             if(eu522d2 > umax522d2) umax522d2 = eu522d2;
             if(ev522d2 < vmin522d2) vmin522d2 = ev522d2;
             if(ev522d2 > vmax522d2) vmax522d2 = ev522d2;
         }
-        if(umin522d2 <= 11.4f && umax522d2 >= -11.4f && vmin522d2 <= 10.35f && vmax522d2 >= -10.35f) {
+        if(umin522d2 <= lit623[7] && umax522d2 >= -lit623[7] && vmin522d2 <= lit623[8] && vmax522d2 >= -lit623[8]) {
             b522d2.hidden = 1;
             printf("PRE522D2-SCHNITT kirche idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
                    i, b522d2.cen[0], b522d2.cen[1], b522d2.hx, b522d2.hy, b522d2.hz, b522d2.pattern,
@@ -2568,10 +2575,10 @@ static void publish473() {
     // Kirche 23,8 m, deren Fussabdruck-Ecke ~9,3 m vom Turmzentrum.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &b522d2t = cpuBoxes[i];
-        if(b522d2t.cen[2] <= 0.2f || b522d2t.hx >= 45.0f || b522d2t.hy >= 45.0f) continue;
-        float dx522d2t = b522d2t.cen[0] - 129.5f, dy522d2t = b522d2t.cen[1] + 250.0f;
-        float u522d2t = dx522d2t * 0.924f - dy522d2t * 0.381f;
-        float v522d2t = dx522d2t * 0.381f + dy522d2t * 0.924f;
+        if(b522d2t.cen[2] <= lit623[0] || b522d2t.hx >= 45.0f || b522d2t.hy >= 45.0f) continue;
+        float dx522d2t = b522d2t.cen[0] - lit623[9], dy522d2t = b522d2t.cen[1] + 250.0f;
+        float u522d2t = dx522d2t * lit623[10] - dy522d2t * lit623[11];
+        float v522d2t = dx522d2t * lit623[11] + dy522d2t * lit623[10];
         if(u522d2t >= -6.5f && u522d2t <= 6.5f && v522d2t >= -6.5f && v522d2t <= 6.5f) { b522d2t.hidden = 1; continue; }
         if(b522d2t.hidden) continue;
         float umin522d2t = 1e9f, umax522d2t = -1e9f, vmin522d2t = 1e9f, vmax522d2t = -1e9f;
@@ -2579,9 +2586,9 @@ static void publish473() {
             float su522d2t = (e522d2t & 1) ? 1.0f : -1.0f, sv522d2t = (e522d2t & 2) ? 1.0f : -1.0f;
             float cx522d2t = b522d2t.cen[0] + su522d2t * b522d2t.ax0[0] * b522d2t.hx + sv522d2t * b522d2t.ax1[0] * b522d2t.hy;
             float cy522d2t = b522d2t.cen[1] + su522d2t * b522d2t.ax0[1] * b522d2t.hx + sv522d2t * b522d2t.ax1[1] * b522d2t.hy;
-            float ex522d2t = cx522d2t - 129.5f, ey522d2t = cy522d2t + 250.0f;
-            float eu522d2t = ex522d2t * 0.924f - ey522d2t * 0.381f;
-            float ev522d2t = ex522d2t * 0.381f + ey522d2t * 0.924f;
+            float ex522d2t = cx522d2t - lit623[9], ey522d2t = cy522d2t + 250.0f;
+            float eu522d2t = ex522d2t * lit623[10] - ey522d2t * lit623[11];
+            float ev522d2t = ex522d2t * lit623[11] + ey522d2t * lit623[10];
             if(eu522d2t < umin522d2t) umin522d2t = eu522d2t;
             if(eu522d2t > umax522d2t) umax522d2t = eu522d2t;
             if(ev522d2t < vmin522d2t) vmin522d2t = ev522d2t;
@@ -2600,14 +2607,14 @@ static void publish473() {
     // AABB; Punkt-Test auf x/y). Ausblendungen werden geloggt.
     for(int i=PAK_MESH_WIN_START;i<PAK_MESH_WIN_START+s_pakStageM408;i++) {
         CpuMeshInst &m522d2 = cpuMeshes[i];
-        if(m522d2.hidden || m522d2.z <= 0.2f) continue;
-        float dxm522d2 = m522d2.x - 122.9f, dym522d2 = m522d2.y + 227.1f;
-        float um522d2 = dxm522d2 * 0.366501f + dym522d2 * 0.930418f;
-        float vm522d2 = -dxm522d2 * 0.930418f + dym522d2 * 0.366501f;
-        float dxt522d2 = m522d2.x - 129.5f, dyt522d2 = m522d2.y + 250.0f;
-        float ut522d2 = dxt522d2 * 0.924f - dyt522d2 * 0.381f;
-        float vt522d2 = dxt522d2 * 0.381f + dyt522d2 * 0.924f;
-        if((um522d2 >= -12.9f && um522d2 <= 12.9f && vm522d2 >= -11.85f && vm522d2 <= 11.85f) ||
+        if(m522d2.hidden || m522d2.z <= lit623[0]) continue;
+        float dxm522d2 = m522d2.x - lit623[1], dym522d2 = m522d2.y + lit623[2];
+        float um522d2 = dxm522d2 * lit623[3] + dym522d2 * lit623[4];
+        float vm522d2 = -dxm522d2 * lit623[4] + dym522d2 * lit623[3];
+        float dxt522d2 = m522d2.x - lit623[9], dyt522d2 = m522d2.y + 250.0f;
+        float ut522d2 = dxt522d2 * lit623[10] - dyt522d2 * lit623[11];
+        float vt522d2 = dxt522d2 * lit623[11] + dyt522d2 * lit623[10];
+        if((um522d2 >= -lit623[5] && um522d2 <= lit623[5] && vm522d2 >= -lit623[6] && vm522d2 <= lit623[6]) ||
            (ut522d2 >= -6.5f && ut522d2 <= 6.5f && vt522d2 >= -6.5f && vt522d2 <= 6.5f)) {
             m522d2.hidden = 1;
             printf("PRE522D2-SCHNITT mesh idx=%d id=%d x=%.1f y=%.1f z=%.1f sx=%.1f sy=%.1f sz=%.1f\n",
@@ -2624,26 +2631,26 @@ static void publish473() {
     // LAB-Frame: u -23.0..26.8, v -15.0..18.9 (OSM-Umriss).
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &bLab522 = cpuBoxes[i];
-        if(bLab522.cen[2] <= 0.2f || bLab522.hx >= 45.0f || bLab522.hy >= 45.0f) continue;
-        float dxLab522 = bLab522.cen[0] + 832.3f, dyLab522 = bLab522.cen[1] - 563.5f;
-        float uLab522 = dxLab522 * 0.704626f + dyLab522 * 0.709579f;
-        float vLab522 = -dxLab522 * 0.709579f + dyLab522 * 0.704626f;
-        if(uLab522 >= -24.0f && uLab522 <= 27.75f && vLab522 >= -16.0f && vLab522 <= 19.9f) { bLab522.hidden = 1; continue; }
+        if(bLab522.cen[2] <= lit623[0] || bLab522.hx >= 45.0f || bLab522.hy >= 45.0f) continue;
+        float dxLab522 = bLab522.cen[0] + lit623[12], dyLab522 = bLab522.cen[1] - lit623[13];
+        float uLab522 = dxLab522 * lit623[14] + dyLab522 * lit623[15];
+        float vLab522 = -dxLab522 * lit623[15] + dyLab522 * lit623[14];
+        if(uLab522 >= -24.0f && uLab522 <= 27.75f && vLab522 >= -16.0f && vLab522 <= lit623[16]) { bLab522.hidden = 1; continue; }
         if(bLab522.hidden) continue;
         float uminLab522 = 1e9f, umaxLab522 = -1e9f, vminLab522 = 1e9f, vmaxLab522 = -1e9f;
         for(int eLab522 = 0; eLab522 < 4; eLab522++) {
             float suLab522 = (eLab522 & 1) ? 1.0f : -1.0f, svLab522 = (eLab522 & 2) ? 1.0f : -1.0f;
             float cxLab522 = bLab522.cen[0] + suLab522 * bLab522.ax0[0] * bLab522.hx + svLab522 * bLab522.ax1[0] * bLab522.hy;
             float cyLab522 = bLab522.cen[1] + suLab522 * bLab522.ax0[1] * bLab522.hx + svLab522 * bLab522.ax1[1] * bLab522.hy;
-            float exLab522 = cxLab522 + 832.3f, eyLab522 = cyLab522 - 563.5f;
-            float euLab522 = exLab522 * 0.704626f + eyLab522 * 0.709579f;
-            float evLab522 = -exLab522 * 0.709579f + eyLab522 * 0.704626f;
+            float exLab522 = cxLab522 + lit623[12], eyLab522 = cyLab522 - lit623[13];
+            float euLab522 = exLab522 * lit623[14] + eyLab522 * lit623[15];
+            float evLab522 = -exLab522 * lit623[15] + eyLab522 * lit623[14];
             if(euLab522 < uminLab522) uminLab522 = euLab522;
             if(euLab522 > umaxLab522) umaxLab522 = euLab522;
             if(evLab522 < vminLab522) vminLab522 = evLab522;
             if(evLab522 > vmaxLab522) vmaxLab522 = evLab522;
         }
-        if(uminLab522 <= 27.05f && umaxLab522 >= -23.3f && vminLab522 <= 19.2f && vmaxLab522 >= -15.3f) {
+        if(uminLab522 <= lit623[17] && umaxLab522 >= -lit623[18] && vminLab522 <= lit623[19] && vmaxLab522 >= -15.3f) {
             bLab522.hidden = 1;
             printf("PRELAB522-SCHNITT box idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
                    i, bLab522.cen[0], bLab522.cen[1], bLab522.hx, bLab522.hy, bLab522.hz, bLab522.pattern,
@@ -2653,11 +2660,11 @@ static void publish473() {
     }
     for(int i=PAK_MESH_WIN_START;i<PAK_MESH_WIN_START+s_pakStageM408;i++) {
         CpuMeshInst &mLab522 = cpuMeshes[i];
-        if(mLab522.hidden || mLab522.z <= 0.2f) continue;
-        float dxmLab522 = mLab522.x + 832.3f, dymLab522 = mLab522.y - 563.5f;
-        float umLab522 = dxmLab522 * 0.704626f + dymLab522 * 0.709579f;
-        float vmLab522 = -dxmLab522 * 0.709579f + dymLab522 * 0.704626f;
-        if(umLab522 >= -24.0f && umLab522 <= 27.75f && vmLab522 >= -16.0f && vmLab522 <= 19.9f) {
+        if(mLab522.hidden || mLab522.z <= lit623[0]) continue;
+        float dxmLab522 = mLab522.x + lit623[12], dymLab522 = mLab522.y - lit623[13];
+        float umLab522 = dxmLab522 * lit623[14] + dymLab522 * lit623[15];
+        float vmLab522 = -dxmLab522 * lit623[15] + dymLab522 * lit623[14];
+        if(umLab522 >= -24.0f && umLab522 <= 27.75f && vmLab522 >= -16.0f && vmLab522 <= lit623[16]) {
             mLab522.hidden = 1;
             printf("PRELAB522-SCHNITT mesh idx=%d id=%d x=%.1f y=%.1f z=%.1f\n",
                    i, (int)mLab522.meshId, mLab522.x, mLab522.y, mLab522.z);
@@ -2681,7 +2688,7 @@ static void publish473() {
             {129.3f,1035.0f,1.0f,0.0f,-11.21f,-4.1f,11.21f,4.1f,2.0f}};
         for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
             CpuBox &b=cpuBoxes[i];
-            if(b.cen[2]<=0.2f || b.hx>=45.f || b.hy>=45.f) continue;
+            if(b.cen[2]<=lit623[0] || b.hx>=45.f || b.hy>=45.f) continue;
             for(int r=0;r<9;r++) {
                 float dx=b.cen[0]-k522d1[r][0], dy=b.cen[1]-k522d1[r][1];
                 float u=dx*k522d1[r][2]+dy*k522d1[r][3], v=-dx*k522d1[r][3]+dy*k522d1[r][2];
@@ -2697,26 +2704,26 @@ static void publish473() {
     // geloggt (PRE522D4-SCHNITT). Bahnsteig (v~7,7) bleibt.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &b522d4 = cpuBoxes[i];
-        if(b522d4.cen[2] <= 0.2f || b522d4.hx >= 45.0f || b522d4.hy >= 45.0f) continue;
-        float dx522d4 = b522d4.cen[0] - 334.1f, dy522d4 = b522d4.cen[1] + 409.5f;
-        float u522d4 = dx522d4 * -0.0157f + dy522d4 * -0.9999f;
-        float v522d4 = -dx522d4 * -0.9999f + dy522d4 * -0.0157f;
-        if(u522d4 >= -7.5f && u522d4 <= 7.5f && v522d4 >= -6.9f && v522d4 <= 6.9f) { b522d4.hidden = 1; continue; }
+        if(b522d4.cen[2] <= lit623[0] || b522d4.hx >= 45.0f || b522d4.hy >= 45.0f) continue;
+        float dx522d4 = b522d4.cen[0] - lit623[20], dy522d4 = b522d4.cen[1] + lit623[21];
+        float u522d4 = dx522d4 * -0.0157f + dy522d4 * -lit623[22];
+        float v522d4 = -dx522d4 * -lit623[22] + dy522d4 * -0.0157f;
+        if(u522d4 >= -7.5f && u522d4 <= 7.5f && v522d4 >= -lit623[23] && v522d4 <= lit623[23]) { b522d4.hidden = 1; continue; }
         if(b522d4.hidden) continue;
         float umin522d4 = 1e9f, umax522d4 = -1e9f, vmin522d4 = 1e9f, vmax522d4 = -1e9f;
         for(int e522d4 = 0; e522d4 < 4; e522d4++) {
             float su522d4 = (e522d4 & 1) ? 1.0f : -1.0f, sv522d4 = (e522d4 & 2) ? 1.0f : -1.0f;
             float cx522d4 = b522d4.cen[0] + su522d4 * b522d4.ax0[0] * b522d4.hx + sv522d4 * b522d4.ax1[0] * b522d4.hy;
             float cy522d4 = b522d4.cen[1] + su522d4 * b522d4.ax0[1] * b522d4.hx + sv522d4 * b522d4.ax1[1] * b522d4.hy;
-            float ex522d4 = cx522d4 - 334.1f, ey522d4 = cy522d4 + 409.5f;
-            float eu522d4 = ex522d4 * -0.0157f + ey522d4 * -0.9999f;
-            float ev522d4 = -ex522d4 * -0.9999f + ey522d4 * -0.0157f;
+            float ex522d4 = cx522d4 - lit623[20], ey522d4 = cy522d4 + lit623[21];
+            float eu522d4 = ex522d4 * -0.0157f + ey522d4 * -lit623[22];
+            float ev522d4 = -ex522d4 * -lit623[22] + ey522d4 * -0.0157f;
             if(eu522d4 < umin522d4) umin522d4 = eu522d4;
             if(eu522d4 > umax522d4) umax522d4 = eu522d4;
             if(ev522d4 < vmin522d4) vmin522d4 = ev522d4;
             if(ev522d4 > vmax522d4) vmax522d4 = ev522d4;
         }
-        if(umin522d4 <= 6.3f && umax522d4 >= -6.3f && vmin522d4 <= 6.25f && vmax522d4 >= -6.25f) {
+        if(umin522d4 <= lit623[24] && umax522d4 >= -lit623[24] && vmin522d4 <= 6.25f && vmax522d4 >= -6.25f) {
             b522d4.hidden = 1;
             printf("PRE522D4-SCHNITT bahnhof idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
                    i, b522d4.cen[0], b522d4.cen[1], b522d4.hx, b522d4.hy, b522d4.hz, b522d4.pattern,
@@ -2726,11 +2733,11 @@ static void publish473() {
     }
     for(int i=PAK_MESH_WIN_START;i<PAK_MESH_WIN_START+s_pakStageM408;i++) {
         CpuMeshInst &m522d4 = cpuMeshes[i];
-        if(m522d4.hidden || m522d4.z <= 0.2f) continue;
-        float dxm522d4 = m522d4.x - 334.1f, dym522d4 = m522d4.y + 409.5f;
-        float um522d4 = dxm522d4 * -0.0157f + dym522d4 * -0.9999f;
-        float vm522d4 = -dxm522d4 * -0.9999f + dym522d4 * -0.0157f;
-        if(um522d4 >= -7.5f && um522d4 <= 7.5f && vm522d4 >= -6.9f && vm522d4 <= 6.9f) {
+        if(m522d4.hidden || m522d4.z <= lit623[0]) continue;
+        float dxm522d4 = m522d4.x - lit623[20], dym522d4 = m522d4.y + lit623[21];
+        float um522d4 = dxm522d4 * -0.0157f + dym522d4 * -lit623[22];
+        float vm522d4 = -dxm522d4 * -lit623[22] + dym522d4 * -0.0157f;
+        if(um522d4 >= -7.5f && um522d4 <= 7.5f && vm522d4 >= -lit623[23] && vm522d4 <= lit623[23]) {
             m522d4.hidden = 1;
             printf("PRE522D4-SCHNITT mesh idx=%d id=%d x=%.1f y=%.1f z=%.1f\n",
                    i, (int)m522d4.meshId, m522d4.x, m522d4.y, m522d4.z);
@@ -2989,6 +2996,10 @@ static void doorTrimPose593(float dx, float dy) { // 593: zuletzt erzeugte Laibu
 static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
                          float ix, float iy, float w, float leafH, int lockedKind,
                          RGBA leafCol, RGBA glassCol) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        .053f, .104f, .414f, .075f, 0.1f, 0.44f,
+    };
     if (numDoors >= 16) { printf("WARN doors voll (16)\n"); fflush(stdout); return; }
     PhysDoor *d = &doors[numDoors];
     memset(d, 0, sizeof(*d));
@@ -3045,15 +3056,15 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     RGBA trim = makeColor(64,55,43);
     // 593: Laibung in der Tuerframe (vorher fehlte dy -> bei gedrehten Tueren
     // wie der LAB-Tuer um 45 Grad schwebten Zarge/Sturz versetzt daneben).
-    addBoxTex(hx-dx*.053f,hy-dy*.053f,0,.104f,.414f,leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+    addBoxTex(hx-dx*lit623[0],hy-dy*lit623[0],0,lit623[1],lit623[2],leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
     doorTrimPose593(dx,dy);
     if (strcmp(id,"heim-halle")) {
-        addBoxTex(hx+dx*(w+.053f),hy+dy*(w+.053f),0,.104f,.414f,leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+        addBoxTex(hx+dx*(w+lit623[0]),hy+dy*(w+lit623[0]),0,lit623[1],lit623[2],leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
         doorTrimPose593(dx,dy);
     }
-    addBoxTex(hx+dx*w*.5f,hy+dy*w*.5f,leafH,w,.414f,.075f,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+    addBoxTex(hx+dx*w*.5f,hy+dy*w*.5f,leafH,w,lit623[2],lit623[3],trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
     doorTrimPose593(dx,dy);
-    d->col = addWallCol(hx + dx * w * 0.5f, hy + dy * w * 0.5f, w + 0.1f, 0.44f);
+    d->col = addWallCol(hx + dx * w * 0.5f, hy + dy * w * 0.5f, w + lit623[4], lit623[5]);
     poseDoor(numDoors);
     numDoors++;
 }
@@ -6493,63 +6504,75 @@ static void gambleDenShowSpot(int spot) {
     gambleDenVisibleNow = 1;
 }
 static void gambleDenBuildBoxes() {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        0.39f, 0.05f, 0.42f, 0.68f, 0.80f, 0.04f, 0.09f, 0.18f,
+        0.03f, 0.045f, 0.015f, 0.029f, 0.006f, 0.007f, 0.30f, 0.885f,
+        0.10f, 0.035f, 0.020f, 0.018f, 1.5707963f, 0.20f, 0.024f, 0.014f,
+        0.055f, 1.045f, 0.022f, 0.085f, 0.028f, 0.008f, 0.016f, 0.46f,
+        0.004f, 0.38f, 0.47f, 0.66f, 0.40f, 0.080f, 0.74f, 0.22f,
+        0.005f, 0.60f, 0.003f, 0.9f, 0.78f, 0.012f, 0.72f, 0.44f,
+        0.010f, 0.042f, 0.77f, 0.7f, 0.860f, 0.985f, 2.42f, 0.55f,
+        2.10f, 0.17f, 1.99f, 0.070f, 0.98f, 2.02f, 0.88f, 0.24f,
+        2.18f, 0.84f, 0.034f, 1.86f,
+    };
     int i, f, part;
     static const float legX[4] = {-0.75f, 0.75f, -0.75f, 0.75f};
     static const float legY[4] = {-0.42f, -0.42f, 0.42f, 0.42f};
     // Tisch: 4 Beine, Zarge, Streben, Holzplatte, Filz (TEX_FELT).
     for (i = 0; i < 4; i++)
-        gambleDenAddBox(legX[i], legY[i], 0.39f, 0.0f, 0.05f, 0.05f, 0.39f, -1, -1, 110, 82, 48, 0);
-    gambleDenAddBox(0.0f, -0.42f, 0.68f, 0.0f, 0.80f, 0.04f, 0.09f, TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
-    gambleDenAddBox(0.0f, 0.42f, 0.68f, 0.0f, 0.80f, 0.04f, 0.09f, TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
-    gambleDenAddBox(-0.75f, 0.0f, 0.68f, 0.0f, 0.04f, 0.42f, 0.09f, TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
-    gambleDenAddBox(0.75f, 0.0f, 0.68f, 0.0f, 0.04f, 0.42f, 0.09f, TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
-    gambleDenAddBox(0.0f, -0.42f, 0.18f, 0.0f, 0.75f, 0.03f, 0.03f, -1, -1, 96, 70, 42, 0);
-    gambleDenAddBox(0.0f, 0.42f, 0.18f, 0.0f, 0.75f, 0.03f, 0.03f, -1, -1, 96, 70, 42, 0);
-    gambleDenAddBox(0.0f, 0.0f, GAMBLE_TABLE_TOP_Z, 0.0f, GAMBLE_TABLE_HX, GAMBLE_TABLE_HY, 0.045f, TEX_WOOD, TEX_WOOD, 150, 112, 70, 0);
-    gambleDenAddBox(0.0f, 0.0f, GAMBLE_FELT_Z, 0.0f, 0.80f, 0.50f, 0.015f, TEX_FELT, -1, 255, 255, 255, 0);
+        gambleDenAddBox(legX[i], legY[i], lit623[0], 0.0f, lit623[1], lit623[1], lit623[0], -1, -1, 110, 82, 48, 0);
+    gambleDenAddBox(0.0f, -lit623[2], lit623[3], 0.0f, lit623[4], lit623[5], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(0.0f, lit623[2], lit623[3], 0.0f, lit623[4], lit623[5], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(-0.75f, 0.0f, lit623[3], 0.0f, lit623[5], lit623[2], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(0.75f, 0.0f, lit623[3], 0.0f, lit623[5], lit623[2], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(0.0f, -lit623[2], lit623[7], 0.0f, 0.75f, lit623[8], lit623[8], -1, -1, 96, 70, 42, 0);
+    gambleDenAddBox(0.0f, lit623[2], lit623[7], 0.0f, 0.75f, lit623[8], lit623[8], -1, -1, 96, 70, 42, 0);
+    gambleDenAddBox(0.0f, 0.0f, GAMBLE_TABLE_TOP_Z, 0.0f, GAMBLE_TABLE_HX, GAMBLE_TABLE_HY, lit623[9], TEX_WOOD, TEX_WOOD, 150, 112, 70, 0);
+    gambleDenAddBox(0.0f, 0.0f, GAMBLE_FELT_Z, 0.0f, lit623[4], 0.50f, lit623[10], TEX_FELT, -1, 255, 255, 255, 0);
     // Wett-Layout: 36 Zahlenfelder (rot/schwarz) + ROT/SCHWARZ/NULL.
     for (i = 1; i <= 36; i++) {
         float dx = 0.0f, dy = 0.0f;
         gambleLayoutTilePos(i, &dx, &dy);
         if (gambleNumColor(i) == 1)
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, 0.029f, 0.050f, 0.006f, -1, -1, 178, 34, 30, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, lit623[11], lit623[1], lit623[12], -1, -1, 178, 34, 30, 0);
         else
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, 0.029f, 0.050f, 0.006f, -1, -1, 30, 30, 36, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, lit623[11], lit623[1], lit623[12], -1, -1, 30, 30, 36, 0);
     }
     for (i = 0; i < 3; i++) {
         float dx = 0.0f, dy = 0.0f, fhx = 0.0f, fhy = 0.0f;
         gambleBetFieldPos(i, &dx, &dy, &fhx, &fhy);
         if (i == 0)
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, 0.007f, -1, -1, 178, 34, 30, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, lit623[13], -1, -1, 178, 34, 30, 0);
         else if (i == 1)
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, 0.007f, -1, -1, 30, 30, 36, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, lit623[13], -1, -1, 30, 30, 36, 0);
         else
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, 0.007f, -1, -1, 18, 110, 52, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, lit623[13], -1, -1, 18, 110, 52, 0);
     }
     // Rad: Holzkessel, Messing-Basis, 37 Taschen, Rotor, Nabe, Kugel.
-    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_WHEEL_DRUM_Z, 0.0f, 0.30f, 0.30f, 0.05f, TEX_WOOD, TEX_WOOD, 96, 66, 38, 0);
-    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, 0.885f, 0.0f, 0.10f, 0.10f, 0.035f, -1, -1, 190, 150, 60, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_WHEEL_DRUM_Z, 0.0f, lit623[14], lit623[14], lit623[1], TEX_WOOD, TEX_WOOD, 96, 66, 38, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, lit623[15], 0.0f, lit623[16], lit623[16], lit623[17], -1, -1, 190, 150, 60, 0);
     for (i = 0; i < GAMBLE_DEN_POCKETS; i++) {
         float ang = gamblePocketAngle(i);
         float dx = GAMBLE_WHEEL_CX + cosf(ang) * GAMBLE_POCKET_RING_R;
         float dy = GAMBLE_WHEEL_CY + sinf(ang) * GAMBLE_POCKET_RING_R;
         int c = gamblePocketColorAt(i);
         if (c == 0)
-            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, 0.050f, 0.020f, 0.018f, -1, -1, 18, 110, 52, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, lit623[1], lit623[18], lit623[19], -1, -1, 18, 110, 52, 0);
         else if (c == 1)
-            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, 0.050f, 0.020f, 0.018f, -1, -1, 178, 34, 30, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, lit623[1], lit623[18], lit623[19], -1, -1, 178, 34, 30, 0);
         else
-            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, 0.050f, 0.020f, 0.018f, -1, -1, 28, 28, 32, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, lit623[1], lit623[18], lit623[19], -1, -1, 28, 28, 32, 0);
     }
     for (i = 0; i < 4; i++) {
-        float yaw = (float)i * 1.5707963f;
-        float dx = GAMBLE_WHEEL_CX + cosf(yaw) * 0.10f;
-        float dy = GAMBLE_WHEEL_CY + sinf(yaw) * 0.10f;
-        gambleDenAddBox(dx, dy, GAMBLE_ROTOR_Z, yaw, 0.20f, 0.024f, 0.014f, -1, -1, 190, 150, 60, 0);
+        float yaw = (float)i * lit623[20];
+        float dx = GAMBLE_WHEEL_CX + cosf(yaw) * lit623[16];
+        float dy = GAMBLE_WHEEL_CY + sinf(yaw) * lit623[16];
+        gambleDenAddBox(dx, dy, GAMBLE_ROTOR_Z, yaw, lit623[21], lit623[22], lit623[23], -1, -1, 190, 150, 60, 0);
     }
-    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_ROTOR_Z, 0.0f, 0.055f, 0.055f, 0.030f, -1, -1, 205, 165, 70, 0);
-    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, 1.045f, 0.0f, 0.022f, 0.022f, 0.085f, -1, -1, 220, 180, 80, 0);
-    gambleDenAddBox(GAMBLE_WHEEL_CX + GAMBLE_POCKET_RING_R, GAMBLE_WHEEL_CY, GAMBLE_BALL_Z, 0.0f, 0.028f, 0.028f, 0.028f, -1, -1, 245, 240, 225, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_ROTOR_Z, 0.0f, lit623[24], lit623[24], lit623[8], -1, -1, 205, 165, 70, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, lit623[25], 0.0f, lit623[26], lit623[26], lit623[27], -1, -1, 220, 180, 80, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX + GAMBLE_POCKET_RING_R, GAMBLE_WHEEL_CY, GAMBLE_BALL_Z, 0.0f, lit623[28], lit623[28], lit623[28], -1, -1, 245, 240, 225, 0);
     // Props: Chipstapel (rot/schwarz/gold), lose Chips, Karten, Wuerfel.
     {
         static const float stackX[3] = {0.62f, 0.71f, 0.54f};
@@ -6560,25 +6583,25 @@ static void gambleDenBuildBoxes() {
         int s, k;
         for (s = 0; s < 3; s++) {
             for (k = 0; k < 3; k++) {
-                gambleDenAddBox(stackX[s], stackY[s], GAMBLE_LAYOUT_Z + 0.008f + (float)k * 0.016f, 0.0f, 0.045f, 0.045f, 0.008f, -1, -1, stackR[s], stackG[s], stackB[s], 0);
+                gambleDenAddBox(stackX[s], stackY[s], GAMBLE_LAYOUT_Z + lit623[29] + (float)k * lit623[30], 0.0f, lit623[9], lit623[9], lit623[29], -1, -1, stackR[s], stackG[s], stackB[s], 0);
             }
         }
     }
-    gambleDenAddBox(0.30f, -0.46f, GAMBLE_LAYOUT_Z + 0.004f, 0.0f, 0.040f, 0.040f, 0.007f, -1, -1, 178, 34, 30, 0);
-    gambleDenAddBox(0.38f, -0.47f, GAMBLE_LAYOUT_Z + 0.004f, 0.0f, 0.040f, 0.040f, 0.007f, -1, -1, 30, 30, 36, 0);
-    gambleDenAddBox(0.66f, 0.42f, GAMBLE_LAYOUT_Z + 0.004f, 0.0f, 0.040f, 0.040f, 0.007f, -1, -1, 212, 170, 60, 0);
-    gambleDenAddBox(0.20f, 0.40f, GAMBLE_LAYOUT_Z + 0.004f, 0.0f, 0.040f, 0.040f, 0.007f, -1, -1, 178, 34, 30, 0);
-    gambleDenAddBox(0.68f, 0.30f, GAMBLE_LAYOUT_Z + 0.004f, 0.4f, 0.055f, 0.080f, 0.004f, -1, -1, 240, 236, 220, 0);
-    gambleDenAddBox(0.74f, 0.22f, GAMBLE_LAYOUT_Z + 0.005f, -0.3f, 0.055f, 0.080f, 0.004f, -1, -1, 240, 236, 220, 0);
-    gambleDenAddBox(0.60f, 0.38f, GAMBLE_LAYOUT_Z + 0.003f, 0.9f, 0.055f, 0.080f, 0.004f, -1, -1, 235, 230, 215, 0);
-    gambleDenAddBox(0.78f, 0.05f, GAMBLE_LAYOUT_Z + 0.012f, 0.3f, 0.020f, 0.020f, 0.020f, -1, -1, 235, 230, 215, 0);
-    gambleDenAddBox(0.72f, -0.02f, GAMBLE_LAYOUT_Z + 0.012f, -0.5f, 0.020f, 0.020f, 0.020f, -1, -1, 235, 230, 215, 0);
+    gambleDenAddBox(lit623[14], -lit623[31], GAMBLE_LAYOUT_Z + lit623[32], 0.0f, lit623[5], lit623[5], lit623[13], -1, -1, 178, 34, 30, 0);
+    gambleDenAddBox(lit623[33], -lit623[34], GAMBLE_LAYOUT_Z + lit623[32], 0.0f, lit623[5], lit623[5], lit623[13], -1, -1, 30, 30, 36, 0);
+    gambleDenAddBox(lit623[35], lit623[2], GAMBLE_LAYOUT_Z + lit623[32], 0.0f, lit623[5], lit623[5], lit623[13], -1, -1, 212, 170, 60, 0);
+    gambleDenAddBox(lit623[21], lit623[36], GAMBLE_LAYOUT_Z + lit623[32], 0.0f, lit623[5], lit623[5], lit623[13], -1, -1, 178, 34, 30, 0);
+    gambleDenAddBox(lit623[3], lit623[14], GAMBLE_LAYOUT_Z + lit623[32], lit623[36], lit623[24], lit623[37], lit623[32], -1, -1, 240, 236, 220, 0);
+    gambleDenAddBox(lit623[38], lit623[39], GAMBLE_LAYOUT_Z + lit623[40], -lit623[14], lit623[24], lit623[37], lit623[32], -1, -1, 240, 236, 220, 0);
+    gambleDenAddBox(lit623[41], lit623[33], GAMBLE_LAYOUT_Z + lit623[42], lit623[43], lit623[24], lit623[37], lit623[32], -1, -1, 235, 230, 215, 0);
+    gambleDenAddBox(lit623[44], lit623[1], GAMBLE_LAYOUT_Z + lit623[45], lit623[14], lit623[18], lit623[18], lit623[18], -1, -1, 235, 230, 215, 0);
+    gambleDenAddBox(lit623[46], -lit623[18], GAMBLE_LAYOUT_Z + lit623[45], -0.5f, lit623[18], lit623[18], lit623[18], -1, -1, 235, 230, 215, 0);
     // Ascher mit Kippe und Flasche (Hinterzimmer wie es leibt und lebt).
-    gambleDenAddBox(0.74f, 0.44f, GAMBLE_LAYOUT_Z + 0.010f, 0.0f, 0.055f, 0.055f, 0.012f, -1, -1, 45, 45, 48, 0);
-    gambleDenAddBox(0.74f, 0.44f, GAMBLE_LAYOUT_Z + 0.018f, 0.0f, 0.042f, 0.042f, 0.006f, -1, -1, 150, 148, 140, 0);
-    gambleDenAddBox(0.77f, 0.40f, GAMBLE_LAYOUT_Z + 0.024f, 0.7f, 0.055f, 0.006f, 0.006f, -1, -1, 240, 236, 220, 0);
-    gambleDenAddBox(-0.02f, 0.40f, 0.860f, 0.0f, 0.045f, 0.045f, 0.090f, -1, -1, 30, 90, 50, 0);
-    gambleDenAddBox(-0.02f, 0.40f, 0.985f, 0.0f, 0.016f, 0.016f, 0.035f, -1, -1, 30, 90, 50, 0);
+    gambleDenAddBox(lit623[38], lit623[47], GAMBLE_LAYOUT_Z + lit623[48], 0.0f, lit623[24], lit623[24], lit623[45], -1, -1, 45, 45, 48, 0);
+    gambleDenAddBox(lit623[38], lit623[47], GAMBLE_LAYOUT_Z + lit623[19], 0.0f, lit623[49], lit623[49], lit623[12], -1, -1, 150, 148, 140, 0);
+    gambleDenAddBox(lit623[50], lit623[36], GAMBLE_LAYOUT_Z + lit623[22], lit623[51], lit623[24], lit623[12], lit623[12], -1, -1, 240, 236, 220, 0);
+    gambleDenAddBox(-lit623[18], lit623[36], lit623[52], 0.0f, lit623[9], lit623[9], lit623[6], -1, -1, 30, 90, 50, 0);
+    gambleDenAddBox(-lit623[18], lit623[36], lit623[53], 0.0f, lit623[30], lit623[30], lit623[17], -1, -1, 30, 90, 50, 0);
     // Figuren: Croupier (Nord) und drei Spieler um den Tisch.
     {
         static const float figX[4] = {0.00f, -0.55f, 0.45f, 1.08f};
@@ -6615,12 +6638,12 @@ static void gambleDenBuildBoxes() {
         }
     }
     // Gluehbirne am Kabel, Schildtafel mit Neon-Leisten (kriminell).
-    gambleDenAddBox(0.0f, 0.0f, 2.42f, 0.0f, 0.014f, 0.014f, 0.55f, -1, -1, 30, 30, 30, 0);
-    gambleDenAddBox(0.0f, 0.0f, 2.10f, 0.0f, 0.17f, 0.17f, 0.09f, -1, -1, 24, 70, 40, 0);
-    gambleDenAddBox(0.0f, 0.0f, 1.99f, 0.0f, 0.055f, 0.055f, 0.070f, -1, -1, 255, 214, 140, 1);
-    gambleDenAddBox(0.0f, 0.98f, 2.02f, 0.0f, 0.88f, 0.030f, 0.24f, -1, -1, 110, 34, 28, 0);
-    gambleDenAddBox(0.0f, 0.98f, 2.18f, 0.0f, 0.84f, 0.034f, 0.030f, -1, -1, 255, 130, 90, 1);
-    gambleDenAddBox(0.0f, 0.98f, 1.86f, 0.0f, 0.84f, 0.034f, 0.030f, -1, -1, 255, 130, 90, 1);
+    gambleDenAddBox(0.0f, 0.0f, lit623[54], 0.0f, lit623[23], lit623[23], lit623[55], -1, -1, 30, 30, 30, 0);
+    gambleDenAddBox(0.0f, 0.0f, lit623[56], 0.0f, lit623[57], lit623[57], lit623[6], -1, -1, 24, 70, 40, 0);
+    gambleDenAddBox(0.0f, 0.0f, lit623[58], 0.0f, lit623[24], lit623[24], lit623[59], -1, -1, 255, 214, 140, 1);
+    gambleDenAddBox(0.0f, lit623[60], lit623[61], 0.0f, lit623[62], lit623[8], lit623[63], -1, -1, 110, 34, 28, 0);
+    gambleDenAddBox(0.0f, lit623[60], lit623[64], 0.0f, lit623[65], lit623[66], lit623[8], -1, -1, 255, 130, 90, 1);
+    gambleDenAddBox(0.0f, lit623[60], lit623[67], 0.0f, lit623[65], lit623[66], lit623[8], -1, -1, 255, 130, 90, 1);
     gambleDenAnimInit(&gambleDenAnim);
     gambleDenHideAll();
     printf("gambling_den built boxes=%d pockets=%d tex_felt=%d ASYLANTEN-CASINO ROULETTE-HINTERZIMMER\n",
@@ -12164,40 +12187,47 @@ static void addTileColK522d2(float u, float v, float wu, float dv) {
     }
 }
 static void buildKircheInnen522d2(const VillageBuilding *b) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        1.6f, 2.6f, 1.05f, 1.15f, 2.8f, 0.08f, 1.35f, 0.09f,
+        0.85f, 1.85f, 0.62f, 1.95f, 0.14f, 0.12f, 0.3f, 0.6f,
+        0.02f, 15.2f, 1.7f, 0.05f, 2.45f, 1.570796325f, 1.9f, 1.1f,
+        0.65f, 2.9f, 0.24f, 2.1f, 0.07f, 0.21f, 7.05f, 0.16f,
+    };
     float hw = b->w * 0.5f;
     RGBA wood = makeColor(118, 84, 52);
     RGBA gold = makeColor(214, 178, 92);
     static const float reihen522d2[5] = {-4.6f, -2.1f, 0.4f, 2.9f, 5.4f};
     int r, s;
     // Altar am SW-Giebel (u negativ; Gemeinde bei u positiv, Blick -u).
-    addBoxK522d2(-hw + 1.6f, 0.0f, 0.0f, 1.0f, 2.6f, 1.05f, wood, 0, wood, -1, -1, 0);
-    addBoxK522d2(-hw + 1.6f, 0.0f, 1.05f, 1.15f, 2.8f, 0.08f, makeColor(238, 232, 214), 0, makeColor(238, 232, 214), -1, -1, 0);
-    addTileColK522d2(-hw + 1.6f, 0.0f, 1.15f, 2.8f);
+    addBoxK522d2(-hw + lit623[0], 0.0f, 0.0f, 1.0f, lit623[1], lit623[2], wood, 0, wood, -1, -1, 0);
+    addBoxK522d2(-hw + lit623[0], 0.0f, lit623[2], lit623[3], lit623[4], lit623[5], makeColor(238, 232, 214), 0, makeColor(238, 232, 214), -1, -1, 0);
+    addTileColK522d2(-hw + lit623[0], 0.0f, lit623[3], lit623[4]);
     // Altarkreuz (Schaft + Querbalken, leuchtet) und Kerzen neben dem Altar.
-    addBoxK522d2(-hw + 2.6f, 0.0f, 1.35f, 0.09f, 0.09f, 0.85f, gold, 0, gold, -1, -1, 1);
-    addBoxK522d2(-hw + 2.6f, 0.0f, 1.85f, 0.09f, 0.62f, 0.09f, gold, 0, gold, -1, -1, 1);
+    addBoxK522d2(-hw + lit623[1], 0.0f, lit623[6], lit623[7], lit623[7], lit623[8], gold, 0, gold, -1, -1, 1);
+    addBoxK522d2(-hw + lit623[1], 0.0f, lit623[9], lit623[7], lit623[10], lit623[7], gold, 0, gold, -1, -1, 1);
     for (s = -1; s <= 1; s += 2) {
-        addBoxK522d2(-hw + 1.6f, s * 1.95f, 0.0f, 0.14f, 0.14f, 1.35f, makeColor(74, 58, 42), 0, makeColor(74, 58, 42), -1, -1, 0);
-        addBoxK522d2(-hw + 1.6f, s * 1.95f, 1.35f, 0.12f, 0.12f, 0.3f, makeColor(255, 184, 96), 0, makeColor(255, 184, 96), -1, -1, 1);
+        addBoxK522d2(-hw + lit623[0], s * lit623[11], 0.0f, lit623[12], lit623[12], lit623[6], makeColor(74, 58, 42), 0, makeColor(74, 58, 42), -1, -1, 0);
+        addBoxK522d2(-hw + lit623[0], s * lit623[11], lit623[6], lit623[13], lit623[13], lit623[14], makeColor(255, 184, 96), 0, makeColor(255, 184, 96), -1, -1, 1);
     }
     // Mittelgang-Teppich von der Tuer zum Altar.
-    addBoxK522d2(0.6f, 0.0f, 0.02f, 15.2f, 1.7f, 0.05f, makeColor(150, 92, 70), 0, makeColor(150, 92, 70), -1, -1, 0);
+    addBoxK522d2(lit623[15], 0.0f, lit623[16], lit623[17], lit623[18], lit623[19], makeColor(150, 92, 70), 0, makeColor(150, 92, 70), -1, -1, 0);
     // Baenke: fuenf Reihen, zwei Bloecke (Mittelgang frei), Blick zum Altar.
     for (r = 0; r < 5; r++) {
         for (s = -1; s <= 1; s += 2) {
             float wx, wy;
-            kircheWelt522d2(reihen522d2[r], s * 2.45f, &wx, &wy);
-            addMeshInst(MESH_BENCH, wx, wy, 0.0f, b->yaw + 1.570796325f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 58.0f);
-            addTileColK522d2(reihen522d2[r], s * 2.45f, 0.65f, 2.9f);
+            kircheWelt522d2(reihen522d2[r], s * lit623[20], &wx, &wy);
+            addMeshInst(MESH_BENCH, wx, wy, 0.0f, b->yaw + lit623[21], lit623[22], lit623[22], lit623[23], 137, 131, 122, 58.0f);
+            addTileColK522d2(reihen522d2[r], s * lit623[20], lit623[24], lit623[25]);
         }
     }
     // Bilder an den Langwaenden, Sockelleisten, drei Deckenleuchten.
     for (s = -1; s <= 1; s += 2) {
-        addBoxK522d2(0.0f, s * (b->d * 0.5f - 0.24f), 2.1f, 2.6f, 0.07f, 1.7f, makeColor(196, 166, 112), 0, makeColor(196, 166, 112), -1, -1, 0);
-        addBoxK522d2(0.0f, s * (b->d * 0.5f - 0.21f), 0.0f, b->w - 0.6f, 0.08f, 0.3f, makeColor(88, 82, 74), 0, makeColor(88, 82, 74), -1, -1, 0);
+        addBoxK522d2(0.0f, s * (b->d * 0.5f - lit623[26]), lit623[27], lit623[1], lit623[28], lit623[18], makeColor(196, 166, 112), 0, makeColor(196, 166, 112), -1, -1, 0);
+        addBoxK522d2(0.0f, s * (b->d * 0.5f - lit623[29]), 0.0f, b->w - lit623[15], lit623[5], lit623[14], makeColor(88, 82, 74), 0, makeColor(88, 82, 74), -1, -1, 0);
     }
     for (r = -1; r <= 1; r++) {
-        addBoxK522d2(r * 5.0f, 0.0f, 7.05f, 0.85f, 0.85f, 0.16f, makeColor(255, 214, 138), 0, makeColor(255, 214, 138), -1, -1, 1);
+        addBoxK522d2(r * 5.0f, 0.0f, lit623[30], lit623[8], lit623[8], lit623[31], makeColor(255, 214, 138), 0, makeColor(255, 214, 138), -1, -1, 1);
     }
 }
 static void buildKirche522d2(const VillageBuilding *b) {
@@ -12377,6 +12407,15 @@ static void buildKirche522d2(const VillageBuilding *b) {
 
 static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap,
                                 int lockedKind, RGBA roofA, RGBA roofB) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        0.06f, 0.08f, 0.35f, 0.24f, 0.20f, 2.52f, 0.40f, 0.10f,
+        0.14f, 3.4f, 1.30f, 1.05f, 1.15f, 0.28f, 0.22f, 4.45f,
+        4.55f, 4.62f, 0.88f, 0.52f, 1.32f, 0.60f, 0.26f, 0.30f,
+        1.6f, 1.7f, 0.55f, 0.34f, 0.32f, 0.82f, 0.58f, 0.12f,
+        2.2f, 3.8f, 0.8f, 0.18f, 2.6f, 0.03f, 0.95f, 0.04f,
+        2.85f, 1.02f, 2.77f, 0.09f,
+    };
     float x = b->x, y = b->y, w = b->w, d = b->d;
     bool isKirche = !strcmp(b->id, "kirche");
     bool isSchule = !strcmp(b->id, "schule");
@@ -12391,28 +12430,28 @@ static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap
     RGBA flColB = makeColor(flCol.red * 78 / 100, flCol.green * 78 / 100, flCol.blue * 78 / 100);
     int flPat = isKirche ? 4 : isSchule ? 1 : 3;
     int flTex = isKirche ? TEX_STONE : isSchule ? TEX_FLOOR_TILE : TEX_WOOD;
-    addBoxPTex(x, y, -0.06f, w, d, 0.08f, flCol, flPat, flColB, flTex, -1); // Boden
-    const float wt = 0.35f;
+    addBoxPTex(x, y, -lit623[0], w, d, lit623[1], flCol, flPat, flColB, flTex, -1); // Boden
+    const float wt = lit623[2];
     float segW = (w - gap) * 0.5f;
     addWallBoxPTex(x - gap * 0.5f - segW * 0.5f, doorY, segW, wt, wallH, wall, 7, wallB, TEX_PLASTER);
     addWallBoxPTex(x + gap * 0.5f + segW * 0.5f, doorY, segW, wt, wallH, wall, 7, wallB, TEX_PLASTER);
-    addBox(x, doorY, 2.50f, gap + 0.24f, wt, wallH - 2.50f, wallB); // Sturz ueber der 2,50-m-Tuer
-    addBox(x, doorY + foB * 0.20f, 2.52f, gap + 0.40f, 0.10f, 0.14f, makeColor(92, 76, 58));
+    addBox(x, doorY, 2.50f, gap + lit623[3], wt, wallH - 2.50f, wallB); // Sturz ueber der 2,50-m-Tuer
+    addBox(x, doorY + foB * lit623[4], lit623[5], gap + lit623[6], lit623[7], lit623[8], makeColor(92, 76, 58));
     addWallBoxPTex(x, otherY, w, wt, wallH, wall, 7, wallB, TEX_PLASTER);
     addWallBoxPTex(x - w * 0.5f, y, wt, d, wallH, wall, 7, wallB, TEX_PLASTER);
     addWallBoxPTex(x + w * 0.5f, y, wt, d, wallH, wall, 7, wallB, TEX_PLASTER);
     // Fenster: Front zwei, Rueckseite eins/zwei, Seiten je nach Typ.
-    float winH = isKirche ? 3.4f : 1.25f, winZ = isKirche ? 1.30f : 1.00f; // Kirche: hohe Bogenfenster im 9,5-m-Schiff
-    float winW = isKirche ? 1.05f : 1.15f;
+    float winH = isKirche ? lit623[9] : 1.25f, winZ = isKirche ? lit623[10] : 1.00f; // Kirche: hohe Bogenfenster im 9,5-m-Schiff
+    float winW = isKirche ? lit623[11] : lit623[12];
     for (int wi = 0; wi < 2; wi++)
-        addShellWindowH(x + (wi == 0 ? -w * 0.28f : w * 0.28f), doorY, foB, winW, winH, winZ);
-    addShellWindowH(x - w * 0.22f, otherY, -foB, winW, winH, winZ);
-    if (!isBahnhof) addShellWindowH(x + w * 0.24f, otherY, -foB, winW, winH, winZ);
+        addShellWindowH(x + (wi == 0 ? -w * lit623[13] : w * lit623[13]), doorY, foB, winW, winH, winZ);
+    addShellWindowH(x - w * lit623[14], otherY, -foB, winW, winH, winZ);
+    if (!isBahnhof) addShellWindowH(x + w * lit623[3], otherY, -foB, winW, winH, winZ);
     int sideWins = isKirche ? 2 : 1;
     for (int s2 = 0; s2 < 2; s2++) {
         float sx3 = s2 == 0 ? -1.0f : 1.0f;
         for (int k2 = 0; k2 < sideWins; k2++) {
-            float wy3 = y + (sideWins == 1 ? 0.0f : (k2 == 0 ? -d * 0.24f : d * 0.24f));
+            float wy3 = y + (sideWins == 1 ? 0.0f : (k2 == 0 ? -d * lit623[3] : d * lit623[3]));
             addShellWindowV(x + sx3 * w * 0.5f, wy3, sx3, winW, winH, winZ);
         }
     }
@@ -12420,50 +12459,50 @@ static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap
     // nur wenn die neue Wandhoehe (6,8-7,2 m) sie traegt.
     if (!isKirche && wallH > 6.0f) {
         for (int wi = 0; wi < 2; wi++)
-            addShellWindowH(x + (wi == 0 ? -w * 0.28f : w * 0.28f), doorY, foB, winW, winH, 4.45f);
-        addShellWindowH(x - w * 0.22f, otherY, -foB, winW, winH, 4.45f);
+            addShellWindowH(x + (wi == 0 ? -w * lit623[13] : w * lit623[13]), doorY, foB, winW, winH, lit623[15]);
+        addShellWindowH(x - w * lit623[14], otherY, -foB, winW, winH, lit623[15]);
     }
     if (isKirche) { // Fenster ueber der Eingangstuer im Giebel (ueber der 2,50-m-Tuer)
-        addBox(x, doorY + foB * 0.20f, 4.55f, 1.05f, 0.10f, 1.50f, makeColor(92, 76, 58));
-        addGlowBox(x, doorY, 4.62f, 0.88f, 0.52f, 1.32f, makeColor(255, 196, 105));
+        addBox(x, doorY + foB * lit623[4], lit623[16], lit623[11], lit623[7], 1.50f, makeColor(92, 76, 58));
+        addGlowBox(x, doorY, lit623[17], lit623[18], lit623[19], lit623[20], makeColor(255, 196, 105));
     }
     // Sockelleisten innen (dunkles Holz entlang Rueck- und Seitenwaenden)
     RGBA woodD = makeColor(96, 72, 46);
-    addBox(x, otherY - foB * (wt * 0.5f + 0.06f), 0.0f, w - 0.4f, 0.10f, 0.60f, woodD);
-    addBox(x - (w * 0.5f - wt * 0.5f - 0.06f), y, 0.0f, 0.10f, d - 0.4f, 0.60f, woodD);
-    addBox(x + (w * 0.5f - wt * 0.5f - 0.06f), y, 0.0f, 0.10f, d - 0.4f, 0.60f, woodD);
+    addBox(x, otherY - foB * (wt * 0.5f + lit623[0]), 0.0f, w - lit623[6], lit623[7], lit623[21], woodD);
+    addBox(x - (w * 0.5f - wt * 0.5f - lit623[0]), y, 0.0f, lit623[7], d - lit623[6], lit623[21], woodD);
+    addBox(x + (w * 0.5f - wt * 0.5f - lit623[0]), y, 0.0f, lit623[7], d - lit623[6], lit623[21], woodD);
     // Decke + Leuchten (Dachplatten liegen darueber)
-    addBox(x, y, wallH - 0.08f, w - 0.1f, d - 0.1f, 0.10f, makeColor(206, 198, 180));
+    addBox(x, y, wallH - lit623[1], w - lit623[7], d - lit623[7], lit623[7], makeColor(206, 198, 180));
     if (isKirche) {
         for (int li2 = 0; li2 < 3; li2++)
-            addGlowBox(x, y + foB * (d * 0.26f - (float)li2 * d * 0.26f), wallH - 0.30f,
-                       1.6f, 0.5f, 0.10f, makeColor(255, 214, 140));
+            addGlowBox(x, y + foB * (d * lit623[22] - (float)li2 * d * lit623[22]), wallH - lit623[23],
+                       lit623[24], 0.5f, lit623[7], makeColor(255, 214, 140));
     } else {
-        addGlowBox(x - w * 0.25f, y, wallH - 0.28f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
-        addGlowBox(x + w * 0.25f, y, wallH - 0.28f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
+        addGlowBox(x - w * 0.25f, y, wallH - lit623[13], lit623[25], lit623[26], lit623[7], makeColor(255, 214, 140));
+        addGlowBox(x + w * 0.25f, y, wallH - lit623[13], lit623[25], lit623[26], lit623[7], makeColor(255, 214, 140));
     }
     // Gestuftes Satteldach mit First und Giebelstufen (wie Dorf-Laeden):
     // Anstieg 34 % der Wandhoehe (Schule/haus1 First ~9,1-9,7 m,
     // Bahnhof ~7,2 m, Kirchenschiff ~12,7 m).
-    float roofRise = wallH * 0.34f;
-    if (roofRise < 1.6f) roofRise = 1.6f;
-    float rT1 = roofRise * 0.34f, rT2 = roofRise * 0.32f, rT3 = roofRise * 0.24f;
-    addBoxPTex(x, y, wallH, w + 0.5f, d * 0.82f, rT1, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
-    addBoxPTex(x, y, wallH + rT1, w + 0.3f, d * 0.58f, rT2, roofB, 7, roofA, TEX_ROOF, TEX_ROOF);
-    addBoxPTex(x, y, wallH + rT1 + rT2, w + 0.1f, d * 0.34f, rT3, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
-    addBox(x, y, wallH + rT1 + rT2 + rT3, w + 0.1f, 0.28f, 0.10f, makeColor(96, 82, 70)); // Firstkappe
-    addBox(x, doorY + foB * 0.12f, wallH, w - 0.6f, 0.2f, rT1, wallB);
-    addBox(x, doorY + foB * 0.12f, wallH + rT1, w - 2.2f, 0.2f, rT2, wallB);
-    addBox(x, doorY + foB * 0.12f, wallH + rT1 + rT2, w - 3.8f, 0.2f, rT3, wallB);
-    addBox(x, otherY - foB * 0.12f, wallH, w - 0.8f, 0.3f, rT1 + 0.18f, wallB);
-    addBox(x, otherY - foB * 0.12f, wallH + rT1 + 0.18f, w - 2.6f, 0.3f, rT2, wallB);
+    float roofRise = wallH * lit623[27];
+    if (roofRise < lit623[24]) roofRise = lit623[24];
+    float rT1 = roofRise * lit623[27], rT2 = roofRise * lit623[28], rT3 = roofRise * lit623[3];
+    addBoxPTex(x, y, wallH, w + 0.5f, d * lit623[29], rT1, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
+    addBoxPTex(x, y, wallH + rT1, w + lit623[23], d * lit623[30], rT2, roofB, 7, roofA, TEX_ROOF, TEX_ROOF);
+    addBoxPTex(x, y, wallH + rT1 + rT2, w + lit623[7], d * lit623[27], rT3, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
+    addBox(x, y, wallH + rT1 + rT2 + rT3, w + lit623[7], lit623[13], lit623[7], makeColor(96, 82, 70)); // Firstkappe
+    addBox(x, doorY + foB * lit623[31], wallH, w - lit623[21], lit623[4], rT1, wallB);
+    addBox(x, doorY + foB * lit623[31], wallH + rT1, w - lit623[32], lit623[4], rT2, wallB);
+    addBox(x, doorY + foB * lit623[31], wallH + rT1 + rT2, w - lit623[33], lit623[4], rT3, wallB);
+    addBox(x, otherY - foB * lit623[31], wallH, w - lit623[34], lit623[23], rT1 + lit623[35], wallB);
+    addBox(x, otherY - foB * lit623[31], wallH + rT1 + lit623[35], w - lit623[36], lit623[23], rT2, wallB);
     // Eingang: Stufen, Vordach mit Leuchtkante, Seitenpfosten, Tuer.
-    addBox(x, doorY + foB * 0.55f, -0.03f, gap + 0.4f, 0.95f, 0.10f, makeColor(150, 146, 136));
-    addBox(x, doorY + foB * 0.34f, 0.04f, gap + 0.2f, 0.55f, 0.08f, makeColor(168, 164, 152));
-    addBox(x, doorY + foB * 0.55f, 2.85f, gap + 0.8f, 1.0f, 0.08f, roofB); // Vordach ueber der 2,50-m-Tuer
-    addGlowBox(x, doorY + foB * 1.02f, 2.77f, gap + 0.8f, 0.08f, 0.18f, makeColor(255, 214, 140));
-    addBox(x - (gap * 0.5f + 0.32f), doorY + foB * 0.95f, 0.0f, 0.09f, 0.09f, 2.85f, makeColor(92, 76, 58));
-    addBox(x + (gap * 0.5f + 0.32f), doorY + foB * 0.95f, 0.0f, 0.09f, 0.09f, 2.85f, makeColor(92, 76, 58));
+    addBox(x, doorY + foB * lit623[26], -lit623[37], gap + lit623[6], lit623[38], lit623[7], makeColor(150, 146, 136));
+    addBox(x, doorY + foB * lit623[27], lit623[39], gap + lit623[4], lit623[26], lit623[1], makeColor(168, 164, 152));
+    addBox(x, doorY + foB * lit623[26], lit623[40], gap + lit623[34], 1.0f, lit623[1], roofB); // Vordach ueber der 2,50-m-Tuer
+    addGlowBox(x, doorY + foB * lit623[41], lit623[42], gap + lit623[34], lit623[1], lit623[35], makeColor(255, 214, 140));
+    addBox(x - (gap * 0.5f + lit623[28]), doorY + foB * lit623[38], 0.0f, lit623[43], lit623[43], lit623[40], makeColor(92, 76, 58));
+    addBox(x + (gap * 0.5f + lit623[28]), doorY + foB * lit623[38], 0.0f, lit623[43], lit623[43], lit623[40], makeColor(92, 76, 58));
     RGBA leafCol = isKirche ? makeColor(86, 62, 38)
                  : isSchule ? makeColor(52, 72, 86)
                  : makeColor(82, 62, 42);
@@ -12475,97 +12514,117 @@ static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap
 // Baenke), Schule (6, Tafel/Pulte) und Bahnhof (7, Schalter/Baenke).
 // Huelle, Boden und Decke liefert buildEnterableShell.
 static void buildPublicInterior(const VillageBuilding *b, int slot) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        1.15f, 2.6f, 1.05f, 2.8f, 0.08f, 1.2f, 0.85f, 1.55f,
+        0.12f, 0.95f, 1.78f, 0.55f, 0.02f, 1.7f, 0.05f, 1.9f,
+        1.8f, 2.1f, 3.14159265f, 1.1f, 0.6f, 0.7f, 0.45f, 0.18f,
+        0.24f, 1.3f, 5.2f, 1.45f, 0.48f, 1.62f, 5.4f, 0.14f,
+        0.10f, 0.8f, 0.78f, 0.9f, 1.35f, 0.65f, 0.72f, 0.3f,
+        0.38f, 1.6f, 2.4f, 2.2f, 1.4f, 1.5708f, 0.28f, 2.15f,
+    };
     float ix = b->x, iy = b->y, iw = b->w, id2 = b->d;
     float foB = b->tuerNord ? 1.0f : -1.0f;
     float iotherY = iy - foB * id2 * 0.5f;
     RGBA woodL = makeColor(178, 152, 108);
     if (slot == 5) { // Kirche: Altar mit Kreuz, Bankreihen, Mittelgang
-        float ay = iotherY + foB * 1.15f;
-        addBoxTex(ix, ay, 0.0f, 2.6f, 1.0f, 1.05f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Altar
-        addBoxTex(ix, ay, 1.05f, 2.8f, 1.15f, 0.08f, makeColor(245, 242, 235), TEX_PLASTER, TEX_PLASTER); // 508 Altartuch
-        addCollisionBox(ix, ay, 2.8f, 1.2f);
-        float cy2 = ay + foB * 0.85f;
-        addGlowBox(ix, cy2, 1.55f, 0.12f, 0.08f, 0.95f, makeColor(255, 214, 140));
-        addGlowBox(ix, cy2, 1.78f, 0.55f, 0.08f, 0.12f, makeColor(255, 214, 140));
-        addBox(ix, iy, 0.02f, 1.7f, id2 - 3.0f, 0.05f, makeColor(150, 92, 70)); // Mittelgang
+        float ay = iotherY + foB * lit623[0];
+        addBoxTex(ix, ay, 0.0f, lit623[1], 1.0f, lit623[2], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Altar
+        addBoxTex(ix, ay, lit623[2], lit623[3], lit623[0], lit623[4], makeColor(245, 242, 235), TEX_PLASTER, TEX_PLASTER); // 508 Altartuch
+        addCollisionBox(ix, ay, lit623[3], lit623[5]);
+        float cy2 = ay + foB * lit623[6];
+        addGlowBox(ix, cy2, lit623[7], lit623[8], lit623[4], lit623[9], makeColor(255, 214, 140));
+        addGlowBox(ix, cy2, lit623[10], lit623[11], lit623[4], lit623[8], makeColor(255, 214, 140));
+        addBox(ix, iy, lit623[12], lit623[13], id2 - 3.0f, lit623[14], makeColor(150, 92, 70)); // Mittelgang
         for (int r2 = 0; r2 < 3; r2++) {
-            float by2 = iy + foB * (1.9f - (float)r2 * 1.8f);
+            float by2 = iy + foB * (lit623[15] - (float)r2 * lit623[16]);
             for (int c2 = 0; c2 < 2; c2++) {
-                float bx2 = ix + (c2 == 0 ? -2.1f : 2.1f);
-                addMeshInst(MESH_BENCH, bx2, by2, 0.0f, b->tuerNord ? 3.14159265f : 0.0f,
-                            1.9f, 1.9f, 1.1f, 128, 122, 120, 30.0f);
-                addCollisionBox(bx2, by2, 2.0f, 0.6f);
+                float bx2 = ix + (c2 == 0 ? -lit623[17] : lit623[17]);
+                addMeshInst(MESH_BENCH, bx2, by2, 0.0f, b->tuerNord ? lit623[18] : 0.0f,
+                            lit623[15], lit623[15], lit623[19], 128, 122, 120, 30.0f);
+                addCollisionBox(bx2, by2, 2.0f, lit623[20]);
             }
         }
-        addGlowBox(ix - 1.9f, ay + foB * 0.7f, 0.45f, 0.18f, 0.18f, 0.5f, makeColor(255, 196, 105));
-        addGlowBox(ix + 1.9f, ay + foB * 0.7f, 0.45f, 0.18f, 0.18f, 0.5f, makeColor(255, 196, 105));
+        addGlowBox(ix - lit623[15], ay + foB * lit623[21], lit623[22], lit623[23], lit623[23], 0.5f, makeColor(255, 196, 105));
+        addGlowBox(ix + lit623[15], ay + foB * lit623[21], lit623[22], lit623[23], lit623[23], 0.5f, makeColor(255, 196, 105));
         // Bilder an den Seitenwaenden (innere Flaeche)
-        addBoxTex(ix - iw * 0.5f + 0.24f, iy, 1.3f, 0.08f, 1.8f, 1.1f, makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
-        addBoxTex(ix + iw * 0.5f - 0.24f, iy, 1.3f, 0.08f, 1.8f, 1.1f, makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
+        addBoxTex(ix - iw * 0.5f + lit623[24], iy, lit623[25], lit623[4], lit623[16], lit623[19], makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
+        addBoxTex(ix + iw * 0.5f - lit623[24], iy, lit623[25], lit623[4], lit623[16], lit623[19], makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
     } else if (slot == 6) { // Schule: Tafel, Lehrer-Pult, Schueler-Pulte
         float by3 = iotherY + foB * 1.0f;
-        addBoxTex(ix, by3 - foB * 0.55f, 0.85f, 5.2f, 0.12f, 1.45f, makeColor(85, 130, 110), TEX_WOOD, TEX_WOOD); // 508 Tafel
-        addBoxTex(ix, by3 - foB * 0.48f, 1.62f, 5.4f, 0.14f, 0.10f, woodL, TEX_WOOD, TEX_WOOD); // 508
-        addBoxTex(ix, by3, 0.0f, 1.8f, 0.8f, 0.78f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Lehrer-Pult
-        addCollisionBox(ix, by3, 1.9f, 0.9f);
+        addBoxTex(ix, by3 - foB * lit623[11], lit623[6], lit623[26], lit623[8], lit623[27], makeColor(85, 130, 110), TEX_WOOD, TEX_WOOD); // 508 Tafel
+        addBoxTex(ix, by3 - foB * lit623[28], lit623[29], lit623[30], lit623[31], lit623[32], woodL, TEX_WOOD, TEX_WOOD); // 508
+        addBoxTex(ix, by3, 0.0f, lit623[16], lit623[33], lit623[34], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Lehrer-Pult
+        addCollisionBox(ix, by3, lit623[15], lit623[35]);
         for (int r2 = 0; r2 < 2; r2++) {
-            float dy2 = iy + foB * (0.9f - (float)r2 * 1.9f);
+            float dy2 = iy + foB * (lit623[35] - (float)r2 * lit623[15]);
             for (int c2 = 0; c2 < 3; c2++) {
-                float dx2 = ix - 2.8f + (float)c2 * 2.8f;
-                addBoxTex(dx2, dy2, 0.0f, 1.35f, 0.65f, 0.72f, woodL, TEX_WOOD, TEX_WOOD); // 508 Pult
-                addBoxTex(dx2, dy2 + foB * 0.55f, 0.0f, 1.2f, 0.3f, 0.45f, makeColor(210, 185, 140), TEX_WOOD, TEX_WOOD); // 508 Schulbank
-                addCollisionBox(dx2, dy2, 1.5f, 0.9f);
+                float dx2 = ix - lit623[3] + (float)c2 * lit623[3];
+                addBoxTex(dx2, dy2, 0.0f, lit623[36], lit623[37], lit623[38], woodL, TEX_WOOD, TEX_WOOD); // 508 Pult
+                addBoxTex(dx2, dy2 + foB * lit623[11], 0.0f, lit623[5], lit623[39], lit623[22], makeColor(210, 185, 140), TEX_WOOD, TEX_WOOD); // 508 Schulbank
+                addCollisionBox(dx2, dy2, 1.5f, lit623[35]);
             }
         }
-        addMeshInst(MESH_POT, ix - iw * 0.38f, iotherY + foB * 0.8f, 0.0f, 0.0f,
-                    2.0f, 2.0f, 1.6f, 133, 138, 128, 30.0f);
-        addBox(ix + iw * 0.30f, iotherY - foB * 0.24f, 0.9f, 1.6f, 0.1f, 1.1f, makeColor(214, 208, 186));
+        addMeshInst(MESH_POT, ix - iw * lit623[40], iotherY + foB * lit623[33], 0.0f, 0.0f,
+                    2.0f, 2.0f, lit623[41], 133, 138, 128, 30.0f);
+        addBox(ix + iw * lit623[39], iotherY - foB * lit623[24], lit623[35], lit623[41], lit623[32], lit623[19], makeColor(214, 208, 186));
     } else { // Bahnhof: Fahrkartenschalter, Baenke, Fahrplan, Uhr
-        addBoxTex(ix - iw * 0.30f, iy, 0.0f, 0.95f, id2 - 2.4f, 1.05f, makeColor(115, 128, 155), TEX_METAL, TEX_METAL); // 508 Schalter
-        addGlowBox(ix - iw * 0.30f, iy, 1.25f, 0.7f, id2 - 2.6f, 0.5f, makeColor(190, 220, 235));
-        addCollisionBox(ix - iw * 0.30f, iy, 1.15f, id2 - 2.2f);
+        addBoxTex(ix - iw * lit623[39], iy, 0.0f, lit623[9], id2 - lit623[42], lit623[2], makeColor(115, 128, 155), TEX_METAL, TEX_METAL); // 508 Schalter
+        addGlowBox(ix - iw * lit623[39], iy, 1.25f, lit623[21], id2 - lit623[1], 0.5f, makeColor(190, 220, 235));
+        addCollisionBox(ix - iw * lit623[39], iy, lit623[0], id2 - lit623[43]);
         for (int r2 = 0; r2 < 2; r2++) {
-            float by3 = iy - 1.4f + (float)r2 * 2.8f;
-            addMeshInst(MESH_BENCH, ix + iw * 0.30f, by3, 0.0f, 1.5708f,
-                        1.9f, 1.9f, 1.1f, 131, 126, 120, 30.0f);
-            addCollisionBox(ix + iw * 0.30f, by3, 0.6f, 2.0f);
+            float by3 = iy - lit623[44] + (float)r2 * lit623[3];
+            addMeshInst(MESH_BENCH, ix + iw * lit623[39], by3, 0.0f, lit623[45],
+                        lit623[15], lit623[15], lit623[19], 131, 126, 120, 30.0f);
+            addCollisionBox(ix + iw * lit623[39], by3, lit623[20], 2.0f);
         }
-        addBoxTex(ix, iotherY - foB * 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), TEX_PLASTER, TEX_PLASTER); // 508 Fahrplan
-        addGlowBox(ix, iy + foB * (id2 * 0.5f - 0.28f), 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140));
-        addMeshInst(MESH_POT, ix + iw * 0.38f, iotherY + foB * 0.8f, 0.0f, 0.0f,
-                    1.8f, 1.8f, 1.4f, 133, 138, 128, 30.0f);
+        addBoxTex(ix, iotherY - foB * lit623[24], lit623[9], 3.0f, lit623[32], lit623[5], makeColor(248, 248, 244), TEX_PLASTER, TEX_PLASTER); // 508 Fahrplan
+        addGlowBox(ix, iy + foB * (id2 * 0.5f - lit623[46]), lit623[47], lit623[21], lit623[32], lit623[21], makeColor(255, 214, 140));
+        addMeshInst(MESH_POT, ix + iw * lit623[40], iotherY + foB * lit623[33], 0.0f, 0.0f,
+                    lit623[16], lit623[16], lit623[44], 133, 138, 128, 30.0f);
     }
 }
 // Privathaus-Einrichtung am Ort (Huelle aus buildEnterableShell):
 // Bett, Tisch, Sofa, Kuechenzeile, Duschecke, Teppich, Bilder.
 static void buildPrivHausInterior(const VillageBuilding *b) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        3.2f, 2.3f, 1.35f, 1.08f, 0.85f, 2.2f, 1.6f, 0.3f,
+        1.1f, 0.70f, 1.55f, 1.05f, 0.07f, 0.60f, 0.14f, 0.62f,
+        0.40f, 0.09f, 1.8f, 1.4f, 2.7f, 2.4f, 0.9f, 0.55f,
+        3.15f, 2.8f, 1.3f, 3.35f, 0.8f, 3.1f, 0.06f, 0.1f,
+        1.7f, 0.02f, 0.05f, .87f, 3.04f, .065f, 1.065f, .58f,
+        .78f, .035f, 3.56f, 1.74f, .43f, 2.95f, .65f, 3.53f,
+        .36f, 2.78f, .04f, 2.1f, 0.34f, 0.42f, 1.65f, 2.76f,
+        1.15f, 0.08f, 1.2f,
+    };
     float ix = b->x, iy = b->y;
-    addMeshInst(MESH_BED, ix - 3.2f, iy - 2.3f, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, 131, 128, 133, 30.0f);
-    addCollisionBox(ix - 3.2f, iy - 2.3f, 2.2f, 1.6f);
-    addBoxTex(ix + 0.3f, iy - 1.1f, 0.70f, 1.55f, 1.05f, 0.07f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 514 Tischplatte
-    addBoxTex(ix + 0.3f, iy - 1.1f, 0.60f, 1.35f, 0.85f, 0.14f, makeColor(170, 130, 85), TEX_WOOD, TEX_WOOD); // 514 Tischzarge
-    for (int tl514 = 0; tl514 < 4; tl514++) addBoxTex(ix + 0.3f + ((tl514 & 1) ? 0.62f : -0.62f), iy - 1.1f + ((tl514 & 2) ? 0.40f : -0.40f), 0.0f, 0.09f, 0.09f, 0.60f, makeColor(150, 110, 70), TEX_WOOD, TEX_WOOD); // 514 Tischbein
-    addCollisionBox(ix + 0.3f, iy - 1.1f, 1.8f, 1.4f);
-    addBoxTex(ix + 2.7f, iy - 2.7f, 0.0f, 2.4f, 0.9f, 0.55f, makeColor(150, 175, 215), TEX_PLASTER, TEX_PLASTER); // 508 Sofa
-    addBoxTex(ix + 2.7f, iy - 3.15f, 0.0f, 2.4f, 0.3f, 0.9f, makeColor(140, 165, 200), TEX_PLASTER, TEX_PLASTER); // 508 Sofaruecken
-    addCollisionBox(ix + 2.7f, iy - 2.8f, 2.5f, 1.3f);
-    addBoxTex(ix + 3.35f, iy + 0.7f, 0.0f, 0.8f, 3.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD); // Kuechenzeile
-    addCollisionBox(ix + 3.35f, iy + 0.7f, 1.0f, 3.1f);
-    addBoxTex(ix - 3.5f, iy + 0.7f, 0.0f, 1.5f, 1.5f, 0.06f, makeColor(200, 230, 235), TEX_FLOOR_TILE, -1); // 508 Dusche
-    addGlowBox(ix - 3.5f, iy + 0.7f, 1.5f, 1.4f, 0.1f, 0.5f, makeColor(255, 214, 140));
-    addCollisionBox(ix - 3.5f, iy + 1.35f, 1.7f, 0.3f);
-    addBoxTex(ix, iy - 0.5f, 0.02f, 3.2f, 2.0f, 0.05f, makeColor(205, 140, 110), TEX_PLASTER, -1); // 508 Teppich
-    addBoxTex(ix+3.35f,iy+.7f,1,.87f,3.04f,.065f,makeColor(217,202,177),TEX_STONE,-1);
-    addBox(ix+3.35f,iy+1.4f,1.065f,.58f,.78f,.035f,makeColor(50,58,63));
-    addBoxTex(ix+3.56f,iy+.7f,1.74f,.43f,2.95f,.65f,makeColor(188,151,108),-1,TEX_WOOD);
-    addGlowBox(ix+3.53f,iy+.7f,1.70f,.36f,2.78f,.04f,makeColor(252,215,156));
-    addMeshInst(MESH_POT, ix - 1.3f, iy + 2.1f, 0.0f, 0.0f, 2.0f, 2.0f, 1.6f, 133, 138, 128, 30.0f);
-    addBoxTex(ix + 1.7f, iy - 2.1f, 0.0f, 0.34f, 0.34f, 0.05f, makeColor(90, 85, 80), TEX_METAL, TEX_METAL); // 514 Lampenfuss
-    addBoxTex(ix + 1.7f, iy - 2.1f, 0.05f, 0.05f, 0.05f, 1.30f, makeColor(120, 115, 110), TEX_METAL, TEX_METAL); // 514 Lampenschaft
-    addBoxTex(ix + 1.7f, iy - 2.1f, 1.35f, 0.42f, 0.42f, 0.30f, makeColor(250, 225, 175), TEX_PLASTER, TEX_PLASTER); // 514 Lampenschirm
-    addBoxTex(ix + 1.7f, iy - 2.1f, 1.65f, 0.30f, 0.30f, 0.05f, makeColor(210, 185, 140), TEX_PLASTER, TEX_PLASTER); // 514 Schirmkappe
-    addBoxTex(ix - 1.8f, iy - 2.76f, 1.15f, 1.6f, 0.08f, 1.0f, makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
-    addBoxTex(ix + 1.2f, iy - 2.76f, 1.15f, 1.6f, 0.08f, 1.0f, makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
+    addMeshInst(MESH_BED, ix - lit623[0], iy - lit623[1], 0.0f, 0.0f, lit623[2], lit623[3], lit623[4], 131, 128, 133, 30.0f);
+    addCollisionBox(ix - lit623[0], iy - lit623[1], lit623[5], lit623[6]);
+    addBoxTex(ix + lit623[7], iy - lit623[8], lit623[9], lit623[10], lit623[11], lit623[12], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 514 Tischplatte
+    addBoxTex(ix + lit623[7], iy - lit623[8], lit623[13], lit623[2], lit623[4], lit623[14], makeColor(170, 130, 85), TEX_WOOD, TEX_WOOD); // 514 Tischzarge
+    for (int tl514 = 0; tl514 < 4; tl514++) addBoxTex(ix + lit623[7] + ((tl514 & 1) ? lit623[15] : -lit623[15]), iy - lit623[8] + ((tl514 & 2) ? lit623[16] : -lit623[16]), 0.0f, lit623[17], lit623[17], lit623[13], makeColor(150, 110, 70), TEX_WOOD, TEX_WOOD); // 514 Tischbein
+    addCollisionBox(ix + lit623[7], iy - lit623[8], lit623[18], lit623[19]);
+    addBoxTex(ix + lit623[20], iy - lit623[20], 0.0f, lit623[21], lit623[22], lit623[23], makeColor(150, 175, 215), TEX_PLASTER, TEX_PLASTER); // 508 Sofa
+    addBoxTex(ix + lit623[20], iy - lit623[24], 0.0f, lit623[21], lit623[7], lit623[22], makeColor(140, 165, 200), TEX_PLASTER, TEX_PLASTER); // 508 Sofaruecken
+    addCollisionBox(ix + lit623[20], iy - lit623[25], 2.5f, lit623[26]);
+    addBoxTex(ix + lit623[27], iy + lit623[9], 0.0f, lit623[28], 3.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD); // Kuechenzeile
+    addCollisionBox(ix + lit623[27], iy + lit623[9], 1.0f, lit623[29]);
+    addBoxTex(ix - 3.5f, iy + lit623[9], 0.0f, 1.5f, 1.5f, lit623[30], makeColor(200, 230, 235), TEX_FLOOR_TILE, -1); // 508 Dusche
+    addGlowBox(ix - 3.5f, iy + lit623[9], 1.5f, lit623[19], lit623[31], 0.5f, makeColor(255, 214, 140));
+    addCollisionBox(ix - 3.5f, iy + lit623[2], lit623[32], lit623[7]);
+    addBoxTex(ix, iy - 0.5f, lit623[33], lit623[0], 2.0f, lit623[34], makeColor(205, 140, 110), TEX_PLASTER, -1); // 508 Teppich
+    addBoxTex(ix+lit623[27],iy+lit623[9],1,lit623[35],lit623[36],lit623[37],makeColor(217,202,177),TEX_STONE,-1);
+    addBox(ix+lit623[27],iy+lit623[19],lit623[38],lit623[39],lit623[40],lit623[41],makeColor(50,58,63));
+    addBoxTex(ix+lit623[42],iy+lit623[9],lit623[43],lit623[44],lit623[45],lit623[46],makeColor(188,151,108),-1,TEX_WOOD);
+    addGlowBox(ix+lit623[47],iy+lit623[9],lit623[32],lit623[48],lit623[49],lit623[50],makeColor(252,215,156));
+    addMeshInst(MESH_POT, ix - lit623[26], iy + lit623[51], 0.0f, 0.0f, 2.0f, 2.0f, lit623[6], 133, 138, 128, 30.0f);
+    addBoxTex(ix + lit623[32], iy - lit623[51], 0.0f, lit623[52], lit623[52], lit623[34], makeColor(90, 85, 80), TEX_METAL, TEX_METAL); // 514 Lampenfuss
+    addBoxTex(ix + lit623[32], iy - lit623[51], lit623[34], lit623[34], lit623[34], lit623[26], makeColor(120, 115, 110), TEX_METAL, TEX_METAL); // 514 Lampenschaft
+    addBoxTex(ix + lit623[32], iy - lit623[51], lit623[2], lit623[53], lit623[53], lit623[7], makeColor(250, 225, 175), TEX_PLASTER, TEX_PLASTER); // 514 Lampenschirm
+    addBoxTex(ix + lit623[32], iy - lit623[51], lit623[54], lit623[7], lit623[7], lit623[34], makeColor(210, 185, 140), TEX_PLASTER, TEX_PLASTER); // 514 Schirmkappe
+    addBoxTex(ix - lit623[18], iy - lit623[55], lit623[56], lit623[6], lit623[57], 1.0f, makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
+    addBoxTex(ix + lit623[58], iy - lit623[55], lit623[56], lit623[6], lit623[57], 1.0f, makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
 }
 // Detail je Mesh-Haus (11 Boxen = 132 Dreiecke zusaetzlich zum
 // 240/222-Dreiecke-Mesh): Vordach mit Leuchtkante, Haustuerlampe,
@@ -12574,13 +12633,21 @@ static void buildPrivHausInterior(const VillageBuilding *b) {
 static float fx611Chim[6][3]; // 611: Schornstein-Anker aus addHouseDetail (BSS)
 static float fx611SmokeState[4]; // 611: [0]=Akkumulator [1]=Zaehler (alt) [2]=Schornsteinzahl [3]=Rundlauf (BSS)
 static void addHouseDetail(const VillageBuilding *b, int hm, float mw, float md, float hsz) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        0.85f, 2.2f, 2.60f, 2.05f, 2.4f, 4.81f, 4.51f, 0.42f,
+        2.54f, 0.78f, 0.09f, 0.79f, 2.44f, 0.08f, 0.16f, 0.95f,
+        2.38f, 0.22f, 0.14f, 0.30f, 1.35f, 1.7f, 1.55f, 0.38f,
+        0.18f, 0.4f, 1.05f, 0.02f, 1.15f, 0.7f, 0.07f, 1.85f,
+        0.12f, 3.05f, 0.10f, 0.74f,
+    };
     float sx = b->w / mw, sy = b->d / md;
     float dir = b->tuerNord ? 1.0f : -1.0f;
     float flip = b->tuerNord ? 1.0f : -1.0f;
-    float doorOffX = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 0.85f : 2.2f;
-    float doorOffY = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 2.60f : 2.05f;
-    float chimOffX = (hm == MESH_HOUSE_C_HD) ? 0.0f : ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 2.2f : -2.4f); // 566f: C-Schornstein x=0
-    float chimTopZ = ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 4.81f : 4.51f) * hsz; // Schornstein in neuer Vertikalskalierung
+    float doorOffX = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[0] : lit623[1];
+    float doorOffY = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[2] : lit623[3];
+    float chimOffX = (hm == MESH_HOUSE_C_HD) ? 0.0f : ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? lit623[1] : -lit623[4]); // 566f: C-Schornstein x=0
+    float chimTopZ = ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[5] : lit623[6]) * hsz; // Schornstein in neuer Vertikalskalierung
         float cdx611 = b->x, cdy611 = b->y + 12.0f; // 611: Schornstein nahe Ortskern (0,-12) sammeln
         if (fx611SmokeState[2] < 6.0f && cdx611 * cdx611 + cdy611 * cdy611 < 55.0f * 55.0f) {
             int cn611 = (int)fx611SmokeState[2];
@@ -12590,20 +12657,20 @@ static void addHouseDetail(const VillageBuilding *b, int hm, float mw, float md,
     float dx2 = b->x + flip * doorOffX * sx;
     float fy2 = b->y + dir * doorOffY * sy;
     RGBA roofD = makeColor(120, 74, 58), stone = makeColor(150, 146, 136);
-    addBoxTex(dx2, fy2 + dir * 0.42f, 2.54f * hsz, 1.5f, 0.78f, 0.09f, makeColor(215, 150, 115), TEX_ROOF, TEX_ROOF); // 508 Vordach
-    addGlowBox(dx2, fy2 + dir * 0.79f, 2.44f * hsz, 1.5f, 0.08f, 0.16f, makeColor(255, 196, 105));
-    addGlowBox(dx2 - flip * 0.95f, fy2 + dir * 0.16f, 2.38f * hsz, 0.22f, 0.14f, 0.30f,
+    addBoxTex(dx2, fy2 + dir * lit623[7], lit623[8] * hsz, 1.5f, lit623[9], lit623[10], makeColor(215, 150, 115), TEX_ROOF, TEX_ROOF); // 508 Vordach
+    addGlowBox(dx2, fy2 + dir * lit623[11], lit623[12] * hsz, 1.5f, lit623[13], lit623[14], makeColor(255, 196, 105));
+    addGlowBox(dx2 - flip * lit623[15], fy2 + dir * lit623[14], lit623[16] * hsz, lit623[17], lit623[18], lit623[19],
                makeColor(255, 214, 140)); // Haustuerlampe
-    float bedX = dx2 + flip * 1.35f; // Blumenbeet neben der Tuer
-    addBoxTex(bedX, fy2 + dir * 0.42f, 0.0f, 1.7f, 0.5f, 0.22f, makeColor(160, 135, 95), TEX_GRAVEL, TEX_GRAVEL); // 508 Beet
-    addBoxTex(bedX, fy2 + dir * 0.42f, 0.22f, 1.55f, 0.38f, 0.18f, makeColor(120, 180, 100), TEX_HEDGE, TEX_HEDGE); // 508 Strauch
-    addGlowBox(bedX - 0.4f, fy2 + dir * 0.42f, 0.40f, 0.16f, 0.16f, 0.16f, makeColor(214, 84, 84));
-    addGlowBox(bedX + 0.4f, fy2 + dir * 0.42f, 0.40f, 0.16f, 0.16f, 0.16f, makeColor(240, 214, 110));
-    addBoxTex(dx2, fy2 + dir * 1.05f, -0.02f, 1.15f, 0.7f, 0.07f, stone, TEX_STONE, -1); // 508 Schrittplatten
-    addBoxTex(dx2, fy2 + dir * 1.85f, -0.02f, 1.15f, 0.7f, 0.07f, makeColor(205, 200, 188), TEX_STONE, -1); // 508
-    float pipeX = b->x - flip * (b->w * 0.5f - 0.18f); // Fallrohr Front-Ecke
-    addBoxTex(pipeX, fy2 + dir * 0.12f, 0.0f, 0.12f, 0.12f, 3.05f * hsz, makeColor(140, 145, 150), TEX_METAL, TEX_METAL); // 508 Fallrohr
-    addBoxTex(b->x + flip * chimOffX * sx, b->y, chimTopZ - 0.10f, 0.74f, 0.74f, 0.18f, stone, TEX_STONE, TEX_STONE); // 508 Schornsteinkappe
+    float bedX = dx2 + flip * lit623[20]; // Blumenbeet neben der Tuer
+    addBoxTex(bedX, fy2 + dir * lit623[7], 0.0f, lit623[21], 0.5f, lit623[17], makeColor(160, 135, 95), TEX_GRAVEL, TEX_GRAVEL); // 508 Beet
+    addBoxTex(bedX, fy2 + dir * lit623[7], lit623[17], lit623[22], lit623[23], lit623[24], makeColor(120, 180, 100), TEX_HEDGE, TEX_HEDGE); // 508 Strauch
+    addGlowBox(bedX - lit623[25], fy2 + dir * lit623[7], lit623[25], lit623[14], lit623[14], lit623[14], makeColor(214, 84, 84));
+    addGlowBox(bedX + lit623[25], fy2 + dir * lit623[7], lit623[25], lit623[14], lit623[14], lit623[14], makeColor(240, 214, 110));
+    addBoxTex(dx2, fy2 + dir * lit623[26], -lit623[27], lit623[28], lit623[29], lit623[30], stone, TEX_STONE, -1); // 508 Schrittplatten
+    addBoxTex(dx2, fy2 + dir * lit623[31], -lit623[27], lit623[28], lit623[29], lit623[30], makeColor(205, 200, 188), TEX_STONE, -1); // 508
+    float pipeX = b->x - flip * (b->w * 0.5f - lit623[24]); // Fallrohr Front-Ecke
+    addBoxTex(pipeX, fy2 + dir * lit623[32], 0.0f, lit623[32], lit623[32], lit623[33] * hsz, makeColor(140, 145, 150), TEX_METAL, TEX_METAL); // 508 Fallrohr
+    addBoxTex(b->x + flip * chimOffX * sx, b->y, chimTopZ - lit623[34], lit623[35], lit623[35], lit623[24], stone, TEX_STONE, TEX_STONE); // 508 Schornsteinkappe
 }
 // 476: facade coordinates in metres, origin at the entrance, +Y into shop.
 // Outline survey: OpenStreetMap contributors (ODbL), ways 177897416,
@@ -12988,6 +13055,13 @@ struct Frame522d4 {
     }
 };
 static void buildFeuerwehr522d4(const VillageBuilding *b) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        83.837f, 10.78f, 0.18f, 3.8f, 3.6f, 0.11f, 1.05f, 0.04f,
+        0.12f, 3.62f, 0.10f, 3.9f, 0.16f, 0.22f, 0.9f, 13.6f,
+        0.42f, 0.55f, 0.05f, 0.30f, 15.2f, 0.35f, 0.14f, 4.35f,
+        10.6f, 0.85f, 0.17f, 0.6f,
+    };
     // D4: Feuerwehr am bestehenden 476-KSK-Haus (HES-05, Hauptstr. 7):
     // zwei rote Tore + Schildband an der SO-Langseite (+u) des
     // Hauptfluegels (outlets476-Bank: Ursprung (83.837,-284.102),
@@ -12997,32 +13071,45 @@ static void buildFeuerwehr522d4(const VillageBuilding *b) {
     // Tore an die verbaute Front, keine zweite Huelle. Die alte
     // Kulisse (feuerwehr-kern) und das alte Tor entfallen (s. unten).
     (void)b;
-    Frame522d4 f(83.837f, -284.102f, -0.4454f);
-    const float tu = 10.78f;
+    Frame522d4 f(lit623[0], -284.102f, -0.4454f);
+    const float tu = lit623[1];
     RGBA tor = makeColor(178, 40, 32), torD = makeColor(120, 28, 22);
     RGBA band = makeColor(238, 240, 236);
     for (int t = 0; t < 2; t++) {
         float vv = t == 0 ? 3.5f : 11.0f;
-        int tn = f.box(tu, vv, 0, 0.18f, 3.8f, 3.6f, tor, -1, -1, 0, 0); // Torblatt
+        int tn = f.box(tu, vv, 0, lit623[2], lit623[3], lit623[4], tor, -1, -1, 0, 0); // Torblatt
         if (tn >= 0) d4Wall482[tn] = 1;
         for (int s2 = 0; s2 < 3; s2++)
-            f.box(tu + 0.11f, vv, 0.5f + s2 * 1.05f, 0.04f, 3.6f, 0.12f, torD, -1, -1, 0, 0);
-        f.box(tu + 0.12f, vv, 3.62f, 0.10f, 3.9f, 0.16f, band, -1, -1, 0, 0); // Oberlichtkante
-        f.box(tu + 0.16f, vv, 4.02f, 0.16f, 0.5f, 0.22f, makeColor(255, 80, 60), -1, -1, 0, 1); // Warnleuchte
+            f.box(tu + lit623[5], vv, 0.5f + s2 * lit623[6], lit623[7], lit623[4], lit623[8], torD, -1, -1, 0, 0);
+        f.box(tu + lit623[8], vv, lit623[9], lit623[10], lit623[11], lit623[12], band, -1, -1, 0, 0); // Oberlichtkante
+        f.box(tu + lit623[12], vv, 4.02f, lit623[12], 0.5f, lit623[13], makeColor(255, 80, 60), -1, -1, 0, 1); // Warnleuchte
         // Tor-Kollision: markierte CpuBox (shape482), keine WallCol
     }
     for (int p2 = 0; p2 < 3; p2++) {
-        float vv = p2 == 0 ? 0.9f : (p2 == 1 ? 7.25f : 13.6f);
-        int pn2 = f.box(tu, vv, 0, 0.42f, 0.55f, 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 0, 0); // 522d4fix: Pattern 0 (KSK-Boden-Cull, s. Bericht)
+        float vv = p2 == 0 ? lit623[14] : (p2 == 1 ? 7.25f : lit623[15]);
+        int pn2 = f.box(tu, vv, 0, lit623[16], lit623[17], 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 0, 0); // 522d4fix: Pattern 0 (KSK-Boden-Cull, s. Bericht)
         if (pn2 >= 0) d4Wall482[pn2] = 1;
         // Pfeiler-Kollision markiert (s. o.)
     }
-    f.box(tu + 0.05f, 7.25f, 3.6f, 0.30f, 15.2f, 0.35f, band, -1, -1, 0, 0); // Sturz/Balance
-    f.box(tu + 0.14f, 7.25f, 4.35f, 0.16f, 10.6f, 0.85f, tor, -1, -1, 0, 0); // Schildband FEUERWEHR (rot, kein Text-Slot)
-    f.box(tu + 0.14f, 7.25f - 5.0f, 4.35f, 0.17f, 0.6f, 0.85f, band, -1, -1, 0, 0);
-    f.box(tu + 0.14f, 7.25f + 5.0f, 4.35f, 0.17f, 0.6f, 0.85f, band, -1, -1, 0, 0);
+    f.box(tu + lit623[18], 7.25f, lit623[4], lit623[19], lit623[20], lit623[21], band, -1, -1, 0, 0); // Sturz/Balance
+    f.box(tu + lit623[22], 7.25f, lit623[23], lit623[12], lit623[24], lit623[25], tor, -1, -1, 0, 0); // Schildband FEUERWEHR (rot, kein Text-Slot)
+    f.box(tu + lit623[22], 7.25f - 5.0f, lit623[23], lit623[26], lit623[27], lit623[25], band, -1, -1, 0, 0);
+    f.box(tu + lit623[22], 7.25f + 5.0f, lit623[23], lit623[26], lit623[27], lit623[25], band, -1, -1, 0, 0);
 }
 static void buildBahnhof522d4(const VillageBuilding *b) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        334.1f, 409.5f, 11.9f, 1.8f, 0.35f, 0.06f, 0.08f, 0.24f,
+        0.205f, 3.55f, 5.3f, 0.16f, 0.55f, 0.40f, 0.195f, 0.30f,
+        0.12f, 0.22f, 3.45f, 0.20f, 1.05f, 1.30f, 0.10f, 1.55f,
+        0.26f, 1.15f, 1.10f, 1.35f, 2.4f, 4.65f, 4.9f, 0.80f,
+        0.95f, 0.14f, 0.33f, 1.7f, 2.60f, 0.65f, 0.60f, 0.07f,
+        1.34f, 0.34f, 0.03f, 2.85f, 7.4f, 0.78f, 4.23f, 6.9f,
+        0.63f, 1.57080f, 0.9f, 3.2f, 1.2f, 0.28f, 2.15f, 0.7f,
+        2.8f, 2.2f, 0.02f, 0.27f, 1.02f, 35.6f, 3.6f, 2.9f,
+        3.15f, 10.2f, 2.7f, 1.9f, 4.6f, 0.45f, 341.0f, 2.62f,
+        341.06f, 2.97f, 340.94f, 3.14159f,
+    };
     // D5: Empfangsgebaude Exo (DENILD7700005Exo) an HES-03:
     // (334,1,-409,5), 12,0x11,9 m, Achse -90,9 Grad (Laengs N-S),
     // Traufe 8,21 m (53,580-45,369), First 11,14 m (GableRoof).
@@ -13030,21 +13117,21 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // HES-04 (OSM-Linie (342,-366..-434), 67,7 m) westlich Gleis,
     // Haltepunkt HES-02 (345,2,-395,5) als Stele + Wartehalle.
     const float ANG = -1.5865f;
-    Frame522d4 f(334.1f, -409.5f, ANG);
-    const float W = 12.0f, D = 11.9f, wallH = 8.21f, gap = 1.8f, wt = 0.35f;
+    Frame522d4 f(lit623[0], -lit623[1], ANG);
+    const float W = 12.0f, D = lit623[2], wallH = 8.21f, gap = lit623[3], wt = lit623[4];
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
     RGBA roofB = makeColor(74, 78, 90); // 522e: anthrazit wie Hauptdach (DOP)
-    f.box(0, 0, -0.06f, W, D, 0.08f, makeColor(196, 192, 178), TEX_STONE, -1, 1, 0); // Boden
+    f.box(0, 0, -lit623[5], W, D, lit623[6], makeColor(196, 192, 178), TEX_STONE, -1, 1, 0); // Boden
     float segW = (W - gap) * 0.5f;
     // Ostwand (+v, Bahnsteigseite) mit Tuerluecke.
     f.wall(-gap * 0.5f - segW * 0.5f, D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
     f.wall(gap * 0.5f + segW * 0.5f, D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
-    f.box(0, D * 0.5f, 2.50f, gap + 0.24f, wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0); // Sturz
+    f.box(0, D * 0.5f, 2.50f, gap + lit623[7], wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0); // Sturz
     // Westwand (-v, Strassenzugang): offene Luecke ohne Tuerblatt.
     f.wall(-gap * 0.5f - segW * 0.5f, -D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
     f.wall(gap * 0.5f + segW * 0.5f, -D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
-    f.box(0, -D * 0.5f, 2.50f, gap + 0.24f, wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0);
+    f.box(0, -D * 0.5f, 2.50f, gap + lit623[7], wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0);
     // Giebelwaende N/S (u -/+).
     f.wall(-W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
     f.wall(W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
@@ -13058,29 +13145,29 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
         RGBA sock522e = makeColor(100, 94, 84);
         RGBA glas522e = makeColor(255, 196, 105);
         for (int s2 = -1; s2 <= 1; s2 += 2) {
-            float so522e = s2 * (D * 0.5f + 0.205f);
-            f.box(-3.55f, so522e, 0.0f, 5.3f, 0.16f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
-            f.box(3.55f, so522e, 0.0f, 5.3f, 0.16f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
-            f.box(s2 * (W * 0.5f + 0.205f), 0, 0.0f, 0.16f, D + 0.40f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
-            f.box(0, s2 * (D * 0.5f + 0.195f), wallH - 0.30f, W + 0.35f, 0.12f, 0.22f, sock522e, -1, TEX_STONE, 0, 0); // Gesims Langseiten
+            float so522e = s2 * (D * 0.5f + lit623[8]);
+            f.box(-lit623[9], so522e, 0.0f, lit623[10], lit623[11], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(lit623[9], so522e, 0.0f, lit623[10], lit623[11], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(s2 * (W * 0.5f + lit623[8]), 0, 0.0f, lit623[11], D + lit623[13], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(0, s2 * (D * 0.5f + lit623[14]), wallH - lit623[15], W + lit623[4], lit623[16], lit623[17], sock522e, -1, TEX_STONE, 0, 0); // Gesims Langseiten
             for (int s3 = -1; s3 <= 1; s3 += 2) {
-                f.box(s3 * 3.45f, s2 * (D * 0.5f + 0.20f), 1.05f, 1.30f, 0.10f, 1.55f, trim522e, -1, -1, 0, 0); // Zarge EG
-                f.box(s3 * 3.45f, s2 * (D * 0.5f + 0.26f), 1.15f, 1.10f, 0.08f, 1.35f, glas522e, -1, -1, 0, 1); // Scheibe EG
-                f.box(s3 * 2.4f, s2 * (D * 0.5f + 0.20f), 4.65f, 1.00f, 0.08f, 1.25f, glas522e, -1, -1, 0, 1); // Scheibe OG
-                f.box(s3 * 4.9f, s2 * (D * 0.5f + 0.20f), 4.65f, 1.00f, 0.08f, 1.25f, glas522e, -1, -1, 0, 1);
+                f.box(s3 * lit623[18], s2 * (D * 0.5f + lit623[19]), lit623[20], lit623[21], lit623[22], lit623[23], trim522e, -1, -1, 0, 0); // Zarge EG
+                f.box(s3 * lit623[18], s2 * (D * 0.5f + lit623[24]), lit623[25], lit623[26], lit623[6], lit623[27], glas522e, -1, -1, 0, 1); // Scheibe EG
+                f.box(s3 * lit623[28], s2 * (D * 0.5f + lit623[19]), lit623[29], 1.00f, lit623[6], 1.25f, glas522e, -1, -1, 0, 1); // Scheibe OG
+                f.box(s3 * lit623[30], s2 * (D * 0.5f + lit623[19]), lit623[29], 1.00f, lit623[6], 1.25f, glas522e, -1, -1, 0, 1);
             }
-            f.box(s2 * (W * 0.5f + 0.22f), 0, 1.0f, 0.08f, 1.15f, 1.35f, glas522e, -1, -1, 0, 1); // Giebel EG
-            f.box(s2 * (W * 0.5f), 0, 9.05f, 0.08f, 0.80f, 0.95f, glas522e, -1, -1, 0, 1); // Giebel Dachfenster
+            f.box(s2 * (W * 0.5f + lit623[17]), 0, 1.0f, lit623[6], lit623[25], lit623[27], glas522e, -1, -1, 0, 1); // Giebel EG
+            f.box(s2 * (W * 0.5f), 0, 9.05f, lit623[6], lit623[31], lit623[32], glas522e, -1, -1, 0, 1); // Giebel Dachfenster
         }
         // Tuerzargen Ost (Bahnsteigtuer): zwei Pfosten + Sturzleiste.
-        f.box(-1.05f, D * 0.5f + 0.10f, 0.0f, 0.14f, 0.30f, 2.50f, trim522e, -1, -1, 0, 0);
-        f.box(1.05f, D * 0.5f + 0.10f, 0.0f, 0.14f, 0.30f, 2.50f, trim522e, -1, -1, 0, 0);
-        f.box(0, D * 0.5f + 0.10f, 2.50f, 2.24f, 0.30f, 0.14f, trim522e, -1, -1, 0, 0);
+        f.box(-lit623[20], D * 0.5f + lit623[22], 0.0f, lit623[33], lit623[15], 2.50f, trim522e, -1, -1, 0, 0);
+        f.box(lit623[20], D * 0.5f + lit623[22], 0.0f, lit623[33], lit623[15], 2.50f, trim522e, -1, -1, 0, 0);
+        f.box(0, D * 0.5f + lit623[22], 2.50f, 2.24f, lit623[15], lit623[33], trim522e, -1, -1, 0, 0);
     }
     // Decke + Leuchten.
-    f.box(0, 0, wallH - 0.08f, W - 0.1f, D - 0.1f, 0.10f, makeColor(206, 198, 180), -1, -1, 0, 0);
-    f.box(-2.5f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
-    f.box(2.5f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(0, 0, wallH - lit623[6], W - lit623[22], D - lit623[22], lit623[22], makeColor(206, 198, 180), -1, -1, 0, 0);
+    f.box(-2.5f, 0, wallH - lit623[34], lit623[35], lit623[12], lit623[22], makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(2.5f, 0, wallH - lit623[34], lit623[35], lit623[12], lit623[22], makeColor(255, 214, 140), -1, -1, 0, 1);
     // 522e: Echtes Satteldach statt Box-Treppe: Giebelprisma
     // (Pattern 8, emitGable412 wie bei PAK-Hausern) + zwei geneigte
     // Dachplatten + Firstkasten. First 11,14 m, Traufe 8,21 m (LoD2),
@@ -13088,9 +13175,9 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // dunkles Schieferdach) als Vertexfarbe ohne Textur (TEX_ROOF
     // bliebe durch die 497-Kompensation immer rot).
     {
-        int gn522e = f.box(0, 0, wallH, W - 0.10f, D - 0.24f, 2.60f, wall, -1, TEX_PLASTER, 8, 0);
-        if (gn522e >= 0) cpuBoxes[gn522e].rad += 0.65f; // 412: Spitzecken im Cull-Radius
-        float eaveV522e = D * 0.5f + 0.60f, eaveZ522e = wallH - 0.26f;
+        int gn522e = f.box(0, 0, wallH, W - lit623[22], D - lit623[7], lit623[36], wall, -1, TEX_PLASTER, 8, 0);
+        if (gn522e >= 0) cpuBoxes[gn522e].rad += lit623[37]; // 412: Spitzecken im Cull-Radius
+        float eaveV522e = D * 0.5f + lit623[38], eaveZ522e = wallH - lit623[24];
         float ridgeZ522e = 11.14f;
         float slope522e = sqrtf(eaveV522e * eaveV522e + (ridgeZ522e - eaveZ522e) * (ridgeZ522e - eaveZ522e));
         float cosA522e = eaveV522e / slope522e, sinA522e = (ridgeZ522e - eaveZ522e) / slope522e;
@@ -13110,7 +13197,7 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
                 axN522e[0] = f.s * sinA522e; axN522e[1] = -f.c * sinA522e; axN522e[2] = cosA522e;
             }
             int sn522e = appendCpuBox(cen522e, axA522e, axB522e, axN522e,
-                                      (W + 1.30f) * 0.5f, slope522e * 0.5f, 0.07f, 0.0f,
+                                      (W + lit623[21]) * 0.5f, slope522e * 0.5f, lit623[39], 0.0f,
                                       s2 > 0 ? makeColor(86, 90, 102) : makeColor(74, 78, 90));
             if (sn522e >= 0) {
                 cpuBoxes[sn522e].pattern = 0;
@@ -13118,69 +13205,69 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
                 if (s_curHouse357 >= 0) s_boxHouse[sn522e] = (short)s_curHouse357;
             }
         }
-        f.box(0, 0, ridgeZ522e - 0.10f, W + 1.34f, 0.34f, 0.22f, makeColor(54, 58, 68), -1, -1, 0, 0); // Firstkasten
+        f.box(0, 0, ridgeZ522e - lit623[22], W + lit623[40], lit623[41], lit623[17], makeColor(54, 58, 68), -1, -1, 0, 0); // Firstkasten
     }
     // Haupttuer Ost (Bahnsteig): Scharnier u=-gap/2 bei v=+D/2.
     float hx, hy; f.pt(-gap * 0.5f, D * 0.5f, hx, hy);
     registerDoor(b->id, hx, hy, f.c, f.s, f.s, -f.c, gap, 2.50f, 0,
                  makeColor(82, 62, 42), makeColor(255, 196, 105));
-    f.box(0, D * 0.5f + 0.55f, -0.03f, gap + 0.4f, 0.95f, 0.10f, makeColor(150, 146, 136), -1, -1, 0, 0);
-    f.box(0, D * 0.5f + 0.55f, 2.85f, gap + 0.8f, 1.0f, 0.08f, roofB, TEX_ROOF, -1, 0, 0);
+    f.box(0, D * 0.5f + lit623[12], -lit623[42], gap + lit623[13], lit623[32], lit623[22], makeColor(150, 146, 136), -1, -1, 0, 0);
+    f.box(0, D * 0.5f + lit623[12], lit623[43], gap + lit623[31], 1.0f, lit623[6], roofB, TEX_ROOF, -1, 0, 0);
     // Stationsschilder Ost/West (Slot 20 = BAHNHOF HESEPE).
     for (int s2 = -1; s2 <= 1; s2 += 2) {
-        float vv = s2 * (D * 0.5f + 0.30f);
-        f.box(0, vv, 3.84f, 7.4f, 0.12f, 0.78f, makeColor(238, 240, 236), -1, -1, 0, 0); // 522e: Schildband 11:1 wie Zelle 20
-        float sx3, sy3; f.pt(0, s2 * (D * 0.5f + 0.40f), sx3, sy3);
-        addSignQuad(20, sx3, sy3, 4.23f, 6.9f, 0.63f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f); // 522e: Zelle waere 11:1 (addSignTextRun)
+        float vv = s2 * (D * 0.5f + lit623[15]);
+        f.box(0, vv, 3.84f, lit623[44], lit623[16], lit623[45], makeColor(238, 240, 236), -1, -1, 0, 0); // 522e: Schildband 11:1 wie Zelle 20
+        float sx3, sy3; f.pt(0, s2 * (D * 0.5f + lit623[13]), sx3, sy3);
+        addSignQuad(20, sx3, sy3, lit623[46], lit623[47], lit623[48], s2 > 0 ? ANG + lit623[49] : ANG - lit623[49]); // 522e: Zelle waere 11:1 (addSignTextRun)
     }
     // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
     // Schalter an der Nordwand (u=-W/2): Osttuer -> Raummitte -> Westtuer frei.
-    int sn = f.box(-W * 0.5f + 1.1f, 0.8f, 0, 0.9f, 6.5f, 1.05f, makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
+    int sn = f.box(-W * 0.5f + lit623[26], lit623[31], 0, lit623[50], 6.5f, lit623[20], makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
     if (sn >= 0) d4Wall482[sn] = 1;
     // Schalter-Kollision markiert (s. wall)
     // Baenke als markierte Boxen (Sitz+Lehne, Kollision ueber shape482).
     int bn;
-    bn = f.box(-3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
+    bn = f.box(-lit623[51], 0.5f, 0, 2.0f, lit623[12], lit623[12], makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
-    bn = f.box(3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
+    bn = f.box(lit623[51], 0.5f, 0, 2.0f, lit623[12], lit623[12], makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
-    f.box(3.2f, -D * 0.5f + 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), -1, -1, 0, 0); // 522d4-A2: aus West-Tuer-Achse
-    f.box(-3.2f, D * 0.5f - 0.28f, 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140), -1, -1, 0, 1); // 522d4-A2: aus Ost-Tuer-Achse
+    f.box(lit623[51], -D * 0.5f + lit623[7], lit623[32], 3.0f, lit623[22], lit623[52], makeColor(248, 248, 244), -1, -1, 0, 0); // 522d4-A2: aus West-Tuer-Achse
+    f.box(-lit623[51], D * 0.5f - lit623[53], lit623[54], lit623[55], lit623[22], lit623[55], makeColor(255, 214, 140), -1, -1, 0, 1); // 522d4-A2: aus Ost-Tuer-Achse
     // Zugang West: Vorplatz + Weg zur Strasse (DOP-Pfad).
-    f.box(0, -D * 0.5f - 2.8f, -0.06f, 9.0f, 4.5f, 0.10f, makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
-    Frame522d4 weg(316.0f, -409.3f, -0.12f);
-    weg.box(0, 0, -0.06f, 28.0f, 2.2f, 0.10f, makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
+    f.box(0, -D * 0.5f - lit623[56], -lit623[5], 9.0f, 4.5f, lit623[22], makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
+    Frame522d4 weg(316.0f, -409.3f, -lit623[16]);
+    weg.box(0, 0, -lit623[5], 28.0f, lit623[57], lit623[22], makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
     // Bahnsteig HES-04: 67,7 m laengs Gleis, Oberkante 0,25 m (begehbar, Review-A1).
     Frame522d4 st(342.0f, -400.3f, -1.578f);
-    st.box(0, 0, -0.02f, 67.7f, 2.6f, 0.27f, makeColor(150, 146, 138), TEX_STONE, -1, 0, 0);
-    st.box(0, 1.02f, 0.25f, 67.7f, 0.35f, 0.03f, makeColor(240, 240, 238), -1, -1, 0, 0);
-    st.box(35.6f, 0, -0.02f, 3.6f, 2.6f, 0.14f, makeColor(150, 146, 138), TEX_STONE, -1, 0, 0); // Rampe Sued
+    st.box(0, 0, -lit623[58], 67.7f, lit623[36], lit623[59], makeColor(150, 146, 138), TEX_STONE, -1, 0, 0);
+    st.box(0, lit623[60], 0.25f, 67.7f, lit623[4], lit623[42], makeColor(240, 240, 238), -1, -1, 0, 0);
+    st.box(lit623[61], 0, -lit623[58], lit623[62], lit623[36], lit623[33], makeColor(150, 146, 138), TEX_STONE, -1, 0, 0); // Rampe Sued
     // Wartehalle bei HES-02: 4 Pfosten + Dach + Bank (Ersatz p54-alt).
     for (int i2 = 0; i2 < 4; i2++) {
-        float uu = (i2 & 1) ? 4.5f : -4.5f, vv = (i2 & 2) ? 0.95f : -0.95f;
-        int pn = st.box(uu, vv, 0.25f, 0.14f, 0.14f, 2.9f, makeColor(92, 96, 100), -1, -1, 0, 0);
+        float uu = (i2 & 1) ? 4.5f : -4.5f, vv = (i2 & 2) ? lit623[32] : -lit623[32];
+        int pn = st.box(uu, vv, 0.25f, lit623[33], lit623[33], lit623[63], makeColor(92, 96, 100), -1, -1, 0, 0);
         if (pn >= 0) d4Wall482[pn] = 1;
         // Pfosten-Kollision markiert
     }
-    st.box(0, 0, 3.15f, 10.2f, 2.7f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
-    float wx2, wy2; st.pt(0.0f, -0.6f, wx2, wy2);
-    addMeshInst(MESH_BENCH, wx2, wy2, 0.25f, ANG, 1.9f, 1.9f, 1.1f, 137, 131, 122, 58.0f);
+    st.box(0, 0, lit623[64], lit623[65], lit623[66], lit623[33], makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
+    float wx2, wy2; st.pt(0.0f, -lit623[38], wx2, wy2);
+    addMeshInst(MESH_BENCH, wx2, wy2, 0.25f, ANG, lit623[67], lit623[67], lit623[26], 137, 131, 122, 58.0f);
     // 522e: zweite Bank suedlich + Stationsschilder unter dem
     // Wartehallen-Dach (beidseitig entlang der Gleisachse lesbar).
     {
-        float bx522e, by522e; st.pt(18.0f, -0.6f, bx522e, by522e);
-        addMeshInst(MESH_BENCH, bx522e, by522e, 0.25f, ANG, 1.9f, 1.9f, 1.1f, 137, 131, 122, 58.0f);
+        float bx522e, by522e; st.pt(18.0f, -lit623[38], bx522e, by522e);
+        addMeshInst(MESH_BENCH, bx522e, by522e, 0.25f, ANG, lit623[67], lit623[67], lit623[26], 137, 131, 122, 58.0f);
         float hNx, hNy, hSx, hSy;
-        st.pt(-4.6f, 0, hNx, hNy); st.pt(4.6f, 0, hSx, hSy);
-        addSignQuad(20, hNx, hNy, 2.90f, 2.2f, 0.45f, 1.57080f);
-        addSignQuad(20, hSx, hSy, 2.90f, 2.2f, 0.45f, -1.57080f);
+        st.pt(-lit623[68], 0, hNx, hNy); st.pt(lit623[68], 0, hSx, hSy);
+        addSignQuad(20, hNx, hNy, lit623[63], lit623[57], lit623[69], lit623[49]);
+        addSignQuad(20, hSx, hSy, lit623[63], lit623[57], lit623[69], -lit623[49]);
     }
     // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
-    addBox(341.0f, -395.5f, 0.25f, 0.12f, 0.12f, 2.9f, makeColor(92, 96, 100));
+    addBox(lit623[70], -395.5f, 0.25f, lit623[16], lit623[16], lit623[63], makeColor(92, 96, 100));
     if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < MAX_CPU_BOXES) d4Wall482[lastCpuBoxIdx] = 1; // Stele markiert
-    addBox(341.0f, -395.5f, 2.62f, 0.10f, 3.0f, 0.70f, makeColor(23, 58, 107)); // 522e: Stele-Schildtafel groesser
-    addSignQuad(20, 341.06f, -395.5f, 2.97f, 2.8f, 0.55f, 0.0f); // 522e: zur Tafel gedreht (Normalen +-x) // 586: Quad-Mitte auf Tafelmitte (2,62..3,32)
-    addSignQuad(20, 340.94f, -395.5f, 2.97f, 2.8f, 0.55f, 3.14159f); // 522e
+    addBox(lit623[70], -395.5f, lit623[71], lit623[22], 3.0f, lit623[55], makeColor(23, 58, 107)); // 522e: Stele-Schildtafel groesser
+    addSignQuad(20, lit623[72], -395.5f, lit623[73], lit623[56], lit623[12], 0.0f); // 522e: zur Tafel gedreht (Normalen +-x) // 586: Quad-Mitte auf Tafelmitte (2,62..3,32)
+    addSignQuad(20, lit623[74], -395.5f, lit623[73], lit623[56], lit623[12], lit623[75]); // 522e
     // 586: Wartehaeuschen-Verglasung (West+Enden, Ost offen zum
     // Gleis), Fahrkartenautomat, 2 Bahnsteig-lampen, gelber
     // Warnstreifen neben der weissen Kante, Stele-Schildrahmen.
@@ -13252,6 +13339,28 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
 // 613: Positionen und Masse im Datensegment (Stock -G8).
 static float cockpit613[] = {316,314,304,90, 6,1.8f,0.9f, 0.84f,1.9f,1.28f, 0.01f,0.8f, 519,0.85f};
 static void buildVillageBuilding(const VillageBuilding *b) {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        6.8f, 7.2f, 5.4f, 1.8f, 0.07f, 3.80f, 0.12f, 0.16f,
+        4.18f, 0.05f, 1.7f, 4.2f, 0.14f, 3.10f, 1.4f, 10.2f,
+        3.6f, 3.52f, 3.02f, 0.08f, 0.24f, 3.4f, 1.15f, 1.1f,
+        0.10f, 0.13f, 1.55f, 0.9f, 0.04f, 1.35f, 5.8f, 0.32f,
+        1.2f, 3.2f, 0.3f, 0.65f, 5.95f, .4f, .45f, 0.35f,
+        0.18f, .26f, 7.19f, 5.66f, 3.14159265f, 1.82f, 2.60f, 2.05f,
+        0.11f, 0.72f, 0.87f, 0.06f, 1.9f, 0.6f, 0.7f, 1.56f,
+        6.7f, 5.2f, 4.35f, 0.2f, 4.45f, 4.10f, 4.15f, 0.55f,
+        0.27f, 0.44f, 0.045f, .51f, .31f, .34f, 0.8f, 0.28f,
+        2.2f, 0.19f, 0.62f, 1.14f, 1.45f, 0.98f, 1.04f, 0.88f,
+        5.08f, 1.21f, 5.15f, 1.05f, 0.97f, 2.52f, 2.06f, 2.85f,
+        0.85f, 0.94f, 2.77f, 2.80f, 0.03f, 1.0252f, 1.5708f, 0.21f,
+        5.0548f, 1.26f, 1.28f, 5.05f, 0.09f, 0.22f, 2.55f, 19.05f,
+        10.3f, 25.8f, .42f, .29f, .055f, 1.155f, 1.30f, .095f,
+        .41f, .054f, 1.34f, .57f, .024f, .33f, .54f, 4.6f,
+        4.8f, 1.6f, 18.4f, 7.1f, 11.8f, 10.4f, 11.1f, 17.2f,
+        26.2f, 16.6f, 0.66f, 22.2f, 2.4f, 21.35f, 12.4f, 14.8f,
+        20.8f, 2.8547f, 0.3906f, 20.70f, 3.05f, 20.90f, 19.6f, 0.394f,
+        19.4f, 20.6f,
+    };
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA sign = makeColor(b->sr, b->sg, b->sb);
     RGBA wood = makeColor(118, 90, 58);
@@ -13265,7 +13374,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         bool isKirche = !strcmp(b->id, "kirche");
         if (!strcmp(b->id, "schule")) { buildSchule522d3(b); return; } // 522d3: gedrehte Huelle HES-10
         if (!strcmp(b->id, "bahnhof")) { buildBahnhof522d4(b); return; } // 522d4: Empfangsgebaude HES-03 orientiert
-        float wallH = isKirche ? 9.5f : (!strcmp(b->id, "haus1") ? 6.8f : (!strcmp(b->id, "schule") ? 7.2f : 5.4f)); // Kirche 9,5 m, Schule 7,2 m, haus1 6,8 m, Bahnhof 5,4 m (Spieler ~1,75 m)
+        float wallH = isKirche ? 9.5f : (!strcmp(b->id, "haus1") ? lit623[0] : (!strcmp(b->id, "schule") ? lit623[1] : lit623[2])); // Kirche 9,5 m, Schule 7,2 m, haus1 6,8 m, Bahnhof 5,4 m (Spieler ~1,75 m)
         RGBA roofA = isKirche ? makeColor(84, 90, 104) : makeColor(170, 98, 76);
         RGBA roofB = isKirche ? makeColor(70, 76, 90) : makeColor(146, 82, 64);
         // Tuerblatt: haus1 gesperrt bis Stufe 1 (lockedKind 1), sonst offen.
@@ -13273,28 +13382,28 @@ static void buildVillageBuilding(const VillageBuilding *b) {
             buildKirche522d2(b); // 522d2: Kirche HES-01 orientiert (Huette, Innenraum, Weg) + Glockenturm Hql
             return;
         }
-        buildEnterableShell(b, wallH, 1.8f,
+        buildEnterableShell(b, wallH, lit623[3],
                             !strcmp(b->id, "haus1") ? 1 : 0, roofA, roofB);
         // 522d2+522d3: Alt-Dispatch (Kirche Slot 5 / Schule Slot 6) entfallen -
         // beide Gebaeude kehren oben ueber buildKirche522d2/buildSchule522d3 zurueck.
         if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
             buildPublicInterior(b, 7);
-            addBox(x, y + d * 0.5f + 0.07f, 3.80f, 3.8f, 0.12f, 0.75f, makeColor(238, 240, 236)); // Schildband zur 5,4-m-Fassade
-            addSignTextRun(x, y + d * 0.5f + 0.16f, 4.18f, 0.05f, "BAHNHOF HESEPE",
+            addBox(x, y + d * 0.5f + lit623[4], lit623[5], lit623[5], lit623[6], 0.75f, makeColor(238, 240, 236)); // Schildband zur 5,4-m-Fassade
+            addSignTextRun(x, y + d * 0.5f + lit623[7], lit623[8], lit623[9], "BAHNHOF HESEPE",
                            makeColor(23, 58, 107), 1);
-            addBox(x - 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 3.80f, makeColor(92, 96, 100));
-            addBox(x + 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 3.80f, makeColor(92, 96, 100));
+            addBox(x - lit623[10], y + d * 0.5f + lit623[4], 0, lit623[6], lit623[6], lit623[5], makeColor(92, 96, 100));
+            addBox(x + lit623[10], y + d * 0.5f + lit623[4], 0, lit623[6], lit623[6], lit623[5], makeColor(92, 96, 100));
             // R12: Bahnsteigdach auf vier Saeulen vor der Nordfront
             // (Front +y) plus Fahrplantafel an der Wand.
-            addBox(x - 4.2f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 3.10f, makeColor(92, 96, 100));
-            addBox(x - 1.4f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 3.10f, makeColor(92, 96, 100));
-            addBox(x + 1.4f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 3.10f, makeColor(92, 96, 100));
-            addBox(x + 4.2f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 3.10f, makeColor(92, 96, 100));
-            addBoxTex(x, y + d * 0.5f + 1.7f, 3.10f, 10.2f, 3.6f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL); // 514b Bahnsteigdach texturiert
-            addBoxTex(x, y + d * 0.5f + 3.52f, 3.02f, 10.0f, 0.08f, 0.24f, makeColor(86, 90, 98), TEX_METAL, TEX_METAL); // 514b Dachtraufe (Oberkante 3,26 ueber Dach 3,24, kein Z-Kampf)
-            addBox(x + 3.4f, y + d * 0.5f + 0.07f, 1.15f, 1.1f, 0.10f, 1.4f, makeColor(238, 240, 236));
-            addBox(x + 3.4f, y + d * 0.5f + 0.13f, 1.55f, 0.9f, 0.04f, 0.10f, makeColor(23, 58, 107));
-            addBox(x + 3.4f, y + d * 0.5f + 0.13f, 1.25f, 0.9f, 0.04f, 0.10f, makeColor(23, 58, 107));
+            addBox(x - lit623[11], y + d * 0.5f + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
+            addBox(x - lit623[14], y + d * 0.5f + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
+            addBox(x + lit623[14], y + d * 0.5f + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
+            addBox(x + lit623[11], y + d * 0.5f + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
+            addBoxTex(x, y + d * 0.5f + lit623[10], lit623[13], lit623[15], lit623[16], lit623[12], makeColor(116, 122, 134), TEX_ROOF, TEX_METAL); // 514b Bahnsteigdach texturiert
+            addBoxTex(x, y + d * 0.5f + lit623[17], lit623[18], 10.0f, lit623[19], lit623[20], makeColor(86, 90, 98), TEX_METAL, TEX_METAL); // 514b Dachtraufe (Oberkante 3,26 ueber Dach 3,24, kein Z-Kampf)
+            addBox(x + lit623[21], y + d * 0.5f + lit623[4], lit623[22], lit623[23], lit623[24], lit623[14], makeColor(238, 240, 236));
+            addBox(x + lit623[21], y + d * 0.5f + lit623[25], lit623[26], lit623[27], lit623[28], lit623[24], makeColor(23, 58, 107));
+            addBox(x + lit623[21], y + d * 0.5f + lit623[25], 1.25f, lit623[27], lit623[28], lit623[24], makeColor(23, 58, 107));
         } else { // haus1: Privathaus-Einrichtung am Ort
             buildPrivHausInterior(b);
         }
@@ -13308,27 +13417,27 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         hausBelegInitTables357(); // 357-HAUSBELEG
         float cy7 = cosf(b->yaw), sy7 = sinf(b->yaw);
         float ax0[3] = {cy7, sy7, 0.0f}, ax1[3] = {-sy7, cy7, 0.0f}, ax2[3] = {0.0f, 0.0f, 1.0f};
-        float wallH = b->hoehe > 0.5f ? b->hoehe * 1.35f : 5.8f; // OSM-Massstab angehoben (vorher 3,0-3,8 m)
-        float minH7 = (w * d >= 120.0f) ? 6.5f : 5.8f; // Mindesthoehe: Wohnhaus 5,8 m, grosse Grundrisse 6,5 m
+        float wallH = b->hoehe > 0.5f ? b->hoehe * lit623[29] : lit623[30]; // OSM-Massstab angehoben (vorher 3,0-3,8 m)
+        float minH7 = (w * d >= 120.0f) ? 6.5f : lit623[30]; // Mindesthoehe: Wohnhaus 5,8 m, grosse Grundrisse 6,5 m
         if (wallH < minH7) wallH = minH7;
-        float rise7 = d * 0.32f; if (rise7 < 1.2f) rise7 = 1.2f; if (rise7 > 3.2f) rise7 = 3.2f; // 412-AUSSENHAUS: Dachanstieg wie PAK-Generator
-        float slp7 = sqrtf((d * 0.5f + 0.3f) * (d * 0.5f + 0.3f) + rise7 * rise7); // 412: Sparrenlaenge
-        float band7 = 0.65f + (rise7 * 0.3f - 0.07f * slp7) / (d * 0.5f + 0.3f); // 412: Traufband bis 0,10 m unter die PAK-Dachplatten-Unterseite
-        float cenW[3] = {x, y, wallH * 0.5f - 0.10f};
+        float rise7 = d * lit623[31]; if (rise7 < lit623[32]) rise7 = lit623[32]; if (rise7 > lit623[33]) rise7 = lit623[33]; // 412-AUSSENHAUS: Dachanstieg wie PAK-Generator
+        float slp7 = sqrtf((d * 0.5f + lit623[34]) * (d * 0.5f + lit623[34]) + rise7 * rise7); // 412: Sparrenlaenge
+        float band7 = lit623[35] + (rise7 * lit623[34] - lit623[4] * slp7) / (d * 0.5f + lit623[34]); // 412: Traufband bis 0,10 m unter die PAK-Dachplatten-Unterseite
+        float cenW[3] = {x, y, wallH * 0.5f - lit623[24]};
         int wi7 = appendCpuBox(cenW, ax0, ax1, ax2, w * 0.5f, d * 0.5f,
-                               wallH * 0.5f + 0.10f + band7, 0.0f, wall); // 412-AUSSENHAUS: Wandkasten bis Traufe (schliesst 0,55-m-Schlitz)
+                               wallH * 0.5f + lit623[24] + band7, 0.0f, wall); // 412-AUSSENHAUS: Wandkasten bis Traufe (schliesst 0,55-m-Schlitz)
         if (wi7 >= 0) {
             cpuBoxes[wi7].pattern = 9; // 493: single draw owner, include roof in cull sphere
-            float top493=(b->hoehe>.5f?b->hoehe:5.95f)+5.8f-cenW[2];
-            float r493=sqrtf((w*.5f+.4f)*(w*.5f+.4f)+(d*.5f+.45f)*(d*.5f+.45f)+top493*top493);
+            float top493=(b->hoehe>.5f?b->hoehe:lit623[36])+lit623[30]-cenW[2];
+            float r493=sqrtf((w*.5f+lit623[37])*(w*.5f+lit623[37])+(d*.5f+lit623[38])*(d*.5f+lit623[38])+top493*top493);
             if(cpuBoxes[wi7].rad<r493)cpuBoxes[wi7].rad=r493;
             cpuBoxes[wi7].texSide = wallTex412(b->wr, b->wg, b->wb); // 412-AUSSENHAUS: Putz/Klinker massstaeblich
             s_boxHouse[wi7] = (short)s_curHouse357; // 357-HAUSBELEG
             cpuBoxes[wi7].colB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
         }
-        float cenR[3] = {x, y, wallH + 0.35f};
-        int slab7 = appendCpuBox(cenR, ax0, ax1, ax2, w * 0.5f + 0.18f, d * 0.5f + 0.18f,
-                     0.45f, 0.0f, sign); // 357-HAUSBELEG: Slot fuer Suppression
+        float cenR[3] = {x, y, wallH + lit623[39]};
+        int slab7 = appendCpuBox(cenR, ax0, ax1, ax2, w * 0.5f + lit623[40], d * 0.5f + lit623[40],
+                     lit623[38], 0.0f, sign); // 357-HAUSBELEG: Slot fuer Suppression
         if (slab7 >= 0 && wi7 >= 0) cpuBoxes[slab7].hidden=1; // 493: metadata only
         if (slab7 >= 0) s_boxHouse[slab7] = (short)s_curHouse357; // 357-HAUSBELEG
         if (slab7 >= 0) cpuBoxes[slab7].texTop = TEX_ROOF; // 412-AUSSENHAUS: Fallback-Dachplatte als Ziegel
@@ -13349,8 +13458,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         }
         if(kind493(b)==CARPORT493){
             for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2){
-                float a=s*(w*.5f-.13f),c=t*(d*.5f-.13f);
-                addCollisionBox(x+a*cy7-c*sy7,y+a*sy7+c*cy7,.26f,.26f);
+                float a=s*(w*.5f-lit623[25]),c=t*(d*.5f-lit623[25]);
+                addCollisionBox(x+a*cy7-c*sy7,y+a*sy7+c*cy7,lit623[41],lit623[41]);
             }
             return;
         }
@@ -13363,15 +13472,15 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         if (!strcmp(b->id, "sportheim")) { buildSport522d3(b); return; } // 522d3: Spielfeld HES-12 + Sportheim
         static int houseIdx = 0;
         int hmPar566f = houseIdx++; int hm = (s_curHouse357 % 3 == 0) ? MESH_HOUSE_C_HD : ((hmPar566f % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD); // 566f: Kit-Walmdach (seed%3==0) Typ C, sonst V68-Paritaet
-        float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 7.5f : 7.19f;
-        float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 5.66f : 4.18f;
-        float hyaw = b->tuerNord ? 0.0f : 3.14159265f;
+        float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 7.5f : lit623[42];
+        float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[43] : lit623[8];
+        float hyaw = b->tuerNord ? 0.0f : lit623[44];
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
         // 523 MASSSTAB: A ist nativ in Metern gebaut (Vordach 2,54 nativ) -> uniform zum Grundriss;
         // B ist nativ vertikal gestaucht -> Traufe/First auf LoD2 (5,9/8,2 m). Vorher A 1,90 / B 2,05 (Tuer ~4 m).
-        float hsz523 = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? (w / mw) : 1.82f;
+        float hsz523 = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? (w / mw) : lit623[45];
         if (hsz523 < 1.0f) hsz523 = 1.0f;
-        if ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) && hsz523 > 1.20f) hsz523 = 1.20f;
+        if ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) && hsz523 > lit623[32]) hsz523 = lit623[32];
         float hsz = hsz523; // 523 MASSSTAB: A uniform w/mw, B 1,82 (Kit folgt ueber hOverride in emitCpuMeshFast)
         hausBelegInitTables357(); // 357-HAUSBELEG
         int hMesh357 = addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f); // 357-HAUSBELEG
@@ -13388,23 +13497,23 @@ static void buildVillageBuilding(const VillageBuilding *b) {
                 static const float kWinA[3][2] = {{-2.4f, 1.55f}, {-0.9f, 1.55f}, {2.3f, 1.55f}};
                 static const float kWinB[5][2] = {{-2.2f, 1.05f}, {-2.2f, 2.35f}, {0.4f, 2.35f}, {2.2f, 2.35f}, {0.4f, 1.05f}};
                 bool hA = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD);
-                float sxG = w / (hA ? 7.5f : 7.19f), syG = d / (hA ? 5.66f : 4.18f);
+                float sxG = w / (hA ? 7.5f : lit623[42]), syG = d / (hA ? lit623[43] : lit623[8]);
                 float fyG = y + (b->tuerNord ? 1.0f : -1.0f) *
-                            (((hA ? 2.60f : 2.05f) - 0.11f) * syG);
+                            (((hA ? lit623[46] : lit623[47]) - lit623[48]) * syG);
                 int nWin = hA ? 3 : 5;
                 for (int wi = 0; wi < nWin; wi++) {
                     float lx = hA ? kWinA[wi][0] : kWinB[wi][0];
                     float lz = hA ? kWinA[wi][1] : kWinB[wi][1];
                     float wxG = x + (b->tuerNord ? lx : -lx) * sxG;
-                    addGlowBox(wxG, fyG, lz * hsz, 0.72f * sxG, 0.08f,
-                               0.87f * hsz, makeColor(255, 196, 105));
+                    addGlowBox(wxG, fyG, lz * hsz, lit623[49] * sxG, lit623[19],
+                               lit623[50] * hsz, makeColor(255, 196, 105));
                 }
             }
         }
         return;
     }
     if (b->typ == 6) { // Dorfplatz: Kopfsteinplatte, Brunnen, Baenke, Baum
-        addBoxPTex(x, y, -0.06f, w, d, 0.08f, makeColor(178, 172, 158), 4,
+        addBoxPTex(x, y, -lit623[51], w, d, lit623[19], makeColor(178, 172, 158), 4,
                    makeColor(148, 142, 128), TEX_STONE, -1);
         // 617b: buendiger Quadrat-Brunnen 3,0x3,0 m (Wand 0,28, Hoehe 0,58) + Eckkapitelle
         addBoxTex(x, y + k617[40], k617[41], k617[42], k617[31], k617[34], makeColor(168, 152, 124), TEX_STONE, TEX_STONE); // Nordwand
@@ -13422,18 +13531,18 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBoxTex(x, y, k617[61], k617[59], k617[59], k617[60], makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 617b Obersaeulchen
         addBoxTex(x, y, k617[64], k617[62], k617[62], k617[63], makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 617b Oberschale
         addBoxTex(x, y, k617[67], k617[65], k617[65], k617[66], makeColor(215, 210, 195), TEX_STONE, TEX_STONE); // 617b Duesenkrone
-        addCollisionBox(x, y, 3.4f, 3.4f);
+        addCollisionBox(x, y, lit623[21], lit623[21]);
         addMeshInst(MESH_BENCH, x - w * 0.5f + k617[38], y - d * 0.5f + k617[39], 0.0f,
-                    0.0f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 58.0f);
-        addCollisionBox(x - w * 0.5f + k617[38], y - d * 0.5f + k617[39], 1.9f, 0.6f);
+                    0.0f, lit623[52], lit623[52], lit623[23], 137, 131, 122, 58.0f);
+        addCollisionBox(x - w * 0.5f + k617[38], y - d * 0.5f + k617[39], lit623[52], lit623[53]);
         addMeshInst(MESH_BENCH, x + w * 0.5f - k617[38], y + d * 0.5f - k617[39], 0.0f,
-                    3.14159265f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 58.0f);
-        addCollisionBox(x + w * 0.5f - k617[38], y + d * 0.5f - k617[39], 1.9f, 0.6f);
+                    lit623[44], lit623[52], lit623[52], lit623[23], 137, 131, 122, 58.0f);
+        addCollisionBox(x + w * 0.5f - k617[38], y + d * 0.5f - k617[39], lit623[52], lit623[53]);
         float dx6 = x + w * 0.5f - k617[37], dy6 = y - d * 0.5f + k617[37];
         tree349Relocate(&dx6, &dy6); // 349-FAHRBAHN
         addMeshInst(MESH_TREE_OAK, dx6, dy6, 0.0f,
-                    0.7f, 1.56f, 1.56f, 1.90f, 107, 121, 98, 100.0f); // Dorfplatz-Eiche 10,5 m
-        addCollisionBox(dx6, dy6, 0.6f, 0.6f);
+                    lit623[54], lit623[55], lit623[55], lit623[52], 107, 121, 98, 100.0f); // Dorfplatz-Eiche 10,5 m
+        addCollisionBox(dx6, dy6, lit623[53], lit623[53]);
         return;
     }
     // Begehbares Gebaeude: Boden je Typ mit Muster, Waende mit
@@ -13445,13 +13554,13 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     static const RGBA kFloorColsB[4] = {{120, 124, 118}, {134, 122, 102},
                                         {150, 148, 130}, {136, 132, 120}};
     static const int kFloorTex[4] = {TEX_FLOOR_TILE, TEX_WOOD, TEX_STONE, TEX_STONE};
-    addBoxPTex(x, y, -0.06f, w, d, 0.08f, kFloorCols[b->typ], kFloorPat[b->typ], kFloorColsB[b->typ], kFloorTex[b->typ], -1); // Boden am Ort: CC0-Bild
+    addBoxPTex(x, y, -lit623[51], w, d, lit623[19], kFloorCols[b->typ], kFloorPat[b->typ], kFloorColsB[b->typ], kFloorTex[b->typ], -1); // Boden am Ort: CC0-Bild
     if(b->typ!=2) {
         wall=b->typ==1?makeColor(154,76,53):b->typ==0?makeColor(177,115,91):makeColor(132,170,170);
         sign=b->typ==3?makeColor(48,180,185):makeColor(195,21,34);
     }
-    const float wh = b->typ == 0 ? 7.2f : b->typ == 1 ? 6.7f : b->typ == 2 ? 5.2f : 4.35f; // Wandhoehe je Typ in Metern
-    const float wt = 0.35f, gap = 1.8f; // Bank 7,2 m, Thomas Philipps 6,7 m, Markt 5,2 m, Tankstelle 4,35 m; Innendecke folgt wh
+    const float wh = b->typ == 0 ? lit623[1] : b->typ == 1 ? lit623[56] : b->typ == 2 ? lit623[57] : lit623[58]; // Wandhoehe je Typ in Metern
+    const float wt = lit623[39], gap = lit623[3]; // Bank 7,2 m, Thomas Philipps 6,7 m, Markt 5,2 m, Tankstelle 4,35 m; Innendecke folgt wh
     float doorY = b->tuerNord ? y + d * 0.5f : y - d * 0.5f;
     float otherY = b->tuerNord ? y - d * 0.5f : y + d * 0.5f;
     RGBA wallB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
@@ -13459,31 +13568,31 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float segW = (w - gap) * 0.5f;
         addWallBoxPTex(x - gap * 0.5f - segW * 0.5f, doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
         addWallBoxPTex(x + gap * 0.5f + segW * 0.5f, doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
-        addBoxTex(x, doorY, 2.50f, gap + 0.24f, wt, wh - 2.50f, wallB, TEX_BRICK, TEX_BRICK); // 514 Sturz Ziegel
+        addBoxTex(x, doorY, 2.50f, gap + lit623[20], wt, wh - 2.50f, wallB, TEX_BRICK, TEX_BRICK); // 514 Sturz Ziegel
     }
     addWallBoxPTex(x, otherY, w, wt, wh, wall, 7, wallB, TEX_BRICK);
     addWallBoxPTex(x - w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
     addWallBoxPTex(x + w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
-    addBox(x, doorY, wh, gap + 0.2f, wt, 0.35f, sign); // Sturz in Funktionsfarbe
-    float outOff = b->tuerNord ? 0.16f : -0.16f;
-    float signZ = b->typ == 0 ? 4.45f : b->typ == 1 ? 4.25f : b->typ == 3 ? 4.10f : 4.15f; // Schildband-Mitte (3,9-4,6 m)
+    addBox(x, doorY, wh, gap + lit623[59], wt, lit623[39], sign); // Sturz in Funktionsfarbe
+    float outOff = b->tuerNord ? lit623[7] : -lit623[7];
+    float signZ = b->typ == 0 ? lit623[60] : b->typ == 1 ? 4.25f : b->typ == 3 ? lit623[61] : lit623[62]; // Schildband-Mitte (3,9-4,6 m)
     if(b->typ==2) {
-    addBoxPTex(x, doorY + outOff, signZ - 0.20f, w * 0.55f, 0.1f, 0.4f, sign, 6,
+    addBoxPTex(x, doorY + outOff, signZ - lit623[59], w * lit623[63], lit623[24], lit623[37], sign, 6,
             makeColor(b->sr * 80 / 100, b->sg * 80 / 100, b->sb * 80 / 100), -1, -1); // Schildband: Farbe (Atlas-Quad folgt)
-    addBox(x, doorY + outOff, signZ - 0.27f, w * 0.55f + 0.2f, 0.14f, 0.07f, makeColor(216, 178, 92)); // Goldleiste
+    addBox(x, doorY + outOff, signZ - lit623[64], w * lit623[63] + lit623[59], lit623[12], lit623[4], makeColor(216, 178, 92)); // Goldleiste
     }
     {   // Physische Tuer (Blatt/Glas/Griff) + Sockelbaender an der Front.
         float foB2 = b->tuerNord ? 1.0f : -1.0f;
-        addBox(x - w * 0.27f, doorY + foB2 * 0.20f, 0.0f, w * 0.44f, 0.08f, 0.30f, makeColor(88, 82, 74));
-        addBox(x + w * 0.27f, doorY + foB2 * 0.20f, 0.0f, w * 0.44f, 0.08f, 0.30f, makeColor(88, 82, 74));
+        addBox(x - w * lit623[64], doorY + foB2 * lit623[59], 0.0f, w * lit623[65], lit623[19], lit623[34], makeColor(88, 82, 74));
+        addBox(x + w * lit623[64], doorY + foB2 * lit623[59], 0.0f, w * lit623[65], lit623[19], lit623[34], makeColor(88, 82, 74));
         registerDoor(b->id, x - gap * 0.5f, doorY, 1.0f, 0.0f, 0.0f, -foB2,
                      gap, 2.50f, 0, makeColor(58, 48, 38), makeColor(255, 196, 105));
     }
     if(b->typ!=3) { float foF596 = b->tuerNord ? 1.0f : -1.0f; // 596: Vorhof zur Regerstrasse
-        addBoxPTex(x, doorY + foF596 * cockpit613[6], -0.045f, cockpit613[4], cockpit613[5], 0.05f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1);
+        addBoxPTex(x, doorY + foF596 * cockpit613[6], -lit623[66], cockpit613[4], cockpit613[5], lit623[9], makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1);
     }
     if(b->typ!=2) {
-        Shop476 core(x,doorY,b->tuerNord?3.14159265f:0.f);
+        Shop476 core(x,doorY,b->tuerNord?lit623[44]:0.f);
         core.front(b->typ,w,false);
         if(b->typ==0) { // 586: Sparkasse - Schildrahmen rot, Vordach-
             // Unterleuchte, Eingangsstufen+Matte, Sockelstreifen,
@@ -13561,8 +13670,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
                           kTp586C[i586][3]==1?TEX_METAL:(kTp586C[i586][3]==2?TEX_STONE:-1),
                           kTp586C[i586][4]!=0);
         }
-        addBoxTex(x,y,wh,w+.51f,d+.51f,.31f,makeColor(54,63,69),TEX_METAL,-1);
-        if(b->typ==0) addBox(x,y,wh+.31f,w-.45f,d-.45f,.34f,makeColor(89,91,92));
+        addBoxTex(x,y,wh,w+lit623[67],d+lit623[67],lit623[68],makeColor(54,63,69),TEX_METAL,-1);
+        if(b->typ==0) addBox(x,y,wh+lit623[68],w-lit623[38],d-lit623[38],lit623[69],makeColor(89,91,92));
     } else {
     // Gestuftes Satteldach auf den Waenden (drei Platten + First) mit
     // Giebelstufen vorn und Wandabschluss hinten; Dachbild wie Haeuser.
@@ -13570,58 +13679,58 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float foB = b->tuerNord ? 1.0f : -1.0f;
         RGBA roofA = makeColor(170, 98, 76), roofB2 = makeColor(146, 82, 64);
         RGBA roofC = makeColor(150, 86, 68), roofD = makeColor(128, 72, 56);
-        float roofRiseS = wh * 0.34f; // Dach bis ~6,7 m (Tankstelle) bzw. 9,7 m (Bank)
-        float sT1 = roofRiseS * 0.34f, sT2 = roofRiseS * 0.32f, sT3 = roofRiseS * 0.24f;
-        addBoxPTex(x, y, wh, w + 0.5f, d * 0.8f, sT1, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
-        addBoxPTex(x, y, wh + sT1, w + 0.3f, d * 0.55f, sT2, roofC, 7, roofD, TEX_ROOF, TEX_ROOF);
-        addBoxPTex(x, y, wh + sT1 + sT2, w + 0.1f, d * 0.3f, sT3, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
-        addBox(x, y, wh + sT1 + sT2 + sT3, w + 0.1f, 0.28f, 0.1f, makeColor(110, 64, 52)); // Firstkappe
-        addBox(x, doorY + foB * 0.12f, wh, w - 0.6f, 0.2f, sT1, wallB);       // Giebel Front
-        addBox(x, doorY + foB * 0.12f, wh + sT1, w - 2.2f, 0.2f, sT2, wallB);
-        addBox(x, doorY + foB * 0.12f, wh + sT1 + sT2, w - 3.8f, 0.2f, sT3, wallB);
-        addBox(x, otherY - foB * 0.12f, wh, w - 0.8f, 0.3f, sT1 + 0.2f, wallB); // Rueckwand-Abschluss
-        addBox(x, otherY - foB * 0.12f, wh + sT1 + 0.2f, w - 2.6f, 0.3f, sT2, wallB);
+        float roofRiseS = wh * lit623[69]; // Dach bis ~6,7 m (Tankstelle) bzw. 9,7 m (Bank)
+        float sT1 = roofRiseS * lit623[69], sT2 = roofRiseS * lit623[31], sT3 = roofRiseS * lit623[20];
+        addBoxPTex(x, y, wh, w + 0.5f, d * lit623[70], sT1, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
+        addBoxPTex(x, y, wh + sT1, w + lit623[34], d * lit623[63], sT2, roofC, 7, roofD, TEX_ROOF, TEX_ROOF);
+        addBoxPTex(x, y, wh + sT1 + sT2, w + lit623[24], d * lit623[34], sT3, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
+        addBox(x, y, wh + sT1 + sT2 + sT3, w + lit623[24], lit623[71], lit623[24], makeColor(110, 64, 52)); // Firstkappe
+        addBox(x, doorY + foB * lit623[6], wh, w - lit623[53], lit623[59], sT1, wallB);       // Giebel Front
+        addBox(x, doorY + foB * lit623[6], wh + sT1, w - lit623[72], lit623[59], sT2, wallB);
+        addBox(x, doorY + foB * lit623[6], wh + sT1 + sT2, w - lit623[5], lit623[59], sT3, wallB);
+        addBox(x, otherY - foB * lit623[6], wh, w - lit623[70], lit623[34], sT1 + lit623[59], wallB); // Rueckwand-Abschluss
+        addBox(x, otherY - foB * lit623[6], wh + sT1 + lit623[59], w - lit623[46], lit623[34], sT2, wallB);
         // Fenster in den Front-Segmenten und je Seitenwand: Zarge,
         // warmes Glas (nachts leuchtend), Mittelsteg.
         RGBA winTrim = makeColor(92, 76, 58);
         RGBA winGlass = makeColor(255, 196, 105);
         for (int wi = 0; wi < 2; wi++) {
-            float wx2 = x + (wi == 0 ? -w * 0.3f : w * 0.3f);
-            addBox(wx2, doorY + foB * 0.19f, 0.62f, 1.14f, 0.1f, 1.45f, winTrim); // Schaufenster bis 2,07 m
-            addGlowBox(wx2, doorY + foB * 0.25f, 0.72f, 0.98f, 0.08f, 1.25f, winGlass);
-            addBox(wx2, doorY + foB * 0.3f, 0.72f, 0.07f, 0.05f, 1.25f, winTrim);
+            float wx2 = x + (wi == 0 ? -w * lit623[34] : w * lit623[34]);
+            addBox(wx2, doorY + foB * lit623[73], lit623[74], lit623[75], lit623[24], lit623[76], winTrim); // Schaufenster bis 2,07 m
+            addGlowBox(wx2, doorY + foB * 0.25f, lit623[49], lit623[77], lit623[19], 1.25f, winGlass);
+            addBox(wx2, doorY + foB * lit623[34], lit623[49], lit623[4], lit623[9], 1.25f, winTrim);
         }
         for (int si = 0; si < 2; si++) {
             float so = si == 0 ? -1.0f : 1.0f;
-            addBox(x + so * (w * 0.5f + 0.19f), y, 0.62f, 0.1f, 1.04f, 1.45f, winTrim);
-            addGlowBox(x + so * (w * 0.5f + 0.25f), y, 0.72f, 0.08f, 0.88f, 1.25f, winGlass);
+            addBox(x + so * (w * 0.5f + lit623[73]), y, lit623[74], lit623[24], lit623[78], lit623[76], winTrim);
+            addGlowBox(x + so * (w * 0.5f + 0.25f), y, lit623[49], lit623[19], lit623[79], 1.25f, winGlass);
         }
         if (b->typ == 0) { // Bank-Obergeschoss: Fensterreihe ueber dem Schildband (Unterkante 5,08 m)
             for (int wi = 0; wi < 2; wi++) {
-                float wx3 = x + (wi == 0 ? -w * 0.3f : w * 0.3f);
-                addBox(wx3, doorY + foB * 0.19f, 5.08f, 1.14f, 0.1f, 1.21f, winTrim);
-                addGlowBox(wx3, doorY + foB * 0.25f, 5.15f, 0.98f, 0.08f, 1.05f, winGlass);
-                addBox(wx3, doorY + foB * 0.3f, 5.15f, 0.07f, 0.05f, 1.05f, winTrim);
+                float wx3 = x + (wi == 0 ? -w * lit623[34] : w * lit623[34]);
+                addBox(wx3, doorY + foB * lit623[73], lit623[80], lit623[75], lit623[24], lit623[81], winTrim);
+                addGlowBox(wx3, doorY + foB * 0.25f, lit623[82], lit623[77], lit623[19], lit623[83], winGlass);
+                addBox(wx3, doorY + foB * lit623[34], lit623[82], lit623[4], lit623[9], lit623[83], winTrim);
             }
         }
         // Eingang: Zargen, Vordach in Funktionsfarbe (Lippe leuchtet
         // nachts in der Ladenfarbe) und zwei Stufen vor der Tuer.
-        addBox(x - 0.97f, doorY + foB * 0.2f, 0, 0.12f, 0.1f, 2.50f, winTrim); // Zargen zur 2,50-m-Tuer
-        addBox(x + 0.97f, doorY + foB * 0.2f, 0, 0.12f, 0.1f, 2.50f, winTrim);
-        addBox(x, doorY + foB * 0.2f, 2.52f, 2.06f, 0.1f, 0.12f, winTrim);
-        addBox(x, doorY + foB * 0.55f, 2.85f, 2.6f, 0.85f, 0.08f, // Vordach/Markise ueber der Tuer
+        addBox(x - lit623[84], doorY + foB * lit623[59], 0, lit623[6], lit623[24], 2.50f, winTrim); // Zargen zur 2,50-m-Tuer
+        addBox(x + lit623[84], doorY + foB * lit623[59], 0, lit623[6], lit623[24], 2.50f, winTrim);
+        addBox(x, doorY + foB * lit623[59], lit623[85], lit623[86], lit623[24], lit623[6], winTrim);
+        addBox(x, doorY + foB * lit623[63], lit623[87], lit623[46], lit623[88], lit623[19], // Vordach/Markise ueber der Tuer
                makeColor(sign.red * 70 / 100, sign.green * 70 / 100, sign.blue * 70 / 100));
-        addGlowBox(x, doorY + foB * 0.94f, 2.77f, 2.6f, 0.08f, 0.2f, sign);
-        addBox(x - 1.15f, doorY + foB * 0.45f, 2.80f, 0.08f, 0.6f, 0.08f, winTrim);
-        addBox(x + 1.15f, doorY + foB * 0.45f, 2.80f, 0.08f, 0.6f, 0.08f, winTrim);
-        addBox(x, doorY + foB * 0.55f, -0.03f, 2.0f, 0.75f, 0.1f, makeColor(150, 146, 136));
-        addBox(x, doorY + foB * 0.32f, 0.07f, 1.8f, 0.4f, 0.1f, makeColor(168, 164, 152));
+        addGlowBox(x, doorY + foB * lit623[89], lit623[90], lit623[46], lit623[19], lit623[59], sign);
+        addBox(x - lit623[22], doorY + foB * lit623[38], lit623[91], lit623[19], lit623[53], lit623[19], winTrim);
+        addBox(x + lit623[22], doorY + foB * lit623[38], lit623[91], lit623[19], lit623[53], lit623[19], winTrim);
+        addBox(x, doorY + foB * lit623[63], -lit623[92], 2.0f, 0.75f, lit623[24], makeColor(150, 146, 136));
+        addBox(x, doorY + foB * lit623[31], lit623[4], lit623[3], lit623[37], lit623[24], makeColor(168, 164, 152));
     }
     // Lesbares Atlas-Schild buendig vor dem Schildband (Quad unten).
     {
-        float sy = doorY + outOff + (b->tuerNord ? 0.12f : -0.12f);
+        float sy = doorY + outOff + (b->tuerNord ? lit623[6] : -lit623[6]);
         float sz = signZ; // Schildband-Mitte ueber den 2,50-m-Tueren (Fassaden 5,0-7,2 m)
-        addSignQuad(SIGN_MARKT,x,sy,sz,4.2f,1.0252f,b->tuerNord?1.5708f:-1.5708f);
+        addSignQuad(SIGN_MARKT,x,sy,sz,lit623[11],lit623[93],b->tuerNord?lit623[94]:-lit623[94]);
     }
     }
     if (b->typ == 1) { // 596: saubere Putzflaeche statt Fremdschrift-Wandbild (Thomas Philipps)
@@ -13629,92 +13738,92 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // und Schildband bleiben unveraendert, keine neue Kollision).
         float segW = (w - gap) * 0.5f;
         float plaqX = x - gap * 0.5f - segW * 0.5f;
-        float plaqY = doorY + (b->tuerNord ? 0.21f : -0.21f);
-        addBoxTex(plaqX, plaqY, 0.12f, 5.0548f, 0.07f, 1.26f, // 386: w=h*1023/255
+        float plaqY = doorY + (b->tuerNord ? lit623[95] : -lit623[95]);
+        addBoxTex(plaqX, plaqY, lit623[6], lit623[96], lit623[4], lit623[97], // 386: w=h*1023/255
                   makeColor(232, 226, 210), -1, TEX_PLASTER);
-        addBox(plaqX, plaqY + (b->tuerNord ? 0.05f : -0.05f), 1.28f, 5.05f, 0.09f, 0.10f, makeColor(23, 58, 107));
-        addBox(plaqX, plaqY + (b->tuerNord ? 0.05f : -0.05f), 0.12f, 5.05f, 0.09f, 0.10f, makeColor(23, 58, 107)); // 596: Rahmen statt Textur
+        addBox(plaqX, plaqY + (b->tuerNord ? lit623[9] : -lit623[9]), lit623[98], lit623[99], lit623[100], lit623[24], makeColor(23, 58, 107));
+        addBox(plaqX, plaqY + (b->tuerNord ? lit623[9] : -lit623[9]), lit623[6], lit623[99], lit623[100], lit623[24], makeColor(23, 58, 107)); // 596: Rahmen statt Textur
     }
     {   // Innenraum am Ort: Decke unter dem Dach, Leuchten, Bilder an
         // der Rueckwand, Sockelleisten. Waende/Fussboden stehen oben.
         float iotherY2 = y + (b->tuerNord ? -d * 0.5f : d * 0.5f);
-        addBoxTex(x, y, wh - 0.08f, w - 0.1f, d - 0.1f, 0.10f, makeColor(240, 235, 220), -1, TEX_PLASTER); // 508 Decke
-        addGlowBox(x - w * 0.25f, y, wh - 0.26f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
-        addGlowBox(x + w * 0.25f, y, wh - 0.26f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
-        float picOff = b->tuerNord ? 0.22f : -0.22f;
-        addBoxTex(x - w * 0.30f, iotherY2 + picOff, 1.2f, 1.8f, 0.08f, 1.1f, makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508
-        addBoxTex(x + w * 0.30f, iotherY2 + picOff, 1.2f, 1.8f, 0.08f, 1.1f, makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508
+        addBoxTex(x, y, wh - lit623[19], w - lit623[24], d - lit623[24], lit623[24], makeColor(240, 235, 220), -1, TEX_PLASTER); // 508 Decke
+        addGlowBox(x - w * 0.25f, y, wh - lit623[41], lit623[10], lit623[63], lit623[24], makeColor(255, 214, 140));
+        addGlowBox(x + w * 0.25f, y, wh - lit623[41], lit623[10], lit623[63], lit623[24], makeColor(255, 214, 140));
+        float picOff = b->tuerNord ? lit623[101] : -lit623[101];
+        addBoxTex(x - w * lit623[34], iotherY2 + picOff, lit623[32], lit623[3], lit623[19], lit623[23], makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508
+        addBoxTex(x + w * lit623[34], iotherY2 + picOff, lit623[32], lit623[3], lit623[19], lit623[23], makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508
         RGBA woodD2 = makeColor(96, 72, 46);
-        addBoxTex(x, iotherY2 + picOff, 0.0f, w - 0.4f, 0.10f, 0.60f, makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508 Sockelleiste
-        addBoxTex(x - (w * 0.5f - 0.24f), y, 0.0f, 0.10f, d - 0.4f, 0.60f, makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508
-        addBoxTex(x + (w * 0.5f - 0.24f), y, 0.0f, 0.10f, d - 0.4f, 0.60f, makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508
+        addBoxTex(x, iotherY2 + picOff, 0.0f, w - lit623[37], lit623[24], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508 Sockelleiste
+        addBoxTex(x - (w * 0.5f - lit623[20]), y, 0.0f, lit623[24], d - lit623[37], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508
+        addBoxTex(x + (w * 0.5f - lit623[20]), y, 0.0f, lit623[24], d - lit623[37], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508
     }
     gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Einrichtung am Ort (absolute Gebaeude-Koordinaten)
     // Empfang und Kassen an den vorhandenen Theken, Laufwege frei.
     if (b->typ == 0 || b->typ == 1 || b->typ == 3) {
-        float tx = b->typ == 0 ? -21.15f : b->typ == 1 ? -2.55f : 19.05f; // 596
-        float ty = b->typ == 0 ? -16.7f : b->typ == 1 ? -10.3f : 25.8f; // 596
+        float tx = b->typ == 0 ? -21.15f : b->typ == 1 ? -lit623[102] : lit623[103]; // 596
+        float ty = b->typ == 0 ? -16.7f : b->typ == 1 ? -lit623[104] : lit623[105]; // 596
         float face = b->tuerNord ? 1.f : -1.f;
         RGBA graphite = makeColor(43,50,53);
-        addBox(tx,ty,1.10f,.42f,.29f,.055f,graphite);
-        addBox(tx,ty,1.155f,.09f,.09f,.19f,graphite);
-        addBox(tx,ty,1.30f,.65f,.095f,.41f,graphite);
-        addGlowBox(tx,ty+face*.054f,1.34f,.57f,.024f,.33f,makeColor(112,177,170));
-        addBox(tx+.54f,ty+face*.28f,1.10f,.21f,.31f,.10f,graphite);
+        addBox(tx,ty,lit623[23],lit623[106],lit623[107],lit623[108],graphite);
+        addBox(tx,ty,lit623[109],lit623[100],lit623[100],lit623[73],graphite);
+        addBox(tx,ty,lit623[110],lit623[35],lit623[111],lit623[112],graphite);
+        addGlowBox(tx,ty+face*lit623[113],lit623[114],lit623[115],lit623[116],lit623[117],makeColor(112,177,170));
+        addBox(tx+lit623[118],ty+face*lit623[71],lit623[23],lit623[95],lit623[68],lit623[24],graphite);
     }
     if (b->typ == 0) { // Bank: kurze Theke mit Durchgang in der Mitte
-        addBoxTex(-22.0f, -16.7f, 0, 4.6f, 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
-        addBoxTex(-16.0f, -16.7f, 0, 4.6f, 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
-        addBoxTex(-22.0f, -16.7f, 1.0f, 4.8f, 1.2f, 0.1f, makeColor(230, 190, 105), TEX_WOOD, -1); // 508 Bankplatte
-        addBoxTex(-16.0f, -16.7f, 1.0f, 4.8f, 1.2f, 0.1f, makeColor(230, 190, 105), TEX_WOOD, -1); // 508 Bankplatte
-        addCollisionBox(-22.0f, -16.7f, 4.8f, 1.2f);
-        addCollisionBox(-16.0f, -16.7f, 4.8f, 1.2f);
-        addBoxTex(-21.2f, -14.7f, 0, 0.55f, 0.55f, 0.5f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Hocker
-        addBoxTex(-16.8f, -14.7f, 0, 0.55f, 0.55f, 0.5f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Hocker
-        addBoxTex(-23.4f, -18.0f, 0, 1.1f, 0.7f, 1.6f, makeColor(140, 145, 155), TEX_METAL, TEX_METAL); // 508 Geraet
-        addBoxTex(-14.6f, -12.5f, 0, 0.6f, 0.6f, 0.8f, makeColor(130, 175, 110), TEX_PLASTER, TEX_HEDGE); // 508 Pflanzentopf
+        addBoxTex(-22.0f, -16.7f, 0, lit623[119], 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
+        addBoxTex(-16.0f, -16.7f, 0, lit623[119], 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
+        addBoxTex(-22.0f, -16.7f, 1.0f, lit623[120], lit623[32], lit623[24], makeColor(230, 190, 105), TEX_WOOD, -1); // 508 Bankplatte
+        addBoxTex(-16.0f, -16.7f, 1.0f, lit623[120], lit623[32], lit623[24], makeColor(230, 190, 105), TEX_WOOD, -1); // 508 Bankplatte
+        addCollisionBox(-22.0f, -16.7f, lit623[120], lit623[32]);
+        addCollisionBox(-16.0f, -16.7f, lit623[120], lit623[32]);
+        addBoxTex(-21.2f, -14.7f, 0, lit623[63], lit623[63], 0.5f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Hocker
+        addBoxTex(-16.8f, -14.7f, 0, lit623[63], lit623[63], 0.5f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Hocker
+        addBoxTex(-23.4f, -18.0f, 0, lit623[23], lit623[54], lit623[121], makeColor(140, 145, 155), TEX_METAL, TEX_METAL); // 508 Geraet
+        addBoxTex(-14.6f, -12.5f, 0, lit623[53], lit623[53], lit623[70], makeColor(130, 175, 110), TEX_PLASTER, TEX_HEDGE); // 508 Pflanzentopf
         // Bild an der Rueckwand (Streifen wie ein Kurschart, nur Deko).
-        addBoxP(-19.0f, -18.4f, 0.55f, 3.4f, 0.1f, 0.8f, makeColor(214, 208, 186), 2, makeColor(120, 130, 120));
+        addBoxP(-19.0f, -lit623[122], lit623[63], lit623[21], lit623[24], lit623[70], makeColor(214, 208, 186), 2, makeColor(120, 130, 120));
     } else if (b->typ == 1) { // Baumarkt: zwei Regalreihen + Theke
         static const RGBA goodsA[4] = {{178, 58, 46}, {198, 152, 64}, {61, 107, 122}, {120, 120, 125}};
-        villageShelf(-7.0f, -7.1f, wood, goodsA, 3);
+        villageShelf(-7.0f, -lit623[123], wood, goodsA, 3);
         villageShelf(-7.0f, -9.5f, wood, goodsA + 1, 3);
-        addBoxTex(-2.0f, -10.3f, 0, 3.4f, 1.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD);
-        addBoxTex(-2.0f, -10.3f, 1.0f, 3.6f, 1.15f, 0.1f, makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Thekenplatte
-        addCollisionBox(-2.0f, -10.3f, 3.6f, 1.15f);
-        addBoxTex(-10.0f, -11.3f, 0, 1.4f, 0.8f, 0.8f, makeColor(215, 180, 130), TEX_WOOD, TEX_WOOD); // 508 Kiste
+        addBoxTex(-2.0f, -lit623[104], 0, lit623[21], 1.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD);
+        addBoxTex(-2.0f, -lit623[104], 1.0f, lit623[16], lit623[22], lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Thekenplatte
+        addCollisionBox(-2.0f, -lit623[104], lit623[16], lit623[22]);
+        addBoxTex(-10.0f, -11.3f, 0, lit623[14], lit623[70], lit623[70], makeColor(215, 180, 130), TEX_WOOD, TEX_WOOD); // 508 Kiste
     } else if (b->typ == 2) { // Nahversorger: Regale + Kasse
         static const RGBA goodsB[4] = {{70, 150, 80}, {220, 160, 70}, {200, 90, 70}, {120, 170, 200}};
-        villageShelf(5.8f, 0.7f, wood, goodsB, 3);
-        villageShelf(5.8f, -1.1f, wood, goodsB + 2, 3);
-        addBoxTex(11.0f, -2.8f, 0, 3.0f, 1.1f, 1.0f, makeColor(70, 150, 80), -1, TEX_WOOD);
-        addBoxTex(11.0f, -2.8f, 1.0f, 3.2f, 1.25f, 0.1f, makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Kassenplatte
-        addCollisionBox(11.0f, -2.8f, 3.2f, 1.25f);
-        addBox(11.8f, -2.8f, 1.1f, 0.5f, 0.35f, 0.35f, makeColor(23, 26, 23));
-        addBoxTex(10.4f, -2.8f, 1.1f, 0.45f, 0.4f, 0.3f, makeColor(240, 170, 80), TEX_WOOD, TEX_WOOD); // 508 Orangenkiste
-        addBoxTex(11.1f, -2.8f, 1.1f, 0.45f, 0.4f, 0.3f, makeColor(140, 210, 130), TEX_WOOD, TEX_WOOD); // 508 Gemuesebox
+        villageShelf(lit623[30], lit623[54], wood, goodsB, 3);
+        villageShelf(lit623[30], -lit623[23], wood, goodsB + 2, 3);
+        addBoxTex(11.0f, -lit623[91], 0, 3.0f, lit623[23], 1.0f, makeColor(70, 150, 80), -1, TEX_WOOD);
+        addBoxTex(11.0f, -lit623[91], 1.0f, lit623[33], 1.25f, lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Kassenplatte
+        addCollisionBox(11.0f, -lit623[91], lit623[33], 1.25f);
+        addBox(lit623[124], -lit623[91], lit623[23], 0.5f, lit623[39], lit623[39], makeColor(23, 26, 23));
+        addBoxTex(lit623[125], -lit623[91], lit623[23], lit623[38], lit623[37], lit623[34], makeColor(240, 170, 80), TEX_WOOD, TEX_WOOD); // 508 Orangenkiste
+        addBoxTex(lit623[126], -lit623[91], lit623[23], lit623[38], lit623[37], lit623[34], makeColor(140, 210, 130), TEX_WOOD, TEX_WOOD); // 508 Gemuesebox
     } else { // Tankstelle: Shop-Theke innen, Vorplatz/Zapfsaeulen draussen
-        addBoxTex(20.0f, 25.8f, 0, 4.0f, 0.9f, 1.0f, makeColor(220, 120, 40), -1, TEX_WOOD);
-        addBoxTex(20.0f, 25.8f, 1.0f, 4.2f, 1.05f, 0.1f, makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Shopplatte
-        addCollisionBox(20.0f, 25.8f, 4.2f, 1.05f);
+        addBoxTex(20.0f, lit623[105], 0, 4.0f, lit623[27], 1.0f, makeColor(220, 120, 40), -1, TEX_WOOD);
+        addBoxTex(20.0f, lit623[105], 1.0f, lit623[11], lit623[83], lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Shopplatte
+        addCollisionBox(20.0f, lit623[105], lit623[11], lit623[83]);
         static const RGBA goodsC[4] = {{200, 200, 205}, {220, 120, 40}, {90, 140, 190}, {150, 150, 155}};
-        addBoxTex(17.2f, 26.2f, 0, 2.6f, 0.6f, 0.9f, wood, -1, TEX_WOOD);
-        addBoxTex(16.6f, 26.2f, 0.9f, 0.66f, 0.42f, 0.3f, goodsC[1], TEX_PLASTER, TEX_PLASTER); // 514 Waren
-        addBoxTex(16.6f, 26.2f, 1.2f, 0.7f, 0.44f, 0.07f, makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
-        addBoxTex(18.0f, 26.2f, 0.9f, 0.66f, 0.42f, 0.3f, goodsC[2], TEX_PLASTER, TEX_PLASTER); // 514 Waren
-        addBoxTex(18.0f, 26.2f, 1.2f, 0.7f, 0.44f, 0.07f, makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
-        addCollisionBox(17.2f, 26.2f, 2.8f, 0.8f);
+        addBoxTex(lit623[127], lit623[128], 0, lit623[46], lit623[53], lit623[27], wood, -1, TEX_WOOD);
+        addBoxTex(lit623[129], lit623[128], lit623[27], lit623[130], lit623[106], lit623[34], goodsC[1], TEX_PLASTER, TEX_PLASTER); // 514 Waren
+        addBoxTex(lit623[129], lit623[128], lit623[32], lit623[54], lit623[65], lit623[4], makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
+        addBoxTex(18.0f, lit623[128], lit623[27], lit623[130], lit623[106], lit623[34], goodsC[2], TEX_PLASTER, TEX_PLASTER); // 514 Waren
+        addBoxTex(18.0f, lit623[128], lit623[32], lit623[54], lit623[65], lit623[4], makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
+        addCollisionBox(lit623[127], lit623[128], lit623[91], lit623[70]);
         gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Tankstellen-Vorplatz bleibt aussen
         // Vorplatz, Saeulen, Dach, zwei Zapfsaeulen, Preisschild, Auto.
-        addBoxPTex(20, 22.2f, -0.04f, 13.0f, 2.4f, 0.06f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // 605: Vorhof kompakt 13x2,4 m (SO-Ecke vorher ueber Reger-Fahrbahn); 596: Vorhof-Regerbezug // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
+        addBoxPTex(20, lit623[131], -lit623[28], 13.0f, lit623[132], lit623[51], makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // 605: Vorhof kompakt 13x2,4 m (SO-Ecke vorher ueber Reger-Fahrbahn); 596: Vorhof-Regerbezug // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
         { int s488=numCpuBoxes; pumpFirst488[0]=s488+4; pumpFirst488[1]=s488+11;
-        Shop476(20,21.35f,0).pumps(12.4f,3.0f,false); // 586/W7.17: Reihe noerdlich, Koerper/Sockel/Kollision frei von der Hauptstrasse (Kante -29,5)
+        Shop476(20,lit623[133],0).pumps(lit623[134],3.0f,false); // 586/W7.17: Reihe noerdlich, Koerper/Sockel/Kollision frei von der Hauptstrasse (Kante -29,5)
         pumpEnd488[0]=pumpFirst488[0]+7<numCpuBoxes?pumpFirst488[0]+7:numCpuBoxes; // V22 R3-H7
         pumpEnd488[1]=pumpFirst488[1]+7<numCpuBoxes?pumpFirst488[1]+7:numCpuBoxes; // V22 R3-H7
-        pumpX488[0]=18.0f+gBuildOffX; pumpY488[0]=21.35f+gBuildOffY; // 596
-        pumpX488[1]=22.0f+gBuildOffX; pumpY488[1]=21.35f+gBuildOffY; // 596
-        pumpWall488[0]=addWallCol(18.0f,21.35f,1.1f,.62f); // 596 // 586: Tiefe = Koerper (.62), Suedkante -29,36 frei
-        pumpWall488[1]=addWallCol(22.0f,21.35f,1.1f,.62f); // 596
+        pumpX488[0]=18.0f+gBuildOffX; pumpY488[0]=lit623[133]+gBuildOffY; // 596
+        pumpX488[1]=22.0f+gBuildOffX; pumpY488[1]=lit623[133]+gBuildOffY; // 596
+        pumpWall488[0]=addWallCol(18.0f,lit623[133],lit623[23],lit623[74]); // 596 // 586: Tiefe = Koerper (.62), Suedkante -29,36 frei
+        pumpWall488[1]=addWallCol(22.0f,lit623[133],lit623[23],lit623[74]); // 596
         for(int p=0;p<2;p++) for(int j=pumpFirst488[p];j<pumpEnd488[p];j++) paint488[p][j-pumpFirst488[p]]=cpuBoxes[j].col;
         } // 496: 488-Tracking an Shop476-Pumpen
         // 586: Tankstellen-Applique (Tabelle, achsgleich): Dach-
@@ -13745,25 +13854,25 @@ static void buildVillageBuilding(const VillageBuilding *b) {
                        kTan586[i586][3], kTan586[i586][4], kTan586[i586][5],
                        makeColor(kTan586C[i586][0], kTan586C[i586][1], kTan586C[i586][2]));
         }
-        addBoxTex(14.8f, 20.8f, 0, 0.14f, 0.14f, 3.2f, makeColor(115, 118, 112), TEX_METAL, TEX_METAL); // 508 Preischildpfosten
-        addBox(14.8f, 20.8f, 2.8547f, 1.6f, 0.14f, 0.3906f, sign); // Preisschild-Tafel (Atlas-Quads beidseitig) 386: 1.6x0.3906=127:31
-        addSignQuad(SIGN_TANKSTELLE, 14.8f, 20.70f, 3.05f, 1.6f, 1.6f*63.f/255.f, -1.5708f); // 386
-        addSignQuad(SIGN_TANKSTELLE, 14.8f, 20.90f, 3.05f, 1.6f, 1.6f*63.f/255.f, 1.5708f); // 386
+        addBoxTex(lit623[135], lit623[136], 0, lit623[12], lit623[12], lit623[33], makeColor(115, 118, 112), TEX_METAL, TEX_METAL); // 508 Preischildpfosten
+        addBox(lit623[135], lit623[136], lit623[137], lit623[121], lit623[12], lit623[138], sign); // Preisschild-Tafel (Atlas-Quads beidseitig) 386: 1.6x0.3906=127:31
+        addSignQuad(SIGN_TANKSTELLE, lit623[135], lit623[139], lit623[140], lit623[121], lit623[121]*63.f/255.f, -lit623[94]); // 386
+        addSignQuad(SIGN_TANKSTELLE, lit623[135], lit623[141], lit623[140], lit623[121], lit623[121]*63.f/255.f, lit623[94]); // 386
         // 586/W7.17: Wagen laengs an der Hofgasse parken statt am
         // Vorplatz (nur 1,15 m tief: Laengswagen ragte 1,9 m in die
         // Hauptstrasse). Tuerzugang am Vorplatz bleibt frei.
-        int limo559 = addMeshInst(kCar559NearA[0], 20.0f, 19.6f, 0.0f, 0.394f, 1.0f, 1.0f, 1.0f, // 559
+        int limo559 = addMeshInst(kCar559NearA[0], 20.0f, lit623[142], 0.0f, lit623[143], 1.0f, 1.0f, 1.0f, // 559
                     116, 121, 131, 100.0f); // 509r: 1:1 statt Nicht-Einheit-Skalierung
-        car574CreateFollowers(0, limo559, 20.0f, 19.6f, 0.0f, 116, 121, 131, 0); // 574a: LIMO-Folgen (statisch)
+        car574CreateFollowers(0, limo559, 20.0f, lit623[142], 0.0f, 116, 121, 131, 0); // 574a: LIMO-Folgen (statisch)
         { int tw509[4], td509[2]; // 509r: Raeder/Tueren ergaenzen (fehlten)
           for (int wi509 = 0; wi509 < 4; wi509++)
-              tw509[wi509] = addMeshInst((wi509 % 2 == 0) ? kCar559WheelR[0] : kCar559WheelL[0], 20.0f, 19.6f, 0.0f, 0.394f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
+              tw509[wi509] = addMeshInst((wi509 % 2 == 0) ? kCar559WheelR[0] : kCar559WheelL[0], 20.0f, lit623[142], 0.0f, lit623[143], 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
           for (int wi509 = 0; wi509 < 2; wi509++)
-              td509[wi509] = addMeshInst(wi509 ? kCar559DoorR[0] : kCar559DoorL[0], 20.0f, 19.6f, 0.0f, 0.394f, 1.0f, 1.0f, 1.0f, 116, 121, 131, 100.0f); // 559
+              td509[wi509] = addMeshInst(wi509 ? kCar559DoorR[0] : kCar559DoorL[0], 20.0f, lit623[142], 0.0f, lit623[143], 1.0f, 1.0f, 1.0f, 116, 121, 131, 100.0f); // 559
           float ta509[2] = {0.0f, 0.0f};
-          car509Extras(0, 20.0f, 19.6f, 0.0f, 0.394f, 0.0f, tw509, td509, ta509, true, 0); } // 509u: statisch, keine Kopplung
-        addCollisionBox(18.4f, 19.4f, 3.6f, 2.2f);
-        addCollisionBox(21.5f, 20.6f, 3.2f, 2.2f); // 605: Rotations-AABB zweigeteilt (vorher SO-Ecke 1,43 m ab Reger-Mittellinie = auf der Fahrbahn)
+          car509Extras(0, 20.0f, lit623[142], 0.0f, lit623[143], 0.0f, tw509, td509, ta509, true, 0); } // 509u: statisch, keine Kopplung
+        addCollisionBox(lit623[122], lit623[144], lit623[16], lit623[72]);
+        addCollisionBox(21.5f, lit623[145], lit623[33], lit623[72]); // 605: Rotations-AABB zweigeteilt (vorher SO-Ecke 1,43 m ab Reger-Mittellinie = auf der Fahrbahn)
     }
     gBuildOffX = 0.0f; gBuildOffY = 0.0f;
 }
@@ -20573,6 +20682,11 @@ static void buildLand478() {
 #endif
 
 static void buildOsmWorld() {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        0.35f, 0.10f, 0.12f, 0.04f, 1.3f, 1.05f, 1.60f, 1.8f,
+        1.90f, 1.70f, 0.09f, 0.82f, 0.6f,
+    };
     if (gPakGeoOk || gPakProbeOk473) return; // WORLD477 streams ground, roads and buildings together. V22 R1-H05: sonst Fallback unten
     static const float roadW[6] = {7.5f, 6.0f, 5.5f, 3.5f, 2.5f, 1.8f};
     // 403-belag: roadC faerbt nur noch die Box-Seiten (Rand ueber Gras);
@@ -20585,8 +20699,8 @@ static void buildOsmWorld() {
     RGBA grass = makeColor(118, 134, 100);
     for (float gy2 = kWorldMinY; gy2 < kWorldMaxY; gy2 += 250.0f) {
         for (float gx2 = kWorldMinX; gx2 < kWorldMaxX; gx2 += 250.0f) {
-            float cenG[3] = {gx2 + 125.0f, gy2 + 125.0f, -0.35f};
-            int gi390 = appendCpuBox(cenG, axA, axB, axC, 125.0f, 125.0f, 0.10f, 0.0f, grass);
+            float cenG[3] = {gx2 + 125.0f, gy2 + 125.0f, -lit623[0]};
+            int gi390 = appendCpuBox(cenG, axA, axB, axC, 125.0f, 125.0f, lit623[1], 0.0f, grass);
             if (gi390 >= 0) cpuBoxes[gi390].texTop = TEX_GRASS; // 390-gras: Umland statt einfarbiger Platte
         }
     }
@@ -20599,9 +20713,9 @@ static void buildOsmWorld() {
         float uy = dyr / len, ux = dxr / len;
         float a0[3] = {ux, uy, 0.0f}, a1[3] = {-uy, ux, 0.0f}, a2[3] = {0.0f, 0.0f, 1.0f};
         int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
-        float cenS[3] = {(sg->x1 + sg->x2) * 0.5f, (sg->y1 + sg->y2) * 0.5f, -0.12f};
+        float cenS[3] = {(sg->x1 + sg->x2) * 0.5f, (sg->y1 + sg->y2) * 0.5f, -lit623[2]};
         int ri403 = appendCpuBox(cenS, a0, a1, a2, len * 0.5f + roadW[kl] * 0.5f,
-                     roadW[kl] * 0.5f, 0.04f, 0.0f, roadC[kl]);
+                     roadW[kl] * 0.5f, lit623[3], 0.0f, roadC[kl]);
         if (ri403 >= 0) cpuBoxes[ri403].texTop = kl <= 2 ? TEX_ROAD478 : TEX_GRAVEL; // 403-belag
     }
     // R12: Strassenlaternen an jeder 4. OSM-Strasse (Arm zur Strasse)
@@ -20616,10 +20730,10 @@ static void buildOsmWorld() {
         float ux = dxr / len, uy = dyr / len;
         int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
         float side = ((i / 4) % 2 == 0) ? 1.0f : -1.0f;
-        float lx = (sg->x1 + sg->x2) * 0.5f - uy * (roadW[kl] * 0.5f + 1.3f) * side;
-        float ly = (sg->y1 + sg->y2) * 0.5f + ux * (roadW[kl] * 0.5f + 1.3f) * side;
+        float lx = (sg->x1 + sg->x2) * 0.5f - uy * (roadW[kl] * 0.5f + lit623[4]) * side;
+        float ly = (sg->y1 + sg->y2) * 0.5f + ux * (roadW[kl] * 0.5f + lit623[4]) * side;
         float lyaw = atan2f(-uy * side, -ux * side); // 549: lokales +X (Leuchtenarm) zeigt zur Strasse
-        addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
+        addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, lit623[5], lit623[5], lit623[6], 128, 128, 128, 58.0f); // 568
     }
     for (int vi = 0; vi < kNumVillageBuildings; vi++) {
         const VillageBuilding *vb = &kVillageBuildings[vi];
@@ -20630,12 +20744,12 @@ static void buildOsmWorld() {
         float ex7 = fabsf(c7) * vb->w * 0.5f + fabsf(s7) * vb->d * 0.5f;
         float ey7 = fabsf(s7) * vb->w * 0.5f + fabsf(c7) * vb->d * 0.5f;
         float sgx = (hsh & 1u) ? 1.0f : -1.0f, sgy = (hsh & 2u) ? 1.0f : -1.0f;
-        float tx = vb->x + sgx * (ex7 + 1.8f), ty = vb->y + sgy * (ey7 + 1.8f);
+        float tx = vb->x + sgx * (ex7 + lit623[7]), ty = vb->y + sgy * (ey7 + lit623[7]);
         tree349Relocate(&tx, &ty); // 349-FAHRBAHN
         int tm = (hsh & 4u) ? MESH_TREE_PINE : MESH_TREE_OAK;
-        float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) + (float)((hsh >> 12) & 3u) * 0.09f; // Eiche 10,5-11,9 m, Tanne 10,2-11,8 m
-        addMeshInst(tm, tx, ty, 0.0f, (float)((hsh >> 16) & 255u) / 40.0f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
-        addCollisionBox(tx, ty, 0.6f, 0.6f);
+        float ts = (tm == MESH_TREE_OAK ? lit623[8] : lit623[9]) + (float)((hsh >> 12) & 3u) * lit623[10]; // Eiche 10,5-11,9 m, Tanne 10,2-11,8 m
+        addMeshInst(tm, tx, ty, 0.0f, (float)((hsh >> 16) & 255u) / 40.0f, ts * lit623[11], ts * lit623[11], ts, 107, 121, 98, 100.0f);
+        addCollisionBox(tx, ty, lit623[12], lit623[12]);
     }
     printf("osm world ready roads=%d boxes=%d bounds=%.0f..%.0f/%.0f..%.0f\n",
            kNumOsmRoadSegs, numCpuBoxes, (double)kWorldMinX, (double)kWorldMaxX,
@@ -20757,11 +20871,26 @@ static void buildMoebel622(void) { // 622: Strassenmoebel Ortskern + Altglas LAB
     altglas622(k622[79], k622[80], 1);
 }
 static void buildVillage() {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        0.10f, 3.6f, 0.08f, 0.06f, 0.18f, 0.12f, 1.2f, 0.05f,
+        0.55f, 0.62f, 2.2f, 1.3f, 2.15f, 3.2f, 0.52f, 1.72f,
+        0.07f, 0.58f, 1.35f, 0.04f, 1.06f, 0.14f, 0.72f, 1.15f,
+        0.03f, 0.78f, 0.13f, 0.45f, 2.4f, 0.09f, 0.32f, 0.3f,
+        1.55f, 3.4f, 0.6f, 1.82f, 0.045f, 1.90f, 1.70f, 0.9f,
+        0.82f, 3.14159265f, 1.05f, 1.60f, 3.88f, 0.35f, 1.1f, 1.4f,
+        0.4f, 4.2f, 13.6f, 3.9f, 0.7f, 14.2f, 8.6f, 14.1f,
+        2.9f, 1.5708f, 0.85f, 0.88f, 0.47f, 3.3f, 2.6f, 0.37f,
+        0.41f, 58.06f, 57.94f, 303.94f, 304.06f, 0.95f, 0.574f, 39.6f,
+        20.6f, 19.6f, 18.3f, 2.7f, 1.8f, 46.1f, 0.2f, 19.05f,
+        5.2f, 83.7f, 4.9f, 84.2f, 4.35f, 146.3f, 71.4f, 71.33f,
+        587.2f, 13.2f, 0.8f, 26.8f, 12.9898f, 0.34f, 0.36f,
+    };
     RGBA asphalt = makeColor(95, 95, 98);
     RGBA pave = makeColor(168, 160, 140);
     // Torweg (Verlaengerung des Heim-Hauptwegs) und Ost-West-Strasse.
     // Asphalt/Platten mit Stein-Muster, Mittellinie in hellem Gelb.
-    addBoxTex(0, -27.0f, -0.10f, 3.6f, 10.0f, 0.08f, makeColor(160, 152, 130), TEX_STONE, -1); // Torweg: Oberkante 0,02 ueber der Strasse
+    addBoxTex(0, -27.0f, -lit623[0], lit623[1], 10.0f, lit623[2], makeColor(160, 152, 130), TEX_STONE, -1); // Torweg: Oberkante 0,02 ueber der Strasse
     {   // R10: Hauptstrasse 300 m in 10-m-Asphaltplatten mit Naehten,
         // Gehwege in 6-m-Platten, Bordsteine in 10-m-Stuecken,
         // Kanaldeckel und Ablaufgitter (viele kleine Boxen statt
@@ -20773,14 +20902,14 @@ static void buildVillage() {
             float cx3 = -145.0f + (float)si * 10.0f;
             // 596: Asphaltplatten entfallen - echte Regerstrasse (PAK/kOsmRoadSegs) traegt den Verkehr
             // 596: Plattennaht entfaellt mit den Platten
-            if (si != 8 && si != 9) addBox(cx3, -29.58f, -0.06f, 10.0f, 0.18f, 0.12f, curbC);
-            if (si != 7 && si != 8) addBox(cx3, -34.42f, -0.06f, 10.0f, 0.18f, 0.12f, curbC);
+            if (si != 8 && si != 9) addBox(cx3, -29.58f, -lit623[3], 10.0f, lit623[4], lit623[5], curbC);
+            if (si != 7 && si != 8) addBox(cx3, -34.42f, -lit623[3], 10.0f, lit623[4], lit623[5], curbC);
         }
         for (int si = 0; si < 50; si++) {
             float cx3 = -147.0f + (float)si * 6.0f;
-            if (si != 14 && si != 15) addBoxPTex(cx3, -29.2f, -0.08f, 6.0f, 1.2f, 0.05f,
+            if (si != 14 && si != 15) addBoxPTex(cx3, -29.2f, -lit623[2], 6.0f, lit623[6], lit623[7],
                        (si % 2 == 0) ? pave : paveB, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-            if (si != 12 && si != 13 && si != 14) addBoxPTex(cx3, -34.8f, -0.08f, 6.0f, 1.2f, 0.05f,
+            if (si != 12 && si != 13 && si != 14) addBoxPTex(cx3, -34.8f, -lit623[2], 6.0f, lit623[6], lit623[7],
                        (si % 2 == 0) ? paveB : pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         }
         // 596: Kanaldeckel/Gullys auf alter Fahrbahn entfallen (584-Tabelle entfernt)
@@ -20803,14 +20932,14 @@ static void buildVillage() {
     for (int hi = 0; hi < 8; hi++) {
         float hx3 = hi < 4 ? -19.0f + (float)hi * 4.5f : 5.5f + (float)(hi - 4) * 4.5f;
         RGBA hedgeC = makeColor(62 + (hi % 3) * 8, 96 + (hi % 2) * 10, 58);
-        addBoxPTex(hx3, -13.95f, -0.08f, 3.6f, 0.55f, 0.62f, hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE); // Hecke: CC0-Heckenbild
+        addBoxPTex(hx3, -13.95f, -lit623[2], lit623[1], lit623[8], lit623[9], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE); // Hecke: CC0-Heckenbild
     }
     // Hintergrundbauten und Suedost-Haeuser bekommen Grundrisse.
     addCollisionBox(0, 18.5f, 22.0f, 6.0f);
     addCollisionBox(-34.0f, 6.0f, 7.0f, 20.0f);
     addCollisionBox(19.0f, -19.5f, 5.0f, 4.0f);
     addCollisionBox(26.0f, -20.0f, 5.0f, 4.0f);
-    addCollisionBox(26.0f, 2.2f, 9.0f, 3.0f);
+    addCollisionBox(26.0f, lit623[10], 9.0f, 3.0f);
     addCollisionBox(26.0f, 6.0f, 9.0f, 3.0f);
     if (!gPakGeoTried) { // V22 R1-H05: PAK-Probe fuer Fallback-Gates (buildVillage laeuft vor init473)
         FILE *pf473=openGeometry473();
@@ -20840,21 +20969,21 @@ static void buildVillage() {
         for (int bi2 = 0; bi2 < 2; bi2++) {
             float bx3 = busXY[bi2][0], by3 = busXY[bi2][1];
             float bdir = (by3 > -32.0f) ? 1.0f : -1.0f;
-            addBoxTex(bx3 - 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL);
-            addBoxTex(bx3 + 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL);
-            addBoxTex(bx3, by3, 2.15f, 3.2f, 1.2f, 0.10f, makeColor(125, 175, 130), TEX_METAL, -1);
-            addBoxTex(bx3, by3 + bdir * 0.52f, 1.72f, 3.0f, 0.07f, 0.08f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail oben
-            addBoxTex(bx3, by3 + bdir * 0.52f, 0.50f, 3.0f, 0.07f, 0.08f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail unten
-            addBoxTex(bx3 - 0.75f, by3 + bdir * 0.52f, 0.58f, 1.35f, 0.04f, 1.06f, makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas links
-            addBoxTex(bx3 + 0.75f, by3 + bdir * 0.52f, 0.58f, 1.35f, 0.04f, 1.06f, makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas rechts
-            addBoxTex(bx3, by3 + bdir * 0.52f, 0.58f, 0.14f, 0.06f, 1.06f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Mittelsteg
-            addBoxTex(bx3, by3 + bdir * 0.50f, 0.72f, 1.15f, 0.03f, 0.78f, makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514 Plakat
+            addBoxTex(bx3 - lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(120, 126, 132), TEX_METAL, TEX_METAL);
+            addBoxTex(bx3 + lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(120, 126, 132), TEX_METAL, TEX_METAL);
+            addBoxTex(bx3, by3, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(125, 175, 130), TEX_METAL, -1);
+            addBoxTex(bx3, by3 + bdir * lit623[14], lit623[15], 3.0f, lit623[16], lit623[2], makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail oben
+            addBoxTex(bx3, by3 + bdir * lit623[14], 0.50f, 3.0f, lit623[16], lit623[2], makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail unten
+            addBoxTex(bx3 - 0.75f, by3 + bdir * lit623[14], lit623[17], lit623[18], lit623[19], lit623[20], makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas links
+            addBoxTex(bx3 + 0.75f, by3 + bdir * lit623[14], lit623[17], lit623[18], lit623[19], lit623[20], makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas rechts
+            addBoxTex(bx3, by3 + bdir * lit623[14], lit623[17], lit623[21], lit623[3], lit623[20], makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Mittelsteg
+            addBoxTex(bx3, by3 + bdir * 0.50f, lit623[22], lit623[23], lit623[24], lit623[25], makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514 Plakat
             for (int sl508 = 0; sl508 < 3; sl508++)
-                addBoxTex(bx3, by3 + bdir * 0.18f - bdir * 0.13f + bdir * (float)sl508 * 0.13f, 0.45f, 2.4f, 0.09f, 0.06f, makeColor(205, 175, 130), TEX_WOOD, TEX_WOOD);
-            addBoxTex(bx3 - 1.0f, by3 + bdir * 0.18f, 0, 0.08f, 0.32f, 0.45f, makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
-            addBoxTex(bx3 + 1.0f, by3 + bdir * 0.18f, 0, 0.08f, 0.32f, 0.45f, makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
-            addCollisionBox(bx3 - 1.3f, by3, 0.3f, 0.3f);
-            addCollisionBox(bx3 + 1.3f, by3, 0.3f, 0.3f);
+                addBoxTex(bx3, by3 + bdir * lit623[4] - bdir * lit623[26] + bdir * (float)sl508 * lit623[26], lit623[27], lit623[28], lit623[29], lit623[3], makeColor(205, 175, 130), TEX_WOOD, TEX_WOOD);
+            addBoxTex(bx3 - 1.0f, by3 + bdir * lit623[4], 0, lit623[2], lit623[30], lit623[27], makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
+            addBoxTex(bx3 + 1.0f, by3 + bdir * lit623[4], 0, lit623[2], lit623[30], lit623[27], makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
+            addCollisionBox(bx3 - lit623[11], by3, lit623[31], lit623[31]);
+            addCollisionBox(bx3 + lit623[11], by3, lit623[31], lit623[31]);
         }
     }
     {   // Strassennamen-Schilder an den Ortsenden + Im-Rehhagen-Wegweiser
@@ -20863,11 +20992,11 @@ static void buildVillage() {
         static const char *nameSignText[3] = {"OSTLANDSTRASSE", "UEFFELNER STRASSE", "IM REHHAGEN"};
         for (int ni = 0; ni < 3; ni++) {
             float nx = nameSignX[ni], ny = nameSignY[ni];
-            addBoxTex(nx, ny, 0, 0.12f, 0.12f, 2.0f, makeColor(145, 150, 155), TEX_METAL, TEX_METAL); // 508
-            addBoxTex(nx, ny, 1.55f, 3.4f, 0.08f, 0.6f, makeColor(246, 246, 242), TEX_PLASTER, TEX_PLASTER); // 508
-            addSignTextRun(nx, ny - 0.07f, 1.82f, 0.045f, nameSignText[ni],
+            addBoxTex(nx, ny, 0, lit623[5], lit623[5], 2.0f, makeColor(145, 150, 155), TEX_METAL, TEX_METAL); // 508
+            addBoxTex(nx, ny, lit623[32], lit623[33], lit623[2], lit623[34], makeColor(246, 246, 242), TEX_PLASTER, TEX_PLASTER); // 508
+            addSignTextRun(nx, ny - lit623[16], lit623[35], lit623[36], nameSignText[ni],
                            makeColor(24, 84, 44), 0);
-            addCollisionBox(nx, ny, 0.3f, 0.3f);
+            addCollisionBox(nx, ny, lit623[31], lit623[31]);
         }
     }
     // Baeume mit Holzstamm-Bild und versetzten Laub-Clustern, Laternen
@@ -20884,10 +21013,10 @@ static void buildVillage() {
                 tree349Relocate(&tx, &ty); // 349-FAHRBAHN
                 RGBA leaf = leafPal[i % 4];
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-                float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(i % 3) * 0.07f); // 10,2-11,9 m gesamt
+                float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (1.0f + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
                 int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
-                addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f, ts * 0.82f, ts * 0.82f, ts, ttr, ttg, ttb, 100.0f);
-                addCollisionBox(tx, ty, 0.6f, 0.6f);
+                addMeshInst(tm, tx, ty, 0.0f, (float)i * lit623[39], ts * lit623[40], ts * lit623[40], ts, ttr, ttg, ttb, 100.0f);
+                addCollisionBox(tx, ty, lit623[34], lit623[34]);
             }
         }
         // Strassenlaternen: echte 3D-Laterne, Arm zur Fahrbahn, Leuchtkopf.
@@ -20898,11 +21027,11 @@ static void buildVillage() {
                 {45, -29.05f, -1}, {-45, -29.05f, -1}, {37, -34.75f, 1}, {-37, -34.75f, 1}};
             for (int i = 0; i < 10; i++) {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
-                float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
-                addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
-                addGlowBox(lx, ly, 3.88f, 0.14f, 0.14f, 0.14f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+                float lyaw = ld < 0.0f ? lit623[41] : 0.0f;
+                addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, lit623[42], lit623[42], lit623[43], 128, 128, 128, 58.0f); // 568
+                addGlowBox(lx, ly, lit623[44], lit623[21], lit623[21], lit623[21], makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
-                addCollisionBox(lx, ly, 0.35f, 0.35f);
+                addCollisionBox(lx, ly, lit623[45], lit623[45]);
             }
         }
         // Parkbaenke (3er-Reihe) + Mülleimer als 3D-Modelle.
@@ -20912,14 +21041,14 @@ static void buildVillage() {
                 float bx2 = benchX[i];
                 for (int bi = 0; bi < 3; bi++)
                     addMeshInst(MESH_BENCH, bx2 - 0.75f + (float)bi * 0.75f, -28.75f, 0.0f, 0.0f,
-                                1.9f, 1.9f, 1.1f, 137, 131, 122, 58.0f);
-                addCollisionBox(bx2, -28.7f, 1.9f, 0.6f);
-                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 128, 128, 128, 58.0f);
-                addCollisionBox(bx2 + 1.5f, -28.8f, 0.55f, 0.55f);
+                                lit623[37], lit623[37], lit623[46], 137, 131, 122, 58.0f);
+                addCollisionBox(bx2, -28.7f, lit623[37], lit623[34]);
+                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, lit623[47], lit623[47], lit623[11], 128, 128, 128, 58.0f);
+                addCollisionBox(bx2 + 1.5f, -28.8f, lit623[8], lit623[8]);
             }
         }
         // Hydrant + Stromkasten auf dem Nord-Gruenstreifen.
-        hydrant614[0] = addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
+        hydrant614[0] = addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, lit623[48], lit623[43], lit623[43], lit623[23], 128, 128, 128, 58.0f);
         addCollisionBox(6.5f, -28.85f, 0.5f, 0.5f);
     {   // 618: Markt-Vorhof-Deko (Stehtische + Schirme, Blumenkuebel).
         // Direkt an der Markt-Fassade (tuerNord), beidseits der Tuer:
@@ -20962,13 +21091,13 @@ static void buildVillage() {
             }
         }
     }
-        addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, 1.2f, 1.2f, 1.0f, 128, 128, 128, 58.0f);
-        addCollisionBox(-24.0f, -28.85f, 0.55f, 0.45f);
+        addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, lit623[6], lit623[6], 1.0f, 128, 128, 128, 58.0f);
+        addCollisionBox(-24.0f, -28.85f, lit623[8], lit623[27]);
         // Verkehrshelfer: Leitkegel am Torweg/Parkplatz, Schranke an der
         // Parkplatzeinfahrt, Stromkasten an der Tankstelle, Schild am Tor.
-        addMeshInst(MESH_CONE, -4.2f, -13.6f, 0.0f, 0.0f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
-        addMeshInst(MESH_CONE, 3.9f, -13.9f, 0.0f, 0.7f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
-        addMeshInst(MESH_CONE, -14.2f, -8.6f, 0.0f, 1.4f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
+        addMeshInst(MESH_CONE, -lit623[49], -lit623[50], 0.0f, 0.0f, lit623[11], lit623[11], lit623[11], 128, 128, 128, 58.0f);
+        addMeshInst(MESH_CONE, lit623[51], -13.9f, 0.0f, lit623[52], lit623[11], lit623[11], lit623[11], 128, 128, 128, 58.0f);
+        addMeshInst(MESH_CONE, -lit623[53], -lit623[54], 0.0f, lit623[47], lit623[11], lit623[11], lit623[11], 128, 128, 128, 58.0f);
     // 615: umfahrbare Strassenrand-Props (Regerstrassen-Verge, Tankstellenzufahrt, Bahnhofsvorplatz;
     // Koordinaten aus k615, ausserhalb der Reger-Fahrbahn und getrennt von den 614-Hydranten).
     for (int i615 = 0; i615 < 12; i615++) {
@@ -20983,41 +21112,41 @@ static void buildVillage() {
         props615[i615].hy = cpuMeshes[prop615Id[i615]].y;
         props615[i615].hyaw = cpuMeshes[prop615Id[i615]].yaw;
     }
-        addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.1f, 195, 160, 130, 58.0f);
-        addCollisionBox(-14.6f, -10.5f, 0.5f, 2.2f);
-        addMeshInst(MESH_UTILITY_BOX, 14.1f, -24.3f, 0.0f, 0.3f, 1.4f, 1.4f, 1.0f, 128, 128, 128, 58.0f); // 586: westlich der Wand (frei statt Wanddurchdringung)
-        addCollisionBox(14.1f, -24.3f, 1.3f, 1.1f);
-        addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 58.0f);
-        addCollisionBox(2.9f, -14.1f, 0.4f, 0.4f);
-        addSignQuad(SIGN549_PARK, 2.9f, -14.13f, 1.55f, 0.88f, 0.47f, -1.5708f); // 549 Parken am Tor
+        addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, lit623[46], lit623[46], lit623[46], 195, 160, 130, 58.0f);
+        addCollisionBox(-14.6f, -10.5f, 0.5f, lit623[10]);
+        addMeshInst(MESH_UTILITY_BOX, lit623[55], -24.3f, 0.0f, lit623[31], lit623[47], lit623[47], 1.0f, 128, 128, 128, 58.0f); // 586: westlich der Wand (frei statt Wanddurchdringung)
+        addCollisionBox(lit623[55], -24.3f, lit623[11], lit623[46]);
+        addMeshInst(MESH_STREET_SIGN, lit623[56], -lit623[55], 0.0f, -lit623[57], 1.0f, 1.0f, lit623[58], 150, 160, 170, 58.0f);
+        addCollisionBox(lit623[56], -lit623[55], lit623[48], lit623[48]);
+        addSignQuad(SIGN549_PARK, lit623[56], -14.13f, lit623[32], lit623[59], lit623[60], -lit623[57]); // 549 Parken am Tor
         // 549-Ortstafeln entfernt (V60/W1): DIN-Schilder 310/311 von 558 ersetzen sie.
         // 558c DIN-Ortsschilder (nach Vorlage aus der Parallel-Linie):
         // je Tor 310 zur einfahrenden Seite, 311 rueckwaertig, eigene Pfosten.
-        addBox(-60.1f, -25.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(-60.1f, -23.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(-60.1f, -24.4f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
-        addCollisionBox(-60.1f, -25.4f, 0.35f, 0.35f);
-        addCollisionBox(-60.1f, -23.4f, 0.35f, 0.35f);
-        addOrts558Quad(ORTS558_HESEPE310, -60.16f, -24.4f, 2.6f, 2.4f, 1.6f, 3.14159265f);
-        addOrts558Quad(ORTS558_HESEPE311, -60.04f, -24.4f, 2.6f, 2.4f, 1.6f, 0.0f);
+        addBox(-60.1f, -25.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(-60.1f, -23.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(-60.1f, -24.4f, 1.75f, lit623[2], 2.5f, lit623[38], makeColor(30, 32, 36));
+        addCollisionBox(-60.1f, -25.4f, lit623[45], lit623[45]);
+        addCollisionBox(-60.1f, -23.4f, lit623[45], lit623[45]);
+        addOrts558Quad(ORTS558_HESEPE310, -60.16f, -24.4f, lit623[62], lit623[28], lit623[43], lit623[41]);
+        addOrts558Quad(ORTS558_HESEPE311, -60.04f, -24.4f, lit623[62], lit623[28], lit623[43], 0.0f);
         // 585-A: Ortsrand-West-Boden. Westlich des Schildes fehlt die PAK-Grundflaechen-Sektion (blaue Leere ab Schildkante).
         // Ergaenzungs-Gras 7-11 cm unter Fallback-Gras (OK -0.25) und 26 cm unter Strasse (OK -0.08): kein Z-Fighting, Strasse bleibt frei. Nah-Box in Schild-Sektion, Fern-Box dahinter.
-        addBoxTex(-95.0f, -30.0f, -0.37f, 76.0f, 100.0f, 0.10f, makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A nah: x -133..-57, y -80..20, OK -0.32
-        addBoxTex(-210.0f, -30.0f, -0.41f, 170.0f, 100.0f, 0.10f, makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A fern: x -295..-125, y -80..20, OK -0.36
-        addBox(58.0f, -36.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100)); // 558c: Osttor suedlich der Fahrbahn (Nordseite war von der Hausfront verdeckt)
-        addBox(58.0f, -34.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(58.0f, -35.4f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
-        addCollisionBox(58.0f, -36.4f, 0.35f, 0.35f);
-        addCollisionBox(58.0f, -34.4f, 0.35f, 0.35f);
-        addOrts558Quad(ORTS558_HESEPE310, 58.06f, -35.4f, 2.6f, 2.4f, 1.6f, 0.0f);
-        addOrts558Quad(ORTS558_HESEPE311, 57.94f, -35.4f, 2.6f, 2.4f, 1.6f, 3.14159265f);
-        addBox(304.0f, -407.9f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(304.0f, -405.9f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(304.0f, -406.9f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
-        addCollisionBox(304.0f, -407.9f, 0.35f, 0.35f);
-        addCollisionBox(304.0f, -405.9f, 0.35f, 0.35f);
-        addOrts558Quad(ORTS558_BRAMSCHE310, 303.94f, -406.9f, 2.6f, 2.4f, 1.6f, 3.14159265f);
-        addOrts558Quad(ORTS558_BRAMSCHE311, 304.06f, -406.9f, 2.6f, 2.4f, 1.6f, 0.0f);
+        addBoxTex(-95.0f, -30.0f, -lit623[63], 76.0f, 100.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A nah: x -133..-57, y -80..20, OK -0.32
+        addBoxTex(-210.0f, -30.0f, -lit623[64], 170.0f, 100.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A fern: x -295..-125, y -80..20, OK -0.36
+        addBox(58.0f, -36.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100)); // 558c: Osttor suedlich der Fahrbahn (Nordseite war von der Hausfront verdeckt)
+        addBox(58.0f, -34.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(58.0f, -35.4f, 1.75f, lit623[2], 2.5f, lit623[38], makeColor(30, 32, 36));
+        addCollisionBox(58.0f, -36.4f, lit623[45], lit623[45]);
+        addCollisionBox(58.0f, -34.4f, lit623[45], lit623[45]);
+        addOrts558Quad(ORTS558_HESEPE310, lit623[65], -35.4f, lit623[62], lit623[28], lit623[43], 0.0f);
+        addOrts558Quad(ORTS558_HESEPE311, lit623[66], -35.4f, lit623[62], lit623[28], lit623[43], lit623[41]);
+        addBox(304.0f, -407.9f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(304.0f, -405.9f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(304.0f, -406.9f, 1.75f, lit623[2], 2.5f, lit623[38], makeColor(30, 32, 36));
+        addCollisionBox(304.0f, -407.9f, lit623[45], lit623[45]);
+        addCollisionBox(304.0f, -405.9f, lit623[45], lit623[45]);
+        addOrts558Quad(ORTS558_BRAMSCHE310, lit623[67], -406.9f, lit623[62], lit623[28], lit623[43], lit623[41]);
+        addOrts558Quad(ORTS558_BRAMSCHE311, lit623[68], -406.9f, lit623[62], lit623[28], lit623[43], 0.0f);
     }
     // 508: Item-Pickups als geformte Gegenstaende (siehe buildPickup508).
     {
@@ -21032,7 +21161,7 @@ static void buildVillage() {
         // Rueckgasse hinter der zweiten Hausreihe (y=-49).
         // 596: Nordring-/Verbindungs-Asphalt entfaellt (echte Strassen: Reger/Liszt/Offenbach)
         // 605: Gehweg-Westplatte entfernt (kreuzte die Regerstrasse West diagonal, validate605).
-        addBoxTex(42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
+        addBoxTex(42.0f, -18.85f, -lit623[2], 28.0f, lit623[46], lit623[7], pave, TEX_STONE, -1);
         // 596: Rueckgasse-West-Platte entfernt (keine echte Strasse)
         // 536a: Nordring-Aussenstuecke (Mitte +/-70, x 56..84) entfallen - sie
         // liefen hinter dem letzten Haus (x=+/-52) ins Feld (s. BERICHT_536).
@@ -21061,11 +21190,11 @@ static void buildVillage() {
                 !strcmp(gb->id, "bahnhof")) continue;
             if (gb->y > -20.0f) continue;
             float frontDir = gb->tuerNord ? 1.0f : -1.0f;
-            float hedgeOff = (gb->y < -47.0f) ? 0.12f : 0.75f; // 586/W7.17: 2. Reihe (Hofgasse) buendig statt 0,75 m vor der Wand auf der Gasse
+            float hedgeOff = (gb->y < -47.0f) ? lit623[5] : 0.75f; // 586/W7.17: 2. Reihe (Hofgasse) buendig statt 0,75 m vor der Wand auf der Gasse
             if (gb->y < -54.0f) continue; // 586/W7.17: haus45/46 Gartenstreifen zur Rueckgasse nur 0,2 m - keine Hecke auf der Gasse
             float hedgeY = gb->y + frontDir * (gb->d * 0.5f + hedgeOff);
-            float segs2[2][2] = {{gb->x - gb->w * 0.5f - 0.4f, gb->x - 0.95f},
-                                 {gb->x + 0.95f, gb->x + gb->w * 0.5f + 0.4f}};
+            float segs2[2][2] = {{gb->x - gb->w * 0.5f - lit623[48], gb->x - lit623[69]},
+                                 {gb->x + lit623[69], gb->x + gb->w * 0.5f + lit623[48]}};
             for (int si = 0; si < 2; si++) {
                 float cuts[14];
                 int nCut = 0;
@@ -21090,16 +21219,16 @@ static void buildVillage() {
                     if (inGap || len < 0.25f) continue;
                     float cx2 = (cuts[a] + cuts[a + 1]) * 0.5f;
                     RGBA hedgeC = makeColor(58 + (gi % 3) * 8, 92 + (gi % 2) * 10, 54);
-                    addBoxPTex(cx2, hedgeY, 0.0f, len, 0.35f, 0.55f, hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE);
+                    addBoxPTex(cx2, hedgeY, 0.0f, len, lit623[45], lit623[8], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE);
                     addCollisionBox(cx2, hedgeY, len, 0.5f);
                 }
             }
         }
         // Seitenhecken am Torweg (Gartenkorridor Heim -> Dorfstrasse).
-        addBoxPTex(-3.2f, -21.0f, 0.0f, 0.35f, 12.0f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(3.2f, -21.0f, 0.0f, 0.35f, 12.0f, 0.55f, makeColor(66, 100, 60), 0, makeColor(66, 100, 60), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(-3.2f, -21.0f, 0.5f, 12.0f);
-        addCollisionBox(3.2f, -21.0f, 0.5f, 12.0f);
+        addBoxPTex(-lit623[13], -21.0f, 0.0f, lit623[45], 12.0f, lit623[8], makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addBoxPTex(lit623[13], -21.0f, 0.0f, lit623[45], 12.0f, lit623[8], makeColor(66, 100, 60), 0, makeColor(66, 100, 60), TEX_HEDGE, TEX_HEDGE);
+        addCollisionBox(-lit623[13], -21.0f, 0.5f, 12.0f);
+        addCollisionBox(lit623[13], -21.0f, 0.5f, 12.0f);
     }
     {   // Weitere Baeume in den Frontluecken, Laternen dichter an
         // beiden Gehwegseiten und geparkte Autos an den Ringstrassen.
@@ -21111,25 +21240,25 @@ static void buildVillage() {
             tree349Relocate(&tx, &ty); // 349-FAHRBAHN
             RGBA leaf = leafPal2[i % 4];
             int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-            float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(i % 3) * 0.07f); // 10,2-11,9 m gesamt
+            float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (1.0f + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
             int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
-            addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f + 0.4f, ts * 0.82f, ts * 0.82f, ts, ttr, ttg, ttb, 100.0f);
-            addCollisionBox(tx, ty, 0.6f, 0.6f);
+            addMeshInst(tm, tx, ty, 0.0f, (float)i * lit623[39] + lit623[48], ts * lit623[40], ts * lit623[40], ts, ttr, ttg, ttb, 100.0f);
+            addCollisionBox(tx, ty, lit623[34], lit623[34]);
         }
         static const float lampXY2[8][3] = {
             {-49.5f, -29.05f, -1} /* 606: Mast aus dem Schriftzug */, {-8, -29.05f, -1}, {8, -29.05f, -1}, {52, -29.05f, -1},
             {-52, -34.75f, 1}, {-38, -34.75f, 1}, {8, -34.75f, 1}, {52, -34.75f, 1}};
         for (int i = 0; i < 8; i++) {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
-            float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
-            addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
-            addGlowBox(lx, ly, 3.88f, 0.14f, 0.14f, 0.14f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            float lyaw = ld < 0.0f ? lit623[41] : 0.0f;
+            addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, lit623[42], lit623[42], lit623[43], 128, 128, 128, 58.0f); // 568
+            addGlowBox(lx, ly, lit623[44], lit623[21], lit623[21], lit623[21], makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
-            addCollisionBox(lx, ly, 0.35f, 0.35f);
+            addCollisionBox(lx, ly, lit623[45], lit623[45]);
         }
-        makeCar(-38.0f, -9.0f, makeColor(170, 80, 70), 0.574f); // 596: Nordverge frei von Fahrbahn // 596: Regerstrasse-Nordverge, Winkel=Strassenverlauf
+        makeCar(-38.0f, -9.0f, makeColor(170, 80, 70), lit623[70]); // 596: Nordverge frei von Fahrbahn // 596: Regerstrasse-Nordverge, Winkel=Strassenverlauf
         makeCar(33.0f, -17.15f, makeColor(90, 120, 170)); // 509r: Nordring-Oststaffel entzerrt (war UEberlappung)
-        makeCar(39.6f, -17.15f, makeColor(120, 160, 110)); // 509r: s.o.
+        makeCar(lit623[71], -17.15f, makeColor(120, 160, 110)); // 509r: s.o.
     }
     {   // Dichte2: Gaerten hinter der Nordfront, Hofgasse und
         // Beete/Schuppen im Mittelstreifen Heim<->Dorfstrasse. Wege-
@@ -21138,9 +21267,9 @@ static void buildVillage() {
         RGBA hedgeC2 = makeColor(60, 94, 56);
         // Gartenweg hinter den Nordhaeusern (Rueckwand y=-21,5).
         // 605: Gartenweg-Westplatte entfernt (kreuzte die Regerstrasse West diagonal, validate605).
-        addBoxPTex(-18.5f, -20.6f, -0.09f, 19.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(19.0f, -20.6f, -0.09f, 34.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(48.0f, -20.6f, -0.09f, 16.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(-18.5f, -lit623[72], -lit623[29], 19.0f, lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(19.0f, -lit623[72], -lit623[29], 34.0f, lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(48.0f, -lit623[72], -lit623[29], 16.0f, lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         // Heckenlinie der Rueckgaerten (y=-19,6) in Stuecken (605: auf der Regerstrasse gekuerzt/gestrichen).
         static const float gHedge2[8][2] = { // 596: Bank-Segmente entfallen (neuer Shop-Platz)
             {-53.5f, 5.0f}, {-35.0f, 6.0f},
@@ -21148,17 +21277,17 @@ static void buildVillage() {
             {44.0f, 8.0f}, {52.0f, 8.0f}};
         for (int hi2 = 0; hi2 < 8; hi2++) {
             RGBA hc2 = (hi2 % 2 == 0) ? hedgeC2 : makeColor(66, 100, 60);
-            addBoxPTex(gHedge2[hi2][0], -19.6f, 0.0f, gHedge2[hi2][1], 0.35f, 0.55f, hc2, 0, hc2, TEX_HEDGE, TEX_HEDGE);
-            addCollisionBox(gHedge2[hi2][0], -19.6f, gHedge2[hi2][1], 0.5f);
+            addBoxPTex(gHedge2[hi2][0], -lit623[73], 0.0f, gHedge2[hi2][1], lit623[45], lit623[8], hc2, 0, hc2, TEX_HEDGE, TEX_HEDGE);
+            addCollisionBox(gHedge2[hi2][0], -lit623[73], gHedge2[hi2][1], 0.5f);
         }
         // Gartenwege vom Torweg zu den Parzellen (Ost + West).
-        addBoxPTex(-15.5f, -18.3f, -0.09f, 24.0f, 1.2f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(15.5f, -18.3f, -0.09f, 24.0f, 1.2f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(-15.5f, -lit623[74], -lit623[29], 24.0f, lit623[6], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(15.5f, -lit623[74], -lit623[29], 24.0f, lit623[6], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         // Hochbeete (Erde + Gruenreihe, begehbar, ohne Kollision).
         static const float bedX2[6] = {-22.0f, -14.0f, -6.0f, 6.0f, 14.0f, 22.0f};
         for (int bi3 = 0; bi3 < 6; bi3++) {
-            addBox(bedX2[bi3], -16.9f, -0.06f, 3.0f, 1.4f, 0.18f, makeColor(110, 88, 60));
-            addBox(bedX2[bi3], -16.9f, 0.12f, 2.7f, 0.9f, 0.12f,
+            addBox(bedX2[bi3], -16.9f, -lit623[3], 3.0f, lit623[47], lit623[4], makeColor(110, 88, 60));
+            addBox(bedX2[bi3], -16.9f, lit623[5], lit623[75], lit623[39], lit623[5],
                    (bi3 % 2 == 0) ? makeColor(96, 140, 80) : makeColor(150, 120, 70));
         }
         // Schuppen Mittelstreifen (4). 586/W7.17: die 2 Hofgassen-
@@ -21168,9 +21297,9 @@ static void buildVillage() {
                                             {10.5f, -15.9f}, {25.5f, -15.9f}};
         for (int si3 = 0; si3 < 4; si3++) {
             float sx2 = shedXY2[si3][0], sy2 = shedXY2[si3][1];
-            addBoxTex(sx2, sy2, 0.0f, 2.2f, 1.6f, 1.5f, makeColor(140, 112, 76), -1, TEX_WOOD);
-            addBox(sx2, sy2, 1.5f, 2.6f, 2.0f, 0.12f, makeColor(96, 80, 64));
-            addCollisionBox(sx2, sy2, 2.4f, 1.8f);
+            addBoxTex(sx2, sy2, 0.0f, lit623[10], lit623[43], 1.5f, makeColor(140, 112, 76), -1, TEX_WOOD);
+            addBox(sx2, sy2, 1.5f, lit623[62], 2.0f, lit623[5], makeColor(96, 80, 64));
+            addCollisionBox(sx2, sy2, lit623[28], lit623[76]);
         }
         // Hofgasse zwischen Suedfront und zweiter Reihe (y=-44,3).
         // 596: Hofgasse-Platte entfernt (keine echte Strasse)
@@ -21182,8 +21311,8 @@ static void buildVillage() {
         static const float driveWD2[6][2] = {{4.0f, 3.4f}, {4.0f, 3.4f}, {4.0f, 1.6f},
                                              {4.0f, 1.6f}, {4.0f, 1.6f}, {4.0f, 1.6f}};
         for (int di2 = 0; di2 < 6; di2++)
-            addBoxPTex(driveXY2[di2][0], driveXY2[di2][1], -0.05f,
-                       driveWD2[di2][0], driveWD2[di2][1], 0.05f, pave, 4,
+            addBoxPTex(driveXY2[di2][0], driveXY2[di2][1], -lit623[7],
+                       driveWD2[di2][0], driveWD2[di2][1], lit623[7], pave, 4,
                        makeColor(138, 130, 112), TEX_STONE, -1);
         // Geparkte Autos: Rueckgasse, Hofgasse, Ringstrassen.
         makeCar(-30.0f, -53.85f, makeColor(150, 120, 80)); // 509r: Rueckgassen-Mitte (Raeder auf Pflaster)
@@ -21191,7 +21320,7 @@ static void buildVillage() {
         makeCar(-44.0f, -44.3f, makeColor(120, 110, 160));
         makeCar(16.0f, -44.3f, makeColor(170, 150, 90));
         makeCar(-52.0f, -16.2f, makeColor(140, 90, 90));
-        makeCar(46.1f, -17.15f, makeColor(100, 130, 150)); // 509r: Nordring-Oststaffel
+        makeCar(lit623[77], -17.15f, makeColor(100, 130, 150)); // 509r: Nordring-Oststaffel
         // Baumreihen in den Frontluecken und Vergebereichen.
         static const float treeXY3[6][2] = {{-40.0f, -35.95f}, {24.0f, -35.95f},
                                             {58.0f, -44.5f} /* 606: hinter Haus 13, Osttafel frei */, {58.0f, -24.5f},
@@ -21202,10 +21331,10 @@ static void buildVillage() {
             tree349Relocate(&tx3, &ty3); // 349-FAHRBAHN
             RGBA leaf3 = leafPal3[ti3 % 4];
             int tm3 = (ti3 % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-            float ts3 = (tm3 == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(ti3 % 3) * 0.07f); // 10,2-11,9 m gesamt
+            float ts3 = (tm3 == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (1.0f + (float)(ti3 % 3) * lit623[16]); // 10,2-11,9 m gesamt
             int ttr3 = 64 + (leaf3.red >> 1), ttg3 = 64 + (leaf3.green >> 1), ttb3 = 64 + (leaf3.blue >> 1);
-            addMeshInst(tm3, tx3, ty3, 0.0f, (float)ti3 * 0.9f + 0.2f, ts3 * 0.82f, ts3 * 0.82f, ts3, ttr3, ttg3, ttb3, 100.0f);
-            addCollisionBox(tx3, ty3, 0.6f, 0.6f);
+            addMeshInst(tm3, tx3, ty3, 0.0f, (float)ti3 * lit623[39] + lit623[78], ts3 * lit623[40], ts3 * lit623[40], ts3, ttr3, ttg3, ttb3, 100.0f);
+            addCollisionBox(tx3, ty3, lit623[34], lit623[34]);
         }
         // Laternen dichter: Ringstrassen, Rueckgasse, Plaetze.
         static const float lampXY3[9][3] = {
@@ -21216,22 +21345,22 @@ static void buildVillage() {
             {45.5f, -52.0f, -1.0f}};
         for (int li3 = 0; li3 < 9; li3++) {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
-            float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
-            addMeshInst(MESH_LAMP568, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
-            addGlowBox(lx3, ly3, 3.88f, 0.14f, 0.14f, 0.14f, makeColor(255, 214, 130)); // 568 // 558c zentriert wie oben
+            float lyaw3 = ld3 < 0.0f ? lit623[41] : 0.0f;
+            addMeshInst(MESH_LAMP568, lx3, ly3, 0.0f, lyaw3, lit623[42], lit623[42], lit623[43], 128, 128, 128, 58.0f); // 568
+            addGlowBox(lx3, ly3, lit623[44], lit623[21], lit623[21], lit623[21], makeColor(255, 214, 130)); // 568 // 558c zentriert wie oben
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
-            addCollisionBox(lx3, ly3, 0.35f, 0.35f);
+            addCollisionBox(lx3, ly3, lit623[45], lit623[45]);
         }
         // Bushaltestellen mit Unterstand an den Ringstrassen.
         static const float shelterX2[2] = {-36.0f, 44.0f};
         for (int si4 = 0; si4 < 2; si4++) {
-            float bx4 = shelterX2[si4], by4 = -19.05f;
-            addBox(bx4 - 1.3f, by4, 0.0f, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
-            addBox(bx4 + 1.3f, by4, 0.0f, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
-            addBox(bx4, by4, 2.15f, 3.2f, 1.2f, 0.10f, makeColor(70, 120, 80));
-            addBox(bx4, by4, 0.45f, 2.4f, 0.35f, 0.08f, makeColor(140, 120, 92));
-            addCollisionBox(bx4 - 1.3f, by4, 0.3f, 0.3f);
-            addCollisionBox(bx4 + 1.3f, by4, 0.3f, 0.3f);
+            float bx4 = shelterX2[si4], by4 = -lit623[79];
+            addBox(bx4 - lit623[11], by4, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+            addBox(bx4 + lit623[11], by4, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+            addBox(bx4, by4, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(70, 120, 80));
+            addBox(bx4, by4, lit623[27], lit623[28], lit623[45], lit623[2], makeColor(140, 120, 92));
+            addCollisionBox(bx4 - lit623[11], by4, lit623[31], lit623[31]);
+            addCollisionBox(bx4 + lit623[11], by4, lit623[31], lit623[31]);
         }
     }
     {   // Dichte2: feste Plaetze (Kirchplatz/Schulhof/Bahnhofsvorplatz
@@ -21241,32 +21370,32 @@ static void buildVillage() {
         // am Altstand entfallen (neue Plaetze HES-01/HES-10 in den Buildern)
         // 522d4: Dichte2-Bahnhofsvorplatz alt (50,-53,6) entfaellt - s. Vorplatz-Alt
         // Felder nur am Ortsrand suedlich der zweiten Reihe.
-        addBoxTex(-30.0f, -63.0f, -0.18f, 28.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
-        addBoxTex(10.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
-        addBoxTex(-90.0f, -63.0f, -0.18f, 28.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Westende
-        addBoxTex(90.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Ostende
+        addBoxTex(-30.0f, -63.0f, -lit623[4], 28.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(10.0f, -63.0f, -lit623[4], 24.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(-90.0f, -63.0f, -lit623[4], 28.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Westende
+        addBoxTex(90.0f, -63.0f, -lit623[4], 24.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Ostende
         // Welt2: Feuerwehrtor (Suedwand) und Sportheim-Fahnenmast (Gehwegrand Ost).
         // 522d4: Feuerwehrtor alt (-75,-28,6) entfaellt - Tore am KSK-Haus HES-05 im Builder
-        addBox(83.0f, -29.2f, 0.0f, 0.14f, 0.14f, 5.2f, makeColor(92, 96, 100));
-        addBox(83.7f, -29.2f, 4.9f, 1.5f, 0.08f, 0.06f, makeColor(92, 96, 100));
-        addBox(84.2f, -29.2f, 4.35f, 0.9f, 0.05f, 1.0f, makeColor(70, 150, 80));
-        addCollisionBox(83.0f, -29.2f, 0.4f, 0.4f);
+        addBox(83.0f, -29.2f, 0.0f, lit623[21], lit623[21], lit623[80], makeColor(92, 96, 100));
+        addBox(lit623[81], -29.2f, lit623[82], 1.5f, lit623[2], lit623[3], makeColor(92, 96, 100));
+        addBox(lit623[83], -29.2f, lit623[84], lit623[39], lit623[7], 1.0f, makeColor(70, 150, 80));
+        addCollisionBox(83.0f, -29.2f, lit623[48], lit623[48]);
         for (int fi2 = 0; fi2 < 4; fi2++) {
-            float fy4 = -65.2f + (float)fi2 * 1.4f;
-            addBox(-30.0f, fy4, -0.12f, 26.0f, 0.5f, 0.08f, makeColor(122, 110, 70)); // 390-gras
-            addBox(10.0f, fy4, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(122, 110, 70)); // 390-gras
+            float fy4 = -65.2f + (float)fi2 * lit623[47];
+            addBox(-30.0f, fy4, -lit623[5], 26.0f, 0.5f, lit623[2], makeColor(122, 110, 70)); // 390-gras
+            addBox(10.0f, fy4, -lit623[5], 22.0f, 0.5f, lit623[2], makeColor(122, 110, 70)); // 390-gras
         }
         // Strassennamen: Alfhausener Strasse (Bahnhof) + Bramscher Strasse (Ost).
-        addBox(146.3f, 71.4f, 0.0f, 0.12f, 0.12f, 2.0f, makeColor(92, 96, 100));
-        addBox(146.3f, 71.4f, 1.55f, 3.4f, 0.08f, 0.6f, makeColor(238, 240, 236));
-        addSignTextRun(146.3f, 71.33f, 1.82f, 0.045f, "ALFHAUSENER STRASSE", makeColor(24, 84, 44), 0);
-        addCollisionBox(146.3f, 71.4f, 0.3f, 0.3f);
-        addBox(587.2f, -894.9f, 0.0f, 0.12f, 0.12f, 2.0f, makeColor(92, 96, 100));
-        addBox(587.2f, -894.9f, 1.55f, 3.4f, 0.08f, 0.6f, makeColor(238, 240, 236));
-        addSignTextRun(587.2f, -894.97f, 1.82f, 0.045f, "BRAMSCHER STRASSE", makeColor(24, 84, 44), 0);
-        addCollisionBox(587.2f, -894.9f, 0.3f, 0.3f);
+        addBox(lit623[85], lit623[86], 0.0f, lit623[5], lit623[5], 2.0f, makeColor(92, 96, 100));
+        addBox(lit623[85], lit623[86], lit623[32], lit623[33], lit623[2], lit623[34], makeColor(238, 240, 236));
+        addSignTextRun(lit623[85], lit623[87], lit623[35], lit623[36], "ALFHAUSENER STRASSE", makeColor(24, 84, 44), 0);
+        addCollisionBox(lit623[85], lit623[86], lit623[31], lit623[31]);
+        addBox(lit623[88], -894.9f, 0.0f, lit623[5], lit623[5], 2.0f, makeColor(92, 96, 100));
+        addBox(lit623[88], -894.9f, lit623[32], lit623[33], lit623[2], lit623[34], makeColor(238, 240, 236));
+        addSignTextRun(lit623[88], -894.97f, lit623[35], lit623[36], "BRAMSCHER STRASSE", makeColor(24, 84, 44), 0);
+        addCollisionBox(lit623[88], -894.9f, lit623[31], lit623[31]);
         // Briefkasten am Torweg, zweiter Hydrant, Tankstellen-Mauern.
-        addMeshInst(MESH_MAILBOX519, 1.9f, -20.2f, 0.0f, -1.5708f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 30.0f); // 582 Briefkasten-Mesh statt CPU-Klotz (Front -Y zum Weg; Instanz-Yaw -90deg)
+        addMeshInst(MESH_MAILBOX519, lit623[37], -20.2f, 0.0f, -lit623[57], 1.0f, 1.0f, 1.0f, 128, 128, 128, 30.0f); // 582 Briefkasten-Mesh statt CPU-Klotz (Front -Y zum Weg; Instanz-Yaw -90deg)
 // 584: verglaster Behoerden-Aushangkasten an der Suedwand des
 // Pfoertnerhauses (p29, Wandflaeche y=-20,10) als Box-Tabelle:
 // dunkler Metallrahmen, weisser Aushang mit Kopfzeile, Wappen-
@@ -21296,15 +21425,15 @@ static void buildVillage() {
                kAus584[i584][3], kAus584[i584][4], kAus584[i584][5],
                makeColor(kAus584C[i584][0], kAus584C[i584][1], kAus584C[i584][2]));
 }
-        addCollisionBox(1.9f, -20.2f, 0.6f, 0.5f);
-        hydrant614[1] = addMeshInst(MESH_HYDRANT, -48.9f, -17.7f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 128, 128, 128, 58.0f);
+        addCollisionBox(lit623[37], -20.2f, lit623[34], 0.5f);
+        hydrant614[1] = addMeshInst(MESH_HYDRANT, -48.9f, -17.7f, 0.0f, lit623[48], lit623[43], lit623[43], lit623[23], 128, 128, 128, 58.0f);
         addCollisionBox(-48.9f, -17.7f, 0.5f, 0.5f);
         // 586/W7.17: Tankmauern kuerzer + noerdlich (Suedende -28,6
         // statt -30,2 auf der Hauptstrasse).
-        addBox(13.2f, -27.9f, 0.0f, 0.3f, 1.4f, 0.8f, makeColor(168, 160, 140));
-        addBox(26.8f, -27.9f, 0.0f, 0.3f, 1.4f, 0.8f, makeColor(168, 160, 140));
-        addCollisionBox(13.2f, -27.9f, 0.45f, 1.4f);
-        addCollisionBox(26.8f, -27.9f, 0.45f, 1.4f);
+        addBox(lit623[89], -27.9f, 0.0f, lit623[31], lit623[47], lit623[90], makeColor(168, 160, 140));
+        addBox(lit623[91], -27.9f, 0.0f, lit623[31], lit623[47], lit623[90], makeColor(168, 160, 140));
+        addCollisionBox(lit623[89], -27.9f, lit623[27], lit623[47]);
+        addCollisionBox(lit623[91], -27.9f, lit623[27], lit623[47]);
     }
     buildMoebel622(); // 622: Baenke/Briefkaesten/Altglas Ortskern+LAB (statisch)
     {   // R10-Welt: Suedring-Strasse (segmentiert) mit Verbindungswegen
@@ -21315,8 +21444,8 @@ static void buildVillage() {
         // 536a: Suedring-Fahrbahn (y=-68, x +/-130), Nordgehweg (y=-65,2) und die
         // drei Verbindungspfade (x=-62/0/43) entfallen - die Achse kreuzte die
         // Felder am Ortsrand ohne jede Bebauung (s. BERICHT_536).
-        addBoxTex(-125.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
-        addBoxTex(125.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(-125.0f, -63.0f, -lit623[4], 24.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(125.0f, -63.0f, -lit623[4], 24.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
         // 536a: Verge-Streifen an den Suedring-Enden (+/-125) mit dem Suedring weg.
         // Laternen Hauptstrasse Ortsenden (10); Suedring(11)/Ring(4) s. 536a unten
         static const float lampX4[10][3] = {
@@ -21325,11 +21454,11 @@ static void buildVillage() {
             {-115.7f, -36.3f, 1}, {-128, -34.75f, 1}, {112, -34.75f, 1}, {128, -34.75f, 1}};
         for (int i = 0; i < 10; i++) {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
-            addMeshInst(MESH_LAMP568, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f, // 568
-                        1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly, 3.88f, 0.14f, 0.14f, 0.14f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addMeshInst(MESH_LAMP568, lx, ly, 0.0f, ld < 0.0f ? lit623[41] : 0.0f, // 568
+                        lit623[42], lit623[42], lit623[43], 128, 128, 128, 58.0f);
+            addGlowBox(lx, ly, lit623[44], lit623[21], lit623[21], lit623[21], makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
-            addCollisionBox(lx, ly, 0.35f, 0.35f);
+            addCollisionBox(lx, ly, lit623[45], lit623[45]);
         }
         // 536a: Suedring-Laternen (11, y=-65) mit der Strasse entfallen.
         // 536a: Ring-Laternen an den Nordring-Aussenstuecken (+/-64, +/-80) entfallen.
@@ -21342,9 +21471,9 @@ static void buildVillage() {
             float tx = treeX4[i][0], ty = treeX4[i][1];
             tree349Relocate(&tx, &ty); // 349-FAHRBAHN
             int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-            float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(i % 3) * 0.07f); // 10,2-11,9 m gesamt
-            addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f + 1.1f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
-            addCollisionBox(tx, ty, 0.6f, 0.6f);
+            float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (1.0f + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
+            addMeshInst(tm, tx, ty, 0.0f, (float)i * lit623[39] + lit623[46], ts * lit623[40], ts * lit623[40], ts, 107, 121, 98, 100.0f);
+            addCollisionBox(tx, ty, lit623[34], lit623[34]);
         }
         // 536a: Suedring-Baumreihe (y=-70,4) mit dem Suedring gestrichen.
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
@@ -21358,12 +21487,12 @@ static void buildVillage() {
         static const float busX4[2] = {-118.0f, 118.0f};
         for (int bi4 = 0; bi4 < 2; bi4++) {
             float bx3 = busX4[bi4], by3 = -28.75f;
-            addBox(bx3 - 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
-            addBox(bx3 + 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
-            addBox(bx3, by3, 2.15f, 3.2f, 1.2f, 0.10f, makeColor(70, 120, 80));
-            addBox(bx3, by3, 0.45f, 2.4f, 0.35f, 0.08f, makeColor(140, 120, 92));
-            addCollisionBox(bx3 - 1.3f, by3, 0.3f, 0.3f);
-            addCollisionBox(bx3 + 1.3f, by3, 0.3f, 0.3f);
+            addBox(bx3 - lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+            addBox(bx3 + lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+            addBox(bx3, by3, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(70, 120, 80));
+            addBox(bx3, by3, lit623[27], lit623[28], lit623[45], lit623[2], makeColor(140, 120, 92));
+            addCollisionBox(bx3 - lit623[11], by3, lit623[31], lit623[31]);
+            addCollisionBox(bx3 + lit623[11], by3, lit623[31], lit623[31]);
         }
         // 596: Ortsenden-Schilder der Stage-Strasse entfallen (echte Schilder s.o. Kern-Schilder)
         // Grasbueschel auf den Verge-Streifen (Kreuz aus 2 duennen
@@ -21375,20 +21504,20 @@ static void buildVillage() {
             float x1 = 144.0f;
             int gi4 = 0;
             for (float gx = x0; gx <= x1; gx += step4, gi4++) {
-                float jy = sinf(gx * 12.9898f + (float)line4 * 7.0f) * 0.30f;
-                float px3 = gx + jy * 0.4f, py3 = baseY + jy;
+                float jy = sinf(gx * lit623[92] + (float)line4 * 7.0f) * lit623[31];
+                float px3 = gx + jy * lit623[48], py3 = baseY + jy;
                 bool inB = false;
                 for (int vi2 = 0; vi2 < kNumVillageBuildings; vi2++) {
                     const VillageBuilding *vb3 = &kVillageBuildings[vi2];
-                    if (fabsf(px3 - vb3->x) < vb3->w * 0.5f + 0.3f
-                        && fabsf(py3 - vb3->y) < vb3->d * 0.5f + 0.3f) { inB = true; break; }
+                    if (fabsf(px3 - vb3->x) < vb3->w * 0.5f + lit623[31]
+                        && fabsf(py3 - vb3->y) < vb3->d * 0.5f + lit623[31]) { inB = true; break; }
                 }
                 if (inB) continue;
                 RGBA g1 = (gi4 % 3 == 0) ? makeColor(84, 128, 68) : makeColor(72, 116, 60);
-                addBox(px3, py3, 0.0f, 0.34f, 0.07f, 0.36f, g1);
-                addBox(px3, py3, 0.0f, 0.07f, 0.34f, 0.30f, makeColor(66, 106, 56));
+                addBox(px3, py3, 0.0f, lit623[93], lit623[16], lit623[94], g1);
+                addBox(px3, py3, 0.0f, lit623[16], lit623[93], lit623[31], makeColor(66, 106, 56));
                 if (gi4 % 4 == 0)
-                    addGlowBox(px3, py3, 0.34f, 0.13f, 0.13f, 0.13f,
+                    addGlowBox(px3, py3, lit623[93], lit623[26], lit623[26], lit623[26],
                                (gi4 % 8 == 0) ? makeColor(240, 224, 130) : makeColor(238, 238, 228));
             }
         }
@@ -21457,6 +21586,35 @@ static int passNpc535Idx = -1; // 535 W5.2 Pass-Figur (vor buildRoom deklariert)
 static int passProp535[18];    // Bart/Haar/Augen/Pass/Flasche/Schnauzer/Streifen (CpuBox-Idx, -1 = aus)
 static int s_ringBoxLo564 = -1, s_ringBoxHi564 = -1; // 564: Horizont-Ring-Boxen (buildRoom)
 static void buildRoom() {
+    // 623: cold-build literals in .data table (GP pool relief, values unchanged)
+    static volatile float lit623[] __attribute__((section(".data"))) = {
+        0.20f, 0.45f, 0.48f, 0.95f, 0.85f, 0.35f, 3.2f, 0.32f,
+        0.15f, 9.9f, 0.08f, 3.4f, 3.6f, 8.15f, 28.4f, 6.20f,
+        5.7f, 7.93f, 2.8f, 0.04f, 1.4f, 14.15f, 16.4f, 7.9f,
+        12.4f, 18.89f, 23.3f, 0.30f, 14.46f, 8.86f, 10.03f, 26.4f,
+        1.94f, 33.9f, 2.49f, 8.9f, 20.39f, 12.72f, 1.96f, 0.18f,
+        13.84f, 1.8f, 2.55f, 0.12f, 3.8f, 0.16f, 0.07f, 5.08f,
+        0.06f, 1.33f, 0.10f, 3.55f, 4.92f, 1.23f, 1.5708f, 1.7f,
+        0.8f, 3.1f, 4.4f, 5.2f, 5.15f, 10.3f, 1.2f, 7.4f,
+        0.34f, 7.1f, 1.6f, 1.9f, 0.05f, 2.1f, 5.80f, 0.24f,
+        0.40f, 0.42f, 0.55f, 0.13f, 1.35f, 1.15f, 6.15f, 5.95f,
+        4.35f, 0.88f, 1.3f, 1.1f, 1.05f, 5.3f, 2.90f, 2.6f,
+        0.6346f, 3.95f, 6.3f, 2.4f, 0.9f, 1.08f, 0.60f, 0.6835f,
+        6.6f, 8.2f, 2.2f, 5.35f, 1.03f, 12.6f, 0.82f, 0.7f,
+        6.35f, 12.3f, 13.3f, 4.3f, 3.14159265f, 13.45f, 3.62f, 4.8f,
+        10.08f, 9.14f, 9.78f, 4.7f, 10.6f, 5.45f, 10.83f, 11.4f,
+        6.55f, 0.92f, 6.1f, 5.4f, 6.05f, 7.80f, 4.95f, 0.62f,
+        8.6f, 4.85f, 1.18f, 0.11f, 1.45f, 2.95f, 1.85f, 1.55f,
+        2.58f, 0.055f, 0.038f, 1.16f, 0.22f, 0.03f, 1.17f, 0.14f,
+        2.05f, 0.58f, 1.68f, 0.17f, 1.88f, 0.38f, 0.09f, 1.99f,
+        0.36f, 8.7f, 2.70f, 4.6f, 2.35f, 2.08f, 4.05f, 3.90f,
+        4.33f, 0.7323f, 3.76f, 3.63f, 0.02f, 0.28f, 0.5126f, 0.56f,
+        14.2f, 0.4150f, 4.2f, 3.05f, 15.44f, 2.45f, 9.2f, 1.62f,
+        2.38f, 0.27f, 2.85f, 3.35f, 2.04f, 27.44f, 10.9f, 3.14159f,
+        0.145f, 0.045f, 0.135f, 0.006f, 0.095f, 0.062f, 0.008f, 0.088f,
+        0.004f, 0.013f, 0.037f, 0.085f, 0.018f, 0.032f, 0.0415f, 0.010f,
+        0.025f, 0.016f, 0.015f, 0.012f,
+    };
     BBox bb;
     bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
     bb.sup.x = bb.sup.y = bb.sup.z = 1000.0f;
@@ -21467,16 +21625,16 @@ static void buildRoom() {
     // GS context height in librw is 448 (NTSC); raster must match.
     camera->frameBuffer = Raster::create(640, 448, 0, Raster::CAMERA);
     camera->zBuffer = Raster::create(640, 448, 0, Raster::ZBUFFER);
-    camera->setNearPlane(0.20f); // 475
+    camera->setNearPlane(lit623[0]); // 475
     camera->setFarPlane(300.0f);
     camera->setFOV(62.0f, 640.0f / 448.0f);
     world->addCamera(camera);
 
     Light *ambient = Light::create(Light::AMBIENT);
-    ambient->setColor(0.45f, 0.45f, 0.48f);
+    ambient->setColor(lit623[1], lit623[1], lit623[2]);
     world->addLight(ambient);
     Light *sun = Light::create(Light::DIRECTIONAL);
-    sun->setColor(1.0f, 0.95f, 0.85f);
+    sun->setColor(1.0f, lit623[3], lit623[4]);
     Frame *sunFrame = Frame::create();
     V3d xaxis = {1, 0, 0}, zaxis = {0, 0, 1};
     sunFrame->rotate(&xaxis, 115.0f, COMBINEREPLACE);
@@ -21506,19 +21664,19 @@ static void buildRoom() {
     // UV-Phasensprung an den Blockkanten.
     for (int gy = 0; gy < 6; gy++)
         for (int gx = 0; gx < 6; gx++)
-            addBoxTex(-75.0f + gx * 30.0f, -100.0f + gy * 30.0f, -0.35f,
-                      30.0f, 30.0f, 0.2f, makeColor(118, 134, 100), TEX_GRASS, -1);
+            addBoxTex(-75.0f + gx * 30.0f, -100.0f + gy * 30.0f, -lit623[5],
+                      30.0f, 30.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1);
     s_ringBoxLo564 = numCpuBoxes; // 564: Horizont-Ring (s. cpuBoxVisible)
     {
         RGBA ringCol = makeColor(96, 124, 118);
         for (int ri = 0; ri < 12; ri++) {
             float rx = -82.5f + (float)ri * 15.0f;
-            float rh = 3.2f + (float)((ri * 37 + 11) % 10) * 0.32f;
-            float rh2 = 3.2f + (float)((ri * 53 + 7) % 10) * 0.32f;
-            addBox(rx, 62.5f, -0.15f, 15.0f, 2.5f, rh, ringCol);
-            addBox(rx, -112.5f, -0.15f, 15.0f, 2.5f, rh2, ringCol);
-            addBox(-87.5f, -105.0f + (float)ri * 15.0f, -0.15f, 2.5f, 15.0f, rh, ringCol);
-            addBox(87.5f, -105.0f + (float)ri * 15.0f, -0.15f, 2.5f, 15.0f, rh2, ringCol);
+            float rh = lit623[6] + (float)((ri * 37 + 11) % 10) * lit623[7];
+            float rh2 = lit623[6] + (float)((ri * 53 + 7) % 10) * lit623[7];
+            addBox(rx, 62.5f, -lit623[8], 15.0f, 2.5f, rh, ringCol);
+            addBox(rx, -112.5f, -lit623[8], 15.0f, 2.5f, rh2, ringCol);
+            addBox(-87.5f, -105.0f + (float)ri * 15.0f, -lit623[8], 2.5f, 15.0f, rh, ringCol);
+            addBox(87.5f, -105.0f + (float)ri * 15.0f, -lit623[8], 2.5f, 15.0f, rh2, ringCol);
         }
     }
     s_ringBoxHi564 = numCpuBoxes; // 564: Ende Horizont-Ring
@@ -21531,7 +21689,7 @@ static void buildRoom() {
             TEX_FLOOR_TILE, -1,
             kFloorTweak.pattern,
             makeColor(kFloorTweak.r2, kFloorTweak.g2, kFloorTweak.b2), 0);
-    lab522.box(0, -9.9f, -0.08f, 3.4f, 3.6f, 0.08f, makeColor(199, 186, 150), -1, -1, 0, makeColor(199, 186, 150), 0); // Tuerplatte aussen an der SE-Tuer
+    lab522.box(0, -lit623[9], -lit623[10], lit623[11], lit623[12], lit623[10], makeColor(199, 186, 150), -1, -1, 0, makeColor(199, 186, 150), 0); // Tuerplatte aussen an der SE-Tuer
     for (int zi = 0; zi < kNumZoneTweaks; zi++) {
         const ZoneTweak &zt = kZoneTweaks[zi];
         lab522.box(zt.x, zt.y, zt.z0, zt.w, zt.d, zt.h,
@@ -21545,102 +21703,102 @@ static void buildRoom() {
     // Huellen-Flanken links/rechts davon, NW-Wand dem OSM-Knick
     // folgend (westlich v=18.9, oestlich v=10.0, Stufe bei u=0.3).
     // Torbogen/ZAUN am Altort bleiben Kulisse (B19, Abbau C4).
-    lab522.wallBox(0, 8.15f, 0, 28.4f, 0.35f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Nordwand Halle
-    lab522.box(-5.7f, 7.93f, 0.95f, 2.8f, 0.04f, 1.4f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535b W5.1 Graffiti Nordwand West auf Augenhoehe (z 0,95..2,35, u -7,1..-4,3 frei; Ost/Mitte-Lagen verdeckt/weggekullt)
-    lab522.wallBox(-14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westwand
-    lab522.wallBox(14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostwand
-    lab522.wallBox(-7.9f, -8.15f, 0, 12.4f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
-    lab522.wallBox(7.9f, -8.15f, 0, 12.4f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Ostteil (Synagogen-Luecke zu)
+    lab522.wallBox(0, lit623[13], 0, lit623[14], lit623[5], lit623[15], wallCol, -1, TEX_PLASTER, 7, wallColB); // Nordwand Halle
+    lab522.box(-lit623[16], lit623[17], lit623[3], lit623[18], lit623[19], lit623[20], makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535b W5.1 Graffiti Nordwand West auf Augenhoehe (z 0,95..2,35, u -7,1..-4,3 frei; Ost/Mitte-Lagen verdeckt/weggekullt)
+    lab522.wallBox(-lit623[21], 0, 0, lit623[5], lit623[22], lit623[15], wallCol, -1, TEX_PLASTER, 7, wallColB); // Westwand
+    lab522.wallBox(lit623[21], 0, 0, lit623[5], lit623[22], lit623[15], wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostwand
+    lab522.wallBox(-lit623[23], -lit623[13], 0, lit623[24], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
+    lab522.wallBox(lit623[23], -lit623[13], 0, lit623[24], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Ostteil (Synagogen-Luecke zu)
     {
         FrameLab522 shC522(kLab522Cx, kLab522Cy, kLab522A);
-        shC522.wallBox(-11.35f, 18.89f, 0, 23.3f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Wand West (OSM-Knick)
-        shC522.wallBox(0.30f, 14.46f, 0, 0.35f, 8.86f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Stufe
-        shC522.wallBox(13.50f, 10.03f, 0, 26.4f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Wand Ost
-        shC522.wallBox(-22.99f, 1.94f, 0, 0.35f, 33.9f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westgiebel
-        shC522.wallBox(26.75f, -2.49f, 0, 0.35f, 25.0f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostgiebel
-        shC522.wallBox(-18.55f, -14.98f, 0, 8.9f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Westflanke
-        shC522.wallBox(20.39f, -14.98f, 0, 12.72f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Ostflanke (LAB-d W5: ab u 14.03, kein Spalt zur Halle)
-        shC522.box(-11.35f, 1.96f, 6.66f, 23.9f, 34.5f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach West, OK 6.84 (u -23.3..0.6)
-        shC522.box(13.84f, -2.48f, 6.66f, 26.48f, 25.6f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach Ost (LAB-d W5: u 0.6..27.08, keine Ueberlappung)
+        shC522.wallBox(-11.35f, lit623[25], 0, lit623[26], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Wand West (OSM-Knick)
+        shC522.wallBox(lit623[27], lit623[28], 0, lit623[5], lit623[29], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Stufe
+        shC522.wallBox(13.50f, lit623[30], 0, lit623[31], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Wand Ost
+        shC522.wallBox(-22.99f, lit623[32], 0, lit623[5], lit623[33], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westgiebel
+        shC522.wallBox(26.75f, -lit623[34], 0, lit623[5], 25.0f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostgiebel
+        shC522.wallBox(-18.55f, -14.98f, 0, lit623[35], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Westflanke
+        shC522.wallBox(lit623[36], -14.98f, 0, lit623[37], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Ostflanke (LAB-d W5: ab u 14.03, kein Spalt zur Halle)
+        shC522.box(-11.35f, lit623[38], 6.66f, 23.9f, 34.5f, lit623[39], makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach West, OK 6.84 (u -23.3..0.6)
+        shC522.box(lit623[40], -2.48f, 6.66f, 26.48f, 25.6f, lit623[39], makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach Ost (LAB-d W5: u 0.6..27.08, keine Ueberlappung)
     }
     // Wandabschluss oben (helle Kante, innen bei 6.20) und Sockel unten.
     { static const float kLabWand584[10][6] = {{0,8.15f,6.22f,28.5f,0.45f,0.07f},{-14.15f,0,6.22f,0.45f,16.5f,0.07f},{14.15f,0,6.22f,0.45f,16.5f,0.07f},{-7.9f,-8.15f,6.22f,12.5f,0.45f,0.07f},{7.9f,-8.15f,6.22f,12.5f,0.45f,0.07f},{0,8.15f,0.02f,28.5f,0.42f,0.14f},{-14.15f,0,0.02f,0.42f,16.5f,0.14f},{14.15f,0,0.02f,0.42f,16.5f,0.14f},{-7.9f,-8.15f,0.02f,12.5f,0.42f,0.14f},{7.9f,-8.15f,0.02f,12.5f,0.42f,0.14f}}; for (int wi584 = 0; wi584 < 10; wi584++) { RGBA wc584 = (wi584 < 5) ? wallCapCol : wallBaseCol; lab522.box(kLabWand584[wi584][0], kLabWand584[wi584][1], kLabWand584[wi584][2], kLabWand584[wi584][3], kLabWand584[wi584][4], kLabWand584[wi584][5], wc584, -1, -1, 0, wc584, 0); } } // 582lit Wandabschluss/Sockel als Tabelle
     // 584: dunkler Fundament-Abschluss aussen (Tuerluecke frei).
     { static const float kTor584[2] = {-7.9f, 7.9f}; for (int ti584 = 0; ti584 < 2; ti584++) lab522.box(kTor584[ti584], -8.42f, 0.0f, 12.4f, 0.18f, 0.22f, makeColor(110, 104, 92), -1, -1, 9, makeColor(110, 104, 92), 0); } // 582lit Tor-Sockel
-    { int nj = lab522.box(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
+    { int nj = lab522.box(-lit623[41], -lit623[23], 0, lit623[39], lit623[39], lit623[42], woodCol, -1, -1, 0, woodCol, 0);
       if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
-    { int nj = lab522.box(1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
+    { int nj = lab522.box(lit623[41], -lit623[23], 0, lit623[39], lit623[39], lit623[42], woodCol, -1, -1, 0, woodCol, 0);
       if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
-    lab522.box(0, -8.01f, 2.75f, 3.6f, 0.12f, 0.45f, makeColor(138, 59, 46), -1, -1, 6, makeColor(112, 48, 38), 0);
-    lab522.box(0, -7.9f, 2.68f, 3.8f, 0.16f, 0.07f, goldCol, -1, -1, 0, goldCol, 0);
+    lab522.box(0, -8.01f, 2.75f, lit623[12], lit623[43], lit623[1], makeColor(138, 59, 46), -1, -1, 6, makeColor(112, 48, 38), 0);
+    lab522.box(0, -lit623[23], 2.68f, lit623[44], lit623[45], lit623[46], goldCol, -1, -1, 0, goldCol, 0);
     // Sturz ueber der Haupttuer: Wand von 2,55 m bis Huellenoberkante.
-    lab522.box(0, -8.15f, 2.55f, 3.4f, 0.35f, 4.29f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
+    lab522.box(0, -lit623[13], lit623[42], lit623[11], lit623[5], 4.29f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
     // 573 LAB-Behoerdenschild an der SE-Wand ueber der Haupttuer: Rueckkante,
     // Schildplatte und Beschriftungsflaeche (DIN 1451, Wappen links, s. p573_signs.h).
-    lab522.box(0, -8.36f, 2.885f, 5.08f, 0.06f, 1.33f, makeColor(74, 74, 72), -1, -1, 0, makeColor(74, 74, 72), 0); // Rueckkante
-    lab522.box(0, -8.44f, 2.925f, 5.0f, 0.10f, 1.25f, makeColor(240, 238, 230), -1, -1, 0, makeColor(240, 238, 230), 0); // Schildplatte
-    lab522.sign(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.52f, 3.55f, 4.92f, 1.23f, -1.5708f); // 573 Flaeche (Texelsprung 16px wie Master)
+    lab522.box(0, -8.36f, 2.885f, lit623[47], lit623[48], lit623[49], makeColor(74, 74, 72), -1, -1, 0, makeColor(74, 74, 72), 0); // Rueckkante
+    lab522.box(0, -8.44f, 2.925f, 5.0f, lit623[50], 1.25f, makeColor(240, 238, 230), -1, -1, 0, makeColor(240, 238, 230), 0); // Schildplatte
+    lab522.sign(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.52f, lit623[51], lit623[52], lit623[53], -lit623[54]); // 573 Flaeche (Texelsprung 16px wie Master)
     // Physische Doppeltuer in der SE-Luecke (x -1.7..1.7 lokal):
     // Angeln/Richtungen/Innennormale gedreht (Mitte der 522b-Punkte,
     // auf der OSM-SE-Fassade feinjustiert, s. Konstanten oben).
     {
         float hx522, hy522;
-        lab522.pt(-1.7f, -8.15f, hx522, hy522);
+        lab522.pt(-lit623[55], -lit623[13], hx522, hy522);
         registerDoor("heim-halle", hx522, hy522, lab522.c, lab522.s, -lab522.s, lab522.c,
-                     1.7f, 2.55f, 0, makeColor(96, 70, 44), makeColor(255, 214, 140));
-        lab522.pt(1.7f, -8.15f, hx522, hy522);
+                     lit623[55], lit623[42], 0, makeColor(96, 70, 44), makeColor(255, 214, 140));
+        lab522.pt(lit623[55], -lit623[13], hx522, hy522);
         registerDoor("heim-halle", hx522, hy522, -lab522.c, -lab522.s, -lab522.s, lab522.c,
-                     1.7f, 2.55f, 0, makeColor(96, 70, 44), makeColor(255, 214, 140));
+                     lit623[55], lit623[42], 0, makeColor(96, 70, 44), makeColor(255, 214, 140));
     }
     // Room dividers (web walls, shortened for 1.5 m door gaps) im
     // LAB-Frame: echte Raumwaende 3.00 m, orientierte Kollision.
-    lab522.wallBox(-9.35f, 0.8f, 0, 9.5f, 0.25f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
-    lab522.wallBox(-3.1f, 4.4f, 0, 0.25f, 7.0f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
-    lab522.wallBox(5.2f, 5.15f, 0, 0.25f, 5.5f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
-    lab522.wallBox(10.3f, -1.2f, 0, 7.4f, 0.25f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
-    lab522.box(-9.35f, 0.8f, 3.00f, 9.6f, 0.34f, 0.06f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(-3.1f, 4.4f, 3.00f, 0.34f, 7.1f, 0.06f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(5.2f, 5.15f, 3.00f, 0.34f, 5.6f, 0.06f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(10.3f, -1.2f, 3.00f, 7.5f, 0.34f, 0.06f, wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(-3.85f, 0.8f, 2.50f, 1.6f, 0.25f, 0.50f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
-    lab522.box(5.2f, 1.9f, 2.50f, 0.25f, 1.0f, 0.50f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
-    lab522.box(-3.85f, 0.8f, 0.0f, 1.5f, 0.5f, 0.05f, woodLight, -1, -1, 0, woodLight, 0);
-    lab522.box(5.2f, 2.1f, 0.0f, 0.5f, 1.4f, 0.05f, woodLight, -1, -1, 0, woodLight, 0);
-    lab522.box(6.2f, -1.2f, 0.0f, 1.4f, 0.5f, 0.05f, woodLight, -1, -1, 0, woodLight, 0);
-    lab522.box(-8.5f, 0.8f, 1.25f, 3.2f, 0.12f, 0.5f, makeColor(61, 107, 122), -1, -1, 0, makeColor(61, 107, 122), 0);
+    lab522.wallBox(-9.35f, lit623[56], 0, 9.5f, 0.25f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
+    lab522.wallBox(-lit623[57], lit623[58], 0, 0.25f, 7.0f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
+    lab522.wallBox(lit623[59], lit623[60], 0, 0.25f, 5.5f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
+    lab522.wallBox(lit623[61], -lit623[62], 0, lit623[63], 0.25f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
+    lab522.box(-9.35f, lit623[56], 3.00f, 9.6f, lit623[64], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
+    lab522.box(-lit623[57], lit623[58], 3.00f, lit623[64], lit623[65], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
+    lab522.box(lit623[59], lit623[60], 3.00f, lit623[64], 5.6f, lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
+    lab522.box(lit623[61], -lit623[62], 3.00f, 7.5f, lit623[64], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
+    lab522.box(-3.85f, lit623[56], 2.50f, lit623[66], 0.25f, 0.50f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
+    lab522.box(lit623[59], lit623[67], 2.50f, 0.25f, 1.0f, 0.50f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
+    lab522.box(-3.85f, lit623[56], 0.0f, 1.5f, 0.5f, lit623[68], woodLight, -1, -1, 0, woodLight, 0);
+    lab522.box(lit623[59], lit623[69], 0.0f, 0.5f, lit623[20], lit623[68], woodLight, -1, -1, 0, woodLight, 0);
+    lab522.box(lit623[15], -lit623[62], 0.0f, lit623[20], 0.5f, lit623[68], woodLight, -1, -1, 0, woodLight, 0);
+    lab522.box(-8.5f, lit623[56], 1.25f, lit623[6], lit623[43], 0.5f, makeColor(61, 107, 122), -1, -1, 0, makeColor(61, 107, 122), 0);
     // Hallendecke wie frueher (Binder 5.80..6.20, Pfetten, Deck
     // Oberkante 6.54), Pendelleuchten an den Bindern - im LAB-Frame.
     for (int bi = 0; bi < 5; bi++)
-        lab522.box(0, -6.0f + (float)bi * 3.0f, 5.80f, 28.4f, 0.24f, 0.40f, makeColor(96, 74, 48), -1, -1, 0, makeColor(96, 74, 48), 0);
+        lab522.box(0, -6.0f + (float)bi * 3.0f, lit623[70], lit623[14], lit623[71], lit623[72], makeColor(96, 74, 48), -1, -1, 0, makeColor(96, 74, 48), 0);
     { static const float kDeck594[4][6] = {{-7.0f, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {0, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {7.0f, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {0, 0, 6.38f, 29.0f, 17.0f, 0.18f}}; // 594b: Pfetten/Deck +0.02 gegen koplanare Kontakte
       for (int di594 = 0; di594 < 4; di594++) { const float *r594 = kDeck594[di594]; if (di594 < 3) lab522.box(r594[0], r594[1], r594[2], r594[3], r594[4], r594[5], makeColor(84, 64, 42), -1, -1, 0, makeColor(84, 64, 42), 0); else lab522.box(r594[0], r594[1], r594[2], r594[3], r594[4], r594[5], makeColor(152, 144, 132), TEX_ROOF, TEX_WOOD, 3, makeColor(122, 112, 98), 0); } }
     for (int li = 0; li < 6; li++) {
         float lx2 = li % 3 == 0 ? -8.0f : (li % 3 == 1 ? 0.0f : 8.0f);
         float ly2 = li < 3 ? -3.0f : 3.0f;
-        lab522.box(lx2, ly2, 5.55f, 0.05f, 0.05f, 0.25f, makeColor(52, 54, 50), -1, -1, 0, makeColor(52, 54, 50), 0);
-        lab522.box(lx2, ly2, 5.47f, 0.42f, 0.42f, 0.08f, makeColor(52, 54, 50), -1, -1, 0, makeColor(52, 54, 50), 0);
-        lab522.box(lx2, ly2, 5.34f, 0.55f, 0.55f, 0.13f, makeColor(255, 208, 128), -1, -1, 0, makeColor(255, 208, 128), 1);
+        lab522.box(lx2, ly2, 5.55f, lit623[68], lit623[68], 0.25f, makeColor(52, 54, 50), -1, -1, 0, makeColor(52, 54, 50), 0);
+        lab522.box(lx2, ly2, 5.47f, lit623[73], lit623[73], lit623[10], makeColor(52, 54, 50), -1, -1, 0, makeColor(52, 54, 50), 0);
+        lab522.box(lx2, ly2, 5.34f, lit623[74], lit623[74], lit623[75], makeColor(255, 208, 128), -1, -1, 0, makeColor(255, 208, 128), 1);
     }
     // LAB522: Einrichtung im Hallenframe (Mitte/Yaw transformiert,
     // Masse unveraendert). Anmeldung:
-    lab522.mesh(MESH_DESK, -8.11f, -4.5f, 0.0f, 0.0f, 1.35f, 1.35f, 1.15f, 137, 131, 123, 30.0f); // 600: buendig D6|D1|D2
-    lab522.mesh(MESH_DESK, -6.15f, -4.5f, 0.0f, 0.0f, 1.35f, 1.35f, 1.15f, 137, 131, 123, 30.0f); // 600
-    lab522.mesh(MESH_CHAIR, -7.13f, -3.85f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 133, 133, 133, 30.0f); // 600
-    lab522.mesh(MESH_COMPUTER, -5.95f, -4.35f, 0.88f, 0.0f, 1.5f, 1.5f, 1.3f, 144, 144, 144, 30.0f); // 600: auf D2-Platte (0.874), von Empfangskamera sichtbar auf Theke
-    lab522.mesh(MESH_LAMP_FLOOR, -4.35f, -3.85f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 144, 143, 136, 30.0f); // 600: frei von D2
-    lab522.obst(-7.13f, -4.5f, 1.7f); // 600
-    markerCpuIdx = lab522.box(-7.13f, -4.5f, 3.0f, 0.45f, 0.45f, 0.45f, goldCol, -1, -1, 0, goldCol, 0); // LAB522: CPU-Box (Frame nil, Pose je Bild ueber CpuBox)
+    lab522.mesh(MESH_DESK, -8.11f, -4.5f, 0.0f, 0.0f, lit623[76], lit623[76], lit623[77], 137, 131, 123, 30.0f); // 600: buendig D6|D1|D2
+    lab522.mesh(MESH_DESK, -lit623[78], -4.5f, 0.0f, 0.0f, lit623[76], lit623[76], lit623[77], 137, 131, 123, 30.0f); // 600
+    lab522.mesh(MESH_CHAIR, -7.13f, -3.85f, 0.0f, -lit623[54], lit623[55], lit623[55], lit623[77], 133, 133, 133, 30.0f); // 600
+    lab522.mesh(MESH_COMPUTER, -lit623[79], -lit623[80], lit623[81], 0.0f, 1.5f, 1.5f, lit623[82], 144, 144, 144, 30.0f); // 600: auf D2-Platte (0.874), von Empfangskamera sichtbar auf Theke
+    lab522.mesh(MESH_LAMP_FLOOR, -lit623[80], -3.85f, 0.0f, 0.0f, lit623[83], lit623[83], lit623[84], 144, 143, 136, 30.0f); // 600: frei von D2
+    lab522.obst(-7.13f, -4.5f, lit623[55]); // 600
+    markerCpuIdx = lab522.box(-7.13f, -4.5f, 3.0f, lit623[1], lit623[1], lit623[1], goldCol, -1, -1, 0, goldCol, 0); // LAB522: CPU-Box (Frame nil, Pose je Bild ueber CpuBox)
     markerFrame = nil;
-    lab522.sign(SIGN_ANMELDUNG, -7.13f, -5.3f, 2.90f, 2.6f, 0.6346f, -1.5708f); // 600
+    lab522.sign(SIGN_ANMELDUNG, -7.13f, -lit623[85], lit623[86], lit623[87], lit623[88], -lit623[54]); // 600
     // Wartebereich: Bankreihen (3er) + Pflanze + Muelleimer
     for (int bi = 0; bi < 3; bi++) {
-        lab522.mesh(MESH_BENCH, -3.95f + (float)bi * 0.85f, -5.8f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 30.0f);
-        lab522.mesh(MESH_BENCH, 0.05f + (float)bi * 0.85f, -5.8f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 137, 131, 122, 30.0f);
+        lab522.mesh(MESH_BENCH, -lit623[89] + (float)bi * lit623[4], -lit623[70], 0.0f, 0.0f, lit623[67], lit623[67], lit623[83], 137, 131, 122, 30.0f);
+        lab522.mesh(MESH_BENCH, lit623[68] + (float)bi * lit623[4], -lit623[70], 0.0f, 0.0f, lit623[67], lit623[67], lit623[83], 137, 131, 122, 30.0f);
     }
-    lab522.mesh(MESH_POT, -4.75f, -6.3f, 0.0f, 0.0f, 2.4f, 2.4f, 1.9f, 133, 138, 128, 30.0f); // 600
-    lab522.mesh(MESH_TRASH_BIN, 2.5f, -5.8f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 30.0f); // 600: oestlich Bankreihe, Sektor frei
-    lab522.obst(-3.1f, -5.8f, 1.2f); // 600
-    lab522.obst(0.9f, -5.8f, 1.2f); // 600
+    lab522.mesh(MESH_POT, -4.75f, -lit623[90], 0.0f, 0.0f, lit623[91], lit623[91], lit623[67], 133, 138, 128, 30.0f); // 600
+    lab522.mesh(MESH_TRASH_BIN, 2.5f, -lit623[70], 0.0f, 0.0f, 1.5f, 1.5f, lit623[20], 128, 128, 128, 30.0f); // 600: oestlich Bankreihe, Sektor frei
+    lab522.obst(-lit623[57], -lit623[70], lit623[62]); // 600
+    lab522.obst(lit623[92], -lit623[70], lit623[62]); // 600
     // Schlafzimmer: 8 Betten (lokale Slots wie frueher, transformiert)
     {
         static const float bedX[4] = {-11.5f, -9.0f, -6.5f, -4.0f};
@@ -21652,97 +21810,97 @@ static void buildRoom() {
                 RGBA blanket = blanketPal[(r * 4 + c) % 4];
                 {
                     int btr = 118 + (blanket.red >> 4), btg = 118 + (blanket.green >> 4), btb = 118 + (blanket.blue >> 4); // 581: Tint neutral (Mesh-Vertexfarben echt), Decken-Variation subtil
-                    bedMeshIdx[r * 4 + c] = lab522.mesh(MESH_BED, bx, by, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, btr, btg, btb, 30.0f);
+                    bedMeshIdx[r * 4 + c] = lab522.mesh(MESH_BED, bx, by, 0.0f, 0.0f, lit623[76], lit623[93], lit623[4], btr, btg, btb, 30.0f);
                     bedMeshRgb[r * 4 + c][0] = (unsigned char)btr;
                     bedMeshRgb[r * 4 + c][1] = (unsigned char)btg;
                     bedMeshRgb[r * 4 + c][2] = (unsigned char)btb;
                 }
-                lab522.obst(bx, by, 1.05f);
+                lab522.obst(bx, by, lit623[84]);
             }
         }
     }
     buildBedArsonVisuals(); // LAB522: kBedArsonX/Y synchron transformiert (D09)
-    lab522.sign(SIGN_BETTEN, -8.5f, 0.60f, 2.60f, 2.8f, 0.6835f, -1.5708f);
+    lab522.sign(SIGN_BETTEN, -8.5f, lit623[94], lit623[87], lit623[18], lit623[95], -lit623[54]);
     // Kueche
-    lab522.mesh(MESH_STOVE, 6.6f, 5.3f, 0.0f, -1.5708f, 1.5f, 1.3f, 1.05f, 170, 170, 170, 30.0f);
-    lab522.mesh(MESH_SINK, 8.2f, 5.3f, 0.0f, -1.5708f, 1.7f, 1.3f, 1.15f, 180, 185, 185, 30.0f);
-    lab522.mesh(MESH_TABLE, 9.9f, 5.3f, 0.0f, 0.0f, 1.1f, 1.15f, 1.2f, 139, 136, 129, 30.0f);
-    lab522.mesh(MESH_POT, 6.6f, 5.3f, 0.75f, 0.0f, 2.2f, 2.2f, 1.4f, 143, 133, 123, 30.0f); // 600: Herdplatte 0.746
-    lab522.mesh(MESH_POT, 8.2f, 5.35f, 1.03f, 0.0f, 1.9f, 1.9f, 1.2f, 141, 141, 141, 30.0f);
-    lab522.obst(8, 5.3f, 2.1f);
-    lab522.mesh(MESH_FRIDGE, 12.6f, 6.6f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 185, 190, 195, 30.0f);
-    lab522.mesh(MESH_CRATE, 11.5f, 5.7f, 0.0f, 0.3f, 1.7f, 1.7f, 1.5f, 143, 131, 120, 30.0f); // 600
-    lab522.mesh(MESH_CRATE, 11.5f, 5.7f, 0.82f, 0.7f, 1.5f, 1.5f, 1.3f, 143, 133, 122, 30.0f); // 600
-    lab522.obst(11.5f, 5.8f, 0.8f); // 600
-    lab522.sign(SIGN_KUECHE, 8.0f, 6.35f, 2.90f, 2.8f, 0.6835f, -1.5708f);
+    lab522.mesh(MESH_STOVE, lit623[96], lit623[85], 0.0f, -lit623[54], 1.5f, lit623[82], lit623[84], 170, 170, 170, 30.0f);
+    lab522.mesh(MESH_SINK, lit623[97], lit623[85], 0.0f, -lit623[54], lit623[55], lit623[82], lit623[77], 180, 185, 185, 30.0f);
+    lab522.mesh(MESH_TABLE, lit623[9], lit623[85], 0.0f, 0.0f, lit623[83], lit623[77], lit623[62], 139, 136, 129, 30.0f);
+    lab522.mesh(MESH_POT, lit623[96], lit623[85], 0.75f, 0.0f, lit623[98], lit623[98], lit623[20], 143, 133, 123, 30.0f); // 600: Herdplatte 0.746
+    lab522.mesh(MESH_POT, lit623[97], lit623[99], lit623[100], 0.0f, lit623[67], lit623[67], lit623[62], 141, 141, 141, 30.0f);
+    lab522.obst(8, lit623[85], lit623[69]);
+    lab522.mesh(MESH_FRIDGE, lit623[101], lit623[96], 0.0f, -lit623[54], 1.25f, 1.25f, lit623[84], 185, 190, 195, 30.0f);
+    lab522.mesh(MESH_CRATE, 11.5f, lit623[16], 0.0f, lit623[27], lit623[55], lit623[55], 1.5f, 143, 131, 120, 30.0f); // 600
+    lab522.mesh(MESH_CRATE, 11.5f, lit623[16], lit623[102], lit623[103], 1.5f, 1.5f, lit623[82], 143, 133, 122, 30.0f); // 600
+    lab522.obst(11.5f, lit623[70], lit623[56]); // 600
+    lab522.sign(SIGN_KUECHE, 8.0f, lit623[104], lit623[86], lit623[18], lit623[95], -lit623[54]);
     // Duschen
-    lab522.mesh(MESH_SHOWER, 12.3f, 2.6f, 0.0f, -1.5708f, 1.6f, 1.6f, 1.0f, 150, 185, 190, 30.0f);
-    lab522.obst(12.3f, 2.6f, 1.15f);
-    lab522.mesh(MESH_SHOWER, 12.3f, -1.4f, 0.0f, -1.5708f, 1.6f, 1.6f, 1.0f, 150, 185, 190, 30.0f);
-    lab522.obst(12.3f, -1.4f, 1.15f);
-    lab522.mesh(MESH_TOILET, 13.3f, 4.3f, 0.0f, 3.14159265f, 1.4f, 1.4f, 1.2f, 200, 205, 205, 30.0f);
-    lab522.mesh(MESH_SINK, 13.45f, 0.6f, 0.0f, 1.5708f, 1.2f, 1.2f, 1.1f, 190, 195, 195, 30.0f); // 600: Wandabstand
-    lab522.sign(SIGN_DUSCHEN, 11.0f, 3.62f, 2.90f, 2.6f, 0.6346f, -1.5708f);
+    lab522.mesh(MESH_SHOWER, lit623[105], lit623[87], 0.0f, -lit623[54], lit623[66], lit623[66], 1.0f, 150, 185, 190, 30.0f);
+    lab522.obst(lit623[105], lit623[87], lit623[77]);
+    lab522.mesh(MESH_SHOWER, lit623[105], -lit623[20], 0.0f, -lit623[54], lit623[66], lit623[66], 1.0f, 150, 185, 190, 30.0f);
+    lab522.obst(lit623[105], -lit623[20], lit623[77]);
+    lab522.mesh(MESH_TOILET, lit623[106], lit623[107], 0.0f, lit623[108], lit623[20], lit623[20], lit623[62], 200, 205, 205, 30.0f);
+    lab522.mesh(MESH_SINK, lit623[109], lit623[94], 0.0f, lit623[54], lit623[62], lit623[62], lit623[83], 190, 195, 195, 30.0f); // 600: Wandabstand
+    lab522.sign(SIGN_DUSCHEN, 11.0f, lit623[110], lit623[86], lit623[87], lit623[88], -lit623[54]);
     // Beratung
-    lab522.mesh(MESH_DESK, 8.2f, -4.8f, 0.0f, 0.0f, 1.3f, 1.3f, 1.15f, 131, 126, 120, 30.0f);
-    lab522.mesh(MESH_DESK, 10.08f, -4.8f, 0.0f, 0.0f, 1.3f, 1.3f, 1.15f, 131, 126, 120, 30.0f); // 600: buendig D3|D4
-    lab522.mesh(MESH_CHAIR, 9.14f, -4.0f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 133, 133, 133, 30.0f); // 600
-    lab522.mesh(MESH_COMPUTER, 9.78f, -4.7f, 0.9f, 0.0f, 1.5f, 1.5f, 1.3f, 144, 144, 144, 30.0f); // 600
-    lab522.mesh(MESH_LAMP_FLOOR, 10.6f, -5.7f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 144, 142, 136, 30.0f);
-    lab522.obst(9.14f, -4.8f, 1.6f); // 600
-    lab522.sign(SIGN_BERATUNG, 9.14f, -5.45f, 2.90f, 2.6f, 0.6346f, 1.5708f); // 600
+    lab522.mesh(MESH_DESK, lit623[97], -lit623[111], 0.0f, 0.0f, lit623[82], lit623[82], lit623[77], 131, 126, 120, 30.0f);
+    lab522.mesh(MESH_DESK, lit623[112], -lit623[111], 0.0f, 0.0f, lit623[82], lit623[82], lit623[77], 131, 126, 120, 30.0f); // 600: buendig D3|D4
+    lab522.mesh(MESH_CHAIR, lit623[113], -4.0f, 0.0f, -lit623[54], lit623[55], lit623[55], lit623[77], 133, 133, 133, 30.0f); // 600
+    lab522.mesh(MESH_COMPUTER, lit623[114], -lit623[115], lit623[92], 0.0f, 1.5f, 1.5f, lit623[82], 144, 144, 144, 30.0f); // 600
+    lab522.mesh(MESH_LAMP_FLOOR, lit623[116], -lit623[16], 0.0f, 0.0f, lit623[83], lit623[83], lit623[84], 144, 142, 136, 30.0f);
+    lab522.obst(lit623[113], -lit623[111], lit623[66]); // 600
+    lab522.sign(SIGN_BERATUNG, lit623[113], -lit623[117], lit623[86], lit623[87], lit623[88], lit623[54]); // 600
     // Polizeiburo
-    lab522.mesh(MESH_DESK, -11.7f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 120, 124, 131, 30.0f);
-    lab522.mesh(MESH_DESK, -9.96f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 120, 124, 131, 30.0f); // 600: buendig an D5 (kein Ueberlapp)
-    lab522.mesh(MESH_CHAIR, -10.83f, -4.5f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 128, 131, 134, 30.0f); // 600
-    lab522.mesh(MESH_COMPUTER, -11.4f, -5.35f, 0.9f, 0.0f, 1.4f, 1.4f, 1.25f, 141, 144, 144, 30.0f);
-    lab522.mesh(MESH_LAMP_FLOOR, -12.6f, -4.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 141, 142, 143, 30.0f);
-    lab522.obst(-10.83f, -5.3f, 1.5f); // 600
-    lab522.sign(SIGN_POLIZEI, -10.83f, -5.95f, 2.90f, 2.6f, 0.6346f, 1.5708f); // 600
+    lab522.mesh(MESH_DESK, -11.7f, -lit623[85], 0.0f, 0.0f, lit623[62], 1.25f, lit623[77], 120, 124, 131, 30.0f);
+    lab522.mesh(MESH_DESK, -9.96f, -lit623[85], 0.0f, 0.0f, lit623[62], 1.25f, lit623[77], 120, 124, 131, 30.0f); // 600: buendig an D5 (kein Ueberlapp)
+    lab522.mesh(MESH_CHAIR, -lit623[118], -4.5f, 0.0f, -lit623[54], lit623[55], lit623[55], lit623[77], 128, 131, 134, 30.0f); // 600
+    lab522.mesh(MESH_COMPUTER, -lit623[119], -lit623[99], lit623[92], 0.0f, lit623[20], lit623[20], 1.25f, 141, 144, 144, 30.0f);
+    lab522.mesh(MESH_LAMP_FLOOR, -lit623[101], -4.5f, 0.0f, 0.0f, lit623[83], lit623[83], lit623[84], 141, 142, 143, 30.0f);
+    lab522.obst(-lit623[118], -lit623[85], 1.5f); // 600
+    lab522.sign(SIGN_POLIZEI, -lit623[118], -lit623[79], lit623[86], lit623[87], lit623[88], lit623[54]); // 600
     // Werkstatt
     for (int shi = 0; shi < 3; shi++)
-        lab522.mesh(MESH_SHELF, -1.15f + (float)shi * 1.15f, 6.55f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 137, 131, 122, 30.0f);
-    lab522.mesh(MESH_CRATE, -2.2f, 6.3f, 0.0f, 0.2f, 1.4f, 1.4f, 1.2f, 144, 126, 121, 30.0f); // 600: Boden statt Regal-Bord
-    lab522.mesh(MESH_CRATE, 3.1f, 6.35f, 0.0f, 0.6f, 1.4f, 1.4f, 1.2f, 138, 141, 137, 30.0f); // 600
-    lab522.obst(-2.2f, 6.3f, 0.5f); lab522.obst(3.1f, 6.35f, 0.5f); // 600
-    lab522.obst(0, 6.3f, 1.7f);
-    lab522.mesh(MESH_TABLE, 0.8f, 5.3f, 0.0f, 0.0f, 1.25f, 1.1f, 1.2f, 139, 134, 126, 30.0f);
-    lab522.mesh(MESH_COMPUTER, 1.5f, 5.15f, 0.92f, 0.0f, 1.4f, 1.4f, 1.25f, 142, 144, 143, 30.0f);
-    lab522.mesh(MESH_TRASH_BIN, 2.4f, 6.1f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 30.0f);
-    lab522.mesh(MESH_CRATE, -1.9f, 5.4f, 0.0f, 0.4f, 1.7f, 1.7f, 1.5f, 142, 133, 123, 30.0f);
-    lab522.obst(0.8f, 5.3f, 1.3f);
-    lab522.sign(SIGN_WERKSTATT, 0.0f, 6.05f, 2.90f, 2.8f, 0.6835f, -1.5708f);
+        lab522.mesh(MESH_SHELF, -lit623[77] + (float)shi * lit623[77], lit623[120], 0.0f, -lit623[54], 1.25f, 1.25f, lit623[84], 137, 131, 122, 30.0f);
+    lab522.mesh(MESH_CRATE, -lit623[98], lit623[90], 0.0f, lit623[0], lit623[20], lit623[20], lit623[62], 144, 126, 121, 30.0f); // 600: Boden statt Regal-Bord
+    lab522.mesh(MESH_CRATE, lit623[57], lit623[104], 0.0f, lit623[94], lit623[20], lit623[20], lit623[62], 138, 141, 137, 30.0f); // 600
+    lab522.obst(-lit623[98], lit623[90], 0.5f); lab522.obst(lit623[57], lit623[104], 0.5f); // 600
+    lab522.obst(0, lit623[90], lit623[55]);
+    lab522.mesh(MESH_TABLE, lit623[56], lit623[85], 0.0f, 0.0f, 1.25f, lit623[83], lit623[62], 139, 134, 126, 30.0f);
+    lab522.mesh(MESH_COMPUTER, 1.5f, lit623[60], lit623[121], 0.0f, lit623[20], lit623[20], 1.25f, 142, 144, 143, 30.0f);
+    lab522.mesh(MESH_TRASH_BIN, lit623[91], lit623[122], 0.0f, 0.0f, 1.5f, 1.5f, lit623[20], 128, 128, 128, 30.0f);
+    lab522.mesh(MESH_CRATE, -lit623[67], lit623[123], 0.0f, lit623[72], lit623[55], lit623[55], 1.5f, 142, 133, 123, 30.0f);
+    lab522.obst(lit623[56], lit623[85], lit623[82]);
+    lab522.sign(SIGN_WERKSTATT, 0.0f, lit623[124], lit623[86], lit623[18], lit623[95], -lit623[54]);
     // LAB522 B12/B13: Synagogen-Anbau + Tueren gestrichen (Default).
     // Nur das Raum-Label bleibt als Schild in der Halle (SE-Wand
     // innen, Blick nach NW in die Halle). Eindringlinge (D07) und
     // Radar (F04) entscheidet LAB-b (s. Bericht LAB).
-    lab522.sign(SIGN_SYNAGOGE, 9.5f, -7.80f, 2.0f, 2.6f, 0.6346f, 1.5708f);
+    lab522.sign(SIGN_SYNAGOGE, 9.5f, -lit623[125], 2.0f, lit623[87], lit623[88], lit623[54]);
     // Event-Gegenstaende: Besen an der Werkbank, Knoblauch in der
     // Kueche (Aufnahme mit QUADRAT, siehe updateGame). LAB522:
     // Visuals im Hallenframe (Logik-Koordinaten LAB-b, C13).
     {
         float ax0[3] = {lab522.c, lab522.s, 0}, ax1[3] = {-lab522.s, lab522.c, 0}, ax2[3] = {0, 0, 1};
         float bpx522, bpy522;
-        lab522.pt(-0.4f, 4.95f, bpx522, bpy522);
+        lab522.pt(-lit623[72], lit623[126], bpx522, bpy522);
         float cenB[3] = {bpx522, bpy522, 0.75f};
         broomPickupCpu = appendCpuBox(cenB, ax0, ax1, ax2,
-                                       0.05f, 0.05f, 0.62f, 0.0f,
+                                       lit623[68], lit623[68], lit623[127], 0.0f,
                                        makeColor(215, 185, 120));
         if (broomPickupCpu >= 0) { cpuBoxes[broomPickupCpu].texTop = TEX_WOOD; cpuBoxes[broomPickupCpu].texSide = TEX_WOOD; }
-        lab522.pt(8.6f, 4.85f, bpx522, bpy522);
-        float cenG[3] = {bpx522, bpy522, 1.18f};
+        lab522.pt(lit623[128], lit623[129], bpx522, bpy522);
+        float cenG[3] = {bpx522, bpy522, lit623[130]};
         garlicPickupCpu = appendCpuBox(cenG, ax0, ax1, ax2,
-                                       0.11f, 0.11f, 0.11f, 0.0f,
+                                       lit623[131], lit623[131], lit623[131], 0.0f,
                                        makeColor(248, 243, 230));
         if (garlicPickupCpu >= 0) { cpuBoxes[garlicPickupCpu].texTop = TEX_PLASTER; cpuBoxes[garlicPickupCpu].texSide = TEX_PLASTER; }
         float cen0[3] = {0, -10, -5};
         float axI0[3] = {1, 0, 0}, axI1[3] = {0, 1, 0}, axI2[3] = {0, 0, 1};
         broomHeldCpu = appendCpuBox(cen0, axI0, axI1, axI2,
-                                    0.05f, 0.05f, 0.62f, 0.0f,
+                                    lit623[68], lit623[68], lit623[127], 0.0f,
                                     makeColor(215, 185, 120));
         if (broomHeldCpu >= 0) { cpuBoxes[broomHeldCpu].texTop = TEX_WOOD; cpuBoxes[broomHeldCpu].texSide = TEX_WOOD; }
         garlicHeldCpu = appendCpuBox(cen0, axI0, axI1, axI2,
-                                     0.11f, 0.11f, 0.11f, 0.0f,
+                                     lit623[131], lit623[131], lit623[131], 0.0f,
                                      makeColor(248, 243, 230));
         if (garlicHeldCpu >= 0) { cpuBoxes[garlicHeldCpu].texTop = TEX_PLASTER; cpuBoxes[garlicHeldCpu].texSide = TEX_PLASTER; }
     }
@@ -21752,63 +21910,63 @@ static void buildRoom() {
     {
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         float wx = kCbtWilliX, wy = kCbtWilliY;
-        float cenT[3] = {wx, wy, 0.55f}; // Theke
-        { int ci508 = appendCpuBox(cenT, ax0, ax1, ax2, 1.60f, 0.35f, 0.55f, 0.0f, makeColor(200, 150, 95)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Theke // A2-Guard
-        float cenBk[3] = {wx, wy - 0.85f, 1.45f}; // Rueckwand
-        { int ci508 = appendCpuBox(cenBk, ax0, ax1, ax2, 1.70f, 0.10f, 1.45f, 0.0f, makeColor(215, 150, 100)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Rueckwand // A2-Guard
-        float cenRoof[3] = {wx, wy - 0.35f, 2.95f}; // Dach
-        { int ci508 = appendCpuBox(cenRoof, ax0, ax1, ax2, 1.85f, 1.05f, 0.08f, 0.0f, makeColor(225, 105, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_METAL; cpuBoxes[ci508].texSide = TEX_METAL; } } // 508 Dach // A2-Guard
-        float cenP1[3] = {wx - 1.60f, wy + 0.55f, 1.45f}; // Pfosten vorn
-        float cenP2[3] = {wx + 1.60f, wy + 0.55f, 1.45f};
-        { int ci508 = appendCpuBox(cenP1, ax0, ax1, ax2, 0.07f, 0.07f, 1.45f, 0.0f, makeColor(160, 120, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
-        { int ci508 = appendCpuBox(cenP2, ax0, ax1, ax2, 0.07f, 0.07f, 1.45f, 0.0f, makeColor(160, 120, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
-        float cenSign[3] = {wx, wy + 0.62f, 2.55f}; // leuchtendes Schildbrett
-        appendCpuBox(cenSign, ax0, ax1, ax2, 1.55f, 0.05f, 0.34f, 0.0f, makeColor(255, 196, 64));
-        addSignTextRun(wx, wy + 0.70f, 2.58f, 0.055f, "WAFFEN-WILLI", makeColor(40, 24, 10), 0);
-        addSignTextRun(wx, wy + 0.70f, 2.40f, 0.038f, "SCHIESSBUDE", makeColor(120, 30, 20), 0);
-        float cenKnife[3] = {wx - 1.10f, wy + 0.10f, 1.16f}; // ausgestelltes Messer
-        appendCpuBox(cenKnife, ax0, ax1, ax2, 0.22f, 0.03f, 0.03f, 0.0f, makeColor(218, 224, 232));
-        float cenBat[3] = {wx - 0.45f, wy + 0.10f, 1.18f}; // Schlaeger
-        appendCpuBox(cenBat, ax0, ax1, ax2, 0.30f, 0.05f, 0.05f, 0.0f, makeColor(194, 142, 82));
-        float cenRing[3] = {wx + 0.25f, wy + 0.10f, 1.16f}; // Schlagring
-        appendCpuBox(cenRing, ax0, ax1, ax2, 0.10f, 0.06f, 0.05f, 0.0f, makeColor(58, 60, 68));
-        float cenCrow[3] = {wx + 0.80f, wy + 0.10f, 1.17f}; // Brecheisen
-        appendCpuBox(cenCrow, ax0, ax1, ax2, 0.32f, 0.03f, 0.04f, 0.0f, makeColor(126, 130, 138));
-        float cenTas[3] = {wx + 1.30f, wy + 0.10f, 1.16f}; // Elektroschocker
-        appendCpuBox(cenTas, ax0, ax1, ax2, 0.14f, 0.06f, 0.06f, 0.0f, makeColor(232, 182, 42));
-        float cenCrate1[3] = {wx - 2.05f, wy + 0.20f, 0.35f}; // Kisten
-        { int ci508 = appendCpuBox(cenCrate1, ax0, ax1, ax2, 0.35f, 0.35f, 0.35f, 0.0f, makeColor(210, 175, 115)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Kiste // A2-Guard
-        float cenCrate2[3] = {wx - 2.05f, wy + 0.20f, 1.05f};
-        { int ci508 = appendCpuBox(cenCrate2, ax0, ax1, ax2, 0.30f, 0.30f, 0.30f, 0.0f, makeColor(180, 145, 90)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
-        float cenCrate3[3] = {wx + 2.05f, wy + 0.10f, 0.30f};
-        { int ci508 = appendCpuBox(cenCrate3, ax0, ax1, ax2, 0.32f, 0.32f, 0.30f, 0.0f, makeColor(210, 175, 115)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
+        float cenT[3] = {wx, wy, lit623[74]}; // Theke
+        { int ci508 = appendCpuBox(cenT, ax0, ax1, ax2, lit623[66], lit623[5], lit623[74], 0.0f, makeColor(200, 150, 95)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Theke // A2-Guard
+        float cenBk[3] = {wx, wy - lit623[4], lit623[132]}; // Rueckwand
+        { int ci508 = appendCpuBox(cenBk, ax0, ax1, ax2, lit623[55], lit623[50], lit623[132], 0.0f, makeColor(215, 150, 100)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Rueckwand // A2-Guard
+        float cenRoof[3] = {wx, wy - lit623[5], lit623[133]}; // Dach
+        { int ci508 = appendCpuBox(cenRoof, ax0, ax1, ax2, lit623[134], lit623[84], lit623[10], 0.0f, makeColor(225, 105, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_METAL; cpuBoxes[ci508].texSide = TEX_METAL; } } // 508 Dach // A2-Guard
+        float cenP1[3] = {wx - lit623[66], wy + lit623[74], lit623[132]}; // Pfosten vorn
+        float cenP2[3] = {wx + lit623[66], wy + lit623[74], lit623[132]};
+        { int ci508 = appendCpuBox(cenP1, ax0, ax1, ax2, lit623[46], lit623[46], lit623[132], 0.0f, makeColor(160, 120, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
+        { int ci508 = appendCpuBox(cenP2, ax0, ax1, ax2, lit623[46], lit623[46], lit623[132], 0.0f, makeColor(160, 120, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
+        float cenSign[3] = {wx, wy + lit623[127], lit623[42]}; // leuchtendes Schildbrett
+        appendCpuBox(cenSign, ax0, ax1, ax2, lit623[135], lit623[68], lit623[64], 0.0f, makeColor(255, 196, 64));
+        addSignTextRun(wx, wy + lit623[103], lit623[136], lit623[137], "WAFFEN-WILLI", makeColor(40, 24, 10), 0);
+        addSignTextRun(wx, wy + lit623[103], lit623[91], lit623[138], "SCHIESSBUDE", makeColor(120, 30, 20), 0);
+        float cenKnife[3] = {wx - lit623[83], wy + lit623[50], lit623[139]}; // ausgestelltes Messer
+        appendCpuBox(cenKnife, ax0, ax1, ax2, lit623[140], lit623[141], lit623[141], 0.0f, makeColor(218, 224, 232));
+        float cenBat[3] = {wx - lit623[1], wy + lit623[50], lit623[130]}; // Schlaeger
+        appendCpuBox(cenBat, ax0, ax1, ax2, lit623[27], lit623[68], lit623[68], 0.0f, makeColor(194, 142, 82));
+        float cenRing[3] = {wx + 0.25f, wy + lit623[50], lit623[139]}; // Schlagring
+        appendCpuBox(cenRing, ax0, ax1, ax2, lit623[50], lit623[48], lit623[68], 0.0f, makeColor(58, 60, 68));
+        float cenCrow[3] = {wx + lit623[56], wy + lit623[50], lit623[142]}; // Brecheisen
+        appendCpuBox(cenCrow, ax0, ax1, ax2, lit623[7], lit623[141], lit623[19], 0.0f, makeColor(126, 130, 138));
+        float cenTas[3] = {wx + lit623[82], wy + lit623[50], lit623[139]}; // Elektroschocker
+        appendCpuBox(cenTas, ax0, ax1, ax2, lit623[143], lit623[48], lit623[48], 0.0f, makeColor(232, 182, 42));
+        float cenCrate1[3] = {wx - lit623[144], wy + lit623[0], lit623[5]}; // Kisten
+        { int ci508 = appendCpuBox(cenCrate1, ax0, ax1, ax2, lit623[5], lit623[5], lit623[5], 0.0f, makeColor(210, 175, 115)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Kiste // A2-Guard
+        float cenCrate2[3] = {wx - lit623[144], wy + lit623[0], lit623[84]};
+        { int ci508 = appendCpuBox(cenCrate2, ax0, ax1, ax2, lit623[27], lit623[27], lit623[27], 0.0f, makeColor(180, 145, 90)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
+        float cenCrate3[3] = {wx + lit623[144], wy + lit623[50], lit623[27]};
+        { int ci508 = appendCpuBox(cenCrate3, ax0, ax1, ax2, lit623[7], lit623[7], lit623[27], 0.0f, makeColor(210, 175, 115)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
         // Haendler-Figur hinter der Theke: Beine, Torso, Kopf, Kappe, Arm
-        float cenLegs[3] = {wx, wy - 0.58f, 0.45f};
-        appendCpuBox(cenLegs, ax0, ax1, ax2, 0.22f, 0.14f, 0.45f, 0.0f, makeColor(52, 54, 64));
-        float cenTorso[3] = {wx, wy - 0.58f, 1.18f};
-        appendCpuBox(cenTorso, ax0, ax1, ax2, 0.30f, 0.16f, 0.30f, 0.0f, makeColor(66, 92, 58));
-        float cenHead[3] = {wx, wy - 0.58f, 1.68f};
-        appendCpuBox(cenHead, ax0, ax1, ax2, 0.15f, 0.14f, 0.17f, 0.0f, makeColor(214, 168, 130));
-        float cenCap[3] = {wx, wy - 0.58f, 1.88f};
-        appendCpuBox(cenCap, ax0, ax1, ax2, 0.17f, 0.16f, 0.07f, 0.0f, makeColor(168, 60, 44));
-        float cenArm[3] = {wx + 0.38f, wy - 0.30f, 1.25f};
-        appendCpuBox(cenArm, ax0, ax1, ax2, 0.09f, 0.30f, 0.09f, 0.0f, makeColor(66, 92, 58));
+        float cenLegs[3] = {wx, wy - lit623[145], lit623[1]};
+        appendCpuBox(cenLegs, ax0, ax1, ax2, lit623[140], lit623[143], lit623[1], 0.0f, makeColor(52, 54, 64));
+        float cenTorso[3] = {wx, wy - lit623[145], lit623[130]};
+        appendCpuBox(cenTorso, ax0, ax1, ax2, lit623[27], lit623[45], lit623[27], 0.0f, makeColor(66, 92, 58));
+        float cenHead[3] = {wx, wy - lit623[145], lit623[146]};
+        appendCpuBox(cenHead, ax0, ax1, ax2, lit623[8], lit623[143], lit623[147], 0.0f, makeColor(214, 168, 130));
+        float cenCap[3] = {wx, wy - lit623[145], lit623[148]};
+        appendCpuBox(cenCap, ax0, ax1, ax2, lit623[147], lit623[45], lit623[46], 0.0f, makeColor(168, 60, 44));
+        float cenArm[3] = {wx + lit623[149], wy - lit623[27], 1.25f};
+        appendCpuBox(cenArm, ax0, ax1, ax2, lit623[150], lit623[27], lit623[150], 0.0f, makeColor(66, 92, 58));
         // Boxring-Ecke im LAB-Frame (lokale Mitte 2.2/-2.2)
-        lab522.box(2.2f, -2.2f, 0.0f, 3.5f, 3.5f, 0.08f, makeColor(150, 158, 175), TEX_FLOOR_TILE, TEX_FLOOR_TILE, 0, makeColor(150, 158, 175), 0);
+        lab522.box(lit623[98], -lit623[98], 0.0f, 3.5f, 3.5f, lit623[10], makeColor(150, 158, 175), TEX_FLOOR_TILE, TEX_FLOOR_TILE, 0, makeColor(150, 158, 175), 0);
         for (int pi = 0; pi < 4; pi++) {
-            float lpx522 = 2.2f + ((pi & 1) ? 1.6f : -1.6f);
-            float lpy522 = -2.2f + ((pi & 2) ? 1.6f : -1.6f);
-            lab522.box(lpx522, lpy522, 0.0f, 0.16f, 0.16f, 2.2f, makeColor(185, 95, 80), TEX_WOOD, TEX_WOOD, 0, makeColor(185, 95, 80), 0);
+            float lpx522 = lit623[98] + ((pi & 1) ? lit623[66] : -lit623[66]);
+            float lpy522 = -lit623[98] + ((pi & 2) ? lit623[66] : -lit623[66]);
+            lab522.box(lpx522, lpy522, 0.0f, lit623[45], lit623[45], lit623[98], makeColor(185, 95, 80), TEX_WOOD, TEX_WOOD, 0, makeColor(185, 95, 80), 0);
         }
         for (int ri = 0; ri < 2; ri++) {
-            float rh522 = ri == 0 ? 0.95f : 0.55f;
-            lab522.box(2.2f, -2.2f + 1.6f, rh522 - 0.03f, 3.2f, 0.06f, 0.06f, makeColor(190, 60, 52), -1, -1, 0, makeColor(190, 60, 52), 0);
-            lab522.box(2.2f, -2.2f - 1.6f, rh522 - 0.03f, 3.2f, 0.06f, 0.06f, makeColor(190, 60, 52), -1, -1, 0, makeColor(190, 60, 52), 0);
-            lab522.box(2.2f - 1.6f, -2.2f, rh522 - 0.03f, 0.06f, 3.2f, 0.06f, makeColor(190, 60, 52), -1, -1, 0, makeColor(190, 60, 52), 0);
-            lab522.box(2.2f + 1.6f, -2.2f, rh522 - 0.03f, 0.06f, 3.2f, 0.06f, makeColor(190, 60, 52), -1, -1, 0, makeColor(190, 60, 52), 0);
+            float rh522 = ri == 0 ? lit623[3] : lit623[74];
+            lab522.box(lit623[98], -lit623[98] + lit623[66], rh522 - lit623[141], lit623[6], lit623[48], lit623[48], makeColor(190, 60, 52), -1, -1, 0, makeColor(190, 60, 52), 0);
+            lab522.box(lit623[98], -lit623[98] - lit623[66], rh522 - lit623[141], lit623[6], lit623[48], lit623[48], makeColor(190, 60, 52), -1, -1, 0, makeColor(190, 60, 52), 0);
+            lab522.box(lit623[98] - lit623[66], -lit623[98], rh522 - lit623[141], lit623[48], lit623[6], lit623[48], makeColor(190, 60, 52), -1, -1, 0, makeColor(190, 60, 52), 0);
+            lab522.box(lit623[98] + lit623[66], -lit623[98], rh522 - lit623[141], lit623[48], lit623[6], lit623[48], makeColor(190, 60, 52), -1, -1, 0, makeColor(190, 60, 52), 0);
         }
-        lab522.box(2.2f + 1.35f, -2.2f + 1.35f, 1.99f, 1.3f, 0.12f, 0.12f, makeColor(70, 60, 48), -1, -1, 0, makeColor(70, 60, 48), 0);
-        lab522.box(2.2f + 0.95f, -2.2f + 1.35f, 0.70f, 0.34f, 0.34f, 1.10f, makeColor(140, 84, 60), -1, -1, 0, makeColor(140, 84, 60), 0);
+        lab522.box(lit623[98] + lit623[76], -lit623[98] + lit623[76], lit623[151], lit623[82], lit623[43], lit623[43], makeColor(70, 60, 48), -1, -1, 0, makeColor(70, 60, 48), 0);
+        lab522.box(lit623[98] + lit623[3], -lit623[98] + lit623[76], lit623[103], lit623[64], lit623[64], lit623[83], makeColor(140, 84, 60), -1, -1, 0, makeColor(140, 84, 60), 0);
         printf("combat expansion world willi=(%.1f,%.1f) ring=(%.1f,%.1f)\n", wx, wy, kCbtRingX, kCbtRingY);
         fflush(stdout);
     }
@@ -21820,10 +21978,10 @@ static void buildRoom() {
         float cenR0[3] = {0, -20, -20};
         for (int ri = 0; ri < 3; ri++) {
             roulettePropCpu[ri * 2] = appendCpuBox(cenR0, axR0, axR1, axR2,
-                                                   0.85f, 0.55f, 0.5f, 0.0f,
+                                                   lit623[4], lit623[74], 0.5f, 0.0f,
                                                    makeColor(18, 110, 52));
             roulettePropCpu[ri * 2 + 1] = appendCpuBox(cenR0, axR0, axR1, axR2,
-                                                       0.36f, 0.36f, 0.09f, 0.0f,
+                                                       lit623[152], lit623[152], lit623[150], 0.0f,
                                                        makeColor(190, 150, 60));
             hideCpuBox(roulettePropCpu[ri * 2]);
             hideCpuBox(roulettePropCpu[ri * 2 + 1]);
@@ -21845,10 +22003,10 @@ static void buildRoom() {
             tree349Relocate(&tx, &ty); // 349-FAHRBAHN
             RGBA leaf = leafPal[i % 4];
             int tm = (i % 2 == 0) ? MESH_TREE_PINE : MESH_TREE_OAK;
-            float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
+            float ts = tm == MESH_TREE_OAK ? lit623[4] : lit623[56];
             int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
-            addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.8f + kLab522A, ts, ts, ts, ttr, ttg, ttb, 100.0f); // LAB522 Yaw mitgedreht
-            addCollisionBox(tx, ty, 0.6f, 0.6f);
+            addMeshInst(tm, tx, ty, 0.0f, (float)i * lit623[56] + kLab522A, ts, ts, ts, ttr, ttg, ttb, 100.0f); // LAB522 Yaw mitgedreht
+            addCollisionBox(tx, ty, lit623[94], lit623[94]);
         }
     }
     // Aussenbereich, stilisiert nach oeffentlichen Quellen (siehe
@@ -21871,9 +22029,9 @@ static void buildRoom() {
         // LAB522 B21: Vorplatz/Hauptweg/Westweg am Altort abgebaut
         // (LAB-Wege/Zufahrt kommen aus der PAK-Welt, K04; Ring C4).
         // Eingangsueberdachung ueber der SE-Tuer (wie frueher suedlich):
-        lab522.box(-2.0f, -8.9f, -0.04f, 0.14f, 0.14f, 2.74f, woodCol, -1, -1, 0, woodCol, 0);
-        lab522.box(2.0f, -8.9f, -0.04f, 0.14f, 0.14f, 2.74f, woodCol, -1, -1, 0, woodCol, 0);
-        lab522.box(0, -8.7f, 2.70f, 4.6f, 1.3f, 0.14f, makeColor(150, 95, 70), -1, -1, 0, makeColor(150, 95, 70), 0);
+        lab522.box(-2.0f, -lit623[35], -lit623[19], lit623[143], lit623[143], 2.74f, woodCol, -1, -1, 0, woodCol, 0);
+        lab522.box(2.0f, -lit623[35], -lit623[19], lit623[143], lit623[143], 2.74f, woodCol, -1, -1, 0, woodCol, 0);
+        lab522.box(0, -lit623[153], lit623[154], lit623[155], lit623[82], lit623[143], makeColor(150, 95, 70), -1, -1, 0, makeColor(150, 95, 70), 0);
         // 584 Behoerdeneingang als Box-Tabelle (lit4-neutral):
         // Regenleiste, Unterzuege, Wand-Aufhaenger, Pfosten-Fuss-
         // platten/-sockel, Stufe+Matte, Aussenrahmen-Stufen,
@@ -21914,12 +22072,12 @@ static void buildRoom() {
         }
         // Zaunlinie mit Torluecke am Hauptweg (nur Ansicht, s. o.):
         // echte Hofzaun-Hoehe 2,20 m (vorher nur 0,90 m Oberkante).
-        addBoxPTex(-26.5f, -14.5f, -0.15f, 3, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Weststummel vor Bank-Luecke
-        addBoxPTex(-3, -14.5f, -0.15f, 6, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: hinter Baumarkt-Ostteil
-        addBoxPTex(13, -14.5f, -0.15f, 22, 0.08f, 2.35f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Ende vor haus42
-        addBox(-26.5f, -14.5f, 2.08f, 3, 0.12f, 0.12f, makeColor(70, 80, 72)); // 596
-        addBox(-3, -14.5f, 2.08f, 6, 0.12f, 0.12f, makeColor(70, 80, 72)); // 596
-        addBox(13, -14.5f, 2.08f, 22, 0.12f, 0.12f, makeColor(70, 80, 72)); // 596
+        addBoxPTex(-26.5f, -14.5f, -lit623[8], 3, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Weststummel vor Bank-Luecke
+        addBoxPTex(-3, -14.5f, -lit623[8], 6, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: hinter Baumarkt-Ostteil
+        addBoxPTex(13, -14.5f, -lit623[8], 22, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Ende vor haus42
+        addBox(-26.5f, -14.5f, lit623[157], 3, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
+        addBox(-3, -14.5f, lit623[157], 6, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
+        addBox(13, -14.5f, lit623[157], 22, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
         {
             static const float postX[7] = {-27, -25, -13, -3, 3, 15, 23.5f}; // 596: Ostpfosten vor haus42 // 596: Ecken an der Bank statt -15 in der Bank
             static const float kPf584[3][5] = {{-14.5f,-0.15f,0.16f,0.16f,2.45f},{-14.5f,2.30f,0.26f,0.26f,0.09f},{-14.5f,2.02f,0.22f,0.22f,0.10f}}; // 582lit
@@ -21929,8 +22087,8 @@ static void buildRoom() {
                 // 584: Pfostenkappe oben + Kragenband (Pfosten-OK z=2,30) stecken in kPf584.
             }
         }
-        addBox(-2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 4.05f, makeColor(120, 90, 60));
-        addBox(2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 4.05f, makeColor(120, 90, 60));
+        addBox(-lit623[69], -14.5f, -lit623[8], lit623[27], lit623[27], lit623[158], makeColor(120, 90, 60));
+        addBox(lit623[69], -14.5f, -lit623[8], lit623[27], lit623[27], lit623[158], makeColor(120, 90, 60));
         // 584: Tor/Zaun-Details als Tabelle (lit4-neutral): Fuss-
         // platten, Kragen, Konsolen, Balken-Endkappen, Fussleisten.
         {
@@ -21956,11 +22114,11 @@ static void buildRoom() {
         }
         // Torbogen: Querbalken mit lesbarem TOR-HESEPE-Schild (beidseitig).
         // Durchfahrtshoehe 3,90 m (Lampe unten 3,63 m), Bulli passt durch.
-        addBox(0, -14.5f, 3.90f, 5.0f, 0.34f, 0.85f, makeColor(96, 74, 48));
-        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.70f, 4.33f, 3.0f, 0.7323f, -1.5708f); // 386
-        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.30f, 4.33f, 3.0f, 0.7323f, 1.5708f); // 386
-        addBox(0, -14.5f, 3.76f, 0.06f, 0.06f, 0.14f, makeColor(60, 62, 58));
-        addGlowBox(0, -14.5f, 3.63f, 0.24f, 0.24f, 0.13f, makeColor(255, 214, 130));
+        addBox(0, -14.5f, lit623[159], 5.0f, lit623[64], lit623[4], makeColor(96, 74, 48));
+        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.70f, lit623[160], 3.0f, lit623[161], -lit623[54]); // 386
+        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.30f, lit623[160], 3.0f, lit623[161], lit623[54]); // 386
+        addBox(0, -14.5f, lit623[162], lit623[48], lit623[48], lit623[143], makeColor(60, 62, 58));
+        addGlowBox(0, -14.5f, lit623[163], lit623[71], lit623[71], lit623[75], makeColor(255, 214, 130));
         // Aussenleuchten an der SE-Tuer/Zufahrt (LAB522 B25, wie
         // frueher am Vorplatz): 3D-Laternen, Arm zum Weg.
         {
@@ -21968,18 +22126,18 @@ static void buildRoom() {
                                                {-2.7f, -18.0f}, {2.7f, -18.0f}};
             for (int i = 0; i < 4; i++) {
                 float lx3 = lampXY[i][0];
-                float lyaw = lx3 < 0.0f ? -1.5708f : 1.5708f;
-                lab522.mesh(MESH_LAMP568, lx3, lampXY[i][1], 0.0f, lyaw, 0.85f, 0.85f, 0.70f, 128, 128, 128, 58.0f); // 568
-                lab522.box(lx3, lampXY[i][1], 1.70f, 0.14f, 0.14f, 0.14f, makeColor(255, 214, 130), -1, -1, 0, makeColor(255, 214, 130), 1); // 568 Kopfmitte
+                float lyaw = lx3 < 0.0f ? -lit623[54] : lit623[54];
+                lab522.mesh(MESH_LAMP568, lx3, lampXY[i][1], 0.0f, lyaw, lit623[4], lit623[4], lit623[103], 128, 128, 128, 58.0f); // 568
+                lab522.box(lx3, lampXY[i][1], lit623[55], lit623[143], lit623[143], lit623[143], makeColor(255, 214, 130), -1, -1, 0, makeColor(255, 214, 130), 1); // 568 Kopfmitte
             }
         }
         // Parkplatz (West) mit drei Fahrzeugen (echte 3D-Autos) und Linien.
-        addBoxPTex(-22, -15.5f, -0.12f, 11, 6, 0.08f, makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1); // 596: Bucht suedlich der Regerstrasse
-        addBox(-24.0f, -14.0f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
-        addBox(-20.0f, -14.0f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
-        makeCar(-25.5f, -14.0f, makeColor(150, 152, 158), 1.5708f); // 596 // 509r: laengs in der Bucht (Markierungslinien quer)
-        makeCar(-21.5f, -14.0f, makeColor(105, 115, 135), -1.5708f); // 596 // 509r: s.o., Nase suedwarts
-        makeCar(-18.0f, -14.0f, makeColor(142, 104, 84), 1.5708f); // 596 // 509r: s.o.
+        addBoxPTex(-22, -15.5f, -lit623[43], 11, 6, lit623[10], makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1); // 596: Bucht suedlich der Regerstrasse
+        addBox(-24.0f, -14.0f, -lit623[141], lit623[43], lit623[123], lit623[164], makeColor(228, 226, 216));
+        addBox(-20.0f, -14.0f, -lit623[141], lit623[43], lit623[123], lit623[164], makeColor(228, 226, 216));
+        makeCar(-25.5f, -14.0f, makeColor(150, 152, 158), lit623[54]); // 596 // 509r: laengs in der Bucht (Markierungslinien quer)
+        makeCar(-21.5f, -14.0f, makeColor(105, 115, 135), -lit623[54]); // 596 // 509r: s.o., Nase suedwarts
+        makeCar(-18.0f, -14.0f, makeColor(142, 104, 84), lit623[54]); // 596 // 509r: s.o.
         // Fahrbarer Heim-Bulli startklar suedlich des Zauns + Schild daneben.
         // 1:1-Skala: Van nativ 4,20 mal 2,07 mal 2,10 m auf Transporter 4,90 mal 2,00 mal 2,15 m skaliert.
         bulliMeshIdx = addMeshInst(kCar559NearA[6], bulliX, bulliY, 0.0f, bulliYaw, // 559
@@ -21990,7 +22148,7 @@ static void buildRoom() {
             float axB0[3] = {1, 0, 0}, axB1[3] = {0, 1, 0}, axB2[3] = {0, 0, 1};
             for (int li = 0; li < 4; li++) {
                 bulliLightCpu[li] = appendCpuBox(cenB0, axB0, axB1, axB2,
-                                                 0.09f, 0.28f, 0.13f, 0.0f,
+                                                 lit623[150], lit623[165], lit623[75], 0.0f,
                                                  li < 2 ? makeColor(255, 240, 190)
                                                         : makeColor(210, 40, 40));
                 if (li < 2 && bulliLightCpu[li] >= 0)
@@ -22001,93 +22159,93 @@ static void buildRoom() {
             for (int wi509 = 0; wi509 < 2; wi509++) // 509: Bulli-Tueren
                 bulliDoor509[wi509] = addMeshInst(wi509 ? kCar559DoorR[6] : kCar559DoorL[6], bulliX, bulliY, 0.0f, bulliYaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
             for (int wi509 = 0; wi509 < 2; wi509++) { // 509: Bulli-Blinker
-                bulliBlink509[wi509] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.07f, 0.04f, 0.07f, 0.0f, makeColor(110, 75, 28));
+                bulliBlink509[wi509] = appendCpuBox(cenB0, axB0, axB1, axB2, lit623[46], lit623[19], lit623[46], 0.0f, makeColor(110, 75, 28));
                 if (bulliBlink509[wi509] >= 0) cpuBoxes[bulliBlink509[wi509]].glow = 1;
             }
             for (int fi58 = 0; fi58 < 2; fi58++) { // RONNIE58-558f Feuer/Rauch-Boxen an der Bulli-Front
-                bulliFireCpu[fi58] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.30f, 0.22f, 0.35f, 0.0f, makeColor(255, 110, 30));
+                bulliFireCpu[fi58] = appendCpuBox(cenB0, axB0, axB1, axB2, lit623[27], lit623[140], lit623[5], 0.0f, makeColor(255, 110, 30));
                 if (bulliFireCpu[fi58] >= 0) cpuBoxes[bulliFireCpu[fi58]].hidden = 1; // 588: nur fx500, Box-Indizes bleiben stabil
             }
         }
-        lab522.box(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal, -1, -1, 0, darkMetal, 0); // LAB522 E05 am E01-Stand
-        lab522.box(-5.6f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal, -1, -1, 0, darkMetal, 0);
-        lab522.sign(SIGN_HEIM_BULLI, -6.5f, -17.58f, 1.3f, 2.1f, 0.5126f, -1.5708f);
-        lab522.sign(SIGN_HEIM_BULLI, -6.5f, -17.42f, 1.3f, 2.1f, 0.5126f, 1.5708f);
+        lab522.box(-lit623[63], -17.5f, 0, lit623[50], lit623[50], lit623[82], darkMetal, -1, -1, 0, darkMetal, 0); // LAB522 E05 am E01-Stand
+        lab522.box(-5.6f, -17.5f, 0, lit623[50], lit623[50], lit623[82], darkMetal, -1, -1, 0, darkMetal, 0);
+        lab522.sign(SIGN_HEIM_BULLI, -6.5f, -17.58f, lit623[82], lit623[69], lit623[166], -lit623[54]);
+        lab522.sign(SIGN_HEIM_BULLI, -6.5f, -17.42f, lit623[82], lit623[69], lit623[166], lit623[54]);
     // Privatauto auf dem Lot westlich von haus1 (sichtbar erst ab Stufe 1).
-    privAutoMeshIdx = addMeshInst(MESH_CAR2_KLEIN, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f,
+    privAutoMeshIdx = addMeshInst(MESH_CAR2_KLEIN, kPrivAutoX, kPrivAutoY, 0.0f, lit623[54],
                                   1.0f, 1.0f, 1.0f, 150, 155, 165, 100.0f); // 509
     if (privAutoMeshIdx >= 0) cpuMeshes[privAutoMeshIdx].hidden = 1;
     for (int wi509 = 0; wi509 < 4; wi509++) // 509: Privatauto-Raeder (statisch)
-        privWheel509[wi509] = addMeshInst(MESH_WHEEL2_A, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f, 0.56f, 0.56f, 0.56f, 128, 128, 128, 100.0f);
+        privWheel509[wi509] = addMeshInst(MESH_WHEEL2_A, kPrivAutoX, kPrivAutoY, 0.0f, lit623[54], lit623[167], lit623[167], lit623[167], 128, 128, 128, 100.0f);
     for (int wi509 = 0; wi509 < 2; wi509++)
-        privDoor509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_KLEIN_R : MESH_DOOR2_KLEIN_L, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f, 150, 155, 165, 100.0f);
+        privDoor509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_KLEIN_R : MESH_DOOR2_KLEIN_L, kPrivAutoX, kPrivAutoY, 0.0f, lit623[54], 1.0f, 1.0f, 1.0f, 150, 155, 165, 100.0f);
     { float privAng509[2] = {0.0f, 0.0f};
-      car509Extras(1, kPrivAutoX, kPrivAutoY, 1.5708f, 0.0f, 0.0f, privWheel509, privDoor509, privAng509, true, 0); } // 509u: statisch, keine Kopplung
+      car509Extras(1, kPrivAutoX, kPrivAutoY, lit623[54], 0.0f, 0.0f, privWheel509, privDoor509, privAng509, true, 0); } // 509u: statisch, keine Kopplung
     printf("priv car ready mesh=%d x=%.1f y=%.1f\n", privAutoMeshIdx, (double)kPrivAutoX, (double)kPrivAutoY);
     fflush(stdout);
         // PARKEN-Schild an der Parkplatz-Einfahrt (Pfosten + Atlas-Quad).
-        addBox(-15.6f, -13.9f, 0, 0.1f, 0.1f, 1.5f, darkMetal);
-        addBox(-14.2f, -13.9f, 0, 0.1f, 0.1f, 1.5f, darkMetal);
-        addSignQuad(SIGN_PARKEN, -14.9f, -13.98f, 1.5f, 1.7f, 0.4150f, -1.5708f); // 386
-        addSignQuad(SIGN_PARKEN, -14.9f, -13.82f, 1.5f, 1.7f, 0.4150f, 1.5708f); // 386
+        addBox(-15.6f, -13.9f, 0, lit623[50], lit623[50], 1.5f, darkMetal);
+        addBox(-lit623[168], -13.9f, 0, lit623[50], lit623[50], 1.5f, darkMetal);
+        addSignQuad(SIGN_PARKEN, -14.9f, -13.98f, 1.5f, lit623[55], lit623[169], -lit623[54]); // 386
+        addSignQuad(SIGN_PARKEN, -14.9f, -13.82f, 1.5f, lit623[55], lit623[169], lit623[54]); // 386
         // Buesche an der SE-Fassade und zwei Tonnen (LAB522 B25):
-        lab522.mesh(MESH_BUSH, -7.5f, -14.5f, 0.0f, 0.3f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, -4.2f, -14.5f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, 10.5f, -14.5f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, 7.5f, -14.5f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 125, 125, 125, 58.0f);
-        lab522.mesh(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 128, 128, 128, 58.0f);
+        lab522.mesh(MESH_BUSH, -7.5f, -14.5f, 0.0f, lit623[27], lit623[55], 1.0f, lit623[92], 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_BUSH, -lit623[170], -14.5f, 0.0f, lit623[83], lit623[55], 1.0f, lit623[92], 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_BUSH, 10.5f, -14.5f, 0.0f, 2.0f, lit623[55], 1.0f, lit623[92], 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_BUSH, 7.5f, -14.5f, 0.0f, lit623[18], lit623[55], 1.0f, lit623[92], 110, 140, 105, 58.0f);
+        lab522.mesh(MESH_TRASH_BIN, -lit623[86], -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, lit623[20], 125, 125, 125, 58.0f);
+        lab522.mesh(MESH_TRASH_BIN, lit623[86], -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, lit623[20], 128, 128, 128, 58.0f);
         // LAB522 B24: Spielplatz/Freiflaeche am Altort abgebaut.
         // Hintergrundbebauung: langer Block Nord, Langer Block West.
         // Fassaden mit Quader-Muster, Schindeldach mit Muster 7.
-        addBoxPTex(0, 18.5f, -0.15f, 22, 6, 3.2f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(0, 18.5f, 3.05f, 21, 5, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
-        addBoxPTex(0, 18.5f, 3.55f, 19, 3.2f, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
-        addBoxTex(0, 18.5f, 3.95f, 19.0f, 0.55f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordblock
-        addBoxTex(0, 18.5f - 2.50f, 3.05f, 21.0f, 0.09f, 0.30f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nord (Schattenkante)
-        addBox(0, 15.44f, 1.3f, 20, 0.12f, 0.9f, bandCol);
-        addBoxPTex(-34, 6, -0.15f, 7, 20, 3.2f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(-34, 6, 3.05f, 6, 19, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
-        addBoxPTex(-34, 6, 3.55f, 4.2f, 17, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
-        addBoxTex(-34, 6, 3.95f, 0.55f, 17.0f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Westblock
-        addBoxTex(-34 + 3.00f, 6, 3.05f, 0.09f, 19.0f, 0.30f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe West (Schattenkante)
-        addBox(-30.44f, 6, 1.3f, 0.12f, 18, 0.9f, bandCol);
+        addBoxPTex(0, 18.5f, -lit623[8], 22, 6, lit623[6], blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(0, 18.5f, lit623[171], 21, 5, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(0, 18.5f, lit623[51], 19, lit623[6], lit623[72], makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBoxTex(0, 18.5f, lit623[89], 19.0f, lit623[74], lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordblock
+        addBoxTex(0, 18.5f - 2.50f, lit623[171], 21.0f, lit623[150], lit623[27], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nord (Schattenkante)
+        addBox(0, lit623[172], lit623[82], 20, lit623[43], lit623[92], bandCol);
+        addBoxPTex(-34, 6, -lit623[8], 7, 20, lit623[6], blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(-34, 6, lit623[171], 6, 19, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(-34, 6, lit623[51], lit623[170], 17, lit623[72], makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBoxTex(-34, 6, lit623[89], lit623[74], 17.0f, lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Westblock
+        addBoxTex(-34 + 3.00f, 6, lit623[171], lit623[150], 19.0f, lit623[27], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe West (Schattenkante)
+        addBox(-30.44f, 6, lit623[82], lit623[43], 18, lit623[92], bandCol);
         // Helle Systemcontainer (605: von der Reger-Fahrbahn nach Suedost versetzt, vorher 17,9.5 / 17,13.3): Bretter/Riefen.
-        addBoxPTex(26, 2.2f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
-        addBoxTex(26, 2.2f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
-        addBoxTex(26, 2.2f - 1.62f, 2.38f, 9.0f, 0.07f, 0.27f, makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
-        addBoxPTex(26, 6.0f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
-        addBoxTex(26, 6.0f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
-        addBoxTex(26, 6.0f - 1.62f, 2.38f, 9.0f, 0.07f, 0.27f, makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
+        addBoxPTex(26, lit623[98], -lit623[8], 9, 3, lit623[87], makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
+        addBoxTex(26, lit623[98], lit623[173], lit623[174], lit623[6], lit623[39], makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
+        addBoxTex(26, lit623[98] - lit623[175], lit623[176], 9.0f, lit623[46], lit623[177], makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
+        addBoxPTex(26, 6.0f, -lit623[8], 9, 3, lit623[87], makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
+        addBoxTex(26, 6.0f, lit623[173], lit623[174], lit623[6], lit623[39], makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
+        addBoxTex(26, 6.0f - lit623[175], lit623[176], 9.0f, lit623[46], lit623[177], makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
         // Weiterer Block Nordost und zwei Haeuser jenseits des Zauns
         // (Suedost = Wohngebiet am Gelaende, nur Kulisse).
-        addBoxPTex(34, 30, -0.15f, 11, 5, 3.0f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(34, 30, 2.85f, 10, 4, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
-        addBoxTex(34, 30, 3.35f, 10.0f, 0.55f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordost
-        addBoxTex(34, 30 - 2.04f, 2.85f, 10.0f, 0.09f, 0.28f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nordost (Schattenkante)
-        addBox(34, 27.44f, 1.2f, 9.5f, 0.12f, 0.9f, bandCol);
-        addBoxPTex(19, -19.5f, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(19, -19.5f, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
-        addBoxTex(19, -19.5f, 2.60f, 5.4f, 0.50f, 0.14f, makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 1
-        addBoxPTex(26, -20, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(26, -20, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
-        addBoxTex(26, -20, 2.60f, 5.4f, 0.50f, 0.14f, makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 2
+        addBoxPTex(34, 30, -lit623[8], 11, 5, 3.0f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(34, 30, lit623[178], 10, 4, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxTex(34, 30, lit623[179], 10.0f, lit623[74], lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordost
+        addBoxTex(34, 30 - lit623[180], lit623[178], 10.0f, lit623[150], lit623[165], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nordost (Schattenkante)
+        addBox(34, lit623[181], lit623[62], 9.5f, lit623[43], lit623[92], bandCol);
+        addBoxPTex(19, -19.5f, -lit623[8], 5, 4, lit623[91], makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(19, -19.5f, 2.25f, lit623[123], lit623[58], lit623[5], makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
+        addBoxTex(19, -19.5f, lit623[87], lit623[123], 0.50f, lit623[143], makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 1
+        addBoxPTex(26, -20, -lit623[8], 5, 4, lit623[91], makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(26, -20, 2.25f, lit623[123], lit623[58], lit623[5], makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
+        addBoxTex(26, -20, lit623[87], lit623[123], 0.50f, lit623[143], makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 2
         // Zusaetzliche Baumreihen (Waldkulisse) + Felsen als 3D-Modelle.
         {
             static const float treeXY[6][2] = {{-32, 6}, {-30, 16}, {33, 24.5f},
                                                {32, 2}, {-16, -18}, {12, -19}};
             for (int i = 0; i < 6; i++) {
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-                float ts = tm == MESH_TREE_OAK ? 0.9f : 0.85f;
+                float ts = tm == MESH_TREE_OAK ? lit623[92] : lit623[4];
                 float wx49 = treeXY[i][0], wy49 = treeXY[i][1];
                 tree349Relocate(&wx49, &wy49); // 349-FAHRBAHN
-                addMeshInst(tm, wx49, wy49, 0.0f, (float)i * 1.1f, ts, ts, ts, 105, 135, 100, 100.0f);
-                addCollisionBox(wx49, wy49, 0.6f, 0.6f); // 349-FAHRBAHN: fehlte
+                addMeshInst(tm, wx49, wy49, 0.0f, (float)i * lit623[83], ts, ts, ts, 105, 135, 100, 100.0f);
+                addCollisionBox(wx49, wy49, lit623[94], lit623[94]); // 349-FAHRBAHN: fehlte
             }
-            addMeshInst(MESH_ROCK, -18.0f, -12.5f, 0.0f, 0.5f, 1.3f, 1.3f, 1.1f, 160, 160, 155, 58.0f);
-            addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, 1.6f, 1.1f, 1.1f, 0.9f, 155, 155, 150, 58.0f);
-            addMeshInst(MESH_ROCK, 24.0f, 2.0f, 0.0f, 2.4f, 1.5f, 1.5f, 1.2f, 165, 165, 160, 58.0f);
-            addMeshInst(MESH_ROCK, -28.9f, -4.4f, 0.0f, 0.9f, 1.2f, 1.2f, 1.0f, 158, 158, 152, 58.0f);
+            addMeshInst(MESH_ROCK, -18.0f, -12.5f, 0.0f, 0.5f, lit623[82], lit623[82], lit623[83], 160, 160, 155, 58.0f);
+            addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, lit623[66], lit623[83], lit623[83], lit623[92], 155, 155, 150, 58.0f);
+            addMeshInst(MESH_ROCK, 24.0f, 2.0f, 0.0f, lit623[91], 1.5f, 1.5f, lit623[62], 165, 165, 160, 58.0f);
+            addMeshInst(MESH_ROCK, -28.9f, -lit623[58], 0.0f, lit623[92], lit623[62], lit623[62], 1.0f, 158, 158, 152, 58.0f);
         }
     }
 
@@ -22128,9 +22286,9 @@ static void buildRoom() {
     // (MESH_TENNIS_BALL, 68 mm, Filz+Naht statt Primitivkugel).
     for (int ti = 0; ti < 3; ti++) {
         tennisGroundMesh[ti] = addMeshInst(MESH_TENNIS_BALL, tennisGroundX[ti], tennisGroundY[ti], 0.0f,
-                                           0.7f * (float)ti, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
+                                           lit623[103] * (float)ti, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
         if (tennisGroundMesh[ti] >= 0 && tennisGroundMesh[ti] < numCpuMeshes)
-            cpuMeshes[tennisGroundMesh[ti]].pitch = 0.4f * (float)ti;
+            cpuMeshes[tennisGroundMesh[ti]].pitch = lit623[72] * (float)ti;
     }
     tennisHeldMesh = addMeshInst(MESH_TENNIS_BALL, playerX, playerY, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
     tennisProjMesh = addMeshInst(MESH_TENNIS_BALL, playerX, playerY, -5.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
@@ -22147,7 +22305,7 @@ static void buildRoom() {
     for (int i601 = 0; i601 < numCpuBoxes; i601++) { // 601v6: Zylinder entsteht im Spieler-Bauabschnitt (>= playerCpuStart)
         CpuBox *pb601 = &cpuBoxes[i601];
         if (pb601->hidden || pb601->texSide != TEX_METAL) continue;
-        if (pb601->hz <= 0.8f || pb601->cen[2] <= 1.0f || pb601->hx < 0.08f) continue;
+        if (pb601->hz <= lit623[56] || pb601->cen[2] <= 1.0f || pb601->hx < lit623[10]) continue;
         if (pb601->cen[0] >= -80.0f && pb601->cen[0] <= -20.0f && pb601->cen[1] >= -40.0f && pb601->cen[1] <= 5.0f) pb601->hidden = 1; // 601v7: Wellblech-Zylinder NW-Hauserfronten (Diagnose-Signatur); Fallrohre (hx 0.06) bleiben
     }
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
@@ -22158,59 +22316,59 @@ static void buildRoom() {
     // Residents (asylum seekers), police and security officers.
     // LAB522 (LAB-b D01-D07/C07): Homes/Yaws lokal -> LAB-Frame.
     float labNx, labNy;
-    lab522World(-7.13f, -3.1f, labNx, labNy); // 600
-    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
+    lab522World(-7.13f, -lit623[57], labNx, labNy); // 600
+    makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(92, 84, 78), makeColor(178, 84, 62),
             makeColor(198, 136, 80), makeColor(178, 58, 46), "SARA");
     // Bewohner 2 stand frueher im Spawn-Punkt (0,-4.8): die FP-Kamera
     // startete in seiner Figur. Etwas nach Norden in den Flur gerueckt.
-    lab522World(-2.6f, -2.6f, labNx, labNy);
+    lab522World(-lit623[87], -lit623[87], labNx, labNy);
     makeNpc(NPC_RESIDENT, labNx, labNy, 3.1415f + kLab522A,
             makeColor(100, 84, 70), makeColor(178, 120, 40),
             makeColor(160, 110, 70), makeColor(61, 107, 122), "OMAR");
     // Bewohner 3+4 ziehen erst mit Betten-Ausbau Lv1/Lv2 ein (eigene
     // Betten im Schlafzimmer, siehe Bett-Positionen unten im Bau).
-    lab522World(-9.0f, 4.6f, labNx, labNy);
-    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
+    lab522World(-9.0f, lit623[155], labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(70, 60, 80), makeColor(150, 80, 120),
             makeColor(198, 140, 90), makeColor(120, 60, 140), "LEYLA");
-    lab522World(-6.5f, 4.6f, labNx, labNy);
-    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
+    lab522World(-6.5f, lit623[155], labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(60, 70, 60), makeColor(90, 120, 140),
             makeColor(150, 105, 70), makeColor(60, 90, 110), "TARIK");
     // Bewohner 5+6 (Paar aus Suedasien) ziehen mit Betten-Ausbau Lv3 ein.
-    lab522World(-4.0f, 4.6f, labNx, labNy);
-    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
+    lab522World(-4.0f, lit623[155], labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(120, 50, 90), makeColor(200, 90, 120),
             makeColor(160, 110, 70), makeColor(230, 140, 40), "PRIYA");
-    lab522World(-11.5f, 4.6f, labNx, labNy);
-    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
+    lab522World(-11.5f, lit623[155], labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(50, 60, 70), makeColor(40, 130, 130),
             makeColor(150, 105, 70), makeColor(40, 90, 90), "ARJUN");
-    lab522World(-11.0f, -6.35f, labNx, labNy); // 594c: mittig hinterm Schreibtisch (0.6m Abstand), Blick in den Raum
-    makeNpc(NPC_POLICE, labNx, labNy, 1.5708f + kLab522A,
+    lab522World(-11.0f, -lit623[104], labNx, labNy); // 594c: mittig hinterm Schreibtisch (0.6m Abstand), Blick in den Raum
+    makeNpc(NPC_POLICE, labNx, labNy, lit623[54] + kLab522A,
             makeColor(28, 36, 60), makeColor(48, 70, 118),
             makeColor(224, 172, 105), makeColor(24, 38, 70));
-    lab522World(3.0f, -6.6f, labNx, labNy);
-    makeNpc(NPC_SECURITY, labNx, labNy, 1.5708f + kLab522A,
+    lab522World(3.0f, -lit623[96], labNx, labNy);
+    makeNpc(NPC_SECURITY, labNx, labNy, lit623[54] + kLab522A,
             makeColor(52, 58, 52), makeColor(74, 92, 74),
             makeColor(180, 130, 84), makeColor(30, 30, 30));
-    lab522World(9.0f, -3.9f, labNx, labNy);
-    makeNpc(NPC_SECURITY, labNx, labNy, -1.5708f + kLab522A,
+    lab522World(9.0f, -lit623[159], labNx, labNy);
+    makeNpc(NPC_SECURITY, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(52, 58, 52), makeColor(74, 92, 74),
             makeColor(120, 84, 52), makeColor(30, 30, 30));
     // Tax officer (arrives at the desk for the weekly audit) and the
     // three caregiver slots (off-stage until hired with L2).
     taxOfficerIdx = numNpcs;
-    lab522World(-6.5f, -3.2f, labNx, labNy);
-    makeNpc(NPC_TAXOFFICER, labNx, labNy, 1.5708f + kLab522A,
+    lab522World(-6.5f, -lit623[6], labNx, labNy);
+    makeNpc(NPC_TAXOFFICER, labNx, labNy, lit623[54] + kLab522A,
             makeColor(52, 44, 38), makeColor(102, 80, 56),
             makeColor(224, 172, 105), makeColor(44, 36, 30), "STEUERAMT");
     for (int ci = 0; ci < kMaxCaregivers; ci++) {
         char cname[12];
         snprintf(cname, sizeof(cname), "HELFER%d", ci + 1);
-        lab522World(11.0f - 1.4f * (float)ci, 6.2f, labNx, labNy);
-        makeNpc(NPC_CAREGIVER, labNx, labNy, -1.5708f + kLab522A,
+        lab522World(11.0f - lit623[20] * (float)ci, lit623[15], labNx, labNy);
+        makeNpc(NPC_CAREGIVER, labNx, labNy, -lit623[54] + kLab522A,
                 makeColor(60, 66, 70), makeColor(42, 157, 143),
                 makeColor(198, 136, 80), makeColor(224, 123, 36), cname);
     }
@@ -22220,44 +22378,44 @@ static void buildRoom() {
         synIntruders[ii].state = SYN_OFF;
         synIntruders[ii].scare = 0.0f;
         synIntruders[ii].spotX = 9.5f; synIntruders[ii].spotY = -10.0f;
-        synIntruders[ii].tx = 9.5f; synIntruders[ii].ty = -10.9f;
+        synIntruders[ii].tx = 9.5f; synIntruders[ii].ty = -lit623[182];
         static const RGBA intruderSkin[3] = {{198, 158, 116}, {150, 108, 72}, {104, 72, 48}};
         lab522World(9.5f, -13.4f, labNx, labNy); // LAB-b D07: Home im LAB-Frame (Event geparkt, s. synTrigger)
-        makeNpc(NPC_INTRUDER, labNx, labNy, 1.5708f + kLab522A,
+        makeNpc(NPC_INTRUDER, labNx, labNy, lit623[54] + kLab522A,
                 makeColor(48, 44, 40), makeColor(70, 60, 52),
                 intruderSkin[ii % 3], makeColor(30, 28, 26));
     }
     // 535 W5.2 Pass-Figur in der Halle (Ostseite am Door-Weg, blockiert nichts).
     {
         float passX535, passY535, doorX535, doorY535;
-        lab522World(-0.9f, 1.6f, passX535, passY535); // 535 W5.2 an der Laufspur ab Spawn (v=1,6, vor den Regalen), Blick zur Tuer
-        lab522World(0.0f, -8.15f, doorX535, doorY535);
+        lab522World(-lit623[92], lit623[66], passX535, passY535); // 535 W5.2 an der Laufspur ab Spawn (v=1,6, vor den Regalen), Blick zur Tuer
+        lab522World(0.0f, -lit623[13], doorX535, doorY535);
         passNpc535Idx = numNpcs;
-        makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535) + 3.14159f, // 535: Front (Bart/Pass) zeigt zur Tuer/Suedseite, Beleg 535-fig9/fig11
+        makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535) + lit623[183], // 535: Front (Bart/Pass) zeigt zur Tuer/Suedseite, Beleg 535-fig9/fig11
                 makeColor(38, 38, 44), makeColor(28, 46, 96),
                 makeColor(216, 170, 120), makeColor(54, 42, 30), "PASSMANN"); // 535d Haar dunkelbraun statt schwarz
         // 535c A2: Mesh-Figur wie Spieler/NPCs (meshOnly aus makeFigure bleibt, kein Override)
         for (int pi = 0; pi < 18; pi++) passProp535[pi] = -1;
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.145f, 0.045f, 0.10f, 0.0f, makeColor(76, 54, 36)); // Vollbart dunkelbraun (535d)
-        passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.17f, 0.04f, 0.11f, 0.0f, makeColor(54, 42, 30)); // Haar hinten dunkelbraun (535d)
+        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[184], lit623[185], lit623[50], 0.0f, makeColor(76, 54, 36)); // Vollbart dunkelbraun (535d)
+        passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[147], lit623[19], lit623[131], 0.0f, makeColor(54, 42, 30)); // Haar hinten dunkelbraun (535d)
         passProp535[2] = -1; // 548-Int: Atlas-Augen statt Box-Augen
         passProp535[3] = -1; // 548-Int: Atlas-Augen statt Box-Augen
-        passProp535[4] = appendCpuBox(cen0, ax0, ax1, ax2, 0.135f, 0.006f, 0.095f, 0.0f, makeColor(122, 32, 32)); // Pass-Einband
-        passProp535[5] = appendCpuBox(cen0, ax0, ax1, ax2, 0.062f, 0.008f, 0.088f, 0.0f, makeColor(242, 236, 218)); // Pass-Seite
-        passProp535[6] = appendCpuBox(cen0, ax0, ax1, ax2, 0.062f, 0.008f, 0.088f, 0.0f, makeColor(242, 236, 218)); // Pass-Seite
-        passProp535[7] = appendCpuBox(cen0, ax0, ax1, ax2, 0.045f, 0.004f, 0.008f, 0.0f, makeColor(42, 48, 64)); // Druckzeile
-        passProp535[8] = appendCpuBox(cen0, ax0, ax1, ax2, 0.045f, 0.004f, 0.008f, 0.0f, makeColor(42, 48, 64)); // Druckzeile
-        passProp535[9] = appendCpuBox(cen0, ax0, ax1, ax2, 0.045f, 0.004f, 0.008f, 0.0f, makeColor(42, 48, 64)); // Druckzeile
-        passProp535[10] = appendCpuBox(cen0, ax0, ax1, ax2, 0.02f, 0.004f, 0.013f, 0.0f, makeColor(204, 42, 42)); // roter Stempel
-        passProp535[11] = appendCpuBox(cen0, ax0, ax1, ax2, 0.037f, 0.037f, 0.085f, 0.0f, makeColor(112, 62, 26)); // Bierflasche braun
-        passProp535[12] = appendCpuBox(cen0, ax0, ax1, ax2, 0.018f, 0.018f, 0.05f, 0.0f, makeColor(112, 62, 26)); // Flaschenhals
-        passProp535[13] = appendCpuBox(cen0, ax0, ax1, ax2, 0.040f, 0.040f, 0.032f, 0.0f, makeColor(238, 234, 226)); // Etikett weiss (neutral)
-        passProp535[14] = appendCpuBox(cen0, ax0, ax1, ax2, 0.0415f, 0.0415f, 0.010f, 0.0f, makeColor(204, 42, 42)); // Etikett rot (kein Markenlogo)
-        passProp535[15] = appendCpuBox(cen0, ax0, ax1, ax2, 0.055f, 0.025f, 0.016f, 0.0f, makeColor(76, 54, 36)); // Schnauzer dunkelbraun (535d)
-        passProp535[16] = appendCpuBox(cen0, ax0, ax1, ax2, 0.20f, 0.015f, 0.030f, 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
-        passProp535[17] = appendCpuBox(cen0, ax0, ax1, ax2, 0.20f, 0.015f, 0.030f, 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
+        passProp535[4] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[186], lit623[187], lit623[188], 0.0f, makeColor(122, 32, 32)); // Pass-Einband
+        passProp535[5] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[189], lit623[190], lit623[191], 0.0f, makeColor(242, 236, 218)); // Pass-Seite
+        passProp535[6] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[189], lit623[190], lit623[191], 0.0f, makeColor(242, 236, 218)); // Pass-Seite
+        passProp535[7] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], 0.0f, makeColor(42, 48, 64)); // Druckzeile
+        passProp535[8] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], 0.0f, makeColor(42, 48, 64)); // Druckzeile
+        passProp535[9] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], 0.0f, makeColor(42, 48, 64)); // Druckzeile
+        passProp535[10] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[164], lit623[192], lit623[193], 0.0f, makeColor(204, 42, 42)); // roter Stempel
+        passProp535[11] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[194], lit623[194], lit623[195], 0.0f, makeColor(112, 62, 26)); // Bierflasche braun
+        passProp535[12] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[196], lit623[196], lit623[68], 0.0f, makeColor(112, 62, 26)); // Flaschenhals
+        passProp535[13] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[19], lit623[19], lit623[197], 0.0f, makeColor(238, 234, 226)); // Etikett weiss (neutral)
+        passProp535[14] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[198], lit623[198], lit623[199], 0.0f, makeColor(204, 42, 42)); // Etikett rot (kein Markenlogo)
+        passProp535[15] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[137], lit623[200], lit623[201], 0.0f, makeColor(76, 54, 36)); // Schnauzer dunkelbraun (535d)
+        passProp535[16] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[0], lit623[202], lit623[141], 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
+        passProp535[17] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[0], lit623[202], lit623[141], 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
     }
     // Village contact persons from the building table (bank advisor,
     // hardware-store keeper, market cashier, filling-station attendant).
@@ -22265,7 +22423,7 @@ static void buildRoom() {
     for (int vi = 0; vi < kNumVillageBuildings; vi++) {
         const VillageBuilding *vb = &kVillageBuildings[vi];
         if (vb->npcKind < 0) continue;
-        float vyaw = vb->typ == 3 ? -1.5708f : 1.5708f; // Tankwart schaut zur Zapfsaeule
+        float vyaw = vb->typ == 3 ? -lit623[54] : lit623[54]; // Tankwart schaut zur Zapfsaeule
         RGBA vleg = makeColor(44, 46, 54), vbody = makeColor(58, 64, 78);
         RGBA vskin = makeColor(224, 172, 105), vcap = makeColor(40, 44, 52);
         if (vb->npcKind == NPC_BAUMARKT) { vbody = makeColor(178, 58, 46); vleg = makeColor(84, 70, 56); vcap = makeColor(60, 55, 50); }
@@ -22280,13 +22438,13 @@ static void buildRoom() {
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         playerWeaponCpu = appendCpuBox(cen0, ax0, ax1, ax2,
-                                       0.34f, 0.08f, 0.10f, 0.0f,
+                                       lit623[64], lit623[10], lit623[50], 0.0f,
                                        makeColor(55, 58, 66));
         playerWeaponCpuB = appendCpuBox(cen0, ax0, ax1, ax2,
-                                        0.17f, 0.045f, 0.05f, 0.0f,
+                                        lit623[147], lit623[185], lit623[68], 0.0f,
                                         makeColor(40, 42, 48));
         playerWeaponCpuC = appendCpuBox(cen0, ax0, ax1, ax2,
-                                        0.07f, 0.06f, 0.15f, 0.0f,
+                                        lit623[46], lit623[48], lit623[8], 0.0f,
                                         makeColor(92, 64, 40));
         if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes) {
             cpuBoxes[playerWeaponCpuC].texTop = TEX_WOOD;
@@ -22294,14 +22452,14 @@ static void buildRoom() {
         }
         for (int i = 0; i < 6; i++) {
             wasteCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                       0.38f, 0.28f, 0.16f, 0.0f,
+                                       lit623[149], lit623[165], lit623[45], 0.0f,
                                        makeColor(138, 118, 72));
             wasteActive[i] = false;
             wasteX[i] = 0.0f; wasteY[i] = 0.0f;
         }
         for (int i = 0; i < 6; i++) { // Chunk C3: Kot-Haufen (braun)
             kotCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                     0.42f, 0.32f, 0.14f, 0.0f,
+                                     lit623[73], lit623[7], lit623[143], 0.0f,
                                      makeColor(101, 67, 33));
             kotPileOn[i] = false;
             kotX[i] = 0.0f; kotY[i] = 0.0f; kotAge[i] = 0.0f;
@@ -22311,7 +22469,7 @@ static void buildRoom() {
         // Blutlachen: flache, dunkelrote Decals auf dem Boden.
         for (int i = 0; i < kBloodPool; i++) {
             bloodCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                       0.24f, 0.18f, 0.012f, 0.0f,
+                                       lit623[71], lit623[39], lit623[203], 0.0f,
                                        makeColor(126, 18, 22));
             bloodActive[i] = false;
             bloodX[i] = 0.0f; bloodY[i] = 0.0f;
@@ -22325,7 +22483,7 @@ static void buildRoom() {
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         for (int i = 0; i < 24; i++) { // R16: 16 Viewmodel-Boxen; 526x: 24
             vmCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                    0.05f, 0.05f, 0.05f, 0.0f,
+                                    lit623[68], lit623[68], lit623[68], 0.0f,
                                     makeColor(216, 170, 128));
             hideCpuBox(vmCpu[i]);
             if (vmCpu[i] >= 0) cpuBoxVm524[vmCpu[i]] = 1; // 524d: VM-Marke
@@ -22380,8 +22538,8 @@ static void buildRoom() {
                    + (evaluateShot(NPC_POLICE) == SHOT_WASTE ? 1 : 0)
                    + (evaluateShot(NPC_SECURITY) == SHOT_WASTE ? 1 : 0)
                    + (evaluateShot(-1) == SHOT_SAFE ? 1 : 0);
-        float behind = noticeDelayFor(1.5708f, 0.0f, -1.0f);
-        float front = noticeDelayFor(1.5708f, 0.0f, 1.0f);
+        float behind = noticeDelayFor(lit623[54], 0.0f, -1.0f);
+        float front = noticeDelayFor(lit623[54], 0.0f, 1.0f);
         printf("npcs=%d police=1 security=2 residents=%d\n", numNpcs, residentCount());
         printf("rule_checks waste=%d wound=%d safe=%d delay_ok=%d\n",
                evaluateShot(NPC_RESIDENT) == SHOT_WASTE ? 1 : 0,
