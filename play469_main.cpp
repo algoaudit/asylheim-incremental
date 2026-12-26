@@ -26486,6 +26486,107 @@ static void drawKompass620(qword_t **q) { // 620: schlanke Kompass-Pille oben mi
     float tickX = x + cellW * ((float)sec + kTaxi620[27]) + (rel / kTaxi620[33]) * cellW;
     emitScreenQuad(q, tickX - kTaxi620[47] * kTaxi620[27], y + kTaxi620[48], kTaxi620[47], kTaxi620[49], 255, 210, 90);
 }
+
+// ===== 627 stunt627 / wash627 / signs627 (Monster-Rampe, Waschanlage, Strassenschilder) =====
+// Alle neuen Float-Konstanten gebuendelt hier (.data, volatile) statt .lit4-Literale.
+// 0/1 Rampenmitte (Offene Flaeche Ost-Reger), 2 Rampen-Yaw (SE, quer zur Reger), 3/4 halbe Laenge/Breite,
+// 5 Rampenhoehe, 6 Stunt-Mindesttempo km/h, 7 Gravitation, 8 Stunt-Cooldown s, 9/10 Waschmitte (82,5/25,5 OSM-frei Ost-Reger; war (71,26) auf OSM-Seitenstr., P0-4),
+// 11 Wasch-Yaw (Reger-Richtung), 12/13 Zonen-Halblaenge/-breite, 14 Wasch-Maximaltempo km/h, 15 Wasch-Cooldown s,
+// 16 Waschdauer s, 17 Wasch-Heilung (Schadenspunkte), 18 Sicht-Culling^2, 19/20 Buersten-Tempo idle/schnell,
+// 21 Hinweis-Wiederholung s, 22 Deckstaerke, 23 Schild-Pixelgroesse, 24/25 Schildtafel-Breite/-Hoehe,
+// 26 Pfostenhoehe, 27 Schild-Hoehenlage, 28 Schaum-Basis-Z, 29 Schaumradius, 30..38 Schilder (x,y,yaw),
+// 39 Schaumgroesse, 40 Buersten-Latabstand, 41 Buersten-Armradius, 42 2pi, 43 Buersten-Schritt (2pi/3),
+// 44 Schaum-Alpha, 45 Halb, 46 Schaum-Hash, 47/48 0,4/0,6, 49 0,03, 50 0,09, 51 0,18, 52 0,05, 53 0,35,
+// 54 0,07, 55 0,02, 56 0,06, 57 0,12, 58 0,04, 59 0,08, 60 0,25, 61 1,9, 62 1,65, 63 1,55, 64 3,1,
+// 65 1,78, 66 4,2, 67 3,0, 68 3,65, 69 3,15, 70 3,4, 71 pi/2, 72 0,055, 73 0,045, 74 0,92, 75 5,0,
+// 76 4,0, 77 2,0, 78 0,14, 79 0,28, 80 0,1, 81 0,55, 82 0,16, 83 1,25, 84 2,5, 85 0,17, 86 2,3, 87 0,075.
+static volatile float k627[89] = {52.0f, 14.0f, -1.177f, 2.6f, 1.35f, 1.15f, 40.0f, 9.8f,
+                                     30.0f, 82.5f, 25.5f, 0.394f, 2.6f, 1.7f, 12.0f, 20.0f, 2.5f, 15.0f,
+                                     7225.0f, 0.8f, 7.0f, 1.6f, 0.14f, 0.052f, 2.1f, 0.62f, 2.6f, 2.35f,
+                                     0.9f, 1.5f, -13.5f, -7.1f, 0.513f, 308.0f, -401.5f, 1.5708f, -0.5f, -16.8f, 0.0f,
+                                     0.55f, 1.25f, 0.3f, 6.2831853f, 2.0943951f, 120.0f, 0.5f, 2.39996f, 0.4f, 0.6f,
+                                     0.03f, 0.09f, 0.18f, 0.05f, 0.35f, 0.07f, 0.02f, 0.06f, 0.12f, 0.04f, 0.08f, 0.25f,
+                                     1.9f, 1.65f, 1.55f, 3.1f, 1.78f, 4.2f, 3.0f, 3.65f, 3.15f, 3.4f, 1.5708f, 0.055f,
+                                     0.045f, 0.92f, 5.0f, 4.0f, 2.0f, 0.14f, 0.28f, 0.1f, 0.55f, 0.16f, 1.25f, 2.5f, 0.17f, 2.3f, 0.075f, 3.6f};
+static float stunt627Z, stunt627Vz, stunt627PrevAlong, stunt627Cd, wash627Cd, wash627T, wash627HintT; // .bss-Null
+static int stunt627Air, stunt627Launch, stunt627OnRamp;
+static const char *k627SignStr[] = {"REGERSTR.", "BAHNHOFSTR.", "DORFPLATZ"};
+static const char glyph627[91] = "257556565634443655567464774644345535575544447577552555265644656553421672222555757124700002"; // 18 Glyphen x 5 Zeilen (3x5, Ziffer=Bitmaske Zeile)
+static const char glyphChars627[19] = "ABCDEFGHLNOPRSTWZ.";
+static int __attribute__((noinline)) glyphIdx627(char c) {
+    for (int i627 = 0; i627 < 18; i627++) if (glyphChars627[i627] == c) return i627;
+    return 17;
+}
+static int glyph627At(int idx627, int row627) { return glyph627[idx627 * 5 + row627] - '0'; }
+static int __attribute__((noinline)) hall627() { return playerInHall(); } // 627: LAB-Guard ohne Inline-Vervielfachung (lit4-Schonung)
+static void __attribute__((noinline)) pill627(const char *a, const char *b) { showPill(a, b); } // 627: Pille ohne Inline-Vervielfachung
+static void __attribute__((noinline)) stuntWash627Tick(float dt, uint32 buttons, uint32 pressed) {
+    (void)buttons;
+    if (stunt627Cd > k627[38]) stunt627Cd -= dt;
+    if (wash627Cd > k627[38]) wash627Cd -= dt;
+    if (wash627HintT > k627[38]) wash627HintT -= dt;
+    if (wash627T > k627[38]) {
+        wash627T -= dt;
+        if (wash627T <= k627[38]) { wash627T = k627[38]; pill627("WAGEN GEWASCHEN!", ""); } // 627 wash627 fertig (0 = Tabellenwert k627[38], spart .lit4)
+    }
+    float fx627 = cosf(k627[2]), fy627 = sinf(k627[2]), rx627 = -fy627, ry627 = fx627; // Rampenachse SE
+    float relx627 = bulliX - k627[0], rely627 = bulliY - k627[1];
+    float along627 = relx627 * fx627 + rely627 * fy627, lat627 = relx627 * rx627 + rely627 * ry627;
+    float spdKmh627 = fabsf(bulliSpeed) * k627[88]; // km/h-Faktor 3,6 aus Tabelle (kein Inline-Literal)
+    if (!drivingBulli || gameState != GS_PLAY || hall627()) {
+        stunt627Z = k627[38]; stunt627Vz = k627[38]; stunt627Air = 0; stunt627Launch = 0; stunt627OnRamp = 0;
+    } else if (stunt627Air) { // Flugphase: Gravitation bis zur Landung (z nie < 0)
+        stunt627Vz -= k627[7] * dt;
+        stunt627Z += stunt627Vz * dt;
+        if (stunt627Z <= k627[38]) {
+            stunt627Z = k627[38]; stunt627Air = 0;
+            if (stunt627Launch && stunt627Cd <= k627[38]) {
+                stunt627Cd = k627[8];
+                creditGeldNow(25);
+                showMsg("MONSTER-STUNT!", "+25 EUR", "", "", 255, 200, 60, k627[16], false); // Gold-Banner (Kompass 620 blendet via msgCount aus; Dauer = 2,5 s wie Waschzeit)
+            }
+            stunt627Launch = 0;
+        }
+    } else if (fabsf(lat627) <= k627[4] && along627 >= -k627[3] && along627 <= k627[3]) { // auf der Rampe: Hoehe folgt der Neigung
+        float invLen627 = (k627[45] + k627[45]) / (k627[3] + k627[3]); // 1,0 ohne Literal
+        stunt627Z = (along627 * invLen627 + k627[45]) * k627[5];
+        stunt627OnRamp = 1; stunt627PrevAlong = along627;
+    } else {
+        if (stunt627OnRamp && stunt627PrevAlong > -k627[3] && along627 > k627[3]) { // Rampe oben verlassen
+            float slope627 = sqrtf((k627[3] + k627[3]) * (k627[3] + k627[3]) + k627[5] * k627[5]);
+            if (bulliSpeed > k627[38] && spdKmh627 >= k627[6]) {
+                stunt627Air = 1; stunt627Launch = 1;
+                stunt627Vz = bulliSpeed * k627[5] / slope627;
+            } else { stunt627Air = 1; stunt627Launch = 0; stunt627Vz = k627[38]; } // langsam/abwaerts: kurzer Fall ohne Bonus
+        } else if (stunt627OnRamp && stunt627Z > k627[38]) { stunt627Air = 1; stunt627Launch = 0; stunt627Vz = k627[38]; } // seitlich/rueckwaerts abgekommen
+        stunt627OnRamp = 0;
+    }
+    { // 627 wash627: Waschbucht neben der Tankstelle, langsam vorfahren, X = waschen (5 EUR)
+        float wfx627 = cosf(k627[11]), wfy627 = sinf(k627[11]), wrx627 = -wfy627, wry627 = wfx627;
+        float wrelx627 = bulliX - k627[9], wrely627 = bulliY - k627[10];
+        float walong627 = wrelx627 * wfx627 + wrely627 * wfy627, wlat627 = wrelx627 * wrx627 + wrely627 * wry627;
+        int inBay627 = drivingBulli && gameState == GS_PLAY && !hall627() && fabsf(wlat627) < k627[13] && fabsf(walong627) < k627[12];
+        if (inBay627 && spdKmh627 < k627[14] && wash627Cd <= k627[38] && wash627T <= k627[38] && wash627HintT <= k627[38]) {
+            pill627("X: WASCHANLAGE (5 EUR)", "");
+            wash627HintT = k627[21];
+        }
+        if (inBay627 && (pressed & (uint32)sk::PADCROSS) != 0 && spdKmh627 < k627[14] && wash627Cd <= k627[38] && wash627T <= k627[38]) {
+            if (geld >= 5) {
+                geld -= 5;
+                wash627Cd = k627[15]; wash627T = k627[16];
+                float nd627 = bulliCrashDmg - k627[17]; // +15 % Wagenzustand (keine Vollreparatur wie Pay'n'Spray)
+                if (nd627 < k627[38]) nd627 = k627[38];
+                bulliCrashDmg = nd627;
+                if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) trafficCars[stolenCarIdx].crashDmg = nd627;
+                audioTone(1);
+            } else if (wash627HintT <= k627[38]) {
+                pill627("WASCHANLAGE", "5 EUR FEHLT");
+                wash627HintT = k627[21];
+            }
+        }
+    }
+}
+
 // ===== Ende 620 Block A =====
 
 static struct Service614 {
@@ -26945,7 +27046,7 @@ static void poseTraffic509(int ci) {
     for (int pf574 = 0; pf574 < 10; pf574++) { // 574a: Folge-Segmente folgen dem Koerper
         if (c->partIdx[pf574] < 0 || c->partIdx[pf574] >= numCpuMeshes) continue;
         CpuMeshInst *pb559 = &cpuMeshes[c->partIdx[pf574]];
-        pb559->x = c->x; pb559->y = c->y; pb559->z = 0.0f; pb559->yaw = yaw;
+        pb559->x = c->x; pb559->y = c->y; pb559->z = driven ? stunt627Z : 0.0f; pb559->yaw = yaw; // 627 stunt627 Sprunghoehe
         pb559->sx = pb559->sy = pb559->sz = 1.0f; pb559->secSt = 0;
     }
     if (ci >= numTrafficCars && !driven) { // 509x: Parkwagen-Teile nur in Nah-Stufe; ferne gar nicht posen
@@ -27016,7 +27117,7 @@ static void poseTrafficCar(int ci) {
                   yaw, 0.08f, 0.7f, 0.12f, true);
     if (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) {
         CpuMeshInst *mi = &cpuMeshes[c->meshIdx];
-        mi->x = c->x; mi->y = c->y; mi->z = 0.0f; mi->yaw = yaw; mi->hidden = 0;
+        mi->x = c->x; mi->y = c->y; mi->z = (ci == stolenCarIdx && drivingBulli) ? stunt627Z : 0.0f; mi->yaw = yaw; mi->hidden = 0; // 627 stunt627
     }
     for (int bi = 0; bi < 8; bi++) hideCpuBox(c->cpu[bi]); // Mesh zeichnet, Boxen aus
     poseTraffic509(ci); // 509: Raeder/Tueren/Lichter am Mesh nachfuehren
@@ -28938,9 +29039,9 @@ static void bulliSyncMesh() {
         mi->hidden = 0; // Heim-Bulli bleibt am Parkplatz
         if(drivingBulli && showLights) { mi->lodProxy=0; mi->secSt=0; }
         mi->x = showLights ? bulliX : savedBulliX;
-        mi->y = showLights ? bulliY : savedBulliY; mi->z = 0.0f;
+        mi->y = showLights ? bulliY : savedBulliY; mi->z = showLights ? stunt627Z : 0.0f; // 627 stunt627 Sprunghoehe
         mi->yaw = showLights ? bulliYaw : savedBulliYaw;
-        for (int pf574 = 0; pf574 < 10; pf574++) { if (bulliPartIdx[pf574] < 0 || bulliPartIdx[pf574] >= numCpuMeshes) continue; CpuMeshInst *pb559 = &cpuMeshes[bulliPartIdx[pf574]]; pb559->x = mi->x; pb559->y = mi->y; pb559->z = 0.0f; pb559->yaw = mi->yaw; pb559->sx = pb559->sy = pb559->sz = 1.0f; pb559->secSt = 0; } // 574a
+        for (int pf574 = 0; pf574 < 10; pf574++) { if (bulliPartIdx[pf574] < 0 || bulliPartIdx[pf574] >= numCpuMeshes) continue; CpuMeshInst *pb559 = &cpuMeshes[bulliPartIdx[pf574]]; pb559->x = mi->x; pb559->y = mi->y; pb559->z = mi->z; pb559->yaw = mi->yaw; pb559->sx = pb559->sy = pb559->sz = 1.0f; pb559->secSt = 0; } // 574a/627 Sprunghoehe
     }
     if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars+parkCount489 && drivingBulli) {
         TrafficCar *sc = &trafficCars[stolenCarIdx];
@@ -31954,6 +32055,7 @@ static void updateGame(float dt, float elapsed) {
     if (bulliToggleGuard > 0) bulliToggleGuard--;
     if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
     taxi620Tick(dt, buttons, pressed); // 620 taxi620
+    stuntWash627Tick(dt, buttons, pressed); // 627 stunt627/wash627
     rebTick(dt, drivingBulli); // GTA-ACTIVE-HUD-PHOTO HOOK: !drivingBulli beendet das Banner sofort
     radioHud621Tick(dt); stats621Tick(dt); // 621 radioHud621/stats621
     // First person: only the sticks turn/walk (right stick X turns
@@ -45589,6 +45691,115 @@ static void __attribute__((noinline)) emitBusDekoUhr619() {
     emitBus619();
     deko619();
 }
+
+static void __attribute__((noinline)) rampBox627(float cx, float cy, float cz, float fx, float fy, float rx, float ry, float pc, float ps, float wid, float len627, float thick, RGBA col) {
+    CpuBox b = {};
+    b.cen[0] = cx; b.cen[1] = cy; b.cen[2] = cz;
+    b.ax0[0] = rx; b.ax0[1] = ry; b.ax0[2] = k627[38];
+    b.ax1[0] = fx * pc; b.ax1[1] = fy * pc; b.ax1[2] = ps;
+    b.ax2[0] = -fx * ps; b.ax2[1] = -fy * ps; b.ax2[2] = pc;
+    b.hx = wid * k627[45]; b.hy = len627 * k627[45]; b.hz = thick * k627[45];
+    b.rad = sqrtf(wid * wid + len627 * len627 + thick * thick) * k627[45];
+    b.texTop = b.texSide = -1; b.col = b.colB = col; b.glow = 0;
+    worldBox616(&b);
+}
+static void __attribute__((noinline)) text627Box(float cx, float cy, float cz, float yaw627, float nrmSide, const char *text, float px, RGBA col) {
+    float fx627 = cosf(yaw627), fy627 = sinf(yaw627);
+    float nx627 = -fy627 * nrmSide, ny627 = fx627 * nrmSide; // Plattennormale (Seite +1/-1)
+    int n627 = 0; while (text[n627]) n627++;
+    if (!n627) return;
+    float totalW627 = (float)(n627 * 4 - 1) * px;
+    for (int ci627 = 0; ci627 < n627; ci627++) {
+        int g627 = glyphIdx627(text[ci627]);
+        for (int row627 = 0; row627 < 5; row627++) {
+            for (int col627 = 0; col627 < 3; col627++) {
+                if (!(glyph627At(g627, row627) & (1 << (2 - col627)))) continue;
+                float u627 = -totalW627 * k627[45] + (float)(ci627 * 4 + col627) * px + px * k627[45];
+                u627 = -u627; // Frontseite: u gegen Blickrichtung des Betrachters spiegeln (sonst gespiegelte Schrift)
+                float zz627 = cz + (k627[77] - (float)row627) * px;
+                box610(cx + fx627 * u627 + nx627 * k627[73], cy + fy627 * u627 + ny627 * k627[73], zz627, px * k627[74], k627[49], px * k627[74], col, yaw627);
+            }
+        }
+    }
+}
+static void __attribute__((noinline)) emit627Deko() { // 627: Rampe + Waschportal + Strassenschilder als Weltboxen (wie 619), LAB-/Innenraum-Guard
+    if (gameState != GS_PLAY || hall627() || insideEnterableBuilding(playerX, playerY, 0)) return;
+    { // --- 627 stunt627: Stahl-/Holz-Baurampe mit rot-weissen Warnstreifen (Ost-Reger-Freiflaeche)
+        float dx627 = k627[0] - viewEye[0], dy627 = k627[1] - viewEye[1];
+        if (dx627 * dx627 + dy627 * dy627 < k627[18]) {
+            float fx627 = cosf(k627[2]), fy627 = sinf(k627[2]), rx627 = -fy627, ry627 = fx627;
+            float len627 = k627[3] + k627[3];
+            float slope627 = sqrtf(len627 * len627 + k627[5] * k627[5]);
+            float pc627 = len627 / slope627, ps627 = k627[5] / slope627;
+            RGBA steel627 = makeColor(96, 104, 112), wood627 = makeColor(122, 90, 58);
+            RGBA red627 = makeColor(212, 32, 36), white627 = makeColor(238, 240, 242);
+            for (int i627 = 0; i627 < 5; i627++) { // geneigte Decksegmente + rot-weisse Warnstreifen an beiden Raendern
+                float along627 = -k627[3] + ((float)i627 + k627[45]) * len627 / k627[75];
+                float h627 = (along627 / len627 + k627[45]) * k627[5];
+                float cx627 = k627[0] + fx627 * along627, cy627 = k627[1] + fy627 * along627;
+                rampBox627(cx627, cy627, h627 - k627[49], fx627, fy627, rx627, ry627, pc627, ps627, k627[4] + k627[4], len627 / k627[75], k627[22], steel627);
+                for (int s627 = -1; s627 <= 1; s627 += 2) {
+                    float fs627 = (float)s627;
+                    rampBox627(cx627 + rx627 * fs627 * (k627[4] - k627[50]), cy627 + ry627 * fs627 * (k627[4] - k627[50]), h627 + k627[50], fx627, fy627, rx627, ry627, pc627, ps627, k627[51], len627 / k627[75], k627[52], (i627 + s627 + 4) % 2 ? red627 : white627);
+                }
+            }
+            for (int i627 = 0; i627 < 4; i627++) { // gestaffelte Seitenwangen (Holz)
+                float along627 = -k627[3] + ((float)i627 + k627[45]) * len627 / k627[76];
+                float h627 = (along627 / len627 + k627[45]) * k627[5];
+                for (int s627 = -1; s627 <= 1; s627 += 2) {
+                    float fs627 = (float)s627;
+                    box610(k627[0] + fx627 * along627 + rx627 * fs627 * (k627[4] + k627[54]), k627[1] + fy627 * along627 + ry627 * fs627 * (k627[4] + k627[54]), h627 * k627[45], len627 / k627[76], k627[78], h627, wood627, k627[2]);
+                }
+            }
+            for (int i627 = 0; i627 < 5; i627++) { // Frontbrett am Fuss (rot-weiss)
+                float lat627 = -k627[4] + ((float)i627 + k627[45]) * (k627[4] + k627[4]) / k627[75];
+                box610(k627[0] - fx627 * (k627[3] + k627[49]) + rx627 * lat627, k627[1] - fy627 * (k627[3] + k627[49]) + ry627 * lat627, k627[79], k627[80], (k627[4] + k627[4]) / k627[75], k627[81], (i627 % 2) ? white627 : red627, k627[2]);
+            }
+        }
+    }
+    { // --- 627 wash627: blau-silbernes Waschportal mit zwei rotierenden Walzen (neben Tankstelle)
+        float dx627 = k627[9] - viewEye[0], dy627 = k627[10] - viewEye[1];
+        if (dx627 * dx627 + dy627 * dy627 < k627[18]) {
+            float fx627 = cosf(k627[11]), fy627 = sinf(k627[11]), rx627 = -fy627, ry627 = fx627;
+            RGBA blue627 = makeColor(30, 90, 190), blueL627 = makeColor(90, 170, 240);
+            RGBA dark627 = makeColor(28, 34, 44), white627 = makeColor(240, 244, 248);
+            for (int a627 = -1; a627 <= 1; a627 += 2) {
+                float fa627 = (float)a627;
+                for (int e627 = -1; e627 <= 1; e627 += 2) { // vier Saeulen
+                    float fe627 = (float)e627;
+                    box610(k627[9] + fx627 * fe627 * k627[61] + rx627 * fa627 * k627[62], k627[10] + fy627 * fe627 * k627[61] + ry627 * fa627 * k627[62], k627[63], k627[53], k627[53], k627[64], blue627, k627[11]);
+                }
+            }
+            box610(k627[9] - fx627 * k627[61], k627[10] - fy627 * k627[61], k627[67], k627[47], k627[68], k627[45], blue627, k627[11]); // Querbalken Einfahrt
+            box610(k627[9] + fx627 * k627[61], k627[10] + fy627 * k627[61], k627[67], k627[47], k627[68], k627[45], blue627, k627[11]); // Querbalken Ausfahrt
+            float hpx627 = k627[27] + k627[48]; // Kopfschild WASCHANLAGE an der Einfahrt
+            box610(k627[9] - fx627 * (k627[61] + k627[59]), k627[10] - fy627 * (k627[61] + k627[59]), hpx627, k627[59], k627[70], k627[25], white627, k627[11]);
+            text627Box(k627[9] - fx627 * (k627[61] + k627[59]), k627[10] - fy627 * (k627[61] + k627[59]), hpx627, k627[11] + k627[71], k627[45] + k627[45], "WASCHANLAGE", k627[72], blue627);// Kopftext 1,0-Seite
+            float ph627 = gameClock * (wash627T > k627[38] ? k627[20] : k627[19]);
+            for (int s627 = -1; s627 <= 1; s627 += 2) { // zwei rotierende Buersten-Walzen
+                float fs627 = (float)s627;
+                float wx627 = k627[9] + rx627 * fs627 * k627[40], wy627 = k627[10] + ry627 * fs627 * k627[40];
+                box610(wx627, wy627, k627[83], k627[51], k627[51], k627[84], dark627, k627[38]); // Achse
+                for (int j627 = 0; j627 < 3; j627++) {
+                    float ang627 = ph627 * fs627 + (float)j627 * k627[43];
+                    RGBA bc627 = j627 == 0 ? blue627 : (j627 == 1 ? blueL627 : makeColor(25, 80, 180));
+                    box610(wx627 + cosf(ang627) * k627[41], wy627 + sinf(ang627) * k627[41], k627[5], k627[85], k627[85], k627[86], bc627, k627[38]);
+                }
+            }
+        }
+    }
+    for (int s627 = 0; s627 < 3; s627++) { // --- 627 signs627: weisse Strassenschilder mit dunklem Rand am Gehwegrand
+        float sx627 = k627[30 + s627 * 3], sy627 = k627[31 + s627 * 3], syaw627 = k627[32 + s627 * 3];
+        float dx627 = sx627 - viewEye[0], dy627 = sy627 - viewEye[1];
+        if (dx627 * dx627 + dy627 * dy627 > k627[18]) continue;
+        RGBA steel627 = makeColor(92, 98, 104), dark627 = makeColor(24, 26, 30), white627 = makeColor(242, 244, 238);
+        box610(sx627, sy627, k627[26] * k627[45], k627[50], k627[50], k627[26], steel627, syaw627); // Stahlpfosten
+        box610(sx627, sy627, k627[27], k627[24], k627[56], k627[25], dark627, syaw627); // dunkler Rahmen
+        box610(sx627, sy627, k627[27], k627[24] - k627[82], k627[87], k627[25] - k627[82], white627, syaw627); // weisse Tafel beidseitig
+        text627Box(sx627, sy627, k627[27], syaw627, k627[45] + k627[45], k627SignStr[s627], k627[23], dark627); // Front zur Fahrbahn
+    }
+}
+
 static void mesh490(int id,float x,float y,float yaw,int r,int g,int b) {
     CpuMeshInst m={}; float vz,rad;
     m.x=x; m.y=y; m.yaw=yaw; m.meshId=id; m.maxDist=85;
@@ -48359,6 +48570,23 @@ static void __attribute__((noinline)) emitTaxi620(qword_t **pq) { // 620 taxi620
     emitTest1(pq, 0, 0, 1);
 }
 
+static void __attribute__((noinline)) emitWashFoam627(qword_t **pq) { // 627 wash627: weiche Schaumpuffs waehrend der Waschanimation, strikt vor emitContactShadows578
+    if (gameState != GS_PLAY || hall627() || insideEnterableBuilding(playerX, playerY, 0) || wash627T <= k627[38]) return;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    float dx627 = k627[9] - viewEye[0], dy627 = k627[10] - viewEye[1];
+    if (dx627 * dx627 + dy627 * dy627 > k627[18]) return;
+    float cx627 = drivingBulli ? bulliX : k627[9], cy627 = drivingBulli ? bulliY : k627[10];
+    float fade627 = wash627T < k627[45] + k627[45] ? wash627T : k627[45] + k627[45]; // 1,0 ohne Literal
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // GEQUAL ohne Z-Schreiben (keine X-Ray-Quadrate)
+    for (int j627 = 0; j627 < 26; j627++) {
+        float a627 = (float)j627 * k627[43] + gameClock;
+        float rr627 = k627[29] * (k627[47] + k627[48] * (k627[45] + k627[45] * sinf((float)j627 * k627[46] + gameClock * k627[77])));
+        float zz627 = k627[28] + (float)(j627 % 3) * k627[45];
+        puff614(pq, cx627 + cosf(a627) * rr627, cy627 + sinf(a627) * rr627, zz627, k627[39], k627[45] + k627[45], (int)(k627[44] * fade627), 0);
+    }
+    emitTest1(pq, 0, 0, 1);
+}
+
 // 625-EMIT-HELFER: Dreieck/Quader im GEQUAL-Pikte-Pass (nightClipTri590 wie 624, 0 neue Texturen).
 static void tri625(qword_t **pq, float vv[31][3], float va[31], int i0, int i1, int i2, int rC, int gC, int bC, int both) {
     nightClipTri590(pq, vv, va, i0, i1, i2, rC, gC, bC);
@@ -49157,6 +49385,7 @@ s_figTex548 = 0; // 548
 #endif
     emit610();
     emitBusDekoUhr619(); // 619 Bus/Haltestelle/Fahnen/Uhren
+    emit627Deko(); // 627 Rampe/Waschanlage/Strassenschilder
     if(!hallOccludes478 && outdoor616()){
         tyres616();
         if(fabsf(viewEye[0]-k616[100])<k616[101] && fabsf(viewEye[1]+k616[3])<k616[101])crossing616();
@@ -49481,6 +49710,7 @@ s_figTex548 = 0; // 548
     emit625(&q); // 625 schirm625/baustelle625/wimpel625
     lampHalo626(&q); // 626: Laternen-Koronen + Bodenpools vor Kontakt-Schatten (GEQUAL, kein Z-Schreiben)
     emitKoffer624(&q); // 624 koffer624
+    emitWashFoam627(&q); // 627 wash627 Schaum strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
