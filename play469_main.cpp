@@ -26776,8 +26776,99 @@ static void tick610(float dt) {
         if(drivingBulli){bulliX=playerX;bulliSyncMesh();}
     }
 }
+// 619: Linienbus/Haltestelle/Uhren. Konstanten in .data (GP/lit4-Grenze Stock -G8 wie 614).
+static volatile float kBus619[] = {
+    0.03f, 7.0f, 1.15f, 2.2f, 2.4f, 118.0f, 10.0f, 250.0f,        // 0..7 ground,cruise,accel,brake,sqrtK,sInit,sWest,sEast
+    8.0f, 3.0f, 150.0f, 94.0f, 10.4f, 26.0f, 8.0f, 2.2f,          // 8..15 dwellHalt,dwellEnd,sHalt,sAmpel,ampelOff,obsWin,obsGap,latWin
+    0.45f, 11.0f, 2.5f, 0.35f, 2.4f, 6.283185f, 0.52359878f, 1.5708f, // 16..23 wheelR,len,wid,nightThr,blink,twoPi,hourRate(2pi/12),piHalf
+    1.7f, 0.06f, 0.85f, 0.3f, 0.45f, 3.7f, 2.9f, 3.1f,            // 24..31 flagFreq,flagAmp,flagPhase,hourLen,minLen,shelterOff,signOff,signAlong
+    4900.0f, 85.0f, 50.0f, 1.1f, 30.0f, 28.0f, 24.0f, 0.25f,      // 32..39 near2,coneA,blobA,fringe,haltWin,ampelWin,endWin,eps
+    0.45f, 0.42f, 0.17f, 0.18f, 0.72f, 0.85f, 1.28f, 0.26f,       // 40..47 wheelZ,wheelRad,wheelHalfW,hubRad,skirtZ,skirtH,bandZ,bandH
+    2.05f, 1.28f, 2.82f, 0.28f, 10.6f, 2.3f, 11.08f, 2.56f,       // 48..55 bodyZ,bodyH,roofZ,roofH,roofLen,roofWid,lenP,widP
+    2.02f, 1.05f, 2.2f, 2.6f, 0.34f, 1.5f, 0.95f, 0.42f,          // 56..63 shieldZ,shieldH,shieldWid,destZ,destH,destWid,grilleZ,grilleH
+    1.6f, 1.12f, 0.3f, 0.55f, 0.85f, 1.0f, 1.18f, 0.22f,          // 64..71 grilleWid,lightZ,lightH,lightWid,lightOff,tailOff,indOff,indWid
+    0.26f, 2.1f, 0.85f, 1.45f, 0.52f, 0.26f, 5.59f, 5.54f,        // 72..79 indH,winZ,winH,winLen,bumpZ,bumpH,bumpU,faceU
+    5.56f, 1.28f, 5.53f, 2.25f, 0.35f, 5.25f, 1.42f, 4.35f,       // 80..87 lightU,winOff,shieldU,mirZ,mirH,mirU,mirOff,doorU
+    1.1f, 1.45f, 2.1f, 0.82f, 3.6f, 1.13f, -4.25f, 1.7f,          // 88..95 doorWid,doorZ,doorH,plateZ,wheelU,wheelOff,winStart,winStep
+    4.2f, 1.35f, 1.7f, 0.85f, 0.75f, 2.05f, 2.66f, 4.8f,          // 96..103 shLen,shBackZ,shBackH,shSideWid,shBackOff,shPostU,shRoofZ,shRoofLen
+    2.0f, 0.62f, 3.4f, 0.45f, 1.05f, 0.78f, 0.3f, 1.32f,          // 104..111 shRoofWid,benchZ,benchLen,benchWid,backRestZ,backRestOff,legZ,postZ
+    2.64f, 1.2f, 1.5f, 1.5f, 3.0f, 2.62f, 0.95f, 0.62f,           // 112..119 postH,timetableU,timetableZ,signPoleZ,signPoleH,signZ,signSize,signIn
+    0.08f, 0.16f, 0.44f, 0.41f, 0.09f, 0.075f, 0.03f, 0.09f,      // 120..127 signThick2,hOff,hH,hBarWid,hBarH,faceOff,hThick,poleThick
+    6.2f, 3.1f, 5.62f, 0.30f, 1.05f, 1.05f, 0.30f, 339.5f,         // 128..135 mastH,mastZ,flagZ0,flagRow,flagCol,flagSegW,flagSegH,bahnMastX
+    -392.0f, -818.0f, 552.0f, 340.55f, -400.3f, 2.55f, 0.34f, 1.15f, // 136..143 bahnMastY,labMastX,labMastY,bhX,bhY,bhZ,bhCaseW,bhCaseD
+    1.0f, 0.19f, 0.4f, 0.05f, 0.035f, 0.2f, 0.5f, -5.0f,         // 144..151 bhFace,bhFaceOff,tickOff,handThickH,handThickM,tail,half,stX
+    -28.5f, 1.55f, 2.7f, 3.15f, 0.6f, 1.05f, 0.32f, 0.18f,      // 152..159 stY,stPostZ,stPostH,stCaseZ,stCaseD,stCaseW,stFaceOff,stBaseZ
+    3.78f, 1.3f, 0.85f, 0.16f, 0.05f, 0.15f, 0.06f, 0.5f,        // 160..167 stCapZ,stCapW,stCapD,stCapH,coneZ,tickLen,tickThick,pinW
+    6.2f, 3.0f, 14400.0f, 0.62f, 6.32f, 0.16f, 1.4f, 0.1f,       // 168..175 blobHx,blobHy,shNear2,flagCX0,finialZ,finialSize,legU,shRoofOff
+    0.0f};                                                        // 176 zero (keine int->float-Literale im Code)
+// 619: Regional-Linienbus auf der 596-Polyline (Ping-Pong wie 610-Zug:
+// Ampel-Halt bei !signal610, Haltestelle 8 s ostwaerts, Enddwell 3 s).
+static struct Bus619 {
+    float s, v, wheel, dwell;
+    int dir, init, halted, brake;
+} bus619;
+static void tick619(float dt) {
+    Bus619 &b = bus619;
+    if (!b.init) { b.init = 1; b.s = kBus619[5]; b.dir = 1; }
+    if (b.dwell > 0) { b.dwell -= dt; b.v = kBus619[176]; b.brake = 1; return; }
+    float tgt = kBus619[1];
+    float dEnd = b.dir > 0 ? kBus619[7] - b.s : b.s - kBus619[6];
+    if (dEnd < kBus619[38]) { float t1 = sqrtf(fmaxf(dEnd, kBus619[176]) * kBus619[4]); if (t1 < tgt) tgt = t1; }
+    if (b.dir > 0 && !b.halted) {
+        float dH = kBus619[10] - b.s;
+        if (dH > 0 && dH < kBus619[36]) { float t1 = sqrtf(dH * kBus619[4]); if (t1 < tgt) tgt = t1; }
+    }
+    if (signal610() != 4) { // 4 = Gruen (610-Signal); sonst Rot/Gelb: an der 94er-Linie halten
+        float stopS = b.dir > 0 ? kBus619[11] - kBus619[12] : kBus619[11] + kBus619[12];
+        float dA = (stopS - b.s) * b.dir;
+        if (dA > -1 && dA < kBus619[37]) { float t1 = sqrtf(fmaxf(dA, kBus619[176]) * kBus619[4]); if (t1 < tgt) tgt = t1; }
+    }
+    float bx, by, byaw;
+    road596Pos596(b.s, b.dir, bx, by, byaw);
+    { // Spieler auf der Spur: bremst bis obsGap davor
+        float sP = road596NearestS596(playerX, playerY);
+        float ahead = (sP - b.s) * b.dir;
+        if (ahead > 0 && ahead < kBus619[13]) {
+            float lx, ly, lyaw;
+            road596Pos596(sP, b.dir, lx, ly, lyaw);
+            float dx = playerX - lx, dy = playerY - ly;
+            if (dx * dx + dy * dy < kBus619[15] * kBus619[15]) {
+                float gap = ahead - kBus619[14];
+                float t1 = gap > 0 ? sqrtf(gap * kBus619[4]) : kBus619[176];
+                if (t1 < tgt) tgt = t1;
+            }
+        }
+    }
+    for (int i = 0; i < numTrafficCars; i++) { // gleichgerichteter Verkehr: Abstand halten
+        TrafficCar &c = trafficCars[i];
+        float dx = c.x - bx, dy = c.y - by;
+        if (dx * dx + dy * dy > kBus619[32]) continue;
+        if (c.dir != b.dir) continue;
+        float cs = c.useYaw596 ? c.s596 : road596NearestS596(c.x, c.y);
+        float ahead = (cs - b.s) * b.dir;
+        if (ahead > 0 && ahead < kBus619[13]) {
+            float gap = ahead - kBus619[14];
+            float t1 = gap > 0 ? sqrtf(gap * kBus619[4]) : kBus619[176];
+            if (t1 < tgt) tgt = t1;
+        }
+    }
+    b.brake = tgt < b.v ? 1 : 0;
+    if (b.v < tgt) { b.v += kBus619[2] * dt; if (b.v > tgt) b.v = tgt; }
+    else { b.v -= kBus619[3] * dt; if (b.v < tgt) b.v = tgt; }
+    if (b.v < 0) b.v = kBus619[176];
+    b.s += b.dir * b.v * dt;
+    b.wheel += b.dir * b.v * dt / kBus619[16];
+    if (b.dir > 0 && !b.halted && b.s >= kBus619[10] - kBus619[39] && b.v < kBus619[39] + kBus619[39]) {
+        b.s = kBus619[10]; b.v = kBus619[176]; b.dwell = kBus619[8]; b.halted = 1;
+    }
+    if (dEnd <= kBus619[39] && b.v < kBus619[39] + kBus619[39]) {
+        b.s = b.dir > 0 ? kBus619[7] : kBus619[6];
+        b.v = kBus619[176]; b.dwell = kBus619[9]; b.dir = -b.dir; b.halted = 0;
+    }
+}
 static void updateTrafficWalkers(float dt, float elapsed) {
     tick610(dt);
+    tick619(dt); // 619 Linienbus auf der Regerstrasse
     (void)elapsed;
     for (int i = 0; i < numTrafficCars; i++) {
         TrafficCar *c = &trafficCars[i];
@@ -44325,6 +44416,172 @@ static void __attribute__((noinline)) emit610() {
     }
     box610(track610(clock610[2]),clock610[2],k610[120],k610[121],k610[48],k610[122],black);
 }
+// 619: rotierende Raeder (Segment wie tyres616), Bus/Haltestelle/Fahnen/Uhren.
+static void __attribute__((noinline)) wheel619(float px, float py, float fx, float fy, float lx, float ly) {
+    CpuBox b = {};
+    float sa = sinf(bus619.wheel), ca = cosf(bus619.wheel);
+    b.cen[0] = px; b.cen[1] = py; b.cen[2] = kBus619[40];
+    b.ax0[0] = fx * sa; b.ax0[1] = fy * sa; b.ax0[2] = -ca;
+    b.ax1[0] = lx; b.ax1[1] = ly;
+    b.ax2[0] = fx * ca; b.ax2[1] = fy * ca; b.ax2[2] = sa;
+    b.hx = b.hz = kBus619[41]; b.hy = kBus619[42];
+    b.rad = kBus619[41] + kBus619[42];
+    b.texTop = b.texSide = -1;
+    b.col = b.colB = makeColor(18, 18, 20); b.glow = 0;
+    worldBox616(&b);
+}
+static void __attribute__((noinline)) emitBus619() {
+    if (!bus619.init) return;
+    float bx, by, yaw;
+    road596Pos596(bus619.s, bus619.dir, bx, by, yaw);
+    float dx = bx - viewEye[0], dy = by - viewEye[1];
+    if (dx * dx + dy * dy > kBus619[32]) return;
+    float fx = cosf(yaw), fy = sinf(yaw), lx = -fy, ly = fx;
+    int night = glowAmt > kBus619[19] ? 1 : 0;
+    int blink = ((int)(gameClock * kBus619[20])) & 1;
+    RGBA white = makeColor(232, 234, 238), red = makeColor(208, 32, 38), blue = makeColor(28, 78, 168);
+    RGBA glassD = makeColor(30, 48, 64), dark = makeColor(24, 26, 30);
+    RGBA winCol = night ? makeColor(255, 205, 126) : glassD;
+    RGBA headCol = night ? makeColor(255, 242, 196) : makeColor(198, 204, 210);
+    RGBA tailCol = (bus619.brake || night) ? makeColor(255, 40, 30) : makeColor(150, 30, 26);
+    RGBA indCol = (bus619.dwell > 0 && blink) ? makeColor(255, 176, 32) : makeColor(120, 84, 24);
+    #define BB619(u, v, z, w, d, h, c, g) box610(bx + fx * (u) + lx * (v), by + fy * (u) + ly * (v), z, w, d, h, c, yaw, g)
+    BB619(0, 0, kBus619[44], kBus619[54], kBus619[55], kBus619[45], blue, 0);          // blauer Rock
+    BB619(0, 0, kBus619[46], kBus619[54], kBus619[55], kBus619[47], red, 0);           // roter Streifen
+    BB619(0, 0, kBus619[48], kBus619[17], kBus619[18], kBus619[49], white, 0);         // weisser Oberbau
+    BB619(0, 0, kBus619[50], kBus619[52], kBus619[53], kBus619[51], makeColor(196, 200, 206), 0); // Dachkante
+    BB619(kBus619[82], 0, kBus619[56], kBus619[126], kBus619[58], kBus619[57], glassD, 0); // Frontscheibe
+    BB619(kBus619[80], 0, kBus619[59], kBus619[126], kBus619[61], kBus619[60], makeColor(255, 180, 60), 1); // Zielanzeige HESEPE (LED-Band)
+    for (int sd = -1; sd <= 1; sd += 2) {
+        BB619(kBus619[80], sd * kBus619[68], kBus619[65], kBus619[126], kBus619[67], kBus619[66], headCol, night); // Scheinwerfer
+        BB619(-kBus619[80], sd * kBus619[69], kBus619[65], kBus619[126], kBus619[67], kBus619[66], tailCol, night); // Rueckleuchten
+        BB619(kBus619[80], sd * kBus619[70], kBus619[65], kBus619[126], kBus619[71], kBus619[72], indCol, 0); // Blinker vorn (Warnblinker am Halt)
+        for (int wi = 0; wi < 7; wi++)
+            BB619(kBus619[94] + wi * kBus619[95], sd * kBus619[81], kBus619[73], kBus619[75], kBus619[126], kBus619[74], winCol, night); // Seitenfenster
+    }
+    BB619(kBus619[87], -kBus619[81], kBus619[89], kBus619[88], kBus619[126], kBus619[90], glassD, 0); // Einstiegstuer (Fahrtrichtung rechts)
+    for (int se = -1; se <= 1; se += 2)
+        BB619(se * kBus619[78], 0, kBus619[76], kBus619[126] + kBus619[126], kBus619[18] + kBus619[126], kBus619[77], dark, 0); // Stossstangen
+    #undef BB619
+    for (int sd = -1; sd <= 1; sd += 2) for (int se = -1; se <= 1; se += 2)
+        wheel619(bx + fx * (se * kBus619[92]) + lx * (sd * kBus619[93]),
+                 by + fy * (se * kBus619[92]) + ly * (sd * kBus619[93]), fx, fy, lx, ly);
+}
+static void __attribute__((noinline)) flag619(float mx, float my, float ph) {
+    box610(mx, my, kBus619[129], kBus619[127], kBus619[127], kBus619[128], makeColor(120, 126, 132), 0);
+    RGBA rc[3] = {makeColor(28, 28, 30), makeColor(215, 35, 30), makeColor(245, 195, 55)};
+    for (int col = 0; col < 3; col++) {
+        float wob = sinf(gameClock * kBus619[24] + ph + col * kBus619[26]) * kBus619[25] * (col + 1);
+        for (int row = 0; row < 3; row++)
+            box610(mx + kBus619[171] + col * kBus619[132], my + wob, kBus619[130] - row * kBus619[131],
+                   kBus619[133], kBus619[131], kBus619[134], rc[row], 0);
+    }
+}
+static void __attribute__((noinline)) uhrBahnhof619() {
+    float cx = kBus619[139], cy = kBus619[140], cz = kBus619[141];
+    float dx = cx - viewEye[0], dy = cy - viewEye[1];
+    if (dx * dx + dy * dy > kBus619[170]) return;
+    int night = glowAmt > kBus619[19] ? 1 : 0;
+    RGBA face = night ? makeColor(255, 214, 140) : makeColor(242, 240, 232);
+    RGBA hand = makeColor(20, 20, 22);
+    box610(cx, cy, cz, kBus619[142], kBus619[143], kBus619[143], makeColor(35, 38, 42), 0);
+    float sH = sinf(dayClock * kBus619[22]), cH = cosf(dayClock * kBus619[22]);
+    float mTh = (dayClock - floorf(dayClock)) * kBus619[21];
+    float sM = sinf(mTh), cM = cosf(mTh);
+    for (int j = -1; j <= 1; j += 2) {
+        float fx2 = cx + j * kBus619[145];
+        float hx2 = fx2 + j * kBus619[125];
+        box610(fx2, cy, cz, kBus619[126], kBus619[144], kBus619[144], face, 0, night);
+        beam616(hx2, cy, cz, -j * sH, cH, -kBus619[27] * kBus619[149], kBus619[27], kBus619[147], hand);
+        beam616(hx2, cy, cz, -j * sM, cM, -kBus619[28] * kBus619[149], kBus619[28], kBus619[148], hand);
+    }
+}
+static void __attribute__((noinline)) beam619Y(float x, float y, float z, float c, float s, float start, float len, float thick, RGBA color) {
+    CpuBox b = {};
+    float u = start + len * kBus619[150];
+    b.cen[0] = x + c * u; b.cen[1] = y; b.cen[2] = z + s * u;
+    b.ax0[1] = 1; b.ax1[0] = c; b.ax1[2] = s; b.ax2[0] = -s; b.ax2[2] = c;
+    b.hx = thick * kBus619[150]; b.hy = len * kBus619[150]; b.hz = thick * kBus619[150];
+    b.rad = len;
+    b.texTop = b.texSide = -1; b.col = b.colB = color;
+    worldBox616(&b);
+}
+static void __attribute__((noinline)) uhrStand619() {
+    float cx = kBus619[151], cy = kBus619[152], cz = kBus619[155];
+    float dx = cx - viewEye[0], dy = cy - viewEye[1];
+    if (dx * dx + dy * dy > kBus619[170]) return;
+    int night = glowAmt > kBus619[19] ? 1 : 0;
+    RGBA face = night ? makeColor(255, 214, 140) : makeColor(242, 240, 232);
+    RGBA hand = makeColor(20, 20, 22);
+    RGBA steel = makeColor(52, 58, 64);
+    box610(cx, cy, kBus619[159], kBus619[156], kBus619[156], kBus619[159] + kBus619[159], steel, 0);
+    box610(cx, cy, kBus619[153], kBus619[127] + kBus619[127], kBus619[127] + kBus619[127], kBus619[154], steel, 0);
+    box610(cx, cy, cz, kBus619[157], kBus619[156], kBus619[157], makeColor(35, 38, 42), 0);
+    float sH = sinf(dayClock * kBus619[22]), cH = cosf(dayClock * kBus619[22]);
+    float mTh = (dayClock - floorf(dayClock)) * kBus619[21];
+    float sM = sinf(mTh), cM = cosf(mTh);
+    for (int j = -1; j <= 1; j += 2) {
+        float fy2 = cy + j * kBus619[158];
+        float hy2 = fy2 + j * kBus619[125];
+        box610(cx, fy2, cz, kBus619[144], kBus619[126], kBus619[144], face, 0, night);
+        beam619Y(cx, hy2, cz, j * sH, cH, -kBus619[27] * kBus619[149], kBus619[27], kBus619[147], hand);
+        beam619Y(cx, hy2, cz, j * sM, cM, -kBus619[28] * kBus619[149], kBus619[28], kBus619[148], hand);
+    }
+    box610(cx, cy, kBus619[160], kBus619[161], kBus619[162], kBus619[163], steel, 0);
+}
+static void __attribute__((noinline)) deko619() {
+    float lx, ly, lyaw;
+    road596Pos596(kBus619[10], 1, lx, ly, lyaw);
+    float fx = cosf(lyaw), fy = sinf(lyaw), rx = fy, ry = -fx; // rechts = Suedverge (ostwaerts)
+    float cx = lx + rx * kBus619[29], cy = ly + ry * kBus619[29];
+    float vdx = cx - viewEye[0], vdy = cy - viewEye[1];
+    if (vdx * vdx + vdy * vdy < kBus619[170]) {
+        int night = glowAmt > kBus619[19] ? 1 : 0;
+        RGBA steel = makeColor(92, 98, 104), dark = makeColor(38, 42, 46);
+        #define SB619(u, v, z, w, d, h, c, g) box610(cx + fx * (u) - rx * (v), cy + fy * (u) - ry * (v), z, w, d, h, c, lyaw, g)
+        SB619(0, -kBus619[100], kBus619[97], kBus619[96], kBus619[126], kBus619[98], makeColor(165, 195, 200), 0); // Rueckglas
+        for (int sd = -1; sd <= 1; sd += 2)
+            SB619(sd * kBus619[101], -kBus619[99] * kBus619[150], kBus619[97], kBus619[126], kBus619[99], kBus619[98], makeColor(165, 195, 200), 0); // Seitenglas
+        SB619(0, -kBus619[175], kBus619[102], kBus619[103], kBus619[104], kBus619[126] + kBus619[126], dark, 0); // Dach
+        for (int sd = -1; sd <= 1; sd += 2) for (int tj = -1; tj <= 1; tj += 2)
+            SB619(sd * kBus619[101], tj * kBus619[100], kBus619[111], kBus619[127], kBus619[127], kBus619[112], steel, 0); // Pfosten
+        SB619(0, -kBus619[109] * kBus619[150] - kBus619[126], kBus619[105], kBus619[106], kBus619[107], kBus619[126], makeColor(140, 100, 60), 0); // Bank Sitz
+        SB619(0, -kBus619[108], kBus619[104], kBus619[106], kBus619[126], kBus619[165], makeColor(140, 100, 60), 0); // Bank Lehne
+        for (int sd = -1; sd <= 1; sd += 2)
+            SB619(sd * kBus619[174], -kBus619[109] * kBus619[150] - kBus619[126], kBus619[110], kBus619[127], kBus619[107], kBus619[110] + kBus619[110], dark, 0); // Bankbeine
+        SB619(kBus619[113], -kBus619[100] + kBus619[126], kBus619[114], kBus619[165] + kBus619[165], kBus619[126], kBus619[144], night ? makeColor(255, 226, 160) : makeColor(238, 232, 200), night); // Fahrplan
+        #undef SB619
+    }
+    { // H-Haltestellenschild (gelb-gruen, H beidseitig)
+        float sx, sy, syaw;
+        road596Pos596(kBus619[10] + kBus619[31], 1, sx, sy, syaw);
+        float sfx = cosf(syaw), sfy = sinf(syaw), srx = sfy, sry = -sfx;
+        float px = sx + srx * kBus619[30], py = sy + sry * kBus619[30];
+        float ddx = px - viewEye[0], ddy = py - viewEye[1];
+        if (ddx * ddx + ddy * ddy < kBus619[170]) {
+            RGBA steel = makeColor(92, 98, 104);
+            box610(px, py, kBus619[115], kBus619[127], kBus619[127], kBus619[116], steel, syaw);
+            box610(px, py, kBus619[117], kBus619[120], kBus619[118], kBus619[118], makeColor(178, 205, 62), syaw);
+            box610(px, py, kBus619[117], kBus619[120] + kBus619[120], kBus619[119], kBus619[119], makeColor(242, 244, 238), syaw);
+            for (int j = -1; j <= 1; j += 2) {
+                float ox = px + sfx * (j * kBus619[125]), oy = py + sfy * (j * kBus619[125]);
+                RGBA hcol = makeColor(24, 60, 30);
+                box610(ox - srx * kBus619[121], oy - sry * kBus619[121], kBus619[117], kBus619[126], kBus619[124], kBus619[122], hcol, syaw);
+                box610(ox + srx * kBus619[121], oy + sry * kBus619[121], kBus619[117], kBus619[126], kBus619[124], kBus619[122], hcol, syaw);
+                box610(ox, oy, kBus619[117], kBus619[126], kBus619[123], kBus619[124], hcol, syaw);
+            }
+        }
+    }
+    flag619(kBus619[135], kBus619[136], 0);
+    flag619(kBus619[137], kBus619[138], kBus619[26] + kBus619[26]);
+    uhrBahnhof619();
+    uhrStand619();
+}
+static void __attribute__((noinline)) emitBusDekoUhr619() {
+    if (gameState != GS_PLAY || hallOccludes478) return;
+    emitBus619();
+    deko619();
+}
 static void mesh490(int id,float x,float y,float yaw,int r,int g,int b) {
     CpuMeshInst m={}; float vz,rad;
     m.x=x; m.y=y; m.yaw=yaw; m.meshId=id; m.maxDist=85;
@@ -46904,6 +47161,20 @@ static void __attribute__((noinline)) emitRainSplash618(qword_t **pq) {
             splashWheel618(pq, wx, wy, fx, fy, lx, ly, fs, vs618[v618], ramp, seed + (unsigned int)((s618 + 1) / 2));
         }
     }
+}
+// 619: Bus-Lichtkegel + warme Fensterinsel am Boden. Vor emitContactShadows578
+// (GEQUAL-Test, kein Z-Schreiben wie 590/614: keine X-Ray-Flaechen).
+static void __attribute__((noinline)) emitBusNight619(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    if (!bus619.init || glowAmt <= kBus619[19]) return;
+    float bx, by, yaw;
+    road596Pos596(bus619.s, bus619.dir, bx, by, yaw);
+    float dx = bx - playerX, dy = by - playerY;
+    if (dx * dx + dy * dy > kBus619[32]) return;
+    emitTest1(pq, 1, 2, 1);
+    fx500SetAlpha500(pq, 0);
+    nightCone590(pq, bx, by, kBus619[164], yaw, (int)kBus619[33], 255, 232, 180);
+    nightBlob590(pq, bx, by, kBus619[164], kBus619[168], kBus619[169], yaw, (int)kBus619[34], 255, 190, 110, kBus619[35]);
     emitTest1(pq, 0, 0, 1);
 }
 static void __attribute__((noinline)) emitNight590(qword_t **pq) {
@@ -47373,6 +47644,7 @@ s_figTex548 = 0; // 548
     }
 #endif
     emit610();
+    emitBusDekoUhr619(); // 619 Bus/Haltestelle/Fahnen/Uhren
     if(!hallOccludes478 && outdoor616()){
         tyres616();
         if(fabsf(viewEye[0]-k616[100])<k616[101] && fabsf(viewEye[1]+k616[3])<k616[101])crossing616();
@@ -47690,6 +47962,7 @@ s_figTex548 = 0; // 548
     emitRain608(&q); // 608 Regenstreifen: vor Kontaktschatten (Interior-Guard)
     emitRainSplash618(&q); // 618 Gischt: nach 608-Regen, vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitService614(&q);
+    emitBusNight619(&q); // 619 Bus-Nachtlicht: vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
