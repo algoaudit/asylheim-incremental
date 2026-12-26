@@ -44476,7 +44476,7 @@ static void __attribute__((noinline)) flag619(float mx, float my, float ph) {
                    kBus619[133], kBus619[131], kBus619[134], rc[row], 0);
     }
 }
-static void __attribute__((noinline)) uhrBahnhof619() {
+static void __attribute__((noinline)) uhrBahnhof619(float sH, float cH) { // 623-audit §5.3: sH/cH vom Aufrufer
     float cx = kBus619[139], cy = kBus619[140], cz = kBus619[141];
     float dx = cx - viewEye[0], dy = cy - viewEye[1];
     if (dx * dx + dy * dy > kBus619[170]) return;
@@ -44484,7 +44484,6 @@ static void __attribute__((noinline)) uhrBahnhof619() {
     RGBA face = night ? makeColor(255, 214, 140) : makeColor(242, 240, 232);
     RGBA hand = makeColor(20, 20, 22);
     box610(cx, cy, cz, kBus619[142], kBus619[143], kBus619[143], makeColor(35, 38, 42), 0);
-    float sH = sinf(dayClock * kBus619[22]), cH = cosf(dayClock * kBus619[22]);
     float mTh = (dayClock - floorf(dayClock)) * kBus619[21];
     float sM = sinf(mTh), cM = cosf(mTh);
     for (int j = -1; j <= 1; j += 2) {
@@ -44505,7 +44504,7 @@ static void __attribute__((noinline)) beam619Y(float x, float y, float z, float 
     b.texTop = b.texSide = -1; b.col = b.colB = color;
     worldBox616(&b);
 }
-static void __attribute__((noinline)) uhrStand619() {
+static void __attribute__((noinline)) uhrStand619(float sH, float cH) { // 623-audit §5.3: sH/cH vom Aufrufer
     float cx = kBus619[151], cy = kBus619[152], cz = kBus619[155];
     float dx = cx - viewEye[0], dy = cy - viewEye[1];
     if (dx * dx + dy * dy > kBus619[170]) return;
@@ -44516,7 +44515,6 @@ static void __attribute__((noinline)) uhrStand619() {
     box610(cx, cy, kBus619[159], kBus619[156], kBus619[156], kBus619[159] + kBus619[159], steel, 0);
     box610(cx, cy, kBus619[153], kBus619[127] + kBus619[127], kBus619[127] + kBus619[127], kBus619[154], steel, 0);
     box610(cx, cy, cz, kBus619[157], kBus619[156], kBus619[157], makeColor(35, 38, 42), 0);
-    float sH = sinf(dayClock * kBus619[22]), cH = cosf(dayClock * kBus619[22]);
     float mTh = (dayClock - floorf(dayClock)) * kBus619[21];
     float sM = sinf(mTh), cM = cosf(mTh);
     for (int j = -1; j <= 1; j += 2) {
@@ -44573,8 +44571,9 @@ static void __attribute__((noinline)) deko619() {
     }
     flag619(kBus619[135], kBus619[136], 0);
     flag619(kBus619[137], kBus619[138], kBus619[26] + kBus619[26]);
-    uhrBahnhof619();
-    uhrStand619();
+    float sH619 = sinf(dayClock * kBus619[22]), cH619 = cosf(dayClock * kBus619[22]); // 623-audit §5.3: once/frame
+    uhrBahnhof619(sH619, cH619);
+    uhrStand619(sH619, cH619);
 }
 static void __attribute__((noinline)) emitBusDekoUhr619() {
     if (gameState != GS_PLAY || hallOccludes478) return;
@@ -46002,9 +46001,11 @@ static void __attribute__((noinline)) emitSkyBodies615(qword_t **pq) {
         float nf = (nightAmt - k615[36]) / k615[56];
         if (nf > k615[68]) nf = k615[68];
         nf *= rainN;
+        static float s_ch615[36]; static int s_chDone615 = 0; // 623-audit §5.6: per-star ch cached once (el differs/star)
+        if (!s_chDone615) { for (int j615 = 0; j615 < 36; j615++) { float e615 = k615[114 + j615 * 2]; s_ch615[j615] = sqrtf(k615[68] - e615 * e615); } s_chDone615 = 1; }
         for (int i = 0; i < 36; i++) {
             float az = k615[113 + i * 2], el = k615[114 + i * 2];
-            float ch = sqrtf(k615[68] - el * el);
+            float ch = s_ch615[i];
             float sp[3] = {viewEye[0] + cosf(az) * ch * k615[220], viewEye[1] + sinf(az) * ch * k615[220], viewEye[2] + el * k615[220]};
             float svv[3]; toView(sp, svv);
             if (svv[2] < k615[221]) continue;
@@ -46490,6 +46491,7 @@ static void emitRain608(qword_t **pq) {
     int baseA = (int)(T[7] * weatherBlend608 * (1.0f - nightAmt * T[26]));
     if (baseA < 6) return;
     if (*pq + 6 > gifPkt + kGifPktCap - 16) return;
+    float dMax608 = T[35], dMax2_608 = dMax608 * dMax608; // 623-audit §5.4: dist2 gate before sqrtf
     wetTest608(pq);
     int cr = (int)T[8], cg = (int)T[9], cb = (int)T[10];
     int nR = (int)T[0];
@@ -46505,8 +46507,9 @@ static void emitRain608(qword_t **pq) {
         float bx = txp + fx * T[5], by = typ + fy * T[5], bz = tzp + fzz * T[5];
         float ex = viewEye[0], ey = viewEye[1], ez = viewEye[2];
         float tvx = txp - ex, tvy = typ - ey, tvz = tzp - ez;
-        float dist = sqrtf(tvx * tvx + tvy * tvy);
-        if (dist > T[35]) continue;
+        float dist2 = tvx * tvx + tvy * tvy;
+        if (dist2 > dMax2_608) continue; // 623-audit §5.4
+        float dist = sqrtf(dist2);
         float rx = fy * tvz - fzz * tvy, ry = fzz * tvx - fx * tvz, rz = fx * tvy - fy * tvx;
         float rl = sqrtf(rx * rx + ry * ry + rz * rz);
         if (rl < 0.001f) continue;
@@ -47092,8 +47095,8 @@ static void __attribute__((noinline)) emitFountain617(qword_t **pq) {
     float fad617 = k617[36];
     if (dist2_617 > k617[29]) {
         float d617 = sqrtf(dist2_617);
-        float d0_617 = sqrtf(k617[29]);
-        float d1_617 = sqrtf(k617[7]);
+        static float d0c617 = sqrtf(k617[29]), d1c617 = sqrtf(k617[7]); // 623-audit §5.5: const cache (once)
+        float d0_617 = d0c617, d1_617 = d1c617;
         fad617 = (d1_617 - d617) / (d1_617 - d0_617);
         if (fad617 < k617[32]) fad617 = k617[32];
         if (fad617 > k617[36]) fad617 = k617[36];
@@ -47389,7 +47392,7 @@ static void __attribute__((noinline)) carSignals615(qword_t **pq) {
         *pq = q;
     }
     float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
-    float rx = -sinf(bulliYaw), ry = cosf(bulliYaw);
+    float rx = -fy, ry = fx; // 623-audit §5.1: same values, -2 trig/frame
     float ph = gameClock * k615[1]; ph -= floorf(ph);
     int on = ph < k615[2];
     if ((hazard || turn) && on) {
