@@ -18143,6 +18143,54 @@ static const T349Rect t349Rects[] = {
     {10.5f, -15.9f, 1.1f, 0.8f, 0.8f},     { 25.5f, -15.9f, 1.1f, 0.8f, 0.8f},
     {-48.0f, -43.4f, 1.1f, 0.8f, 0.8f},    { 24.0f, -43.4f, 1.1f, 0.8f, 0.8f},
 };
+// 628: Konstanten (Baum<->Parkwagen-Guard, Reger-Polyline, Preismast, Bahnsteig)
+// in EINER .data-Tabelle (Stock -G8, 0 neue .lit4-Werte): [0]=0 [1]=1 [2]=0,5,
+// [3]=Wagen-MittenDist2 [4]/[5]=MaxHalbmasse+0,35 [6]=RegerDist2,
+// [7..98]=23 Parkwagen (x,y,cosYaw,sinYaw, Laufzeitreihenfolge),
+// [99..112]=Reger-Polyline (596), [113..136]=totem628, [137..160]=bahnsteig628.
+static volatile float k628[161] = {
+    0.000000f, 1.000000f, 0.500000f, 6.250000f,   // 0..3
+    2.866500f, 1.490000f, 12.602500f, -25.500000f,   // 4..7
+    -14.000000f, -0.000004f, 1.000000f, -21.500000f,   // 8..11
+    -14.000000f, -0.000004f, -1.000000f, -18.000000f,   // 12..15
+    -14.000000f, -0.000004f, 1.000000f, -38.000000f,   // 16..19
+    -9.000000f, 0.839736f, 0.542995f, 33.000000f,   // 20..23
+    -17.150000f, 1.000000f, 0.000000f, 39.600000f,   // 24..27
+    -17.150000f, 1.000000f, 0.000000f, -30.000000f,   // 28..31
+    -53.850000f, 1.000000f, 0.000000f, 8.000000f,   // 32..35
+    -53.850000f, 1.000000f, 0.000000f, -44.000000f,   // 36..39
+    -44.300000f, 1.000000f, 0.000000f, 16.000000f,   // 40..43
+    -44.300000f, 1.000000f, 0.000000f, -52.000000f,   // 44..47
+    -16.200000f, 1.000000f, 0.000000f, 46.100000f,   // 48..51
+    -17.150000f, 1.000000f, 0.000000f, 54.000000f,   // 52..55
+    -53.850000f, 1.000000f, 0.000000f, -24.000000f,   // 56..59
+    -53.850000f, 1.000000f, 0.000000f, 40.000000f,   // 60..63
+    -53.850000f, 1.000000f, 0.000000f, -47.100000f,   // 64..67
+    -14.500000f, 1.000000f, 0.000000f, 54.000000f,   // 68..71
+    -17.300000f, 1.000000f, 0.000000f, -44.000000f,   // 72..75
+    -53.850000f, 1.000000f, 0.000000f, 36.000000f,   // 76..79
+    -53.850000f, 1.000000f, 0.000000f, -58.000000f,   // 80..83
+    -44.300000f, 1.000000f, 0.000000f, 26.000000f,   // 84..87
+    -44.300000f, 1.000000f, 0.000000f, -41.500000f,   // 88..91
+    -39.500000f, -0.000004f, 1.000000f, -808.684204f,   // 92..95
+    550.671949f, 0.704626f, 0.709579f, -88.700000f,   // 96..99
+    -50.100000f, -81.800000f, -42.500000f, -66.400000f,   // 100..103
+    -33.400000f, -31.600000f, -10.900000f, -0.500000f,   // 104..107
+    6.600000f, 65.900000f, 34.200000f, 145.100000f,   // 108..111
+    61.000000f, 12.800000f, 19.800000f, 0.923406f,   // 112..115
+    0.383825f, 0.383825f, -0.923406f, 0.393935f,   // 116..119
+    3.141593f, 0.950000f, 0.240000f, 0.340000f,   // 120..123
+    4.200000f, 2.000000f, 0.140000f, 1.700000f,   // 124..127
+    3.250000f, 0.220000f, 0.450000f, 0.240000f,   // 128..131
+    0.110000f, 0.160000f, 0.028000f, 0.082000f,   // 132..135
+    60.000000f, 342.000000f, -400.300000f, -1.578000f,   // 136..139
+    -24.000000f, -0.550000f, 28.000000f, -0.550000f,   // 140..143
+    -26.200000f, -0.950000f, 0.680000f, 66.000000f,   // 144..147
+    0.220000f, 0.050000f, 0.250000f, 1.900000f,   // 148..151
+    0.550000f, 0.750000f, 0.070000f, 0.470000f,   // 152..155
+    0.035000f, 0.420000f, 0.650000f, 0.160000f,   // 156..159
+    0.850000f,   // 160..160
+};
 static float t349X[1024];
 static float t349Y[1024];
 static int t349N = 0;
@@ -18192,6 +18240,23 @@ static int tree349Free(float x, float y) {
     for (i = 0; i < t349N; i++) {
         float dx = x - t349X[i], dy = y - t349Y[i];
         if (dx * dx + dy * dy < 6.25f) return 0;
+    }
+    // 628: Parkwagen- + Reger-Korridor-Guard (Baum<->Wagen 0; k628[3..6], Wagen ab k628[7], Reger ab k628[99])
+    volatile float *cp628 = &k628[7];
+    for (int ci628 = 0; ci628 < 23; ci628++, cp628 += 4) {
+        float cdx628 = x - cp628[0], cdy628 = y - cp628[1];
+        if (cdx628 * cdx628 + cdy628 * cdy628 < k628[3]) return 0;
+        float clx628 = cdx628 * cp628[2] + cdy628 * cp628[3];
+        float cly628 = -cdx628 * cp628[3] + cdy628 * cp628[2];
+        if (fabsf(clx628) <= k628[4] && fabsf(cly628) <= k628[5]) return 0;
+    }
+    volatile float *rp628 = &k628[99];
+    for (int ri628 = 0; ri628 < 6; ri628++, rp628 += 2) {
+        float ax628 = rp628[0], ay628 = rp628[1];
+        float ex628 = rp628[2] - ax628, ey628 = rp628[3] - ay628;
+        float tt628 = clampf(((x - ax628) * ex628 + (y - ay628) * ey628) / (ex628 * ex628 + ey628 * ey628), k628[0], k628[1]);
+        float qx628 = ax628 + ex628 * tt628 - x, qy628 = ay628 + ey628 * tt628 - y;
+        if (qx628 * qx628 + qy628 * qy628 < k628[6]) return 0;
     }
     return 1;
 }
@@ -21068,6 +21133,41 @@ static void buildMoebel622(void) { // 622: Strassenmoebel Ortskern + Altglas LAB
     altglas622(k622[77], k622[78], 0);
     altglas622(k622[79], k622[80], 1);
 }
+// 628 bahnsteig628: 2 Wartebaenke (Stahl/Holz) + Mulleimer + gelbe Linie am Bahnsteig
+// HES-04 (Frame522d4-achsgleich wie 522d4-Builder) plus Totem-Kollisionsbox
+// (Tankstellen-Preismast selbst s. emitTotem628 im Ausgabepfad).
+static void __attribute__((noinline)) build628Dressing() {
+    Frame522d4 st628(k628[137], k628[138], k628[139]);
+    float bu628[2] = {k628[140], k628[142]};
+    float bv628[2] = {k628[141], k628[143]};
+    RGBA steel628 = makeColor(52, 56, 60);
+    RGBA wood628 = makeColor(143, 98, 58);
+    float legH628 = k628[155] - k628[156];
+    float seatZ628 = k628[150] + legH628;
+    for (int bi628 = 0; bi628 < 2; bi628++) {
+        float bu = bu628[bi628], bvv = bv628[bi628];
+        for (int s628 = -1; s628 <= 1; s628 += 2) {
+            float fu = bu + (float)s628 * k628[153];
+            st628.box(fu, bvv, k628[150], k628[154], k628[152], legH628, steel628, -1, -1, 0, 0);
+            st628.box(fu, bvv - k628[152] * k628[2] + k628[156], seatZ628, k628[154], k628[156] + k628[156], k628[160] - k628[155] + k628[156], steel628, -1, -1, 0, 0);
+        }
+        for (int si628 = 0; si628 < 3; si628++) {
+            float sv = bvv - k628[152] * k628[2] + k628[159] * k628[2] + (float)si628 * (k628[159] + k628[156]);
+            st628.box(bu, sv, seatZ628, k628[151], k628[159], k628[156], wood628, -1, -1, 0, 0);
+        }
+        float bslatH628 = k628[159] * (k628[2] + k628[2] * k628[2]);
+        st628.box(bu, bvv - k628[152] * k628[2] + k628[156], seatZ628 + k628[156] + k628[159] * k628[2], k628[151], k628[156], bslatH628, wood628, -1, -1, 0, 0);
+        st628.box(bu, bvv - k628[152] * k628[2] + k628[156], k628[150] + k628[160] - bslatH628, k628[151], k628[156], bslatH628, wood628, -1, -1, 0, 0);
+        st628.wallCol(bu, bvv, k628[151], k628[152]);
+    }
+    st628.box(k628[144], k628[145], k628[150], k628[157], k628[157], k628[158], steel628, -1, -1, 0, 0);
+    st628.box(k628[144], k628[145], k628[150] + k628[158] - k628[156], k628[157] + k628[156] + k628[156], k628[157] + k628[156] + k628[156], k628[156], makeColor(150, 156, 162), -1, -1, 0, 0);
+    st628.box(k628[144], k628[145], k628[150] + k628[158], k628[157] * k628[2], k628[157] * k628[2], k628[156] * k628[2], makeColor(24, 24, 26), -1, -1, 0, 0);
+    st628.wallCol(k628[144], k628[145], k628[157], k628[157]);
+    st628.box(k628[0], k628[146], k628[150], k628[147], k628[148], k628[149], makeColor(245, 205, 70), -1, -1, 0, 0);
+    addCollisionBox(k628[113], k628[114], k628[121], k628[121]);
+}
+
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -21675,6 +21775,7 @@ static void buildVillage() {
         }
         // 536a: Suedring-Baumreihe (y=-70,4) mit dem Suedring gestrichen.
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
+    build628Dressing(); // 628 Bahnsteig-Baenke/Muelleimer/Linie + Totem-Kollision
         build519Furniture(); // 519b Strassenmoebel
         build568Parked(); // 568 Parkauto CC0
         // Geparkte Autos an den neuen Strassen (6)
@@ -45390,6 +45491,73 @@ static void __attribute__((noinline)) emitBahnhof621() {
     }
 }
 
+// 628 totem628: Tankstellen-Preismast (Pylon) an der Regerstrasse - Mast/Tafel
+// anthrazit mit rotem Kopfband, 3 Preiszeilen (E10/SUPER/DIESEL + Preise) als
+// Segmentbuchstaben, nachts warm-grun leuchtend (Muster emitBahnhof621/box610).
+static const int segDig628[10] = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111};
+static int seg628Mask(char c628) {
+    if (c628 >= '0' && c628 <= '9') return segDig628[c628 - '0'];
+    switch (c628) {
+    case 'E': return 121; case 'S': return 109; case 'U': return 62; case 'P': return 115;
+    case 'R': return 115; case 'D': return 63; case 'I': return 6; case 'L': return 56;
+    default: return 0;
+    }
+}
+static void segChar628(float cx, float cy, float cz, float yaw628, int mask628, RGBA col628, int glow628) {
+    float ux628 = cosf(yaw628), uy628 = sinf(yaw628);
+    float cw628 = k628[132], ch628 = k628[131], t628 = k628[134];
+    float hh628 = ch628 * k628[2], ht628 = t628 * k628[2];
+    float vlen628 = hh628 - ht628;
+    for (int sg628 = 0; sg628 < 7; sg628++) {
+        if (!(mask628 & (1 << sg628))) continue;
+        float du628 = k628[0], dz628 = k628[0], sw628 = cw628, sh628 = t628;
+        if (sg628 == 1 || sg628 == 2 || sg628 == 4 || sg628 == 5) { sw628 = t628; sh628 = vlen628; }
+        if (sg628 == 1 || sg628 == 2) du628 = cw628 * k628[2] - ht628;
+        if (sg628 == 4 || sg628 == 5) du628 = ht628 - cw628 * k628[2];
+        if (sg628 == 0) dz628 = hh628 - ht628;
+        if (sg628 == 3) dz628 = ht628 - hh628;
+        if (sg628 == 1 || sg628 == 5) dz628 = hh628 * k628[2];
+        if (sg628 == 2 || sg628 == 4) dz628 = -hh628 * k628[2];
+        box610(cx + ux628 * du628, cy + uy628 * du628, cz + dz628, sw628, t628, sh628, col628, yaw628, glow628);
+    }
+}
+static void __attribute__((noinline)) segText628(const char *text628, float duStart628, float fcx628, float fcy628, float fux628, float fuy628, float rz628, float fYaw628, RGBA col628, int gl628) {
+    for (int ci628 = 0; text628[ci628]; ci628++) {
+        float du628 = duStart628 + (float)ci628 * k628[133];
+        if (text628[ci628] == '.') box610(fcx628 + fux628 * du628, fcy628 + fuy628 * du628, rz628 - k628[131] * k628[2] + k628[134] * k628[2], k628[134], k628[134], k628[134], col628, fYaw628, gl628);
+        else segChar628(fcx628 + fux628 * du628, fcy628 + fuy628 * du628, rz628, fYaw628, seg628Mask(text628[ci628]), col628, gl628);
+    }
+}
+static void __attribute__((noinline)) emitTotem628() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    if (fabsf(viewEye[0] - k628[113]) > k628[136] || fabsf(viewEye[1] - k628[114]) > k628[136]) return;
+    float tx628 = k628[113], ty628 = k628[114];
+    float yaw628 = k628[119];
+    bool night628 = glowAmt > k621[29];
+    RGBA anth628 = makeColor(40, 42, 46);
+    box610(tx628, ty628, k628[124] * k628[2], k628[123], k628[132], k628[124], anth628, yaw628); // 628 Blattmast: Tiefe k628[132] < TafelTiefe (Preiszeilen-Mitte bleibt frei)
+    box610(tx628, ty628, k628[128], k628[125], k628[126], k628[127], anth628, yaw628);
+    float bandZ628 = k628[128] + k628[127] * k628[2] - k628[129] * k628[2];
+    box610(tx628, ty628, bandZ628, k628[125] + k628[134], k628[126] + k628[134], k628[129], makeColor(205, 35, 40), yaw628);
+    float botBandZ628 = k628[128] - k628[127] * k628[2] + k628[129] * k628[2];
+    box610(tx628, ty628, botBandZ628, k628[125] + k628[134], k628[126] + k628[134], k628[129], makeColor(240, 240, 238), yaw628);
+    RGBA lab628 = night628 ? makeColor(170, 255, 165) : makeColor(105, 125, 110);
+    RGBA pr628 = night628 ? makeColor(230, 255, 200) : makeColor(125, 140, 125);
+    int gl628 = night628 ? 1 : 0;
+    for (int face628 = 0; face628 < 2; face628++) {
+        float fs628 = face628 ? -k628[1] : k628[1];
+        float fYaw628 = face628 ? yaw628 + k628[120] : yaw628;
+        float fcx628 = tx628 + k628[117] * fs628 * (k628[126] * k628[2] + k628[135]);
+        float fcy628 = ty628 + k628[118] * fs628 * (k628[126] * k628[2] + k628[135]);
+        float fux628 = k628[115] * fs628, fuy628 = k628[116] * fs628;
+        for (int row628 = 0; row628 < 3; row628++) {
+            float rz628 = k628[128] + (k628[1] - (float)row628) * k628[130];
+            segText628(row628 ? (row628 == 1 ? "SUPER" : "DIESEL") : "E10", -(k628[125] * k628[2]) + k628[133], fcx628, fcy628, fux628, fuy628, rz628, fYaw628, lab628, gl628);
+            segText628(row628 ? (row628 == 1 ? "1.89" : "1.69") : "1.79", k628[125] * k628[2] - k628[133] * k628[2] - (float)3 * k628[133], fcx628, fcy628, fux628, fuy628, rz628, fYaw628, pr628, gl628);
+        }
+    }
+}
+
 static void __attribute__((noinline)) crossing616() {
     // North of platform. Crossing spans both tracks, tied to the road at x=335.
     float y=-k616[3],x=track610(y),t=clock610[1];
@@ -49570,6 +49738,7 @@ s_figTex548 = 0; // 548
         if(fabsf(viewEye[0]-k616[100])<k616[101] && fabsf(viewEye[1]+k616[3])<k616[101])crossing616();
         if(glowAmt>NL590(12)+k616[102]*NL590(31))nightSigns616();
     emitBahnhof621(); // 621 bahnhofRad621 Staender + Abfahrtstafel
+            emitTotem628(); // 628 Tankstellen-Preismast totem628
     }
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
