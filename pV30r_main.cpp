@@ -47531,7 +47531,7 @@ static void __attribute__((noinline)) schirm625(qword_t **pq, float vv[31][3], f
 // 625-BAUSTELLE: rot-weisse Warnbake auf dunklem Gummifuss mit Diagonalstreifen und gelber Blinklampe.
 // Bodenschimmer nachts via nightBlob590 (warmgelb, an die Blinkphase gekoppelt), gleicher GEQUAL-Pass.
 static void __attribute__((noinline)) baustelle625(qword_t **pq, float vv[31][3], float va[31], int ib) {
-    float bx625 = k625[14 + 4 * ib], by625 = k625[15 + 4 * ib];
+    float bx625 = k625[14 + 2 * ib], by625 = k625[15 + 2 * ib];
     float sign625 = k625[19 + ib];
     float yaw625 = k625[18];
     float ca625 = cosf(yaw625), sa625 = sinf(yaw625);
@@ -47660,7 +47660,7 @@ static void __attribute__((noinline)) emit625(qword_t **pq) {
     int any625 = 0;
     int bakeIn625[2] = {0, 0};
     for (int ib625 = 0; ib625 < 2; ib625++) {
-        float dx625 = k625[14 + 4 * ib625] - viewEye[0], dy625 = k625[15 + 4 * ib625] - viewEye[1];
+        float dx625 = k625[14 + 2 * ib625] - viewEye[0], dy625 = k625[15 + 2 * ib625] - viewEye[1];
         if (dx625 * dx625 + dy625 * dy625 <= k625[13]) { bakeIn625[ib625] = 1; any625 = 1; }
     }
     int wimpelIn625 = 0;
