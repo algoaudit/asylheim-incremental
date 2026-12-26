@@ -49094,6 +49094,184 @@ static void __attribute__((noinline)) lampHalo626(qword_t **pq) {
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie 590/580
 }
+// 630: Kirchturmuhr + Wetterhahn (kirche630), Fussgaengerampel (pedSignal630),
+// Markt-Markise + warme Schaufenster (shops630). Alle neuen Float-Konstanten
+// gebuendelt in k630 (.data, 0 neue .lit4-Werte); im Code nur 0.0f/1.0f.
+static volatile float k630[] __attribute__((section(".data"))) = {
+    129.5f, -250.0f, 0.924f, -0.381f, 2.5f, 2.54f, 0.08f, 2.58f,   // 0..7 Turm X/Y, cos/sin, Schaft-Aussen, Rim-Dist/-Dick/-Groesse
+    2.61f, 0.06f, 2.67f, 0.06f, 16.8f, 2.4f, 0.62f, 0.98f,          // 8..15 Blatt-Dist/-Dick, Hand-Dist/-Dick, Uhr-Z/-Groesse, Std-/Min-Laenge
+    0.18f, 0.95f, 0.24f, 0.06f, 6.283185f, 0.52359878f, 1.5707963f, 0.35f, // 16..23 Schweif, Tick-Abst/-Laenge/-Dick, 2pi, Std-Rate, pi/2, Nacht-Schwelle
+    32400.0f, 31.98f, 0.24f, 31.62f, 0.95f, 0.07f, 0.38f, 0.30f,     // 24..31 Sicht-d2, Kugel-Z/-Groesse, Pfeil-Z/-Laenge/-Dick, Fahnen-Abst/-Tiefe
+    0.34f, 0.52f, 0.20f, -0.3906f, 1.1802f, 1.9656f, 2.02f, 0.24f,   // 32..39 Fahnen-Hoehe, Spitze-Abst/-Groesse, Turm-Yaw, v-Yaw, Kopf-Yaw, Ped-Z/-W
+    0.38f, 0.68f, 0.30f, 0.15f, 0.22f, 0.15f, 0.30f, 0.26f,          // 40..47 Ped-D/-H, Ped-Abst-F, Halte-Abst/Z, Linse-Abst-F/-D/-H
+    0.17f, 0.055f, 0.20f, 4900.0f, 8.0f, 3.5f, 4.8f, 0.6f,           // 48..55 Rot-Zversatz, Pixel-Groesse/-Abst-F, Ped-Sicht-d2, Markt-X/Tuer-Y, Markise-B/Streifen
+    0.45f, 3.725f, 3.06f, 0.20f, 0.08f, 4.83f, 2.56f, 0.12f,         // 56..63 Stufen-Tiefe, Stufe1-Y/-Z, Stufen-Zschritt, Stufen-Dick, Volant-Y/-Z/-H
+    0.25f, 0.73f, 0.50f, 2.19f, 0.34f, -19.0f, -11.1f, 78.0f,       // 64..71 Nacht-Schwelle, Fenster-Halbbreite/-Z0/-Z1, Fenster-Yversatz, Bank-X/Tuer-Y, Glow-Alpha
+    16.0f, 5.0f, 0.75f, 3.6f, 0.5f, 0.05f, 0.30f, 0.08f,             // 72..79 Z-Bias, Nah-V, Nacht-Nenner, Fenster-|x|, Halb, Fahnen-Dick, Halte-L/-Dick
+    0.06f, 0.04f};                                                  // 80..81 Linse-Dick, Pixel-Dick
+static void __attribute__((noinline)) plate630(float cx, float cy, float cz, float nx, float ny, float w, float th, float h, RGBA col, int glow) {
+    CpuBox b = {};
+    float tx = -ny, ty = nx;
+    b.cen[0] = cx; b.cen[1] = cy; b.cen[2] = cz;
+    b.ax0[0] = nx; b.ax0[1] = ny;
+    b.ax1[0] = tx; b.ax1[1] = ty;
+    b.ax2[2] = 1.0f;
+    b.hx = th * k630[76]; b.hy = w * k630[76]; b.hz = h * k630[76];
+    b.rad = w;
+    b.texTop = b.texSide = -1; b.col = b.colB = col; b.glow = glow;
+    worldBox616(&b);
+}
+static void __attribute__((noinline)) hand630(float cx, float cy, float cz, float nx, float ny, float dist, float ang, float off, float len, float thick, RGBA col) {
+    CpuBox b = {};
+    float tx = -ny, ty = nx;
+    float sa = sinf(ang), ca = cosf(ang);
+    float dx = tx * sa, dy = ty * sa, dz = ca;
+    b.cen[0] = cx + nx * dist + dx * off;
+    b.cen[1] = cy + ny * dist + dy * off;
+    b.cen[2] = cz + dz * off;
+    b.ax0[0] = nx; b.ax0[1] = ny;
+    b.ax1[0] = dx; b.ax1[1] = dy; b.ax1[2] = dz;
+    b.ax2[0] = ny * dz; b.ax2[1] = -nx * dz; b.ax2[2] = nx * dy - ny * dx;
+    b.hx = thick * k630[76]; b.hy = len * k630[76]; b.hz = thick * k630[76];
+    b.rad = len;
+    b.texTop = b.texSide = -1; b.col = b.colB = col; b.glow = 0;
+    worldBox616(&b);
+}
+static void __attribute__((noinline)) kirche630() { // Turm (129.5,-250), Schaft-Aussen 2.5: Uhr buendig auf -u/+u/+v, Wetterfahne auf Helmspitze
+    float tcx = k630[0], tcy = k630[1];
+    float dx = tcx - viewEye[0], dy = tcy - viewEye[1];
+    if (dx * dx + dy * dy > k630[24]) return;
+    int night = glowAmt > k630[23] ? 1 : 0;
+    RGBA face = night ? makeColor(255, 214, 140) : makeColor(242, 240, 232);
+    RGBA hand = makeColor(20, 20, 22);
+    RGBA rim = makeColor(35, 38, 42);
+    RGBA gold = makeColor(214, 178, 92);
+    float uc = k630[2], us = k630[3];
+    float mTh = (dayClock - floorf(dayClock)) * k630[20];
+    float hOff = k630[14] * k630[76] - k630[14] * k630[16];
+    float mOff = k630[15] * k630[76] - k630[15] * k630[16];
+    for (int f = 0; f < 3; f++) {
+        float nx, ny;
+        if (f == 0) { nx = -uc; ny = -us; }
+        else if (f == 1) { nx = uc; ny = us; }
+        else { nx = -us; ny = uc; }
+        float cz = k630[12];
+        plate630(tcx + nx * k630[5], tcy + ny * k630[5], cz, nx, ny, k630[7], k630[6], k630[7], rim, 0);
+        plate630(tcx + nx * k630[8], tcy + ny * k630[8], cz, nx, ny, k630[13], k630[9], k630[13], face, night);
+        hand630(tcx, tcy, cz, nx, ny, k630[10], dayClock * k630[21], hOff, k630[14], k630[11], hand);
+        hand630(tcx, tcy, cz, nx, ny, k630[10], mTh, mOff, k630[15], k630[11], hand);
+        for (int q = 0; q < 4; q++)
+            hand630(tcx, tcy, cz, nx, ny, k630[10], (float)q * k630[22], k630[17], k630[18], k630[19], hand);
+        plate630(tcx + nx * (k630[10] + k630[19] * k630[76]), tcy + ny * (k630[10] + k630[19] * k630[76]), cz, nx, ny, k630[18] - k630[19], k630[9], k630[18] - k630[19], hand, 0);
+    }
+    float vyx = -us, vyy = uc; // +v-Achse des Turmframes
+    box610(tcx, tcy, k630[25], k630[26], k630[26], k630[26], gold, 0);
+    box610(tcx, tcy, k630[27], k630[28], k630[29], k630[29], gold, k630[36]);
+    box610(tcx - vyx * k630[30], tcy - vyy * k630[30], k630[27], k630[31], k630[77], k630[32], gold, k630[36]);
+    box610(tcx + vyx * k630[33], tcy + vyy * k630[33], k630[27], k630[34], k630[34], k630[34], gold, k630[37]);
+}
+static void __attribute__((noinline)) pedSignal630() { // Deutsche Fussgaenger-Köpfe an beiden 610-Masten, gegenphasig zu signal610()
+    int pedGreen = signal610() == 1 ? 1 : 0; // Auto Rot (Bit 1) -> Fussgaenger gruen; Gelb/Gruen -> Fussgaenger rot
+    RGBA schwarz = makeColor(25, 34, 43);
+    RGBA stahl = makeColor(120, 126, 132);
+    RGBA rotAn = makeColor(255, 30, 20), rotAus = makeColor(74, 18, 14);
+    RGBA gruenAn = makeColor(20, 255, 90), gruenAus = makeColor(14, 64, 36);
+    for (int dir = -1; dir <= 1; dir += 2) {
+        float a = dir > 0 ? k610[30] : -k610[31];
+        float fx = cosf(a), fy = sinf(a);
+        float mx = -k610[32] + fy * k610[33] + fy * k610[40];
+        float my = k610[34] - fx * k610[33] - fx * k610[40];
+        float ddx = mx - viewEye[0], ddy = my - viewEye[1];
+        if (ddx * ddx + ddy * ddy > k630[51]) continue;
+        float tx = -fy, ty = fx;
+        float hx = mx - fx * k630[42], hy = my - fy * k630[42];
+        box610(mx - fx * k630[43], my - fy * k630[43], k630[38] + k630[44], k630[78], k630[79], k630[79], stahl, a);
+        box610(hx, hy, k630[38], k630[39], k630[40], k630[41], schwarz, a);
+        for (int lamp = 0; lamp < 2; lamp++) {
+            int on = lamp == 0 ? (pedGreen ? 0 : 1) : pedGreen;
+            float lz = k630[38] + (lamp == 0 ? k630[48] : -k630[48]);
+            box610(hx - fx * k630[45], hy - fy * k630[45], lz, k630[80], k630[46], k630[47], lamp == 0 ? (on ? rotAn : rotAus) : (on ? gruenAn : gruenAus), a, on);
+            int mask = lamp == 0 ? 11949 : 11436; // Steh-/Gehmaennchen 3x5 (Bit = Zelle, Zeile 0 unten)
+            RGBA pixAn = lamp == 0 ? rotAn : gruenAn;
+            RGBA pixAus = lamp == 0 ? rotAus : gruenAus;
+            for (int cell = 0; cell < 15; cell++) {
+                if (!((mask >> cell) & 1)) continue;
+                float ox = (float)(cell % 3 - 1) * k630[49];
+                float pz = lz + (float)(cell / 3 - 2) * k630[49];
+                box610(hx - fx * k630[50] + tx * ox, hy - fy * k630[50] + ty * ox, pz, k630[81], k630[49], k630[49], on ? pixAn : pixAus, a, on);
+            }
+        }
+    }
+}
+static void __attribute__((noinline)) markise630() { // Rot-weiss gestreifte Markise ueber dem Markt-Eingang, Unterkante Volant 2,50 m
+    float mx = k630[52], doorY = k630[53];
+    float ddx = mx - viewEye[0], ddy = doorY - viewEye[1];
+    if (ddx * ddx + ddy * ddy > k630[51]) return;
+    RGBA rot = makeColor(190, 40, 38), creme = makeColor(240, 232, 214);
+    for (int i = 0; i < 8; i++) {
+        float sx = mx + (float)(i + i - 7) * k630[55] * k630[76];
+        RGBA col = (i & 1) ? creme : rot;
+        for (int t = 0; t < 3; t++)
+            box610(sx, k630[57] + (float)t * k630[56], k630[58] - (float)t * k630[59], k630[55], k630[56], k630[60], col, 0);
+        box610(sx, k630[61], k630[62], k630[55], k630[77], k630[63], col, 0);
+    }
+}
+static void __attribute__((noinline)) emit630() {
+    if (gameState != GS_PLAY || hallOccludes478 || playerInHall()) return;
+    kirche630();
+    pedSignal630();
+    markise630();
+}
+static void __attribute__((noinline)) emitShopGlow630(qword_t **pq) { // Warme Schaufenster Markt+Sparkasse, GEQUAL ohne Z-Schreiben, vor emitContactShadows578
+    if (gameState != GS_PLAY || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return;
+    if (nightAmt <= k630[64]) return;
+    float nf = (nightAmt - k630[64]) / k630[74];
+    if (nf > 1.0f) nf = 1.0f;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    {
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 1), GS_REG_ZBUF_1); q++;
+        *pq = q;
+    }
+    int alpha = (int)(k630[71] * nf);
+    for (int b = 0; b < 2; b++) {
+        float bx = b == 0 ? k630[69] : k630[52];
+        float wy = (b == 0 ? k630[70] : k630[53]) + k630[68];
+        for (int s = -1; s <= 1; s += 2) {
+            float wx = bx + (float)s * k630[75];
+            float ddx = wx - viewEye[0], ddy = wy - viewEye[1];
+            if (ddx * ddx + ddy * ddy > k630[51]) continue;
+            float w[4][3] = {{wx - k630[65], wy, k630[66]}, {wx + k630[65], wy, k630[66]}, {wx + k630[65], wy, k630[67]}, {wx - k630[65], wy, k630[67]}};
+            float sx4[4], sy4[4];
+            unsigned int sz4[4];
+            int ok = 1;
+            for (int c = 0; c < 4; c++) {
+                float v[3];
+                toView(w[c], v);
+                if (v[2] < k630[73]) { ok = 0; break; }
+                float f = NL590(41) / v[2];
+                sx4[c] = NL590(5) + v[0] * f;
+                sy4[c] = NL590(6) - v[1] * f;
+                sz4[c] = gsZFromInvZSt524f(NL590(0) / v[2], NL590(42), 0) + (unsigned int)k630[72];
+            }
+            if (!ok) continue;
+            nightTri590(pq, sx4[0], sy4[0], sz4[0], alpha, sx4[1], sy4[1], sz4[1], alpha, sx4[2], sy4[2], sz4[2], alpha, 255, 196, 105);
+            nightTri590(pq, sx4[0], sy4[0], sz4[0], alpha, sx4[2], sy4[2], sz4[2], alpha, sx4[3], sy4[3], sz4[3], alpha, 255, 196, 105);
+        }
+    }
+    {
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 0), GS_REG_ZBUF_1); q++;
+        *pq = q;
+    }
+    emitTest1(pq, 0, 0, 1);
+}
 
 
 #ifndef ASYLHEIM_WORLD477
@@ -49385,6 +49563,7 @@ s_figTex548 = 0; // 548
 #endif
     emit610();
     emitBusDekoUhr619(); // 619 Bus/Haltestelle/Fahnen/Uhren
+    emit630(); // 630 Kirchturmuhr/Wetterhahn kirche630, Fussgaengerampel pedSignal630, Markise markise630
     emit627Deko(); // 627 Rampe/Waschanlage/Strassenschilder
     if(!hallOccludes478 && outdoor616()){
         tyres616();
@@ -49709,6 +49888,7 @@ s_figTex548 = 0; // 548
     emitTaxi620(&q); // 620 taxi620 Bodenringe strikt vor emitContactShadows578
     emit625(&q); // 625 schirm625/baustelle625/wimpel625
     lampHalo626(&q); // 626: Laternen-Koronen + Bodenpools vor Kontakt-Schatten (GEQUAL, kein Z-Schreiben)
+    emitShopGlow630(&q); // 630 shops630: warme Schaufenster vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitKoffer624(&q); // 624 koffer624
     emitWashFoam627(&q); // 627 wash627 Schaum strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
