@@ -619,6 +619,9 @@ static void react591ResetModes(); // 591: Modi zuruecksetzen (Checkpoint-Reset)
 static void r591FleeAt(float x, float y, int tag); // 591: Flucht-Ausloeser (0 Schuss, 1 Explosion, 2 Nahkampf)
 static void react591Horn(float x, float y); // 591: Spielerhupe -> Ausweichen
 static void react591FrameTick(float dt); // 591: je Bildfolge (Hupen-Zeit)
+static void hupeReact633(float x, float y, float yaw); // 633 hupeReact633 Hupen-Impuls -> Passanten-Ausweichen
+static void hupeReact633DorfTick(float dt); // 633 dorfState-Ausweichschritt je Bildfolge
+static void hupeReact633Lb494Tick(float dt); // 633 lb494St-FUSS-Ausweichschritt je Bildfolge
 static int react591NpcTarget(float dt, int i, int canReact, float *tx, float *ty); // 591: NPC-Ziel ueberschreiben
 static void react591NpcYaw(float dt, int i, int canAttn, float mDist); // 591: NPC-Blick (Flucht/Ausweichen/Aufmerksamkeit)
 static void react591CancelNpc(int i); // 591: Ausweich-Anker verwerfen
@@ -28454,6 +28457,7 @@ static float react591BrakeTarget(float dt, int i, float curTarget) {
 static void updateDorfAlltag(float dt) {
     if (!dorfState.inited) return;
     daStep(&dorfState, dt, dayClock);
+    hupeReact633DorfTick(dt); // 633 hupeReact633: weicher Seitenschritt vor der Pose
     for (int i = 0; i < DA_MAX_WALKERS; i++) {
         DaWalker *w = &dorfState.w[i];
         bool walking = (w->phase == DA_PH_WALK_OUT || w->phase == DA_PH_WALK_BACK);
@@ -28942,6 +28946,7 @@ static void updateLeben494(float dt) {
         float pdy = lb494NewParked[i].y - playerY;
         cpuMeshes[mi].hidden = (pdx * pdx + pdy * pdy > 39204.0f) ? 1 : 0;
     }
+    hupeReact633Lb494Tick(dt); // 633 hupeReact633: lb494St-FUSS nach dem Schritt ausweichen lassen
     for (int i = 0; i < LB494_MAX_AGENTS; i++) {
         Lb494Agent *a = &lb494St.ag[i];
         float dxp = a->x - playerX, dyp = a->y - playerY;
@@ -29435,6 +29440,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         bulliHornCd = 0.4f;
         sfxPlay(8); // Hupe
         react591Horn(bulliX, bulliY); // 591: Passanten weichen der Hupe (< 14 m)
+        hupeReact633(bulliX, bulliY, bulliYaw); // 633 hupeReact633: gleicher L3/R3-Druck, 0 Audio-Aenderung
         printf("bulli horn\n");
         fflush(stdout);
       } }
@@ -44298,6 +44304,161 @@ static int radarOsmRoads444(qword_t **pq) {
     }
     return drawn444;
 }
+// ===== 633 kofferInd633 / radarPoi633 / hupeReact633 =====
+// Ziel 1 kofferInd633: goldene Puls-Pille "KOFFER NAH!" links buendig unter der
+// Statuskapsel (x444..562,y104..124), nur zu Fuss und <=18 m vor einem noch
+// nicht eingesammelten 624-Goldkoffer (wie 624 nur draussen, !playerInHall()).
+// Ziel 2 radarPoi633: einheitliche POI-Buchstaben/Farb-Punkte T orange, S blau,
+// B cyan, D (Dorfplatz-Brunnen) hellblau auf der Live-Minimap, hart im
+// Panel-Rechteck 20..104 x 344..428 und im 34-px-Kreis geclippt, >=12 px vom
+// Zentrum (Spieler-Pfeil) entfernt; die 587-Buchstaben T/S/B teilen sich denselben
+// Platz und werden in drawRadar fuer diese drei Indizes uebersprungen (kein Doppel).
+// Ziel 3 hupeReact633: L3/R3 ist im Fahrzeug bereits die Hupe (560/620-Block,
+// react591Horn + sfxPlay unveraendert, 0 Audio-Aenderung). Derselbe Druck setzt
+// hier nur den 633-Timer; zusaetzlich loest ein FUSS-Passant <6 m frontal im
+// Fahrkegel automatisch aus. Betroffene dorfState-Walker und lb494St-FUSS-Agenten
+// machen einen weichen seitlichen Ausweichschritt (1,4 m/s, max 1,6 m, geprueft
+// mit blocked482, kein Teleport/Flackern) und kehren ueber ihre Routenlogik zurueck.
+// Alle neuen Floats in EINER .data-Tabelle k633 (Stock -G8, 0 neue .lit4-Werte,
+// 0 neue GS-Texturen). Kapsel x444..622,y16..100; Pille y104..124 teilt sich den
+// Slot mit der 613-Fahndungsleiste (y104..131) und wird bei Sternen ausgeblendet.
+static volatile float k633[] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 18.0f, 444.0f, 104.0f, 118.0f, 20.0f, 6.0f,  // 0 null,1 eins,2 Koffer-Radius m,3..6 Pille x/y/w/h,7 TextpadX
+    4.0f, 0.85f, 205.0f, 0.35f, 6.0f,                         // 8 TextpadY,9 Textskala,10 Pillen-Alpha Basis,11 Puls-Amplitude,12 Puls-Freq
+    20.0f, 25.4f, -19.0f, -15.6f, 334.1f, -409.5f, -5.0f, -21.5f, // 13..20 POI Tankstelle/Sparkasse/Bahnhof/Dorfplatz-Brunnen x/y
+    34.0f, 12.0f, 4.0f, 5.0f, 0.62f, 9.0f,                    // 21 POI-Clip-Radius px,22 Mindest-Zentrumsabstand px,23 Buchstaben-X,24 Buchstaben-Y,25 Skala,26 Punktgroesse
+    20.0f, 104.0f, 344.0f, 428.0f,                            // 27..30 Radar-Innenrechteck minX/maxX/minY/maxY
+    6.0f, 3.2f, 14.0f, 5.0f, 1.6f, 1.4f, 1.2f, 0.35f, -1.0f,  // 31 Auto-Voraus m,32 Auto-Kegelhalbe m,33 Hupen-Radius m,34 Hupen-Kegelhalbe m,35 Schritt max m,36 Schritt-Tempo m/s,37 Ausweichdauer s,38 Ped-Radius (blocked482),39 Hupen-Kegel Rueckgrenze
+};
+static float hupeT633 = 0.0f; // 633: Restzeit des Hupen-Impulses s
+static int kofferNear633Logged = 0; // 633: Uebergangs-Log (einmal je Annaherung)
+static float lbEvadeT633[LB494_MAX_AGENTS];     // 633: Rest-Ausweichzeit lb494St FUSS
+static float lbEvadeSign633[LB494_MAX_AGENTS];  // 633: Ausweichseite (+1/-1 lateral)
+static float lbEvadeDist633[LB494_MAX_AGENTS];  // 633: zurueckgelegte Schrittweite m
+static float dorfEvadeT633[DA_MAX_WALKERS];     // 633: Rest-Ausweichzeit dorfState
+static float dorfEvadeSign633[DA_MAX_WALKERS];  // 633: Ausweichseite (+1/-1 lateral)
+static float dorfEvadeDist633[DA_MAX_WALKERS];  // 633: zurueckgelegte Schrittweite m
+static void hupeReact633(float x633, float y633, float yaw633) { // 633: von der bestehenden L3/R3-Hupe gerufen (kein neuer Klang)
+    (void)x633; (void)y633; (void)yaw633;
+    hupeT633 = k633[37];
+}
+static void drawKofferInd633(qword_t **q) { // 633 kofferInd633: nur zu Fuss, <=18 m, draussen; sonst 0 Extra-Draws
+    if (gameState != GS_PLAY || pauseOpen || msgModal || ahpPhotoOn || drivingBulli) return;
+    if (notorietyStars > 0) return; // 613-Fahndungsleiste besitzt den y104-Slot, kein Overlap
+    if (playerInHall()) return; // 624: Koffer nur draussen einsammelbar (Innenraeume bleiben clean)
+    float rad633 = k633[2];
+    float best633 = rad633 * rad633;
+    int near633 = -1;
+    for (int i633 = 0; i633 < 10; i633++) {
+        if (foundMask624 & (unsigned short)(1 << i633)) continue;
+        float dx633 = playerX - k624[2 * i633], dy633 = playerY - k624[2 * i633 + 1];
+        float d2633 = dx633 * dx633 + dy633 * dy633;
+        if (d2633 <= best633) { best633 = d2633; near633 = i633; }
+    }
+    if (near633 < 0) {
+        if (kofferNear633Logged) { kofferNear633Logged = 0; printf("[koffer633] near=0\n"); fflush(stdout); }
+        return;
+    }
+    int alpha633 = (int)(k633[10] * (k633[1] - k633[11] + k633[11] * sinf(gameClock * k633[12])));
+    emitScreenQuadA(q, k633[3], k633[4], k633[5], k633[6], 30, 22, 6, alpha633);
+    emitScreenQuadA(q, k633[3], k633[4], k633[5], 3, 255, 205, 80, alpha633);
+    drawUiTextFit(q, k633[3] + k633[7], k633[4] + k633[8], "KOFFER NAH!", 255, 205, 80, k633[5] - k633[7] - k633[7], k633[9]);
+    if (!kofferNear633Logged) {
+        kofferNear633Logged = 1;
+        printf("[koffer633] near=1 idx=%d dist2=%.1f\n", near633, (double)best633);
+        fflush(stdout);
+    }
+}
+static void drawRadarPoi633(qword_t **q) { // 633 radarPoi633: T orange, S blau, B cyan, D hellblau; strikt im Radar-Panel geclippt
+    static const char *poiLetter633[4] = {"T", "S", "B", "D"};
+    static const int poiRGB633[4][3] = {{255, 140, 0}, {70, 120, 255}, {0, 230, 230}, {120, 200, 255}};
+    float clip633 = k633[21] * k633[21];
+    float min633 = k633[22] * k633[22];
+    for (int i633 = 0; i633 < 4; i633++) {
+        float wx633 = k633[13 + 2 * i633], wy633 = k633[14 + 2 * i633];
+        float sx633, sy633;
+        radarProjRaw(wx633, wy633, &sx633, &sy633);
+        if (sx633 < k633[27] || sx633 > k633[28] || sy633 < k633[29] || sy633 > k633[30]) continue; // Panel-Rechteck
+        float dx633 = sx633 - kRadarCX, dy633 = sy633 - kRadarCY;
+        float d2633 = dx633 * dx633 + dy633 * dy633;
+        if (d2633 > clip633 || d2633 < min633) continue; // im 34-px-Kreis, nie unter dem Spieler-Pfeil
+        radarDot(q, wx633, wy633, k633[26], poiRGB633[i633][0], poiRGB633[i633][1], poiRGB633[i633][2]);
+        drawUiTextSh(q, sx633 + k633[23], sy633 - k633[24], poiLetter633[i633],
+                     poiRGB633[i633][0], poiRGB633[i633][1], poiRGB633[i633][2], k633[25]);
+    }
+}
+static void hupeReact633DorfTick(float dt) { // 633: dorfState-Fussgaenger weichen weich zur Seite (vor der Pose aufgerufen)
+    if (!drivingBulli) return; // zu Fuss 0 Aktionen
+    float ca633 = cosf(bulliYaw), sa633 = sinf(bulliYaw);
+    for (int i633 = 0; i633 < DA_MAX_WALKERS; i633++) {
+        DaWalker *w633 = &dorfState.w[i633];
+        float rx633 = w633->x - bulliX, ry633 = w633->y - bulliY;
+        float ahead633 = rx633 * ca633 + ry633 * sa633;
+        float lat633 = -rx633 * sa633 + ry633 * ca633;
+        int trig633 = 0;
+        if (ahead633 > k633[0] && ahead633 < k633[31] && fabsf(lat633) < k633[32]) trig633 = 1; // Auto-Nahwarnung <6 m frontal
+        if (hupeT633 > k633[0]) {
+            float hr633 = k633[33];
+            if (rx633 * rx633 + ry633 * ry633 < hr633 * hr633 && ahead633 > k633[39] && fabsf(lat633) < k633[34]) trig633 = 1; // Hupen-Kegel
+        }
+        if (trig633 && dorfEvadeT633[i633] <= k633[0]) {
+            dorfEvadeT633[i633] = k633[37];
+            dorfEvadeDist633[i633] = k633[0];
+            dorfEvadeSign633[i633] = lat633 >= k633[0] ? k633[1] : -k633[1];
+            printf("[hupe633] dorf evade i=%d ahead=%.2f lat=%.2f\n", i633, (double)ahead633, (double)lat633);
+            fflush(stdout);
+        }
+        if (dorfEvadeT633[i633] > k633[0]) {
+            dorfEvadeT633[i633] -= dt;
+            float step633 = k633[36] * dt;
+            if (dorfEvadeDist633[i633] + step633 > k633[35]) step633 = k633[35] - dorfEvadeDist633[i633];
+            if (step633 > k633[0]) {
+                float nx633 = w633->x - sa633 * dorfEvadeSign633[i633] * step633;
+                float ny633 = w633->y + ca633 * dorfEvadeSign633[i633] * step633;
+                if (!blocked482(nx633, ny633, k633[38])) { w633->x = nx633; w633->y = ny633; dorfEvadeDist633[i633] += step633; }
+                else dorfEvadeT633[i633] = k633[0];
+            }
+        }
+    }
+}
+static void hupeReact633Lb494Tick(float dt) { // 633: lb494St-FUSS-Agenten weichen weich zur Seite (nach dem Schritt, vor der Pose)
+    if (hupeT633 > k633[0]) { hupeT633 -= dt; if (hupeT633 < k633[0]) hupeT633 = k633[0]; }
+    if (!drivingBulli) return; // zu Fuss 0 Aktionen
+    float ca633 = cosf(bulliYaw), sa633 = sinf(bulliYaw);
+    for (int i633 = 0; i633 < LB494_MAX_AGENTS; i633++) {
+        Lb494Agent *a633 = &lb494St.ag[i633];
+        if (!a633->active || a633->kind != LB494_K_FUSS) { lbEvadeT633[i633] = k633[0]; continue; }
+        float rx633 = a633->x - bulliX, ry633 = a633->y - bulliY;
+        float ahead633 = rx633 * ca633 + ry633 * sa633;
+        float lat633 = -rx633 * sa633 + ry633 * ca633;
+        int trig633 = 0;
+        if (ahead633 > k633[0] && ahead633 < k633[31] && fabsf(lat633) < k633[32]) trig633 = 1; // Auto-Nahwarnung <6 m frontal
+        if (hupeT633 > k633[0]) {
+            float hr633 = k633[33];
+            if (rx633 * rx633 + ry633 * ry633 < hr633 * hr633 && ahead633 > k633[39] && fabsf(lat633) < k633[34]) trig633 = 1; // Hupen-Kegel
+        }
+        if (trig633 && lbEvadeT633[i633] <= k633[0]) {
+            lbEvadeT633[i633] = k633[37];
+            lbEvadeDist633[i633] = k633[0];
+            lbEvadeSign633[i633] = lat633 >= k633[0] ? k633[1] : -k633[1];
+            printf("[hupe633] lb494 evade i=%d ahead=%.2f lat=%.2f\n", i633, (double)ahead633, (double)lat633);
+            fflush(stdout);
+        }
+        if (lbEvadeT633[i633] > k633[0]) {
+            lbEvadeT633[i633] -= dt;
+            float step633 = k633[36] * dt;
+            if (lbEvadeDist633[i633] + step633 > k633[35]) step633 = k633[35] - lbEvadeDist633[i633];
+            if (step633 > k633[0]) {
+                float nx633 = a633->x - sa633 * lbEvadeSign633[i633] * step633;
+                float ny633 = a633->y + ca633 * lbEvadeSign633[i633] * step633;
+                if (!blocked482(nx633, ny633, k633[38])) { a633->x = nx633; a633->y = ny633; lbEvadeDist633[i633] += step633; }
+                else lbEvadeT633[i633] = k633[0];
+            }
+        }
+    }
+}
+// ===== Ende 633 Block =====
+
 static void drawRadar(qword_t **q) {
     float radarYaw518r2 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a-r2 A3: Radar/Nordmarke folgen der Kamera (Fahrzeug/Ego identisch, Sync haelt Cam-Yaw = playerYaw)
     radarSin474 = sinf(radarYaw518r2);
@@ -44377,6 +44538,7 @@ static void drawRadar(qword_t **q) {
 
     for (int ni5 = 0; ni5 < 9; ni5++) { // 587: POI-Buchstaben T/S/P/B/H auf der Minimap
         if (!kNaviTarget587[ni5].letter) continue;
+        if (ni5 == 1 || ni5 == 2 || ni5 == 5) continue; // 633 radarPoi633: T/S/B einheitlich unten (D neu), kein Doppel
         float lsx, lsy;
         radarProjRaw(kNaviTarget587[ni5].x, kNaviTarget587[ni5].y, &lsx, &lsy);
         float ldx = lsx - kRadarCX, ldy = lsy - kRadarCY;
@@ -44388,6 +44550,7 @@ static void drawRadar(qword_t **q) {
                      kNaviTarget587[ni5].r, kNaviTarget587[ni5].g, kNaviTarget587[ni5].b, kLit598[35]);
     }
 
+    drawRadarPoi633(q); // 633 radarPoi633 T orange / S blau / B cyan / D hellblau
     if (taxi620Mode != 0) { float ttx620, tty620; taxi620Target(&ttx620, &tty620); if (taxi620Mode == 1) radarDot(q, ttx620, tty620, kTaxi620[43], 40, 220, 255); else radarDot(q, ttx620, tty620, kTaxi620[43], 255, 190, 36); } // 620 taxi620 Minimap-Marker
     if (rouletteActive && rouletteSpot >= 0) { // pulsierender Roulette-Punkt
         float pulse = 0.5f + 0.5f * sinf(modalAnimT * 9.424778f);
@@ -46861,6 +47024,7 @@ static void drawHud(qword_t **q) {
     }
     // 480-HUD: Wetter steht in der Geld-Kapsel oben rechts; kein separates Baettel.
     drawRadioHud621(q); // 621 radioHud621 Sender-Pille oben links
+    drawKofferInd633(q); // 633 kofferInd633 Gold-Koffer-Naeherungs-Pille (zu Fuss, <=18 m)
     drawTaxiPill620(q); // 620 taxi620 Distanz-Pille
     if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn) drawRadar(q); // Pause: Radar aus
 
