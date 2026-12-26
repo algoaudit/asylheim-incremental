@@ -25871,6 +25871,167 @@ static volatile float k614[] = {0.03f, 16.65f, -1.0f, 2.0f, 12.0f, 6.0f, 2.65f, 
     2025.0f, 0.26179939f, 1.55f, 0.25f, 2.4f, 0.5f, 16.0f, 0.78f,
     85.0f, 0.32f, 0.17f, 0.85f, 0.58f, 22.0f, 42.0f, 0.035f,
     0.8f, 0.4f, 1.2f, 0.22f, 0.06f, 105.0f, 0.75f, 190.0f};
+// ===== 621 radioHud621 / stats621 (Radio-Pille oben links, Pause-Statistik-Reiter) =====
+// Alle Konstanten in .data-Tabelle k621 (Stock -G8, 0 neue .lit4-Literale). Audio-Header/-Pipeline unberuehrt.
+static volatile float k621[] = {
+    0.0f, 1.0f, 0.5f, 2.5f, 20.0f, 20.0f, 200.0f, 38.0f,             // 0 null,1 eins,2 halb,3 Radio-Dauer,4..7 Radio-Pille x/y/w/h (x20..220,y20..58, w200; 10px vor Kompass620@x230)
+    176.0f, 6.0f, 10.0f, 7.0f, 0.92f, 0.60f, 12.0f, 25.0f,            // 8 Pillen-Alpha,9 Akzenthoehe,10 TextpadX,11 TextpadY,12 Namensskala,13 Unterzeilen-Skala,14/15 Text-DY
+    2.1f, 3.1f, 4.3f, 3.7f, 5.3f, 1.37f, 3.0f, 13.0f,                // 16..20 EQ-Freqs,21 Phasenschritt,22 EQ-minH,23 EQ-maxH
+    2.0f, 4.0f, 3.0f, 5.0f, 34.0f, 0.35f, 5.0f, 11.0f,                // 24 EQ-flachH (AUS),25 Balkenbreite,26 Balkenabstand,27 Basis-Pad,28 EQ-Blockbreite,29 Nacht-Glow-Schwelle(glowAmt),30 Nachtende,31 Morgenende (dayClock)
+    17.0f, 20.0f, 1000.0f, 60.0f, 25.0f, 0.30f, 1.0f, 70.0f,          // 32 Tagende,33 Abendende,34 m je km,35 s je min,36 Teleport-Sperre m/Frame,37 Sprunghoehe min,38 Crash-Dmg min,39 Sichtradius Bahnhof
+    326.3f, -412.8f, 4.3f, 1.9f, 0.55f, 0.34f, 1.05f, 0.5235988f,      // 40/41 Staender-Mitte x/y (Westfront Bahnhof),42 Laenge(Y),43 Breite(X),44 Nabenversatz,45 Rad-radius,46 Radabstand,47 2pi/12
+    2.0943951f, 1.5707963f, 0.92f, 0.90f, 0.32f, 0.38f, -0.42f, 0.05f, // 48 2pi/3,49 pi/2,50 Sitzhoehe,51 Lenkerhoehe,52 Tretlagerhoehe,53 Sitz-x,54 Kopf-x,55 Tretlager-x
+    341.6f, -401.8f, 1.78f, 1.35f, 0.46f, 0.08f, 0.16f, 0.56f,        // 56/57 Tafel x/y (Bahnsteignordende),58 Tafel-z,59 Tafelbreite(Y),60 Tafelhoehe,61 Tafeltiefe(X),62 Zeichenschritt,63 Textstartversatz
+    0.10f, 0.085f, 0.024f, 0.040f, 0.088f, 0.044f, 0.80f, 1.6f,       // 64 Seg-Laenge waag,65 Seg-Laenge senkr,66 Seg-Dicke,67 v-Versatz Y,68 h-Versatz Z,69 v-Mitten Z,70 Pfostenmitte z,71 Pfostenhoehe
+    0.78f, 2.0f, 0.07f, 0.05f, 0.21f, 0.07f, 0.03f, 0.4f,             // 72 Schienenhoehe,73 Pfosten-Endversatz,74 Rohrdicke,75 Bodenhoehe,76 Lenker-Halbbreite,77 Lenkeranstieg,78 Sattelaufbau,79 Tafel-Kollisionshalbwert
+};
+static const char *k621Str[] = {
+    "FAHRZEUG %.2f KM . MAX %.0f KM/H",  // 0
+    "ZU FUSS %.0f M",                    // 1
+    "GELD VERDIENT %d EUR",              // 2
+    "SPIELZEIT %d MIN",                  // 3
+    "WETTER %s . %s",                    // 4
+    "AKTIONEN %d . SPRUENGE %d . CRASHS %d", // 5
+    "L1/R1=Tab . START/KREIS=Schliessen",   // 6
+    "NACHT", "MORGEN", "TAG", "ABEND",    // 7..10 Tageszeit
+};
+static const int k621Seg621[] = {118, 62, 79, 0, 87, 121, 6, 127}; // NWB RE18, Bits a,b,c,d,e,f,g
+static const int k621BikeRGB[4][3] = {{185, 36, 32}, {36, 84, 180}, {38, 140, 84}, {220, 120, 36}};
+static float radioHud621T;    // Restsekunden der Radio-Pille (0 = keine Extra-Draws)
+static float stats621PlaySec; // aktive Spielzeit s (ohne Pause)
+static float stats621DriveM;  // gefahrene Strecke m
+static float stats621FootM;   // gelaufene Strecke m
+static float stats621TopKmh;  // Hoechstgeschwindigkeit km/h
+static int stats621Earned;    // verdientes Geld EUR (Delta auf totalEarned)
+static int stats621Jumps;     // gelandete Spruenge (echte Hoehe > k621[37])
+static int stats621Crashes;   // Crashs (bulliCrashDmg-Sprung >= k621[38] im Fahrzeug)
+static int stats621Actions;   // Missionen + Lieferungen (Delta)
+static float stats621PrevX, stats621PrevY;
+static float stats621PrevDmg;
+static int stats621PrevEarned, stats621PrevMission, stats621PrevDeliveries;
+static bool stats621PrevOk, stats621WasAir;
+static float stats621PeakJump;
+static void emitScreenQuadA(qword_t **pq, float x, float y, float w, float h, int r, int g, int b, int a); // 621 fwd
+static void emitScreenQuad(qword_t **pq, float x, float y, float w, float h, int r, int g, int b); // 621 fwd
+static float drawUiTextFit(qword_t **pq, float x, float y, const char *text, int r, int g, int b, float maxW, float baseScale); // 621 fwd
+static void radioHud621Trigger(void) { // 621: R1-Senderwechsel startet die 2,5-s-Pille
+    radioHud621T = k621[3];
+}
+static void radioHud621Tick(float dt) { // 621
+    if (!drivingBulli) { radioHud621T = k621[0]; return; }
+    if (radioHud621T > k621[0]) {
+        radioHud621T -= dt;
+        if (radioHud621T < k621[0]) radioHud621T = k621[0];
+    }
+}
+static void stats621Tick(float dt) { // 621: winzige BSS-Zaehler, 0 Heap
+    if (gameState != GS_PLAY || pauseOpen) { stats621PrevOk = false; return; }
+    float px = drivingBulli ? bulliX : playerX;
+    float py = drivingBulli ? bulliY : playerY;
+    if (!stats621PrevOk) {
+        stats621PrevX = px; stats621PrevY = py;
+        stats621PrevEarned = totalEarned; stats621PrevMission = missionCount;
+        stats621PrevDeliveries = nb499Deliveries; stats621PrevDmg = bulliCrashDmg;
+        stats621WasAir = !playerGrounded; stats621PeakJump = k621[0];
+        stats621PrevOk = true;
+        return;
+    }
+    stats621PlaySec += dt;
+    float dx = px - stats621PrevX, dy = py - stats621PrevY;
+    float d2 = dx * dx + dy * dy;
+    if (d2 < k621[36] * k621[36]) { // Teleport/Lade-Sprung nicht mitzaehlen
+        float d = sqrtf(d2);
+        if (drivingBulli) stats621DriveM += d; else stats621FootM += d;
+    }
+    stats621PrevX = px; stats621PrevY = py;
+    if (drivingBulli) {
+        float kmh = ahMpsToKmh(fabsf(bulliSpeed));
+        if (kmh > stats621TopKmh) stats621TopKmh = kmh;
+        if (bulliCrashDmg > stats621PrevDmg + k621[38]) stats621Crashes++;
+    }
+    stats621PrevDmg = bulliCrashDmg;
+    int de = totalEarned - stats621PrevEarned;
+    if (de > 0) stats621Earned += de;
+    stats621PrevEarned = totalEarned;
+    int dm = missionCount - stats621PrevMission;
+    if (dm > 0) stats621Actions += dm;
+    stats621PrevMission = missionCount;
+    int dd = nb499Deliveries - stats621PrevDeliveries;
+    if (dd > 0) stats621Actions += dd;
+    stats621PrevDeliveries = nb499Deliveries;
+    if (!playerGrounded) {
+        if (playerJumpZ > stats621PeakJump) stats621PeakJump = playerJumpZ;
+    } else if (stats621WasAir) {
+        if (stats621PeakJump > k621[37]) stats621Jumps++;
+        stats621PeakJump = k621[0];
+    }
+    stats621WasAir = !playerGrounded;
+}
+static void drawRadioHud621(qword_t **q) { // 621: GTA-IV-Radio-Pille oben links, nur waehrend des Timer-Fensters
+    if (gameState != GS_PLAY || pauseOpen || msgModal || ahpPhotoOn || !drivingBulli) return;
+    if (radioHud621T <= k621[0]) return; // Normalbetrieb: 0 Extra-Draws
+    if (trIsShowing()) return; // Gold-Toast hat Vorrang (kein Overlap zur Toast-Zone)
+    float x = k621[4], y = k621[5], w = k621[6], h = k621[7];
+    int alpha = (int)k621[8];
+    if (radioHud621T < k621[2]) alpha = (int)(k621[8] * radioHud621T / k621[2]); // Ausblenden in der letzten halben Sekunde
+    int ar = 0, ag = 0, ab = 0;
+    rebStationColor(ahpRadioMode, &ar, &ag, &ab);
+    emitScreenQuadA(q, x, y, w, h, 8, 14, 22, alpha);
+    int sr = ar, sg = ag, sb = ab; // Akzentfarbe des aktiven Senders (AUS = Grau aus dem Header)
+    emitScreenQuadA(q, x, y, w, k621[9], sr, sg, sb, alpha); // Akzentleiste in Senderfarbe
+    float textMaxW = w - k621[10] - k621[10] - k621[28];
+    if (ahpRadioMode == 0) {
+        drawUiTextFit(q, x + k621[10], y + k621[14], rebStationName(ahpRadioMode), 165, 168, 178, textMaxW, k621[12]);
+        drawUiTextFit(q, x + k621[10], y + k621[15], rebStationSub(ahpRadioMode), 120, 122, 132, textMaxW, k621[13]);
+    } else {
+        drawUiTextFit(q, x + k621[10], y + k621[14], rebStationName(ahpRadioMode), 255, 244, 220, textMaxW, k621[12]);
+        drawUiTextFit(q, x + k621[10], y + k621[15], rebStationSub(ahpRadioMode), sr, sg, sb, textMaxW, k621[13]);
+    }
+    float baseY = y + h - k621[27];
+    for (int bi = 0; bi < 5; bi++) {
+        float bx = x + w - k621[28] + (float)bi * (k621[25] + k621[26]);
+        float bh = k621[24]; // RADIO AUS: flache, gedimmte Balken
+        int br = 105, bgc = 105, bb = 112;
+        if (ahpRadioMode != 0) {
+            float lvl = k621[2] + k621[2] * sinf(gameClock * k621[16 + bi] + (float)bi * k621[21]);
+            bh = k621[22] + (k621[23] - k621[22]) * lvl;
+            br = ar; bgc = ag; bb = ab;
+        }
+        emitScreenQuad(q, bx, baseY - bh, k621[25], bh, br, bgc, bb);
+    }
+}
+static void drawStats621(qword_t **q, float px2, float oy0, float pw2) { // 621: Statistik-Reiter im Pause-Panel (Tab 4)
+    float oy = oy0;
+    char sb[72];
+    snprintf(sb, sizeof(sb), k621Str[0], (double)(stats621DriveM / k621[34]), (double)(stats621TopKmh + k621[2]));
+    drawUiTextFit(q, px2 + 16, oy, sb, 255, 220, 150, pw2 - 32, k621[1]);
+    oy += 19;
+    snprintf(sb, sizeof(sb), k621Str[1], (double)(stats621FootM + k621[2]));
+    drawUiTextFit(q, px2 + 16, oy, sb, 210, 225, 240, pw2 - 32, k621[1]);
+    oy += 19;
+    snprintf(sb, sizeof(sb), k621Str[2], stats621Earned);
+    drawUiTextFit(q, px2 + 16, oy, sb, 150, 240, 170, pw2 - 32, k621[1]);
+    oy += 19;
+    snprintf(sb, sizeof(sb), k621Str[3], (int)(stats621PlaySec / k621[35]));
+    drawUiTextFit(q, px2 + 16, oy, sb, 210, 225, 240, pw2 - 32, k621[1]);
+    oy += 19;
+    int ws621 = weatherState;
+    if (ws621 < 0) ws621 = 0;
+    if (ws621 > 2) ws621 = 2;
+    const char *tod621 = k621Str[10];
+    if (dayClock < k621[30] || dayClock >= k621[33]) tod621 = k621Str[7];
+    else if (dayClock < k621[31]) tod621 = k621Str[8];
+    else if (dayClock < k621[32]) tod621 = k621Str[9];
+    snprintf(sb, sizeof(sb), k621Str[4], kWeatherBadge[ws621], tod621);
+    drawUiTextFit(q, px2 + 16, oy, sb, 170, 215, 235, pw2 - 32, k621[1]);
+    oy += 19;
+    snprintf(sb, sizeof(sb), k621Str[5], stats621Actions, stats621Jumps, stats621Crashes);
+    drawUiTextFit(q, px2 + 16, oy, sb, 255, 190, 150, pw2 - 32, k621[1]);
+    oy += 26;
+    drawUiTextFit(q, px2 + 16, oy, k621Str[6], 170, 230, 190, pw2 - 32, k621[1]);
+}
+// ===== Ende 621 Block A =====
+
 
 // ===== 620 taxi620 / kompass620 (GTA-Taxifahrt, Crash-FX-Haken, Kompass-Pille) =====
 // Alle Konstanten in .data-Tabelle kTaxi620 (Stock -G8, 0 neue .lit4-Literale).
@@ -28679,6 +28840,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         ahpRadioMode = (ahpRadioMode + 1) % 4;
         pakRadioMode = ahpRadioMode; // R15 Disc-Sender folgt
         rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: EQ-Banner zum Senderwechsel
+        radioHud621Trigger(); // 621 radioHud621
         showMsg(stolenCarIdx>=0?"AUTORADIO":"BULLI-RADIO", rebStationName(ahpRadioMode), "R1 = NAECHSTER SENDER",
                 "", 255, 190, 90, 2.5f, false);
         audioTone(0);
@@ -30917,7 +31079,7 @@ static void updateGame(float dt, float elapsed) {
         // Tab-Wechsel Status <-> Inventar mit L1/R1, Auswahl mit
         // D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
         if ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1)) {
-            pauseTab = (pauseTab + ((pressed & (uint32)sk::PADL1) ? 3 : 1)) % 4; // 458+598: Status -> Inventar -> Karte -> Navigation
+            pauseTab = (pauseTab + ((pressed & (uint32)sk::PADL1) ? 4 : 1)) % 5; // 458+598+621: Status -> Inventar -> Karte -> Navigation -> Statistik
             printf("pause tab=%d\n", pauseTab);
             fflush(stdout);
             audioTone(0);
@@ -31421,6 +31583,7 @@ static void updateGame(float dt, float elapsed) {
         fflush(stdout);
     }
     rebTick(dt, drivingBulli); // GTA-ACTIVE-HUD-PHOTO HOOK: !drivingBulli beendet das Banner sofort
+    radioHud621Tick(dt); stats621Tick(dt); // 621 radioHud621/stats621
     // First person: only the sticks turn/walk (right stick X turns
     // the view, right stick Y tilts it, left stick Y walks, left
     // stick X strafes; the D-pad only scrolls menus/inventory).
@@ -44482,6 +44645,106 @@ static void __attribute__((noinline)) beam616(float x,float y,float z,float c,fl
     b.texTop=b.texSide=-1;b.col=b.colB=color;
     worldBox616(&b);
 }
+// 621: Balken zwischen zwei 3D-Punkten (Rahmenrohre/Radsegmente), Aufbau wie beam616.
+static void __attribute__((noinline)) beam621(float x1, float y1, float z1, float x2, float y2, float z2, float thick, RGBA color) {
+    CpuBox b = {};
+    float dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+    float len = sqrtf(dx * dx + dy * dy + dz * dz);
+    if (len <= k621[0]) return;
+    float inv = k621[1] / len;
+   dx *= inv; dy *= inv; dz *= inv;
+    float ax = -dy, ay = dx, az = k621[0]; // Querachse (naeherungsweise horizontal, wie beam616)
+    float al = sqrtf(ax * ax + ay * ay + az * az);
+    if (al > k621[0]) { ax /= al; ay /= al; az /= al; } else { ax = k621[1]; ay = k621[0]; az = k621[0]; }
+    float bx2 = ay * dz - az * dy, by2 = az * dx - ax * dz, bz2 = ax * dy - ay * dx;
+    b.cen[0] = (x1 + x2) * k621[2]; b.cen[1] = (y1 + y2) * k621[2]; b.cen[2] = (z1 + z2) * k621[2];
+    b.ax0[0] = ax; b.ax0[1] = ay; b.ax0[2] = az;
+    b.ax1[0] = dx; b.ax1[1] = dy; b.ax1[2] = dz;
+    b.ax2[0] = bx2; b.ax2[1] = by2; b.ax2[2] = bz2;
+    b.hx = thick * k621[2]; b.hy = len * k621[2]; b.hz = thick * k621[2]; b.rad = b.hy + thick;
+    b.texTop = b.texSide = -1; b.col = b.colB = color;
+    worldBox616(&b);
+}
+// 621 bahnhofRad621: Fahrradstaender (4 Raeder, 12-Segment-Reifen wie 616) an der Bahnhof-Westfront
+// plus beleuchtete Abfahrtstafel NWB RE18 am Bahnsteig-Nordende. Kollisionsboxen einmalig.
+static bool bahnhof621ColAdded;
+static void __attribute__((noinline)) emitBahnhof621() {
+    if (gameState != GS_PLAY || hallOccludes478) return;
+    if (!bahnhof621ColAdded) {
+        addCollisionBox(k621[40], k621[41], k621[43], k621[42]); // Staender inkl. Raeder (x326,3 y-412,8)
+        addCollisionBox(k621[56], k621[57], k621[79], k621[79]); // Tafelpfosten
+        bahnhof621ColAdded = true;
+    }
+    if (fabsf(viewEye[0] - k621[40]) > k621[39] || fabsf(viewEye[1] - k621[41]) > k621[39]) return;
+    RGBA metal = makeColor(150, 158, 165);
+    RGBA tyre = makeColor(28, 28, 30);
+    RGBA spoke = makeColor(170, 175, 180);
+    RGBA dark = makeColor(38, 38, 42);
+    float rx = k621[40], ry = k621[41];
+    // Staender: zwei Längsschienen (Boden + oben) und 5 Querpfosten je Seite.
+    for (int s = -1; s <= 1; s += 2) {
+        float sx = rx + (float)s * k621[44];
+        box610(sx, ry, k621[75], k621[42], k621[74], k621[74], metal, k621[49]);
+        box610(sx, ry, k621[72], k621[42], k621[74], k621[74], metal, k621[49]);
+        for (int pi = 0; pi < 5; pi++) {
+            float poff = ((float)pi * k621[2] - k621[1]) * k621[73];
+            box610(sx, ry + poff, k621[72] * k621[2], k621[74], k621[74], k621[72], metal);
+            if (s < 0) box610(rx, ry + poff, k621[75], k621[44] + k621[44] + k621[74], k621[74], k621[74], metal);
+        }
+    }
+    // 4 geparkte Fahrräder, Front nach Westen (Vorhof), sauber am Staender ausgerichtet.
+    for (int bi = 0; bi < 4; bi++) {
+        float yb = ry + ((float)bi - k621[1] - k621[2]) * k621[46];
+        RGBA frame = makeColor(k621BikeRGB[bi][0], k621BikeRGB[bi][1], k621BikeRGB[bi][2]);
+        float fhx = rx - k621[44], rhx = rx + k621[44], hubz = k621[45];
+        for (int w = 0; w < 2; w++) {
+            float hx = w ? rhx : fhx;
+            for (int k = 0; k < 12; k++) {
+                float a1 = (float)k * k621[47], a2 = a1 + k621[47];
+                beam621(hx + cosf(a1) * k621[45], yb, hubz + sinf(a1) * k621[45],
+                        hx + cosf(a2) * k621[45], yb, hubz + sinf(a2) * k621[45], k621[66], tyre);
+            }
+            for (int sp = 0; sp < 3; sp++) {
+                float a = (float)sp * k621[48];
+                beam621(hx, yb, hubz, hx + cosf(a) * k621[45], yb, hubz + sinf(a) * k621[45], k621[66] * k621[2], spoke);
+            }
+            beam621(hx, yb - k621[66], hubz, hx, yb + k621[66], hubz, k621[66], spoke); // Nabe
+        }
+        float sx2 = rx + k621[53], hx2 = rx + k621[54], bx2 = rx + k621[55];
+        beam621(rhx, yb, hubz, sx2, yb, k621[50], k621[66], frame);          // Sitzstrebel
+        beam621(sx2, yb, k621[50], hx2, yb, k621[51], k621[66], frame);      // Oberrohr
+        beam621(hx2, yb, k621[51], fhx, yb, hubz, k621[66], frame);          // Gabel
+        beam621(hx2, yb, k621[51], bx2, yb, k621[52], k621[66], frame);      // Unterrohr
+        beam621(bx2, yb, k621[52], sx2, yb, k621[50], k621[66], frame);      // Sitzrohr
+        beam621(bx2, yb, k621[52], rhx, yb, hubz, k621[66], frame);          // Kettenstrebel
+        beam621(hx2, yb, k621[51], hx2, yb, k621[51] + k621[77], k621[66], dark); // Vorbau
+        beam621(hx2, yb - k621[76], k621[51] + k621[77], hx2, yb + k621[76], k621[51] + k621[77], k621[66], dark); // Lenker
+        box610(sx2, yb, k621[50] + k621[78], k621[76] + k621[66], k621[74], k621[66], dark); // Sattel
+    }
+    // Abfahrtstafel NWB RE18 am Bahnsteig-Eingang (Nordende), nachts leuchtend.
+    float tx = k621[56], ty = k621[57];
+    RGBA post = makeColor(52, 64, 58);
+    box610(tx, ty, k621[70], k621[61], k621[61], k621[71], post);
+    bool night621 = glowAmt > k621[29];
+    RGBA panel = makeColor(14, 26, 44);
+    box610(tx, ty, k621[58], k621[61], k621[59], k621[60], panel, k621[0], night621 ? 1 : 0);
+    RGBA segCol = night621 ? makeColor(255, 186, 84) : makeColor(196, 204, 196);
+    float faceX = tx - k621[61] * k621[2] - k621[66] * k621[2];
+    for (int ci = 0; ci < 8; ci++) {
+        int mask = k621Seg621[ci];
+        if (mask == 0) continue;
+        float cy = ty + k621[63] - (float)ci * k621[62];
+        float cz = k621[58];
+        if (mask & 1) box610(faceX, cy, cz + k621[68], k621[66], k621[64], k621[66], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 2) box610(faceX, cy - k621[67], cz + k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 4) box610(faceX, cy - k621[67], cz - k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 8) box610(faceX, cy, cz - k621[68], k621[66], k621[64], k621[66], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 16) box610(faceX, cy + k621[67], cz - k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 32) box610(faceX, cy + k621[67], cz + k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 64) box610(faceX, cy, cz, k621[66], k621[64], k621[66], segCol, k621[0], night621 ? 1 : 0);
+    }
+}
+
 static void __attribute__((noinline)) crossing616() {
     // North of platform. Crossing spans both tracks, tied to the road at x=335.
     float y=-k616[3],x=track610(y),t=clock610[1];
@@ -45000,7 +45263,7 @@ static void drawHud(qword_t **q) {
     char tbuf[72];
     // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
     if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)
-        && (!pauseOpen || msgModal) && ((!williShopOpen && !nb499ShopOpen) || msgModal)) { // 512 A2: 499-Laden verdeckt freie Karte/Beschwerde nicht; Modal bleibt (Klemmung A12)
+        && (!pauseOpen || msgModal) && ((!williShopOpen && !nb499ShopOpen) || msgModal) && (msgModal || radioHud621T <= k621[0])) { // 512 A2 + 621: Radio-Pille hat 2,5 s Vorrang vor der freien Karte; Modal bleibt
         bool bright = sinf(modalAnimT * 6.2831853f) > 0.0f;
         if (msgModal) {
             float bw = 440.0f;
@@ -45363,7 +45626,7 @@ static void drawHud(qword_t **q) {
         emitScreenQuadA(q,px2,py2,pw2,ph2,10,19,30,164);
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
         float oy = py2 + 8.0f;
-        drawUiText(q, px2 + 16.0f, oy, pauseTab == 3 ? "Hesepe  /  Navigation" : pauseTab == 2 ? "Hesepe  /  Karte" : pauseTab==1 ? "Inventar" : "Übersicht", 255, 210, 90, 1.35f); // [[458-KARTE-TITEL]]
+        drawUiText(q, px2 + 16.0f, oy, pauseTab == 4 ? "Hesepe  /  Statistik" : pauseTab == 3 ? "Hesepe  /  Navigation" : pauseTab == 2 ? "Hesepe  /  Karte" : pauseTab==1 ? "Inventar" : "Übersicht", 255, 210, 90, 1.35f); // [[458-KARTE-TITEL]]
         oy += 24.0f;
         if(pauseTab==0) {
         snprintf(tbuf, sizeof(tbuf), "Rang %s . Punkte %d",
@@ -45383,6 +45646,8 @@ static void drawHud(qword_t **q) {
             drawPauseKarte458(q, px2, oy, pw2, false);
         } else if (pauseTab == 3) { // 598 NAVIGATION (587)
             drawPauseKarte458(q, px2, oy, pw2, true); // 598: Navigation im selben Plot-Code
+        } else if (pauseTab == 4) { // 621 stats621
+            drawStats621(q, px2, oy, pw2);
         } else if (pauseTab == 1) {
             // Inventar-Tab: Waffen-Uebersicht + 9 Items mit Zaehler.
             // Auswahl mit D-Pad hoch/runter, Benutzen mit KREUZ.
@@ -45640,6 +45905,7 @@ static void drawHud(qword_t **q) {
         }
     }
     // 480-HUD: Wetter steht in der Geld-Kapsel oben rechts; kein separates Baettel.
+    drawRadioHud621(q); // 621 radioHud621 Sender-Pille oben links
     drawTaxiPill620(q); // 620 taxi620 Distanz-Pille
     if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn) drawRadar(q); // Pause: Radar aus
 
@@ -48184,6 +48450,7 @@ s_figTex548 = 0; // 548
         tyres616();
         if(fabsf(viewEye[0]-k616[100])<k616[101] && fabsf(viewEye[1]+k616[3])<k616[101])crossing616();
         if(glowAmt>NL590(12)+k616[102]*NL590(31))nightSigns616();
+    emitBahnhof621(); // 621 bahnhofRad621 Staender + Abfahrtstafel
     }
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
