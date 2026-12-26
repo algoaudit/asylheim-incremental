@@ -38779,7 +38779,7 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
     if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return; // 509/509y: Teile nie als Kasten
     if (id >= 115 && id <= 177) { if (kind574of(id) >= 0 && kCar574Role[id] == 0) { m->lodProxy = 2; emitCarProxy509(m); } return; } // 574a: nur der Koerper als geformte Fernform
     if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) { emitCarProxy509(m); return; } // 509: geformte Fernform
-    if (id == MESH_CAR_VAN || id == MESH_CAR_VAN_HD) { emitVanProxy464(m, cy, sy); return; // 623: caller yaw cache } // 464-BULLI: geformter Van-Proxy statt Box-Fallback
+    if (id == MESH_CAR_VAN || id == MESH_CAR_VAN_HD) { emitVanProxy464(m, cy, sy); return; } // 623: caller yaw cache // 464-BULLI: geformter Van-Proxy statt Box-Fallback
     float hz = d->halfZ * m->sz;
     if (hz < 0.45f) hz = 0.45f;
     float hx = (id == MESH_CHAR_FULL) ? 0.30f * m->sx : 0.95f * m->sx;
