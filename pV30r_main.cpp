@@ -3180,6 +3180,7 @@ extern int fx500Alive;
 extern int fx500StatSpawn, fx500StatBlast, fx500StatMuzzle, fx500StatImpact;
 static void fx500Reset();
 static void fx500Blast(float,float);
+static void hitfx620Trigger(float, float, float); // 620 hitfx620
 static void fx500FlashAdd(float,float,float,float,float,float); // 561c Blitz (Def. bei fx500)
 static void fx500CrashBurst(float x, float y, float dvKmh); // 561b Aufprall-FX
 static void fx500CrashFireball(float x, float y);              // 561c Feuerball
@@ -22696,6 +22697,7 @@ static void blast488(int p) {
     for (int j=pumpFirst488[p];j<pumpEnd488[p];j++) cpuBoxes[j].col=makeColor(50,44,40);
     luaEvent("pump_blast",p,2);
     fx500Blast(x,y);
+    hitfx620Trigger(x, y, 180.0f); // 620 hitfx620 Explosion (Wert wie 561b-Formel; kTaxi620 erst ab Zeile ~25437 deklariert)
     hud486Message("Zapfsaeule explodiert",2.f);
 #ifdef WANTED490
     wanted490Event(W490_BLAST,x,y);
@@ -25664,6 +25666,208 @@ static volatile float k614[] = {0.03f, 16.65f, -1.0f, 2.0f, 12.0f, 6.0f, 2.65f, 
     2025.0f, 0.26179939f, 1.55f, 0.25f, 2.4f, 0.5f, 16.0f, 0.78f,
     85.0f, 0.32f, 0.17f, 0.85f, 0.58f, 22.0f, 42.0f, 0.035f,
     0.8f, 0.4f, 1.2f, 0.22f, 0.06f, 105.0f, 0.75f, 190.0f};
+
+// ===== 620 taxi620 / kompass620 (GTA-Taxifahrt, Crash-FX-Haken, Kompass-Pille) =====
+// Alle Konstanten in .data-Tabelle kTaxi620 (Stock -G8, 0 neue .lit4-Literale).
+static volatile float kTaxi620[] = {
+    0.0f, 1.0f, 0.20f, 40.0f, 180.0f, 0.015f, 0.11f, 8.0f,          // 0..7 Shake/Funken
+    0.5f, 1.1f, 1.2f, 3.2f, 0.8f, 2.2f, 0.18f, 0.35f,                // 8..15 Funken-Streuung
+    6.2831853f, 4.5f, 2500.0f, 80.0f, 12.0f, 0.13f, 0.08f, 10.0f,    // 16 2pi, 17 Ankunft, 18 Ring-Cull, 19 Min-Dist, 20..23 Lohn
+    8.0f, 1.8f, 45.0f, 0.5f, 18.0f, 230.0f, 180.0f, 20.0f,           // 24..31 Zeit + Kompass-Geometrie (y18: PAL-Rand wie Geld-Kapsel ab y16)
+    0.3926991f, 0.7853982f, 14.44f, 16.0f, 168.0f, 300.0f, 22.0f, 3.0f, // 32 pi/8, 33 pi/4, 34 Tank-r2, 35..38 Taxi-Pille
+    20.0f, 16.65f, 1.82f, 7.0f, 0.9f, 0.85f, 10.0f, 2.0f,            // 39--46 Tankmitte, Guard, Radar, Skalen
+    14.0f, 5.0f, 5.0f, -0.4f, 0.4f,                                  // 47..52 Strich + Funken-Offset
+};
+static float kTaxi620Stops[][2] = { // echte Hesepe-Haltepunkte: Regerstrasse/Vorhoefe, gegen Fahrbahn (roads596/614-Ring/Navi) und Gebaeude (village_data) geprueft
+    {315.0f, -408.0f},      // BAHNHOF: Bahnhofszugang HES-03 vor der Station (Navi-Knoten 312,-406)
+    {20.0f, 16.65f},        // TANKSTELLE: Vorhof/Zapfsaeulen (614-Ringpunkt)
+    {-24.0f, -6.6f},        // SPARKASSE: Regerstrasse direkt am Bankgebaude
+    {-10.7f, 0.9f},         // THOMAS PHILIPPS: Regerstrasse am Baumarkt
+    {-5.0f, -16.0f},        // DORFPLATZ: Nordrand des Platzes (typ6-Fussabdruck aussen, offenes Gelaende)
+    {-824.0449f, 555.3558f} // LAB HESEPE: LAB-Zufahrt (Spielerstart)
+};
+static const char *kTaxi620StopName[] = {"BAHNHOF", "TANKSTELLE", "SPARKASSE", "THOMAS PHILIPPS", "DORFPLATZ", "LAB HESEPE"};
+static const char *kTaxi620CompassStr[] = {"N", "NO", "O", "SO", "S", "SW", "W", "NW"};
+static const char *kTaxi620Str[] = {
+    "TAXI: %s . %d m . %ds",        // 0 Pille
+    "TAXI FAHRT BEENDET",           // 1
+    "+%d EUR",                      // 2
+    "TAXI ZEIT UM",                 // 3
+    "KEIN GELD",                    // 4
+    "TAXI ABBRUCH",                 // 5
+    "FAHRGAST AN BORD",             // 6
+    "TAXI: FAHRGAST WARTET",        // 7
+    "taxi620 start pick=%d dest=%d dist=%.0f budget=%.0f\n", // 8
+    "taxi620 pickup pick=%d dest=%d\n",                      // 9
+    "taxi620 paid amt=%d dist=%.0f rest=%.0f geld=%d\n",     // 10
+    "taxi620 abort\n",                                       // 11
+    "taxi620 timeout mode=%d pick=%d dest=%d\n",             // 12
+    "taxi620 wreck abort mode=%d\n",                         // 13
+    "hitfx620 dv=%.0f sparks=%d\n",                          // 14
+};
+static int taxi620Mode = 0; // 0 aus, 1 zum Fahrgast, 2 zum Ziel
+static int taxi620Pick = -1, taxi620Dest = -1;
+static float taxi620TimeLeft; // bss-Null
+static unsigned int taxi620Lcg = 620620u;
+static void taxi620Target(float *tx, float *ty) {
+    int idx = taxi620Mode == 1 ? taxi620Pick : taxi620Dest;
+    if (idx < 0 || idx > 5) idx = 0;
+    *tx = kTaxi620Stops[idx][0]; *ty = kTaxi620Stops[idx][1];
+}
+static bool taxi620TogglePressed(uint32 buttons, uint32 pressed) { // 620: L2+X, oder R3 ausserhalb der Tankstelle (kein Konflikt: Pay'n'Spray R3 <3,8 m um (20,16.65), L1/KREIS Handbremse, R1 Radio)
+    if (!drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) return false;
+    bool l2x = ((pressed & (uint32)sk::PADCROSS) != 0 && (buttons & (uint32)sk::PADL2) != 0)
+            || ((pressed & (uint32)sk::PADL2) != 0 && (buttons & (uint32)sk::PADCROSS) != 0);
+    if (l2x) return true;
+    if ((pressed & (uint32)sk::PADR3) != 0) {
+        float tdx = bulliX - kTaxi620[40], tdy = bulliY - kTaxi620[41];
+        if (tdx * tdx + tdy * tdy >= kTaxi620[34]) return true;
+    }
+    return false;
+}
+static float taxi620Budget(float dist) {
+    float b = dist * kTaxi620[25] / kTaxi620[24];
+    if (b < kTaxi620[26]) b = kTaxi620[26];
+    return b;
+}
+static void taxi620Abort620(bool announce) {
+    taxi620Mode = 0; taxi620Pick = -1; taxi620Dest = -1;
+    if (announce) showPill(kTaxi620Str[5], "");
+}
+static void taxi620Start620(void) {
+    if (bulliCrashWreck561) return;
+    int best = 0; float bd = kTaxi620[0]; bool first = true;
+    for (int i = 0; i < 6; i++) {
+        float dx = kTaxi620Stops[i][0] - bulliX, dy = kTaxi620Stops[i][1] - bulliY;
+        float d2 = dx * dx + dy * dy;
+        if (first || d2 < bd) { bd = d2; best = i; first = false; }
+    }
+    int farBest = -1; float farD2 = kTaxi620[0]; int cand = 0;
+    for (int i = 0; i < 6; i++) {
+        if (i == best) continue;
+        float dx = kTaxi620Stops[i][0] - kTaxi620Stops[best][0], dy = kTaxi620Stops[i][1] - kTaxi620Stops[best][1];
+        float d2 = dx * dx + dy * dy;
+        if (d2 > farD2) { farD2 = d2; farBest = i; }
+        if (d2 >= kTaxi620[19] * kTaxi620[19]) cand++;
+    }
+    int dest = farBest < 0 ? best : farBest;
+    if (cand > 0) {
+        taxi620Lcg = taxi620Lcg * 1103515245u + 12345u;
+        int want = (int)(taxi620Lcg % (unsigned int)cand); int seen = 0;
+        for (int i = 0; i < 6; i++) {
+            if (i == best) continue;
+            float dx = kTaxi620Stops[i][0] - kTaxi620Stops[best][0], dy = kTaxi620Stops[i][1] - kTaxi620Stops[best][1];
+            if (dx * dx + dy * dy < kTaxi620[19] * kTaxi620[19]) continue;
+            if (seen == want) { dest = i; break; }
+            seen++;
+        }
+    }
+    taxi620Pick = best; taxi620Dest = dest; taxi620Mode = 1;
+    float dist = sqrtf(bd);
+    taxi620TimeLeft = taxi620Budget(dist);
+    printf(kTaxi620Str[8], best, dest, (double)dist, (double)taxi620TimeLeft); fflush(stdout);
+    showPill(kTaxi620Str[7], kTaxi620StopName[best]);
+}
+static void taxi620Tick(float dt, uint32 buttons, uint32 pressed) {
+    if (taxi620TogglePressed(buttons, pressed)) {
+        if (taxi620Mode != 0) {
+            printf(kTaxi620Str[11]); fflush(stdout);
+            taxi620Abort620(true);
+            return;
+        }
+        taxi620Start620();
+        return;
+    }
+    if (taxi620Mode == 0) return;
+    if (!drivingBulli || gameState != GS_PLAY) { taxi620Abort620(false); return; }
+    if (bulliCrashWreck561) {
+        printf(kTaxi620Str[13], taxi620Mode); fflush(stdout);
+        taxi620Abort620(false);
+        return;
+    }
+    taxi620TimeLeft -= dt;
+    if (taxi620TimeLeft <= kTaxi620[0]) {
+        printf(kTaxi620Str[12], taxi620Mode, taxi620Pick, taxi620Dest); fflush(stdout);
+        showPill(kTaxi620Str[3], kTaxi620Str[4]);
+        taxi620Abort620(false);
+        return;
+    }
+    float tx, ty; taxi620Target(&tx, &ty);
+    float dx = tx - bulliX, dy = ty - bulliY;
+    float rr = kTaxi620[17] * kTaxi620[17];
+    if (dx * dx + dy * dy > rr) return;
+    if (taxi620Mode == 1) {
+        float ddx = kTaxi620Stops[taxi620Dest][0] - kTaxi620Stops[taxi620Pick][0];
+        float ddy = kTaxi620Stops[taxi620Dest][1] - kTaxi620Stops[taxi620Pick][1];
+        float dist = sqrtf(ddx * ddx + ddy * ddy);
+        taxi620Mode = 2;
+        taxi620TimeLeft = taxi620Budget(dist);
+        printf(kTaxi620Str[9], taxi620Pick, taxi620Dest); fflush(stdout);
+        showPill(kTaxi620Str[6], kTaxi620StopName[taxi620Dest]);
+        audioTone(1);
+        return;
+    }
+    float ddx = kTaxi620Stops[taxi620Dest][0] - kTaxi620Stops[taxi620Pick][0];
+    float ddy = kTaxi620Stops[taxi620Dest][1] - kTaxi620Stops[taxi620Pick][1];
+    float dist = sqrtf(ddx * ddx + ddy * ddy);
+    float bonus = taxi620TimeLeft * kTaxi620[22];
+    if (bonus > kTaxi620[23]) bonus = kTaxi620[23];
+    if (bonus < kTaxi620[0]) bonus = kTaxi620[0];
+    int amt = (int)(kTaxi620[20] + dist * kTaxi620[21] + bonus + kTaxi620[27]);
+    creditGeldNow(amt);
+    char pb[32];
+    snprintf(pb, sizeof(pb), kTaxi620Str[2], amt);
+    printf(kTaxi620Str[10], amt, (double)dist, (double)taxi620TimeLeft, geld); fflush(stdout);
+    showPill(kTaxi620Str[1], pb);
+    taxi620Mode = 0; taxi620Pick = -1; taxi620Dest = -1;
+    taxi620Start620(); // naechste Fahrt sofort anbieten
+}
+static void emitGlassPanel(qword_t **pq, float x, float y, float w, float h, int borderR, int borderG, int borderB); // 620 fwd (Def. unten)
+static float drawUiText(qword_t **pq, float x, float y, const char *text, int r, int g, int b, float scale); // 620 fwd
+static float uiTextWidth(const char *text, float scale); // 620 fwd
+static void emitScreenQuad(qword_t **pq, float x, float y, float w, float h, int r, int g, int b); // 620 fwd
+static void emitScreenQuadA(qword_t **pq, float x, float y, float w, float h, int r, int g, int b, int a); // 620 fwd
+static void drawTaxiPill620(qword_t **q) { // 620: Distanz-Pille links (x16,y168), frei von Cockpit (316,314), Radar, Geld/Sternen
+    if (taxi620Mode == 0 || gameState != GS_PLAY || pauseOpen || msgModal || ahpPhotoOn || williShopOpen || nb499ShopOpen) return;
+    float tx, ty; taxi620Target(&tx, &ty);
+    float dx = tx - bulliX, dy = ty - bulliY;
+    int dist = (int)(sqrtf(dx * dx + dy * dy) + kTaxi620[27]);
+    int secs = taxi620TimeLeft > kTaxi620[0] ? (int)(taxi620TimeLeft + kTaxi620[27]) : 0;
+    char buf[64];
+    snprintf(buf, sizeof(buf), kTaxi620Str[0], kTaxi620StopName[taxi620Mode == 1 ? taxi620Pick : taxi620Dest], dist, secs);
+    emitGlassPanel(q, kTaxi620[35], kTaxi620[36], kTaxi620[37], kTaxi620[38], 255, 190, 36);
+    float tw = uiTextWidth(buf, kTaxi620[45]);
+    float cx = kTaxi620[35] + (kTaxi620[37] - tw) * kTaxi620[27];
+    drawUiText(q, cx, kTaxi620[36] + kTaxi620[39], buf, 255, 235, 190, kTaxi620[45]);
+}
+static void drawKompass620(qword_t **q) { // 620: schlanke Kompass-Pille oben mittig (x230..410,y18..38), im Pause-Menue aus
+    if (gameState != GS_PLAY || pauseOpen || msgModal || ahpPhotoOn) return;
+    if (msgCount > 0 && (msgTtl > kTaxi620[0] || msgSticky)) return; // 620: Meldungskarte (16..388, ab y16) hat Vorrang, kein Overlap
+    float x = kTaxi620[29], y = kTaxi620[28], w = kTaxi620[30], h = kTaxi620[31];
+    emitScreenQuadA(q, x, y, w, h, 10, 18, 26, 120);
+    float yaw = thirdPerson ? h518CamYaw(playerYaw) : playerYaw;
+    float fx = cosf(yaw), fy = sinf(yaw);
+    float th = atan2f(fx, fy); // Winkel ab Nord (+y), Ost (+x) positiv
+    if (th < kTaxi620[0]) th += kTaxi620[16];
+    float sectorF = (th + kTaxi620[32]) / kTaxi620[33];
+    int sec = (int)sectorF;
+    if (sec > 7) sec = 0;
+    float cellW = w / kTaxi620[7];
+    for (int i = 0; i < 8; i++) {
+        float cx = x + cellW * ((float)i + kTaxi620[27]);
+        float tw = uiTextWidth(kTaxi620CompassStr[i], kTaxi620[44]);
+        bool act = i == sec;
+        drawUiText(q, cx - tw * kTaxi620[27], y + kTaxi620[50], kTaxi620CompassStr[i],
+                   act ? 255 : 140, act ? 210 : 160, act ? 90 : 175, kTaxi620[44]);
+    }
+    float rel = th - (float)sec * kTaxi620[33];
+    if (rel > kTaxi620[32]) rel -= kTaxi620[16];
+    if (rel < -kTaxi620[32]) rel += kTaxi620[16];
+    float tickX = x + cellW * ((float)sec + kTaxi620[27]) + (rel / kTaxi620[33]) * cellW;
+    emitScreenQuad(q, tickX - kTaxi620[47] * kTaxi620[27], y + kTaxi620[48], kTaxi620[47], kTaxi620[49], 255, 210, 90);
+}
+// ===== Ende 620 Block A =====
+
 static struct Service614 {
     float mist, x, y, yaw, water[2];
     unsigned char coat[53];
@@ -28150,6 +28354,7 @@ static void crash561Explode(float x, float y) { // 561b Totalschaden-Explosion: 
     bulliCrashWreck561 = 1; bulliCrashFuse561 = 0.0f; bulliCrashWreckT561 = 25;
     lb494OnBlastAt(x, y);
     fx500Blast(x, y);
+    hitfx620Trigger(x, y, kTaxi620[4]); // 620 hitfx620 Explosion
     fx500FlashAdd(x, y, 1.6f, 16.0f, 1.5f, 0.40f); // 561c Blitz: Umgebung kurz hell
     fx500CrashFireball(x, y); // 561c Feuerball + Trümmer + Rauchsaule
     hud486Message("AUTO EXPLODIERT", 3.0f);
@@ -28277,7 +28482,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     }
     { float hdx560 = bulliX - 20.0f, hdy560 = bulliY - k614[1];
       bool hornBlock560 = (hdx560 * hdx560 + hdy560 * hdy560 < 14.44f); // 560 F6: R3 an der Tankstelle = Lackieren statt Hupe
-      if (!hornBlock560 && ((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
+      if (!hornBlock560 && !taxi620TogglePressed(buttons, pressed) && ((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) { // 620: R3-Taxi statt Hupe
         bulliHornCd = 0.4f;
         sfxPlay(8); // Hupe
         react591Horn(bulliX, bulliY); // 591: Passanten weichen der Hupe (< 14 m)
@@ -28519,6 +28724,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 if (relDv561 >= 50.0f) bulliCrashPull561 = clampf(lat561 / 8.0f, -1.0f, 1.0f);
                 if (bulliSpeed > 0.0f) bulliSpeed *= clampf(1.0f - ownShare561 * 0.85f, 0.0f, 1.0f);
                 fx500CrashBurst((bulliX + oc561.x) * 0.5f, (bulliY + oc561.y) * 0.5f, relDv561);
+                hitfx620Trigger((bulliX + oc561.x) * 0.5f, (bulliY + oc561.y) * 0.5f, relDv561); // 620 hitfx620
                 sfxPlay(16);
                 printf("561b carcar dv=%.0f ownDv=%.0f dmg=%.0f othDmg=%.0f idx=%d\n", (double)relDv561, (double)ownDv561, (double)bulliCrashDmg, (double)oc561.crashDmg, ci561); fflush(stdout);
                 if (ownDv561 >= 80.0f) { printf("588 heavy carcar dv=%.0f ownDv=%.0f dmg=%.0f hp=%.0f notlauf=%d\n", (double)relDv561, (double)ownDv561, (double)bulliCrashDmg, (double)playerHp, bulliCrashDmg >= 65.0f ? 1 : 0); fflush(stdout); } // 588 schwerer Unfall: HP-Abzug lief ueber hurtPlayer oben
@@ -28554,6 +28760,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 int alt561 = crash561StageOf(bulliCrashDmg);
                 bulliCrashDmg += crash561DmgForDv(sf * 3.6f) * 0.12f; if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f; // 561b Auto vs Figur Faktor 0,12
                 fx500CrashBurst(bulliX + cosf(bulliYaw) * 2.0f, bulliY + sinf(bulliYaw) * 2.0f, sf * 1.8f);
+                hitfx620Trigger(bulliX + cosf(bulliYaw) * 2.0f, bulliY + sinf(bulliYaw) * 2.0f, ahMpsToKmh(sf)); // 620 hitfx620
                 sfxPlay(16);
                 if (bulliCrashDmg >= 100.0f && bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 3.0f; // 588: ~3 s bis Explosion
                 crash561Msg(alt561, crash561StageOf(bulliCrashDmg));
@@ -28577,6 +28784,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 if (dvKmh561 >= 80.0f) { printf("588 heavy wall dv=%.0f dmg=%.0f hp=%.0f notlauf=%d\n", (double)dvKmh561, (double)bulliCrashDmg, (double)playerHp, bulliCrashDmg >= 65.0f ? 1 : 0); fflush(stdout); } // 588 schwerer Unfall Wand
                 wallCrack589OnVehicle(dvKmh561); // 589: Wandriss an der Aufprallwand
                 fx500CrashBurst(bulliX + cosf(bulliYaw) * 1.5f, bulliY + sinf(bulliYaw) * 1.5f, dvKmh561);
+                hitfx620Trigger(bulliX + cosf(bulliYaw) * 1.5f, bulliY + sinf(bulliYaw) * 1.5f, dvKmh561); // 620 hitfx620
                 sfxPlay(16);
                 if (dvKmh561 >= 35.0f) hurtPlayer(crash561HpForDv(dvKmh561), bulliX + cosf(bulliYaw) * 3.0f, bulliY + sinf(bulliYaw) * 3.0f, "CRASH561");
                 if (bulliCrashDmg >= 100.0f) { if (bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 3.0f; audioTone(2); } // 588: ~3 s bis Explosion
@@ -30998,6 +31206,7 @@ static void updateGame(float dt, float elapsed) {
        (bulliSpeed>kLit594[57]?(uint32)sk::PADL2:0):(uint32)sk::PADR2;
     float bx505=bulliX,by505=bulliY;
     if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
+    taxi620Tick(dt, buttons, pressed); // 620 taxi620
     float delta505=sqrtf((bulliX-bx505)*(bulliX-bx505)+(bulliY-by505)*(bulliY-by505));
     if (delta505>maxStep505) maxStep505=delta505;
     travelled505+=delta505;
@@ -40054,7 +40263,7 @@ static void fx500Blast(float x, float y) {
     fx500StatBlast++;
     fx500FlashAdd(x, y, 1.1f, 13.0f, 1.0f, 0.22f);
     float pd = sqrtf((playerX - x) * (playerX - x) + (playerY - y) * (playerY - y));
-    fx500ShakeT = 0.38f;
+    fx500ShakeT = kTaxi620[2]; // 620 hitfx620 Deckel 0,20 s
     fx500ShakeAmp = fx500Clamp01(2.2f / (pd + 1.5f)) * 0.14f + 0.015f;
     // Kern: Blitzstern + Glutnebel + Bodenlicht (echte ebene Scheibe).
     Fx500P *p = fx500New(FX500_MUZZLE);
@@ -40181,8 +40390,33 @@ static void fx500CrashFireball(float x, float y) { // 561c Feuerball: expandiere
                        fx500RndR(-0.3f, 0.3f), fx500RndR(-0.3f, 0.3f), fx500RndR(1.4f, 2.4f),
                        fx500RndR(3.0f, 5.0f), 1.0f, 3.2f, 62, 135);
 }
+
+static void hitfx620Trigger(float x, float y, float kmh) { // 620 hitfx620: harter Aufprall (>40 km/h) oder Explosion: gedaempftes Ruetteln (max 0,20 s, weich abklingend) + weiche Goldfunken
+    if (kmh <= kTaxi620[3]) return;
+    fx500ShakeT = kTaxi620[2];
+    fx500ShakeAmp = kTaxi620[5] + kTaxi620[6] * fx500Clamp01(kmh / kTaxi620[4]);
+    int ns = (int)kTaxi620[7];
+    for (int i = 0; i < ns; i++) {
+        float a = fx500RndR(kTaxi620[0], kTaxi620[16]);
+        float sp = fx500RndR(kTaxi620[10], kTaxi620[11]);
+        float sx = x + fx500RndR(kTaxi620[51], kTaxi620[52]);
+        float sy = y + fx500RndR(kTaxi620[51], kTaxi620[52]);
+        float pdx = sx - playerX, pdy = sy - playerY;
+        if (pdx * pdx + pdy * pdy < kTaxi620[41]) continue; // 561c-Guard: kein Spawn-Quad in der Spieler-Figur
+        Fx500P *spark620 = fx500New(FX500_SPARK); // 620 hitfx620: Direkt-Spawn, Groesse/Leben aus Tabelle (fx500Spark-Fix 0.10/0.05 zu klein)
+        spark620->x = sx; spark620->y = sy; spark620->z = fx500RndR(kTaxi620[8], kTaxi620[9]);
+        spark620->vx = cosf(a) * sp; spark620->vy = sinf(a) * sp; spark620->vz = fx500RndR(kTaxi620[8], kTaxi620[9]);
+        spark620->life = fx500RndR(kTaxi620[12], kTaxi620[13]);
+        spark620->size0 = kTaxi620[14]; spark620->size1 = kTaxi620[15];
+        spark620->cellA = 6; spark620->aspect = 2.8f;
+        spark620->r = 255; spark620->g = 196; spark620->b = 96; spark620->alpha = 255; spark620->blend = 1;
+        spark620->grav = 5.5f; spark620->drag = 0.25f; spark620->bounce = 0.35f;
+        spark620->rot = fx500RndR(0.0f, 3.14159265f); spark620->rotV = fx500RndR(-9.0f, 9.0f);
+    }
+    printf(kTaxi620Str[14], (double)kmh, ns); fflush(stdout);
+}
 static void fx500CrashBurst(float x, float y, float dvKmh) { // 561b Funken/Glas/Staub/Kamera je Aufprall
-    fx500ShakeT = 0.30f;
+    fx500ShakeT = kTaxi620[2]; // 620 hitfx620 Deckel 0,20 s
     fx500ShakeAmp = 0.015f + 0.11f * fx500Clamp01(dvKmh / 180.0f);
     int ns = dvKmh < 25.0f ? 4 : (dvKmh < 60.0f ? 8 : 14);
     for (int i = 0; i < ns; i++) { // 561c: keine Spawn-Quads in der Spieler-Figur (Billboard-Schnitt=Artefakt)
@@ -43038,6 +43272,7 @@ static void drawRadar(qword_t **q) {
                      kNaviTarget587[ni5].r, kNaviTarget587[ni5].g, kNaviTarget587[ni5].b, kLit598[35]);
     }
 
+    if (taxi620Mode != 0) { float ttx620, tty620; taxi620Target(&ttx620, &tty620); if (taxi620Mode == 1) radarDot(q, ttx620, tty620, kTaxi620[43], 40, 220, 255); else radarDot(q, ttx620, tty620, kTaxi620[43], 255, 190, 36); } // 620 taxi620 Minimap-Marker
     if (rouletteActive && rouletteSpot >= 0) { // pulsierender Roulette-Punkt
         float pulse = 0.5f + 0.5f * sinf(modalAnimT * 9.424778f);
         radarDot(q, kRouletteX[rouletteSpot], kRouletteY[rouletteSpot],
@@ -44655,6 +44890,7 @@ static void drawHud(qword_t **q) {
     // Brandstifter) sind entfernt. Sie stehen jetzt als zeitbegrenzter
     // Kandidat in der Pille unten Mitte (s. Pillen-Block in drawHud);
     // Roulette zusaetzlich als pulsierender Punkt im Radar.
+    drawKompass620(q); // 620 kompass620
     if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn && !h512TopMid) {
         // 480-HUD: oben rechts kompakt (Geld/Uhr/Status in EINER Kapsel, // 512: Kapsel weicht Toast/Banner oben mittig
         // PAL-Rand 16). Der Textblock oben links (Tag/Missionen/Ziel/
@@ -45198,6 +45434,7 @@ static void drawHud(qword_t **q) {
         }
     }
     // 480-HUD: Wetter steht in der Geld-Kapsel oben rechts; kein separates Baettel.
+    drawTaxiPill620(q); // 620 taxi620 Distanz-Pille
     if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn) drawRadar(q); // Pause: Radar aus
 
     if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn && !rouletteScuffleActive && naviOn587) { // 587: Navi-Distanz rechts am Radar (frei: Pille y408, Sprint-Text endet y~340)
@@ -46987,6 +47224,19 @@ static void __attribute__((noinline)) emitBusNight619(qword_t **pq) {
     nightBlob590(pq, bx, by, kBus619[164], kBus619[168], kBus619[169], yaw, (int)kBus619[34], 255, 190, 110, kBus619[35]);
     emitTest1(pq, 0, 0, 1);
 }
+
+static void __attribute__((noinline)) emitTaxi620(qword_t **pq) { // 620 taxi620: Abhol- (Cyan) / Ziel-Ring (Gold), GEQUAL ohne Z-Schreiben, strikt vor emitContactShadows578
+    if (taxi620Mode == 0 || gameState != GS_PLAY || pauseOpen) return;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    float tx, ty; taxi620Target(&tx, &ty);
+    float dx = tx - playerX, dy = ty - playerY;
+    if (dx * dx + dy * dy > kTaxi620[18]) return;
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0);
+    if (taxi620Mode == 1) ring614(pq, tx, ty, 40, 220, 255);
+    else ring614(pq, tx, ty, 255, 190, 36);
+    emitTest1(pq, 0, 0, 1);
+}
+
 static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     float nightF590 = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
     if (nightF590 > NL590(0)) nightF590 = NL590(0);
@@ -47753,6 +48003,7 @@ s_figTex548 = 0; // 548
     emitService614(&q);
     emitBusNight619(&q); // 619 Bus-Nachtlicht: vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitFountain617(&q); // 617-DORFBRUNNEN
+    emitTaxi620(&q); // 620 taxi620 Bodenringe strikt vor emitContactShadows578
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
