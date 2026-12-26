@@ -45026,6 +45026,8 @@ static void __attribute__((noinline)) beam621(float x1, float y1, float z1, floa
 }
 // 621 bahnhofRad621: Fahrradstaender (4 Raeder, 12-Segment-Reifen wie 616) an der Bahnhof-Westfront
 // plus beleuchtete Abfahrtstafel NWB RE18 am Bahnsteig-Nordende. Kollisionsboxen einmalig.
+// 629: Sued-Tafel-Geometrie in .data (Stock -G8, 0 neue .lit4-Literale ausserhalb).
+static volatile float k629[] __attribute__((section(".data"))) = {0.052f, 0.50f, 0.142f}; // 0 Face-Versatz Suedseite,1 Textstart-X,2 Zeichenschritt-X
 static bool bahnhof621ColAdded;
 static void __attribute__((noinline)) emitBahnhof621() {
     if (gameState != GS_PLAY || hallOccludes478) return;
@@ -45081,26 +45083,28 @@ static void __attribute__((noinline)) emitBahnhof621() {
         box610(sx2, yb, k621[50] + k621[78], k621[76] + k621[66], k621[74], k621[66], dark); // Sattel
     }
     // Abfahrtstafel NWB RE18 am Bahnsteig-Eingang (Nordende), nachts leuchtend.
+    // 629: Schriftseite nach Sueden (Vorplatz-Annaeherung, Blick nach Norden):
+    // Zeichenfolge West->Ost lesbar, Segmente auf der Suedseite der Tafel.
     float tx = k621[56], ty = k621[57];
     RGBA post = makeColor(52, 64, 58);
     box610(tx, ty, k621[70], k621[61], k621[61], k621[71], post);
     bool night621 = glowAmt > k621[29];
     RGBA panel = makeColor(14, 26, 44);
-    box610(tx, ty, k621[58], k621[61], k621[59], k621[60], panel, k621[0], night621 ? 1 : 0);
+    box610(tx, ty, k621[58], k621[59], k621[61], k621[60], panel, k621[0], night621 ? 1 : 0);
     RGBA segCol = night621 ? makeColor(255, 186, 84) : makeColor(196, 204, 196);
-    float faceX = tx - k621[61] * k621[2] - k621[66] * k621[2];
+    float faceY = ty - k629[0];
     for (int ci = 0; ci < 8; ci++) {
         int mask = k621Seg621[ci];
         if (mask == 0) continue;
-        float cy = ty + k621[63] - (float)ci * k621[62];
+        float cx = tx - k629[1] + (float)ci * k629[2];
         float cz = k621[58];
-        if (mask & 1) box610(faceX, cy, cz + k621[68], k621[66], k621[64], k621[66], segCol, k621[0], night621 ? 1 : 0);
-        if (mask & 2) box610(faceX, cy - k621[67], cz + k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
-        if (mask & 4) box610(faceX, cy - k621[67], cz - k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
-        if (mask & 8) box610(faceX, cy, cz - k621[68], k621[66], k621[64], k621[66], segCol, k621[0], night621 ? 1 : 0);
-        if (mask & 16) box610(faceX, cy + k621[67], cz - k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
-        if (mask & 32) box610(faceX, cy + k621[67], cz + k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
-        if (mask & 64) box610(faceX, cy, cz, k621[66], k621[64], k621[66], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 1) box610(cx, faceY, cz + k621[68], k621[64], k621[66], k621[66], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 2) box610(cx + k621[67], faceY, cz + k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 4) box610(cx + k621[67], faceY, cz - k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 8) box610(cx, faceY, cz - k621[68], k621[64], k621[66], k621[66], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 16) box610(cx - k621[67], faceY, cz - k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 32) box610(cx - k621[67], faceY, cz + k621[69], k621[66], k621[66], k621[65], segCol, k621[0], night621 ? 1 : 0);
+        if (mask & 64) box610(cx, faceY, cz, k621[64], k621[66], k621[66], segCol, k621[0], night621 ? 1 : 0);
     }
 }
 
@@ -49668,6 +49672,7 @@ s_figTex548 = 0; // 548
     // Feldzaehler bleibt unangetastet.
     unsigned int waitTicks528d = 0;
     int didWait528d = 0;
+    if (wakeWant473) { wakeWant473=false; SignalSema(wake473); } // 629: Worker-Weckung je Bild - 29-ms-Frames (Bahnhof) ueberspringen den V1-Zweig dauerhaft (556b-Stall)
     if (!gsVsint528d()) {
         if (wakeWant473) { wakeWant473=false; SignalSema(wake473); } // 556b: Worker-Scheibe im Spin statt im Hauptpfad
         unsigned int wT0 = cpu_ticks();
