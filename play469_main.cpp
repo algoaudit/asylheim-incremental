@@ -960,6 +960,21 @@ static void tree383PakFix(int sec, int ord, float *px, float *py); // 383-PAKBAU
 static void tree383PakColAppend(float x, float y); // 383-PAKBAUM
 static void t383PakReset383(void); // 383-PAKBAUM
 static int hydrant614[2]={-1,-1};
+// 615: Dynamischer Himmel, umfahrbare Strassenrand-Props, Fahrersignale.
+// Alle neuen Float-Konstanten stehen in k615 (.data) statt als .lit4-Eintraege (GP-Grenze Stock -G8).
+// Indizes: 0 Bodenoffset, 1 Blink-Hz, 2 Blink-Duty, 3 Lenk-Schwelle, 4 Warnblink-Schaden,
+// 5 Nacht-Schwelle, 6 NachtAmt-Schwelle, 7 Fernlicht-Tempo m/s, 8 Geradeaus-Lenkung,
+// 10 Ruecksetz-Distanz^2, 11 Anstoss-Tempo, 12/13 Kontakt-Box, 14 Gravitation, 15 Start-vz,
+// 16 Start-Schub, 17/18 Spin, 19 Kippziel, 20 Blink-Groesse, 21 Blink-Alpha, 22/23/24 Ecke,
+// 25 Schimmer-Alpha, 27..30 Fernlicht, 31/32 Nachtfaktor, 33 Mond-Schwelle, 34/35 Goldstunde,
+// 36 Stern-Schwelle, 39 Landehoehe, 40 Boden-Z, 57..67 Sonne/Mond, 71..75 Props, 89.. Prop-XY, 113.. Sterne.
+static float k615[226] = {0.03f, 2.0f, 0.5f, 0.32f, 65.0f, 0.4f, 0.4f, 10.56f, 0.15f, 85.0f, 7225.0f, 2.5f, 2.65f, 1.25f, 7.5f, 2.6f, 0.55f, 3.2f, 2.1f, 1.45f, 0.5f, 120.0f, 0.9f, 2.3f, 0.62f, 70.0f, 0.85f, 62.0f, 9.5f, 7.5f, 1.35f, 0.05f, 0.95f, 0.32f, 17.5f, 19.5f, 0.25f, 0.8f, 0.6f, 0.18f, 0.0f, 2.8f, 0.9f, 1.3f, 0.37f, 1.71f, 0.785398f, 0.55f, 2.2f, 5.5f, 4.0f, 1.1f, 90.0f, 1.2f, 0.5f, 0.68f, 0.75f, 26.0f, 12.0f, 150.0f, 70.0f, 80.0f, 64.0f, 21.0f, 16.0f, 70.0f, 90.0f, 120.0f, 1.0f, 3.0f, 2.0f, 1.3f, 1.5f, 0.4f, 0.9f, 58.0f, 0.5f, 0.12f, 0.3f, 6.0f, 0.2f, 1.4f, 1.6f, 0.85f, -0.06f, 3.2f, 7.0f, 6.0f, 2.6f, -71.45f, -42.43f, -57.31f, -33.72f, -42.0f, -23.82f, -15.99f, -8.08f, -26.56f, -14.03f, -17.05f, 3.26f, 9.46f, 16.37f, 34.7f, 15.6f, -52.0f, -54.5f, -53.8f, -55.8f, 17.5f, 19.0f, 45.31f, 31.27f, 5.146905f, 0.81141f, 3.157993f, 0.538536f, 0.058767f, 0.646019f, 1.296547f, 0.284835f, 1.097268f, 0.710031f, 0.702031f, 0.454643f, 0.281019f, 0.245432f, 2.108089f, 0.702886f, 4.637791f, 0.793059f, 1.911158f, 0.296983f, 0.243794f, 0.479747f, 4.392069f, 0.640758f, 5.092699f, 0.754317f, 4.221385f, 0.610303f, 0.798606f, 0.743629f, 0.214989f, 0.643045f, 5.946776f, 0.659977f, 2.346292f, 0.741269f, 2.556519f, 0.591046f, 1.875409f, 0.771338f, 0.461209f, 0.623715f, 1.690152f, 0.819873f, 4.476883f, 0.512923f, 4.462541f, 0.26813f, 2.659998f, 0.886871f, 2.308632f, 0.185837f, 1.277975f, 0.2398f, 0.643826f, 0.865726f, 1.740047f, 0.863599f, 3.68254f, 0.180024f, 4.802282f, 0.329488f, 3.699186f, 0.780144f, 3.267753f, 0.751029f, 5.171881f, 0.500836f, 1.371836f, 0.559722f, 3.40374f, 0.270027f, 1.0f, 0.0f, 0.92388f, 0.382683f, 0.707107f, 0.707107f, 0.382683f, 0.92388f, 0.0f, 1.0f, -0.382683f, 0.92388f, -0.707107f, 0.707107f, -0.92388f, 0.382683f, -1.0f, 0.0f, -0.92388f, -0.382683f, -0.707107f, -0.707107f, -0.382683f, -0.92388f, -0.0f, -1.0f, 0.382683f, -0.92388f, 0.707107f, -0.707107f, 0.92388f, -0.382683f, 320.0f, 224.0f, 180.0f, 110.0f, 5.0f, 205.0f, 415.0f, 0.45f, 0.55f};
+static struct Prop615 {
+    float hx, hy, hyaw, vx, vy, vz, pitch, roll, pitchV, rollV;
+    unsigned char state; // 0 ruhig, 1 Flug, 2 liegt
+} props615[12];
+static int prop615Id[12] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+static float groundZ615(float x, float y) { (void)x; (void)y; return k615[40]; }
 static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float sx, float sy, float sz, int tr, int tg, int tb,
                        float maxDist) {
@@ -20797,6 +20812,20 @@ static void buildVillage() {
         addMeshInst(MESH_CONE, -4.2f, -13.6f, 0.0f, 0.0f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
         addMeshInst(MESH_CONE, 3.9f, -13.9f, 0.0f, 0.7f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
         addMeshInst(MESH_CONE, -14.2f, -8.6f, 0.0f, 1.4f, 1.3f, 1.3f, 1.3f, 128, 128, 128, 58.0f);
+    // 615: umfahrbare Strassenrand-Props (Regerstrassen-Verge, Tankstellenzufahrt, Bahnhofsvorplatz;
+    // Koordinaten aus k615, ausserhalb der Reger-Fahrbahn und getrennt von den 614-Hydranten).
+    for (int i615 = 0; i615 < 12; i615++) {
+        int bin615 = (i615 == 2 || i615 == 9 || i615 == 11);
+        prop615Id[i615] = addMeshInst(bin615 ? MESH_TRASH_BIN : MESH_CONE,
+            k615[89 + i615 * 2], k615[90 + i615 * 2], k615[40], bin615 ? k615[74] : k615[73],
+            bin615 ? k615[72] : k615[71], bin615 ? k615[72] : k615[71], bin615 ? k615[72] : k615[71],
+            128, 128, 128, k615[75]);
+    }
+    for (int i615 = 0; i615 < 12; i615++) if (prop615Id[i615] >= 0) {
+        props615[i615].hx = cpuMeshes[prop615Id[i615]].x;
+        props615[i615].hy = cpuMeshes[prop615Id[i615]].y;
+        props615[i615].hyaw = cpuMeshes[prop615Id[i615]].yaw;
+    }
         addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.1f, 195, 160, 130, 58.0f);
         addCollisionBox(-14.6f, -10.5f, 0.5f, 2.2f);
         addMeshInst(MESH_UTILITY_BOX, 14.1f, -24.3f, 0.0f, 0.3f, 1.4f, 1.4f, 1.0f, 128, 128, 128, 58.0f); // 586: westlich der Wand (frei statt Wanddurchdringung)
@@ -25596,8 +25625,66 @@ static void coat614(CpuMeshInst &m,int i) {
 static void mist614() {
     service614.mist=k614[3]; service614.x=bulliX; service614.y=bulliY; service614.yaw=bulliYaw;
 }
+static void __attribute__((noinline)) restoreProp615(int i) {
+    Prop615 &p = props615[i];
+    p.state = 0; p.vx = k615[40]; p.vy = k615[40]; p.vz = k615[40];
+    p.pitch = k615[40]; p.roll = k615[40]; p.pitchV = k615[40]; p.rollV = k615[40];
+    int id = prop615Id[i];
+    if (id >= 0 && id < numCpuMeshes) {
+        CpuMeshInst &m = cpuMeshes[id];
+        m.x = p.hx; m.y = p.hy; m.z = groundZ615(p.hx, p.hy); m.yaw = p.hyaw; m.pitch = k615[40]; m.roll = k615[40];
+    }
+}
+static void __attribute__((noinline)) propsKnock615(float dt) {
+    if (dt <= k615[40]) return;
+    float px = drivingBulli ? bulliX : playerX;
+    float py = drivingBulli ? bulliY : playerY;
+    float ca = cosf(bulliYaw), sa = sinf(bulliYaw);
+    for (int i = 0; i < 12; i++) {
+        int id = prop615Id[i];
+        if (id < 0 || id >= numCpuMeshes) continue;
+        Prop615 &p = props615[i];
+        CpuMeshInst &m = cpuMeshes[id];
+        if (p.state == 0) {
+            if (!drivingBulli || fabsf(bulliSpeed) <= k615[11]) continue;
+            float dx = p.hx - bulliX, dy = p.hy - bulliY;
+            float along = dx * ca + dy * sa;
+            float lat = -dx * sa + dy * ca;
+            if (fabsf(along) >= k615[12] || fabsf(lat) >= k615[13]) continue;
+            float ls = lat >= k615[40] ? k615[68] : -k615[68];
+            p.state = 1;
+            m.x = p.hx; m.y = p.hy; m.z = groundZ615(p.hx, p.hy) + k615[39];
+            p.vx = ca * bulliSpeed * k615[16] - sa * ls * k615[11];
+            p.vy = sa * bulliSpeed * k615[16] + ca * ls * k615[11];
+            p.vz = k615[15] + fabsf(bulliSpeed) * k615[77];
+            p.pitch = k615[40]; p.roll = k615[40];
+            p.pitchV = k615[17] * ls; p.rollV = k615[18] * ls;
+            continue;
+        }
+        float dxp = m.x - px, dyp = m.y - py;
+        if (p.state == 2 && dxp * dxp + dyp * dyp > k615[10]) { restoreProp615(i); continue; }
+        if (p.state == 1) {
+            p.vz -= k615[14] * dt;
+            m.x += p.vx * dt; m.y += p.vy * dt; m.z += p.vz * dt;
+            p.pitch += p.pitchV * dt; p.roll += p.rollV * dt;
+            float gz = groundZ615(m.x, m.y) + k615[39];
+            if (m.z <= gz) { m.z = gz; p.state = 2; p.vz = k615[40]; p.vx *= k615[76]; p.vy *= k615[76]; }
+        } else {
+            float fr = k615[68] - k615[41] * dt;
+            if (fr < k615[40]) fr = k615[40];
+            p.vx *= fr; p.vy *= fr;
+            m.x += p.vx * dt; m.y += p.vy * dt;
+            float tip = p.roll >= k615[40] ? k615[19] : -k615[19];
+            p.roll += (tip - p.roll) * dt * k615[79];
+            float pt = p.roll >= k615[40] ? k615[80] : -k615[80];
+            p.pitch += (pt - p.pitch) * dt * k615[79];
+        }
+        m.yaw = p.hyaw + p.roll * k615[78]; m.pitch = p.pitch; m.roll = p.roll;
+    }
+}
 static void reset490() {
     memset(&service614,0,sizeof(service614));
+    for (int i615 = 0; i615 < 12; i615++) restoreProp615(i615);
     for(int i=0;i<53;i++) if(hunt490.paintSlot[i]>0 && hunt490.paintSlot[i]<=numCpuMeshes) {
         CpuMeshInst &m=cpuMeshes[hunt490.paintSlot[i]-1];
         m.tr=hunt490.paint[i][0]; m.tg=hunt490.paint[i][1]; m.tb=hunt490.paint[i][2];
@@ -32818,6 +32905,7 @@ static void updateGame(float dt, float elapsed) {
 
     if(service614.mist>0) service614.mist-=dt;
     for(int i=0;i<2;i++) if(service614.water[i]>0) service614.water[i]-=dt;
+    propsKnock615(dt); // 615: Strassenrand-Props nach der Fahrbewegung
     tick490(dt,fabsf(sk::pad.leftx)+fabsf(sk::pad.lefty)<.15f && !(buttons & (sk::PADUP|sk::PADDOWN|sk::PADLEFT|sk::PADRIGHT)));
     if(gameState==GS_FAIL) return;
     if (!drivingBulli && gameState == GS_PLAY) {
@@ -45335,7 +45423,7 @@ static void fxCelQuadSink(void *ctx, float x, float y, float w, float h,
         emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, aa);
     }
 }
-static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int g, int b) {
+static void __attribute__((noinline)) emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int g, int b) {
     for (int k = 0; k < 8; k++) {
         float a0 = (float)k * 0.7853981f;
         float a1 = (float)(k + 1) * 0.7853981f;
@@ -45378,7 +45466,7 @@ static void emitSkyStrip578(qword_t **pq, float y0, float y1,
 // 578d: weiche Wolken-Scheibe mit Alpha-Gradient (Mitte aC -> Rand 0,
 // REGLIST-Gouraud wie die Schatten): keine Oktagon-Ringkanten wie die
 // cel-Scheiben (3 konzentrische Ringe a 32/58/102, in K3 als UFO-Ringe sichtbar).
-static void emitCloudPuff578(qword_t **pq, float cx, float cy, float rx, float ry,
+static void __attribute__((noinline)) emitCloudPuff578(qword_t **pq, float cx, float cy, float rx, float ry,
                              int r, int g, int b, int aC) {
     prim_t prim;
     prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
@@ -45411,7 +45499,7 @@ static void emitCloudPuff578(qword_t **pq, float cx, float cy, float rx, float r
 // 580a2: Sonnen-Glow-Scheibe mit 24 Segmenten und weichem
 // Ring-Profil (Alpha 1,0 -> 0,88 -> 0,42 -> 0): der 10er-Fan der
 // Wolken (580a) zeigte an der hellen Sonne Dekagon-Kanten (K1).
-static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
+static void __attribute__((noinline)) emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
                            int r, int g, int b, int aC, int segS, int ringN) { // 580a5/580a6: Segmente + Ringe je Schicht
     prim_t prim;
     prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
@@ -45506,6 +45594,98 @@ static void emitSunPuff580(qword_t **pq, float cx, float cy, float rx, float ry,
         }
     }
 }
+// 615: Sonne/Mond/Sterne im fruehen Himmel-Pass (vor aller 3D-Weltgeometrie,
+// ohne Z-Schreiben): Haeuser, Daecher und Baeume verdecken sie natuerlich.
+static void nightTri590(qword_t **pq, float x0, float y0, unsigned int z0, int a0, float x1, float y1, unsigned int z1, int a1, float x2, float y2, unsigned int z2, int a2, int rC, int gC, int bC);
+static void __attribute__((noinline)) fan615(qword_t **pq, float cx, float cy, float rx, float ry, int r, int g, int b, int aC, int aE) {
+    for (int k = 0; k < 16; k++) {
+        int k1 = (k + 1) & 15;
+        nightTri590(pq, cx, cy, 0, aC, cx + k615[185 + k * 2] * rx, cy + k615[186 + k * 2] * ry, 0, aE, cx + k615[185 + k1 * 2] * rx, cy + k615[186 + k1 * 2] * ry, 0, aE, r, g, b);
+    }
+}
+static void __attribute__((noinline)) emitSkyBodies615(qword_t **pq) {
+    static float gx615, gy615;
+    static int have615, inside615;
+    {
+        float gdx615 = playerX - gx615, gdy615 = playerY - gy615;
+        if (!have615 || gdx615 * gdx615 + gdy615 * gdy615 > k615[50]) {
+            gx615 = playerX; gy615 = playerY; have615 = 1;
+            inside615 = insideEnterableBuilding(playerX, playerY, 0) ? 1 : 0;
+        }
+    }
+    if (playerInHall() || inside615) return; // 615: LAB exakt via playerInHall; Enterable mit 2m-Cache (Vollscan sonst pro Frame zu teuer)
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) return;
+    float rainM = k615[68] - weatherBlend608 * k615[37];
+    if (rainM < k615[40]) rainM = k615[40];
+    float rainN = k615[68] - weatherBlend608 * k615[38];
+    if (rainN < k615[40]) rainN = k615[40];
+    if (daySunDir[2] > k615[84]) {
+        float sd[3] = {viewEye[0] + daySunDir[0] * k615[219], viewEye[1] + daySunDir[1] * k615[219], viewEye[2] + daySunDir[2] * k615[219]};
+        float sv[3]; toView(sd, sv);
+        if (sv[2] > k615[221]) {
+            float sx = k615[217] + k615[223] * sv[0] / sv[2];
+            float sy = k615[218] - k615[223] * sv[1] / sv[2];
+            if (sx > -64.0f && sx < 704.0f && sy > -64.0f && sy < 512.0f) {
+                float gold = (dayClock >= k615[34] && dayClock <= k615[35]) ? k615[68] : k615[40];
+                float vis = (daySunDir[2] - k615[84]) * k615[50];
+                if (vis > k615[68]) vis = k615[68];
+                if (vis < k615[40]) vis = k615[40];
+                vis *= k615[68] - nightAmt * k615[83];
+                vis *= rainM;
+                int aHalo = (int)(k615[65] * vis);
+                float coreR = k615[57] + k615[58] * gold;
+                float haloR = k615[59] + k615[60] * gold;
+                int hr2 = (sunColR * 55 + horR * 45) / 100;
+                int hg2 = (sunColG * 55 + horG * 45) / 100;
+                int hb2 = (sunColB * 55 + horB * 45) / 100;
+                int cr = sunColR + 18 > 255 ? 255 : sunColR + 18;
+                int cg = sunColG + 14 > 255 ? 255 : sunColG + 14;
+                int cb = sunColB + 10 > 255 ? 255 : sunColB + 10;
+                if (aHalo > 2) {
+                    fan615(pq, sx, sy, haloR * k615[81], haloR, hr2, hg2, hb2, aHalo, 0);
+                    fan615(pq, sx, sy, coreR, coreR, cr, cg, cb, 127, 127);
+                }
+            }
+        }
+    }
+    if (nightAmt > k615[33]) {
+        float nf = (nightAmt - k615[33]) / k615[55];
+        if (nf > k615[68]) nf = k615[68];
+        nf *= rainN;
+        float md[3] = {viewEye[0] + k615[224] * k615[219], viewEye[1] - k615[225] * k615[219], viewEye[2] + k615[33] * k615[219]};
+        float mv[3]; toView(md, mv);
+        if (mv[2] > k615[221]) {
+            float sx = k615[217] + k615[223] * mv[0] / mv[2];
+            float sy = k615[218] - k615[223] * mv[1] / mv[2];
+            if (sx > -64.0f && sx < 704.0f && sy > -64.0f && sy < 512.0f) {
+                int aHaloM = (int)(k615[61] * nf);
+                if (aHaloM > 2) {
+                    fan615(pq, sx, sy, k615[62] * k615[1], k615[62] * k615[1], 165, 188, 222, aHaloM, 0);
+                    fan615(pq, sx, sy, k615[64], k615[64], 230, 238, 250, 127, 127);
+                }
+            }
+        }
+    }
+    if (nightAmt > k615[36]) {
+        float nf = (nightAmt - k615[36]) / k615[56];
+        if (nf > k615[68]) nf = k615[68];
+        nf *= rainN;
+        for (int i = 0; i < 36; i++) {
+            float az = k615[113 + i * 2], el = k615[114 + i * 2];
+            float ch = sqrtf(k615[68] - el * el);
+            float sp[3] = {viewEye[0] + cosf(az) * ch * k615[220], viewEye[1] + sinf(az) * ch * k615[220], viewEye[2] + el * k615[220]};
+            float svv[3]; toView(sp, svv);
+            if (svv[2] < k615[221]) continue;
+            float sx = k615[217] + k615[223] * svv[0] / svv[2];
+            float sy = k615[218] - k615[223] * svv[1] / svv[2];
+            if (sx < -4.0f || sx > 644.0f || sy < -4.0f || sy > 452.0f) continue;
+            float tw = k615[76] + k615[76] * sinf(gameClock * (k615[43] + (i % 5) * k615[44]) + i * k615[45]);
+            int sb = (int)(k615[222] * nf * tw);
+            float sz = (i % 4 == 0) ? k615[69] : k615[70];
+            emitScreenQuad(pq, sx, sy, sz, sz, sb, sb, sb + sb / 8);
+        }
+    }
+}
 static void emitSky(qword_t **pq) {
     // 578: Gouraud-Streifen (16 px, Eckenfarben = skyColor578 an den
     // Streifengrenzen): GS interpoliert je Streifen linear -> stufenloser
@@ -45542,16 +45722,16 @@ static void emitSky(qword_t **pq) {
                 starDir[i][2] = el;
             }
         }
-        int sb = (int)(205.0f * nightAmt);
+        int sb = (int)(k615[222] * nightAmt);
         for (int i = 0; i < 90; i++) {
-            float sp[3] = {viewEye[0] + starDir[i][0] * 110.0f,
-                           viewEye[1] + starDir[i][1] * 110.0f,
-                           viewEye[2] + starDir[i][2] * 110.0f};
+            float sp[3] = {viewEye[0] + starDir[i][0] * k615[220],
+                           viewEye[1] + starDir[i][1] * k615[220],
+                           viewEye[2] + starDir[i][2] * k615[220]};
             float svv[3];
             toView(sp, svv);
-            if (svv[2] < 5.0f) continue;
-            float sx = 320.0f + kFocal * svv[0] / svv[2];
-            float sy = 224.0f - kFocal * svv[1] / svv[2];
+            if (svv[2] < k615[221]) continue;
+            float sx = k615[217] + k615[223] * svv[0] / svv[2];
+            float sy = k615[218] - k615[223] * svv[1] / svv[2];
             if (sx < -4.0f || sx > 644.0f || sy < -4.0f || sy > 452.0f) continue;
             float sz2 = (i % 5 == 0) ? 3.0f : 2.0f;
             int tw = (i % 7 == 0) ? sb * 3 / 4 : sb;
@@ -45560,14 +45740,14 @@ static void emitSky(qword_t **pq) {
     }
     // Sonne am Tagesbogen (untergehend: nur ueber Horizont gezeichnet).
     if (daySunDir[2] > -0.06f) {
-        float sd[3] = {viewEye[0] + daySunDir[0] * 180.0f,
-                       viewEye[1] + daySunDir[1] * 180.0f,
-                       viewEye[2] + daySunDir[2] * 180.0f};
+        float sd[3] = {viewEye[0] + daySunDir[0] * k615[219],
+                       viewEye[1] + daySunDir[1] * k615[219],
+                       viewEye[2] + daySunDir[2] * k615[219]};
         float sv[3];
         toView(sd, sv);
-        if (sv[2] > 5.0f) {
-            float sx = 320.0f + kFocal * sv[0] / sv[2];
-            float sy = 224.0f - kFocal * sv[1] / sv[2];
+        if (sv[2] > k615[221]) {
+            float sx = k615[217] + k615[223] * sv[0] / sv[2];
+            float sy = k615[218] - k615[223] * sv[1] / sv[2];
             if (sx > -64.0f && sx < 704.0f && sy > -64.0f && sy < 512.0f) {
                 int hr2 = (sunColR * 55 + horR * 45) / 100;
                 int hg2 = (sunColG * 55 + horG * 45) / 100;
@@ -45583,7 +45763,7 @@ static void emitSky(qword_t **pq) {
                 if (sunVis580 > 1.0f) sunVis580 = 1.0f;
                 if (sunVis580 < 0.0f) sunVis580 = 0.0f;
                 sunVis580 *= 1.0f - nightAmt * 0.85f;
-                if (weatherState != 0) sunVis580 *= 0.55f;
+                if (weatherState != 0) sunVis580 *= k615[225];
                 int aHalo580 = (int)(60.0f * sunVis580);
                 int aMid580 = (int)(64.0f * sunVis580); // 580a8: Mitte/Kern weicher + groesser (K7)
                 int aCore580 = (int)(96.0f * sunVis580);
@@ -45597,13 +45777,13 @@ static void emitSky(qword_t **pq) {
     }
     // Mond: feste Richtung Suedost hoch, nur nachts sichtbar.
     if (nightAmt > 0.30f) {
-        float md[3] = {viewEye[0] + 0.45f * 180.0f, viewEye[1] - 0.55f * 180.0f,
-                       viewEye[2] + 0.32f * 180.0f};
+        float md[3] = {viewEye[0] + k615[224] * k615[219], viewEye[1] - k615[225] * k615[219],
+                       viewEye[2] + k615[33] * k615[219]};
         float mv[3];
         toView(md, mv);
-        if (mv[2] > 5.0f) {
-            float sx = 320.0f + kFocal * mv[0] / mv[2];
-            float sy = 224.0f - kFocal * mv[1] / mv[2];
+        if (mv[2] > k615[221]) {
+            float sx = k615[217] + k615[223] * mv[0] / mv[2];
+            float sy = k615[218] - k615[223] * mv[1] / mv[2];
             if (sx > -40.0f && sx < 680.0f && sy > -40.0f && sy < 488.0f) {
                 emitSkyDisc(pq, sx, sy, 18.0f, 172, 188, 214);
                 emitSkyDisc(pq, sx, sy, 13.0f, 224, 234, 248);
@@ -45652,17 +45832,18 @@ static void emitSky(qword_t **pq) {
             float svv[3];
             toView(sp, svv);
             if (svv[2] < 10.0f) continue;
-            float csx = 320.0f + kFocal * svv[0] / svv[2];
-            float csy = 224.0f - kFocal * svv[1] / svv[2];
-            float crx = kFocal * cloudR[i] / svv[2];
+            float csx = k615[217] + k615[223] * svv[0] / svv[2];
+            float csy = k615[218] - k615[223] * svv[1] / svv[2];
+            float crx = k615[223] * cloudR[i] / svv[2];
             float cry = crx * 0.42f;
             if (csx < -crx * 2.2f || csx > 640.0f + crx * 2.2f || csy < -cry * 2.2f || csy > 448.0f + cry * 2.2f) continue;
             emitCloudPuff578(pq, csx, csy, crx, cry, cR, cG, cB, cA); // 578d Gradienten-Scheibe
             float sgn = (i & 1) ? 1.0f : -1.0f;
             emitCloudPuff578(pq, csx + sgn * crx * 0.72f, csy + cry * 0.30f, crx * 0.58f, cry * 0.62f, cR, cG, cB, cA * 3 / 4);
-            emitCloudPuff578(pq, csx - sgn * crx * 0.62f, csy + cry * 0.38f, crx * 0.50f, cry * 0.55f, cR, cG, cB, cA * 3 / 5);
+            emitCloudPuff578(pq, csx - sgn * crx * 0.62f, csy + cry * 0.38f, crx * 0.50f, cry * k615[225], cR, cG, cB, cA * 3 / 5);
         }
     }
+    emitSkyBodies615(pq); // 615: Sonne/Mond/Sterne vor der 3D-Welt (ohne Z-Schreiben)
     celDrawSky(dayClock,
                atan2f(viewFwd[1], viewFwd[0]),
                asinf(clampf(viewFwd[2], -1.0f, 1.0f)),
@@ -46777,6 +46958,65 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie im Schattenpass
 }
 
+// 615: Fahrersignale - Kurvenblinker, Warnblinker ab schwerem Schaden und
+// automatisches Nacht-Fernlicht. GEQUAL-Test, kein Z-Schreiben, vor 578.
+static void __attribute__((noinline)) puff615(qword_t **pq, float x, float y, float z, float size, int alpha, int r, int g, int b) {
+    float w[3] = {x, y, z}, v[3]; toView(w, v);
+    if (v[2] < k615[42]) return;
+    float f = NL590(41) / v[2], cx = NL590(5) + v[0] * f, cy = NL590(6) - v[1] * f;
+    unsigned int depth = gsZFromInvZSt524f(NL590(0) / v[2], NL590(42), 0);
+    if (depth > 65535u) depth = 65535u;
+    float rx = f * size, px = cx + rx, py = cy;
+    for (int i = 1; i <= 8; i++) {
+        int k8 = (i % 8) * 2, nx = cx + rx * k615[185 + k8], ny = cy + rx * k615[186 + k8];
+        nightTri590(pq, cx, cy, depth, alpha, px, py, depth, 0, nx, ny, depth, 0, r, g, b);
+        px = nx; py = ny;
+    }
+}
+static void __attribute__((noinline)) carSignals615(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || !drivingBulli) return;
+    float nf = glowAmt <= k615[31] ? k615[40] : (glowAmt - k615[31]) / k615[32];
+    if (nf > k615[68]) nf = k615[68];
+    int hazard = bulliCrashDmg >= k615[4];
+    int turn = fabsf(bulliSteer) > k615[3];
+    int high = nf > k615[5] && nightAmt > k615[6] && bulliSpeed > k615[7] && fabsf(bulliSteer) < k615[8];
+    if (!hazard && !turn && !high) return;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    {
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        *pq = q;
+    }
+    float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
+    float rx = -sinf(bulliYaw), ry = cosf(bulliYaw);
+    float ph = gameClock * k615[1]; ph -= floorf(ph);
+    int on = ph < k615[2];
+    if ((hazard || turn) && on) {
+        int side = bulliSteer >= k615[40] ? -1 : 1;
+        float gz = groundZ615(bulliX, bulliY) + k615[0];
+        for (int c = 0; c < 4; c++) {
+            float lng = (c < 2) ? k615[23] : -k615[23];
+            float lat = (c & 1) ? k615[22] : -k615[22];
+            if (!hazard && ((lat > k615[40]) != (side > 0))) continue;
+            float cx = bulliX + fx * lng + rx * lat;
+            float cy = bulliY + fy * lng + ry * lat;
+            puff615(pq, cx, cy, groundZ615(cx, cy) + k615[24], k615[20], (int)k615[21], 255, 170, 40);
+            if (nf > k615[40]) nightBlob590(pq, cx, cy, gz, k615[26], k615[26], bulliYaw, (int)(k615[25] * nf), 255, 170, 40, k615[47]);
+        }
+    }
+    if (high) {
+        float gz = groundZ615(bulliX, bulliY) + k615[0];
+        int aFar = (int)(k615[27] * nf);
+        if (aFar > 2) {
+            nightBlob590(pq, bulliX + fx * k615[28], bulliY + fy * k615[28], gz, k615[29], k615[30], bulliYaw, aFar, 255, 224, 175, k615[48]);
+        }
+    }
+    emitTest1(pq, 0, 0, 1);
+}
+
 #ifndef ASYLHEIM_WORLD477
 // Test one enclosing box before expanding long features. No permanent slots
 // or unrelated collision shapes for individual rails, posts and ditch banks.
@@ -47377,7 +47617,8 @@ s_figTex548 = 0; // 548
     fx500Emit500(&q);
     emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
     emitWetRoad608(&q); // 608 nasser Asphalt: vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
-    emitNight590(&q); // 590c Nacht-Lichtinseln ZUERST: warme Inseln auf Asphalt, Schatten legt sich weich drueber (keine Zehneck-Stanze)
+    emitNight590(&q);
+    carSignals615(&q); // 615: Blinker/Fernlicht vor Kontaktschatten (GEQUAL) // 590c Nacht-Lichtinseln ZUERST: warme Inseln auf Asphalt, Schatten legt sich weich drueber (keine Zehneck-Stanze)
     emitRain608(&q); // 608 Regenstreifen: vor Kontaktschatten (Interior-Guard)
     emitRainSplash618(&q); // 618 Gischt: nach 608-Regen, vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitService614(&q);
