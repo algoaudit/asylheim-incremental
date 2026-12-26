@@ -3824,6 +3824,61 @@ static float stamina = 1.0f;       // Sprint-Ausdauer 0..1
 // Wohlstand = Hauswert + Autowert - Raubschaden (privSchaden).
 // stressStatus 0=gesund 1=Raucher 2=Alkoholiker 3=psych. Belastung.
 static float dayClock = 10.5f;            // Spielstunde 0..24 (Definition frueh, Sky nutzt sie spaet)
+// 624-KOFFER/DRIFT/RAST: alle neuen Floats in einer .data-Tabelle (GP-Fenster-Schonung wie 617).
+static float k624[64] = {
+    -817.881f, 552.804f,   // 0,1 Koffer 0 LAB-Vorhof-Ecke (lab522World u=2.0 v=-11.5, vor der SE-Fassade)
+    -26.5f, -14.0f,        // 2,3 Koffer 1 Sparkassen-Seite (westlich der Bank)
+    2.5f, -8.5f,           // 4,5 Koffer 2 Thomas-Philipps-Seite (Baumarkt-Ostseite)
+    13.2f, 20.2f,          // 6,7 Koffer 3 Tankstelle-Rand (SW-Ecke)
+    324.5f, -411.0f,       // 8,9 Koffer 4 Bahnhof-Vorplatz (westlich HES-03)
+    -0.5f, -17.8f,         // 10,11 Koffer 5 Dorfplatz-Ecke (NO des Platzes)
+    -70.0f, -20.5f,        // 12,13 Koffer 6 Ortsausgang West (NW am Ortseingang)
+    15.5f, -1.0f,          // 14,15 Koffer 7 Markt-Seite (Ostseite Nahversorger)
+    34.5f, -68.5f,         // 16,17 Koffer 8 Suedring-Weggabelung (westlich Verbindungsweg x=38)
+    302.0f, -398.0f,       // 18,19 Koffer 9 Bahnhofsweg (Westanfahrt)
+    3.24f,                 // 20 Einsammelradius^2 (1,8 m, zu Fuss)
+    0.6f,                  // 21 Koffer-Rotationsrate rad/s (gameClock)
+    0.6283f,               // 22 Phasenversatz je Koffer (2 Pi / 10)
+    0.62f,                 // 23 Koffer-Breite lokal x
+    0.42f,                 // 24 Koffer-Tiefe lokal y
+    0.18f,                 // 25 Koffer-Hoehe
+    0.35f,                 // 26 Koffer-Mitten-z (leicht schwebend)
+    0.26f,                 // 27 Griff-Breite
+    0.08f,                 // 28 Griff-Tiefe
+    0.05f,                 // 29 Griff-Hoehe
+    0.115f,                // 30 Griff-Mittenversatz ueber Koffer-Mitte (h/2+gh/2)
+    120.0f,                // 31 Koffer-Alpha (GEQUAL-Blend)
+    127.0f,                // 32 Griff-Alpha
+    2025.0f,               // 33 Emit-Cullradius^2 (45 m)
+    28.0f,                 // 34 Drift-Mindesttempo km/h
+    0.55f,                 // 35 Drift-Mindest-Lenkeinschlag |bulliSteer|
+    1.1f,                  // 36 Drift-Mindestdauer s
+    12.0f,                 // 37 Drift-Cooldown s
+    15.0f,                 // 38 Drift-Bonus EUR
+    15.0f,                 // 39 Rast-Heilung LP
+    30.0f,                 // 40 Rast-Cooldown s
+    100.0f,                // 41 LP-Max
+    -9.0f, -28.75f,        // 42,43 Dorf-Parkbank 1 (MESH_BENCH-Reihe Nordgehweg)
+    11.0f, -28.75f,        // 44,45 Dorf-Parkbank 2
+    3.24f,                 // 46 Rast-Radius^2 (1,8 m neben der Bank)
+    2.5f,                  // 47 Meldungsdauer s
+    0.03f,                 // 48 Goldschimmer-Bodenz
+    0.55f,                 // 49 Goldschimmer-Blobradius
+    55.0f,                 // 50 Goldschimmer-Alpha (int-Cast)
+    -17.5f, -10.34f,       // 51,52 Sparkassen-Geldautomat 617 (Rast-Guard)
+    341.105f, -406.494f,   // 53,54 Bahnhof-Getraenkeautomat 617 (Rast-Guard)
+    4.84f,                 // 55 617-Guardradius^2 (2,2 m)
+    0.0f,                  // 56 Reserve
+    25.0f,                 // 57 Koffer-EUR je Fund
+    250.0f,                // 58 Bonus-EUR bei 10/10
+    0.08f,                 // 59 Goldschimmer-Fringe (nightBlob590)
+    0.0f, 0.0f, 0.0f, 0.0f // 60..63 Reserve
+};
+static unsigned short foundMask624 = 0; // 624: Bitmaske gefundener Koffer (0 Heap)
+static float rastCd624 = 0.0f;          // 624: Rast-Cooldown s
+static float driftT624 = 0.0f;          // 624: laufende saubere Drift-Zeit s
+static float driftCd624 = 0.0f;         // 624: Drift-Bonus-Cooldown s
+static float driftPrevDmg624 = 0.0f;    // 624: Schaden-Vorframe (Anstieg = Crash, Drift verworfen)
 // 622: P0-4 Welt-Politur. Alle neuen Floats in einer .data-Tabelle (GP/lit4-Schonung).
 static float k622[] = {
     48.0f, 27.0f, 13.0f, 52.0f, 74.0f,              // 0 Halo-Radius,1 Mittel-Radius,2 Kern-Radius (px),3 Halo-Alpha max,4 Mittel-Alpha max (emitSky-Mond)
@@ -6098,6 +6153,94 @@ static void addGeld(int amt) {
     int credited = (int)((float)amt * milestoneMult() + 0.5f);
     if (credited < 1) credited = 1;
     creditGeldNow(credited);
+}
+// 624-KOFFER/RAST: Einsammeln zu Fuss + Ausruhen an Dorf-Parkbaenken per KREUZ (X).
+static int koffer624Count(void) {
+    int n624 = 0;
+    for (int i624 = 0; i624 < 10; i624++) if (foundMask624 & (unsigned short)(1 << i624)) n624++;
+    return n624;
+}
+static int rast624AtmGuard(void) { // strikt ausserhalb der Sparkassen-/Bahnhof-Automatenzonen (617)
+    float dxA624 = playerX - k624[51], dyA624 = playerY - k624[52];
+    if (dxA624 * dxA624 + dyA624 * dyA624 <= k624[55]) return 1;
+    float dxB624 = playerX - k624[53], dyB624 = playerY - k624[54];
+    if (dxB624 * dxB624 + dyB624 * dyB624 <= k624[55]) return 1;
+    return 0;
+}
+static int rast624NearBank(void) {
+    if (gameState != GS_PLAY || drivingBulli || rast624AtmGuard()) return 0;
+    float dx1 = playerX - k624[42], dy1 = playerY - k624[43];
+    if (dx1 * dx1 + dy1 * dy1 <= k624[46]) return 1;
+    float dx2 = playerX - k624[44], dy2 = playerY - k624[45];
+    if (dx2 * dx2 + dy2 * dy2 <= k624[46]) return 2;
+    return 0;
+}
+static void koffer624FrameHook(float dt, unsigned int pressed) {
+    if (rastCd624 > 0.0f) rastCd624 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return; // Shop-UI (499) besitzt das Pad, solange offen
+    if (!playerInHall()) { // 624: Aussen-Koffer nur draussen einsammeln (LAB-Vorhof liegt aussen)
+        for (int i624 = 0; i624 < 10; i624++) {
+            if (foundMask624 & (unsigned short)(1 << i624)) continue;
+            float dx624 = playerX - k624[2 * i624], dy624 = playerY - k624[2 * i624 + 1];
+            if (dx624 * dx624 + dy624 * dy624 > k624[20]) continue;
+            foundMask624 |= (unsigned short)(1 << i624);
+            int n624 = koffer624Count();
+            creditGeldNow((int)k624[57]);
+            if (n624 >= 10) {
+                creditGeldNow((int)k624[58]);
+                showMsg("KOFFER 10/10 GEFUNDEN", "+25 EUR - BONUS +250 EUR", "ALLE 10 KOFFER IN HESEPE", "", 255, 205, 80, k624[47], false);
+            } else {
+                char l624[44];
+                snprintf(l624, sizeof(l624), "KOFFER %d/10 GEFUNDEN +25 EUR", n624);
+                showMsg(l624, "GOLDBRAUNER AKTENKOFFER GESICHERT", "", "", 255, 205, 80, k624[47], false);
+            }
+            audioTone(1);
+            printf("[koffer624] found=%d mask=%u geld=%d x=%.2f y=%.2f\n", n624, (unsigned)foundMask624, geld, (double)playerX, (double)playerY);
+            fflush(stdout);
+            break; // ein Koffer je Frame genuegt (kein Doppel-Fund in einem Schritt)
+        }
+    }
+    if ((pressed & (uint32)sk::PADCROSS) && rast624NearBank()) { // X an der Parkbank
+        if (playerHp >= k624[41]) {
+            showMsg("PARKBANK", "LP BEREITS VOLL", "", "", 255, 190, 120, k624[47], false);
+            audioTone(2);
+        } else if (rastCd624 > 0.0f) {
+            showMsg("KURZ AUSRUHEN", "GLEICH WIEDER", "", "", 200, 220, 255, k624[47], false);
+            audioTone(2);
+        } else {
+            rastCd624 = k624[40];
+            playerHp += k624[39];
+            if (playerHp > k624[41]) playerHp = k624[41];
+            showMsg("AUSGERUHT +15 LP", "AUF DER DORFBANK", "", "", 140, 255, 160, k624[47], false);
+            audioTone(1);
+            printf("[rast624] hp=%.0f x=%.2f y=%.2f\n", (double)playerHp, (double)playerX, (double)playerY);
+        }
+        fflush(stdout);
+    }
+}
+static void rast624HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (rastCd624 <= 0.0f && playerHp < k624[41] && rast624NearBank()) strcpy(hintText, "X AUSRUHEN (+15 LP)");
+}
+// 624-DRIFT: Handbremsen-Drift (L1/KREIS) ueber 28 km/h mit starkem Einschlag, sauber >=1,1 s.
+static void drift624Tick(float dt, bool hand624, float steer624, float kmh624, float crashDmg624, float crashCd624) {
+    if (driftCd624 > 0.0f) driftCd624 -= dt;
+    bool crashed624 = crashDmg624 > driftPrevDmg624; // nur echter Schaden (Wandcrash) verwirft; Schrammen nicht
+    driftPrevDmg624 = crashDmg624;
+    if (crashed624) { driftT624 = 0.0f; return; } // Wandcrash verwirft die laufende Drift
+    bool drifting624 = hand624 && kmh624 > k624[34] && fabsf(steer624) >= k624[35];
+    if (drifting624) { driftT624 += dt; return; }
+    if (driftT624 >= k624[36] && driftCd624 <= 0.0f) {
+        driftCd624 = k624[37];
+        creditGeldNow((int)k624[38]);
+        showMsg("SAUBERER DRIFT +15 EUR", "HANDBREMSE-DRIFT GESCHAFFT", "", "", 255, 205, 80, k624[47], false);
+        audioTone(1);
+        printf("[drift624] bonus geld=%d kmh=%.0f steer=%.2f\n", geld, (double)kmh624, (double)steer624);
+        fflush(stdout);
+    }
+    driftT624 = 0.0f;
 }
 // Story-Bedingung je Kapitel (strenge Reihenfolge, siehe oben).
 // --- Feature d-beds: Betten anzuenden / Brandstifter (Adapter) ------
@@ -29175,6 +29318,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             }
         }
     }
+    drift624Tick(dt, hand607b, bulliSteer, ahMpsToKmh(fabsf(bulliSpeed)), bulliCrashDmg, bulliCrashCd); // 624 drift624
     playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
     steer509Vis = -bulliSteer * 0.45f; // 509: sichtbare Vorderrad-Lenkung
     if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) // 509: Radspin
@@ -31231,6 +31375,7 @@ static void updateGame(float dt, float elapsed) {
     }
     ahpTrFrameHook(dt); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen je Spielbild (Hauptmenue/Pause oben schon raus)
     dorf394FrameHook(dt); // 394-DORFMISSION: Nebenmission je Spielbild
+    koffer624FrameHook(dt, pressed); // 624 koffer624/rast624
     neben499FrameHook(dt, pressed); // 499-NEBENAKTIVITAETEN
     automaten617FrameHook(dt, pressed); // 617-AUTOMATEN
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -33569,6 +33714,7 @@ static void updateGame(float dt, float elapsed) {
     if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
     neben499HintOverride(); // 499-NEBENAKTIVITAETEN
     automaten617HintOverride(); // 617-AUTOMATEN (nur in den 2,2-m-Zonen)
+    rast624HintOverride(); // 624 rast624
 
     if(service614.mist>0) service614.mist-=dt;
     for(int i=0;i<2;i++) if(service614.water[i]>0) service614.water[i]-=dt;
@@ -47579,6 +47725,80 @@ static void __attribute__((noinline)) emitService614(qword_t **pq) {
     }
     emitTest1(pq,0,0,1);
 }
+
+// 624-KOFFER: leicht rotierende Gold-Aktenkoffer mit Griff + Goldschimmer im GEQUAL-Pass
+// (emitTest1 wie 614: GEQUAL gegen Szenen-Z, kein Z-Schreiben, 0 X-Ray; Flaechen fern->nah).
+static void __attribute__((noinline)) emitKoffer624(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    int any624 = 0;
+    for (int i624 = 0; i624 < 10; i624++) {
+        if (foundMask624 & (unsigned short)(1 << i624)) continue;
+        float dx624 = k624[2 * i624] - viewEye[0], dy624 = k624[2 * i624 + 1] - viewEye[1];
+        if (dx624 * dx624 + dy624 * dy624 <= k624[33]) { any624 = 1; break; }
+    }
+    if (!any624) return;
+    emitTest1(pq,1,2,1); fx500SetAlpha500(pq,0); // 624 GEQUAL, kein Z-Schreiben
+    static const int face624[10][4] = { // Ecken: Bit0=+x Bit1=+y Bit2=oben; Koerper 0..7, Griff 8..15
+        {4, 6, 7, 5}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 3, 7, 5},
+        {12, 14, 15, 13}, {8, 9, 13, 12}, {10, 11, 15, 14}, {8, 10, 14, 12}, {9, 11, 15, 13}};
+    static const int fcol624[10][3] = { // Oben hellgold, Seiten goldbraun, Enden dunkler, Griff dunkelbraun
+        {255, 198, 82}, {198, 140, 52}, {186, 128, 46}, {154, 104, 36}, {166, 114, 40},
+        {176, 124, 46}, {124, 86, 34}, {112, 78, 30}, {100, 68, 26}, {108, 74, 30}};
+    int ford624[10];
+    for (int i624 = 0; i624 < 10; i624++) ford624[i624] = i624;
+    for (int i624 = 0; i624 < 10; i624++) {
+        if (foundMask624 & (unsigned short)(1 << i624)) continue;
+        float kx624 = k624[2 * i624], ky624 = k624[2 * i624 + 1];
+        float dx624 = kx624 - viewEye[0], dy624 = ky624 - viewEye[1];
+        if (dx624 * dx624 + dy624 * dy624 > k624[33]) continue;
+        float yaw624 = gameClock * k624[21] + (float)i624 * k624[22];
+        float ca624 = cosf(yaw624), sa624 = sinf(yaw624);
+        nightBlob590(pq, kx624, ky624, k624[48], k624[49], k624[49], yaw624, (int)k624[50], 255, 200, 80, k624[59]); // Goldschimmer am Boden
+        float vv624[16][3];
+        float va624[16];
+        float w624[3];
+        float hb624 = k624[23] * 0.5f, hd624 = k624[24] * 0.5f, hh624 = k624[25] * 0.5f;
+        float gb624 = k624[27] * 0.5f, gd624 = k624[28] * 0.5f, gh624 = k624[29] * 0.5f;
+        for (int c624 = 0; c624 < 16; c624++) {
+            bool body624 = c624 < 8;
+            float lx624 = (c624 & 1) ? (body624 ? hb624 : gb624) : (body624 ? -hb624 : -gb624);
+            float ly624 = (c624 & 2) ? (body624 ? hd624 : gd624) : (body624 ? -hd624 : -gd624);
+            float lz624 = (c624 & 4) ? (body624 ? hh624 : gh624) : (body624 ? -hh624 : -gh624);
+            float cz624 = body624 ? k624[26] : k624[26] + k624[30];
+            w624[0] = kx624 + lx624 * ca624 - ly624 * sa624;
+            w624[1] = ky624 + lx624 * sa624 + ly624 * ca624;
+            w624[2] = cz624 + lz624;
+            toView(w624, vv624[c624]);
+            va624[c624] = body624 ? k624[31] : k624[32];
+        }
+        float fz624[10];
+        for (int f624 = 0; f624 < 10; f624++) {
+            fz624[f624] = vv624[face624[f624][0]][2] + vv624[face624[f624][1]][2] + vv624[face624[f624][2]][2] + vv624[face624[f624][3]][2];
+        }
+        for (int a624 = 1; a624 < 10; a624++) { // Einfuegesortierung: ferne Flaeche zuerst (kein Z-Schreiben im Pass)
+            int t624 = ford624[a624];
+            int b624 = a624 - 1;
+            while (b624 >= 0 && fz624[ford624[b624]] < fz624[t624]) { ford624[b624 + 1] = ford624[b624]; b624--; }
+            ford624[b624 + 1] = t624;
+        }
+        for (int o624 = 0; o624 < 10; o624++) {
+            int f624 = ford624[o624];
+            int r624 = fcol624[f624][0], g624 = fcol624[f624][1], b624 = fcol624[f624][2];
+            for (int t624 = 0; t624 < 2; t624++) { // nightClipTri590: Eingabe in Slots 0..2, Scratch 3..30
+                float tv624[31][3];
+                float ta624[31];
+                int s0 = face624[f624][0];
+                int s1 = face624[f624][t624 ? 2 : 1];
+                int s2 = face624[f624][t624 ? 3 : 2];
+                tv624[0][0] = vv624[s0][0]; tv624[0][1] = vv624[s0][1]; tv624[0][2] = vv624[s0][2]; ta624[0] = va624[s0];
+                tv624[1][0] = vv624[s1][0]; tv624[1][1] = vv624[s1][1]; tv624[1][2] = vv624[s1][2]; ta624[1] = va624[s1];
+                tv624[2][0] = vv624[s2][0]; tv624[2][1] = vv624[s2][1]; tv624[2][2] = vv624[s2][2]; ta624[2] = va624[s2];
+                nightClipTri590(pq, tv624, ta624, 0, 1, 2, r624, g624, b624);
+            }
+        }
+    }
+    emitTest1(pq,0,0,1);
+}
 // 617-FONTAENE: weiche Tropfen wie 614 (puff614), GEQUAL ohne Z-Schreiben.
 static void __attribute__((noinline)) puff617(qword_t **pq,float x,float y,float z,float size,float stretch,int alpha) {
     // 617b: weiche Tropfen wie puff614, aber schaumiges Weiss-Cyan (210,238,255)
@@ -48852,6 +49072,7 @@ s_figTex548 = 0; // 548
     emitTaxi620(&q); // 620 taxi620 Bodenringe strikt vor emitContactShadows578
     emit625(&q); // 625 schirm625/baustelle625/wimpel625
     lampHalo626(&q); // 626: Laternen-Koronen + Bodenpools vor Kontakt-Schatten (GEQUAL, kein Z-Schreiben)
+    emitKoffer624(&q); // 624 koffer624
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
