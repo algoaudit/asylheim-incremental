@@ -970,6 +970,16 @@ static int hydrant614[2]={-1,-1};
 // 25 Schimmer-Alpha, 27..30 Fernlicht, 31/32 Nachtfaktor, 33 Mond-Schwelle, 34/35 Goldstunde,
 // 36 Stern-Schwelle, 39 Landehoehe, 40 Boden-Z, 57..67 Sonne/Mond, 71..75 Props, 89.. Prop-XY, 113.. Sterne.
 static float k615[226] = {0.03f, 2.0f, 0.5f, 0.32f, 65.0f, 0.4f, 0.4f, 10.56f, 0.15f, 0.08f, 7225.0f, 2.5f, 2.65f, 1.25f, 7.5f, 2.6f, 0.55f, 3.2f, 2.1f, 1.45f, 0.5f, 120.0f, 0.9f, 2.3f, 0.62f, 70.0f, 0.85f, 62.0f, 9.5f, 7.5f, 1.35f, 0.05f, 0.95f, 0.32f, 17.5f, 19.5f, 0.25f, 0.8f, 0.6f, 0.18f, 0.0f, 2.8f, 0.9f, 1.3f, 0.37f, 1.71f, 0.785398f, 0.55f, 2.2f, 5.5f, 4.0f, 1.1f, 90.0f, 1.2f, 0.5f, 0.68f, 0.75f, 26.0f, 12.0f, 150.0f, 70.0f, 80.0f, 64.0f, 21.0f, 16.0f, 70.0f, 90.0f, 120.0f, 1.0f, 3.0f, 2.0f, 1.3f, 1.5f, 0.4f, 0.9f, 58.0f, 0.5f, 0.12f, 0.3f, 6.0f, 0.2f, 1.4f, 1.6f, 0.85f, -0.06f, 3.2f, 7.0f, 6.0f, 2.6f, -71.45f, -42.43f, -57.31f, -33.72f, -42.0f, -23.82f, -15.99f, -8.08f, -26.56f, -14.03f, -17.05f, 3.26f, 9.46f, 16.37f, 34.7f, 15.6f, -52.0f, -54.5f, -53.8f, -55.8f, 17.5f, 19.0f, 45.31f, 31.27f, 5.146905f, 0.81141f, 3.157993f, 0.538536f, 0.058767f, 0.646019f, 1.296547f, 0.284835f, 1.097268f, 0.710031f, 0.702031f, 0.454643f, 0.281019f, 0.245432f, 2.108089f, 0.702886f, 4.637791f, 0.793059f, 1.911158f, 0.296983f, 0.243794f, 0.479747f, 4.392069f, 0.640758f, 5.092699f, 0.754317f, 4.221385f, 0.610303f, 0.798606f, 0.743629f, 0.214989f, 0.643045f, 5.946776f, 0.659977f, 2.346292f, 0.741269f, 2.556519f, 0.591046f, 1.875409f, 0.771338f, 0.461209f, 0.623715f, 1.690152f, 0.819873f, 4.476883f, 0.512923f, 4.462541f, 0.26813f, 2.659998f, 0.886871f, 2.308632f, 0.185837f, 1.277975f, 0.2398f, 0.643826f, 0.865726f, 1.740047f, 0.863599f, 3.68254f, 0.180024f, 4.802282f, 0.329488f, 3.699186f, 0.780144f, 3.267753f, 0.751029f, 5.171881f, 0.500836f, 1.371836f, 0.559722f, 3.40374f, 0.270027f, 1.0f, 0.0f, 0.92388f, 0.382683f, 0.707107f, 0.707107f, 0.382683f, 0.92388f, 0.0f, 1.0f, -0.382683f, 0.92388f, -0.707107f, 0.707107f, -0.92388f, 0.382683f, -1.0f, 0.0f, -0.92388f, -0.382683f, -0.707107f, -0.707107f, -0.382683f, -0.92388f, -0.0f, -1.0f, 0.382683f, -0.92388f, 0.707107f, -0.707107f, 0.92388f, -0.382683f, 320.0f, 224.0f, 180.0f, 110.0f, 5.0f, 205.0f, 415.0f, 0.45f, 0.55f};
+// 626: Parker/Kuebel-Trennung, Laternen-Koronen (lampHalo626), Cockpit-Indikatoren (cockpitInd626).
+// Alle neuen Float-Konstanten gebuendelt hier (.data, volatile) statt .lit4-Literale.
+// 0 Nacht-Schwelle, 1 Nacht-Norm, 2 MaxDist, 3 MaxDist2, 4 PoolFrac, 5/6 PoolMin/Max, 7 PoolAlpha,
+// 8 PoolSaum, 9 PoolEllipY, 10 KoronaFrac, 11/12 KoronaMin/Max, 13 KoronaAlpha, 14 Kopf-Faktor,
+// 15 Pool-Bodenlift, 16 Fade-Start, 17 Fade-Spanne, 18 MinDist2, 19 Sektor-Schritt, 20 Min-ViewZ,
+// 21/22/23 PfeilLinks/PfeilRechts/FL-X (Panel-rel.), 24 Ind-y, 25/26 Pfeil-Halbbreite/-hoehe,
+// 27 Pfeil-Kerbe, 28 Streifen-Hoehe, 30 ZaunHecke0-X -30,5, 31/32 494-P2-X/Y.
+static volatile float k626[33] = {0.25f, 0.75f, 70.0f, 4900.0f, 2.0f, 1.8f, 4.2f, 48.0f, 0.92f, 0.92f,
+                                   1.25f, 0.7f, 2.2f, 95.0f, 2.5f, 0.05f, 46.0f, 24.0f, 1.44f, 0.785398f, 1.2f,
+                                   214.0f, 238.0f, 262.0f, 93.0f, 8.0f, 6.0f, 2.0f, 18.0f, 0.0f, -30.5f, -47.1f, -14.5f};
 static struct Prop615 {
     float hx, hy, hyaw, vx, vy, vz, pitch, roll, pitchV, rollV;
     unsigned char state; // 0 ruhig, 1 Flug, 2 liegt
@@ -20975,7 +20985,7 @@ static void buildVillage() {
     // LAB-03; Zaun-Geometrie bleibt als Kulisse bis C4 stehen).
     // Hecken entlang der Zaunlinie (Torluecke x -2..2 bleibt frei)
     for (int hi = 0; hi < 8; hi++) {
-        float hx3 = hi < 4 ? -19.0f + (float)hi * 4.5f : 5.5f + (float)(hi - 4) * 4.5f;
+        float hx3 = hi == 0 ? k626[30] : hi < 4 ? -19.0f + (float)hi * 4.5f : 5.5f + (float)(hi - 4) * 4.5f; // 626: Hecke0 westlich der Bucht (war in B1/B2, s. validate626)
         RGBA hedgeC = makeColor(62 + (hi % 3) * 8, 96 + (hi % 2) * 10, 58);
         addBoxPTex(hx3, -13.95f, -lit623[2], lit623[1], lit623[8], lit623[9], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE); // Hecke: CC0-Heckenbild
     }
@@ -28275,9 +28285,9 @@ static int lb494LosBlockedCached(int i, float x, float y) {
 }
 // 494er-Parkwagen (makeCar wie Bestand, s. kLb494CoreParked im Header)
 static int lb494ParkMesh[8]; // Mesh-Indizes der Zusatz-Parker (-1: keine)
-static const struct { float x, y; int r, g, b; } lb494NewParked[8] = {
+static struct { float x, y; int r, g, b; } lb494NewParked[8] = { // 626: ohne const (k626-Positionen)
     {-24.0f, -53.85f, 96, 130, 80}, {40.0f, -53.85f, 170, 150, 90}, // 536a-Fix A2: Abstand >=6 m zu jedem Bestandswagen
-    {-46.24f, -15.83f, 120, 110, 160}, {54.0f, -17.3f, 185, 62, 52}, // 599 Verge d3,8 + 536a-Fix A2 (B1: 6 m zu Ride-Bestand 48)
+    {k626[31], k626[32], 120, 110, 160}, {54.0f, -17.3f, 185, 62, 52}, // 626: P2 Verge frei (war Kante 1,9 m in Fahrbahn) // 599 Verge d3,8 + 536a-Fix A2 (B1: 6 m zu Ride-Bestand 48)
     {-44.0f, -53.85f, 82, 165, 92}, {36.0f, -53.85f, 62, 95, 185}, // 599: Luecke vor haus46 (war in Footprint) + 536a-Fix A2: 8 m zur Rennsaeule (-52)
     {-58.0f, -44.3f, 224, 198, 64}, {26.0f, -44.3f, 150, 110, 170}
 };
@@ -45558,6 +45568,34 @@ static void drawZoneBanner618(qword_t **q) { // 618: GTA-IV-Ortsbanner rechts ue
     if (tw618 > bw - k618[26] * (k618[62] + k618[62]) * (k618[62] + k618[62])) { float f618 = (bw - k618[26] * (k618[62] + k618[62]) * (k618[62] + k618[62])) / tw618; sc618 *= f618; tw618 *= f618; }
     drawUiText(q, bx + (bw - tw618) * k618[62], by + k618[112], name618, (int)k618[93], (int)k618[94], (int)k618[95], sc618);
 }
+
+static void cockpitInd626(qword_t **q) { // 626: Blinker-/Fernlicht-Anzeige im 613-Cockpit (Zustand wie carSignals615)
+    if (!drivingBulli) return; // zu Fuss 0 Extra-Draws
+    const float x626 = cockpit613[0], y626 = cockpit613[1];
+    int hazard626 = bulliCrashDmg >= k615[4];
+    int turn626 = fabsf(bulliSteer) > k615[3];
+    int right626 = bulliSteer >= k615[40]; // 615: steer>=0 -> lat<0 = Fahrzeug-Rechtsseite
+    float ph626 = gameClock * k615[1]; ph626 -= floorf(ph626);
+    int on626 = ph626 < k615[2];
+    float nf626 = glowAmt <= k615[31] ? k615[40] : (glowAmt - k615[31]) / k615[32];
+    if (nf626 > k615[68]) nf626 = k615[68];
+    int high626 = nf626 > k615[5] && nightAmt > k615[6] && bulliSpeed > k615[7] && fabsf(bulliSteer) < k615[8];
+    int blinkL626 = on626 && (hazard626 || (turn626 && !right626));
+    int blinkR626 = on626 && (hazard626 || (turn626 && right626));
+    emitScreenQuadA(q, x626, y626 + cockpit613[3], cockpit613[2], k626[28], 10, 18, 26, 103); // Streifen buendig am Rahmen
+    emitScreenQuad(q, x626 + 11, y626 + cockpit613[3], 282, 1, 69, 87, 98);
+    float cy626 = y626 + k626[24] + k626[26];
+    int onR626 = blinkL626 ? 60 : 34, onG626 = blinkL626 ? 230 : 58, onB626 = blinkL626 ? 130 : 48;
+    float cxL626 = x626 + k626[21], hw626 = k626[25], hh626 = k626[26], nt626 = k626[27];
+    emitPacketTri(q, cxL626 - hw626, cy626, cxL626 + hw626, cy626 - hh626, cxL626 + nt626, cy626, onR626, onG626, onB626); // < links
+    emitPacketTri(q, cxL626 - hw626, cy626, cxL626 + nt626, cy626, cxL626 + hw626, cy626 + hh626, onR626, onG626, onB626);
+    int onR2 = blinkR626 ? 60 : 34, onG2 = blinkR626 ? 230 : 58, onB2 = blinkR626 ? 130 : 48;
+    float cxR626 = x626 + k626[22];
+    emitPacketTri(q, cxR626 + hw626, cy626, cxR626 - hw626, cy626 - hh626, cxR626 - nt626, cy626, onR2, onG2, onB2); // > rechts
+    emitPacketTri(q, cxR626 + hw626, cy626, cxR626 - nt626, cy626, cxR626 - hw626, cy626 + hh626, onR2, onG2, onB2);
+    if (high626) drawUiText(q, x626 + k626[23], y626 + k626[24], "FL", 90, 170, 255, cockpit613[7]); // Fernlicht blau
+}
+
 static void drawCockpit613(qword_t **q) {
     static const char *names[]={"LIMOUSINE","KLEINWAGEN","TRANSPORTER","STREIFE","KOMBI","BUNDESWEHR","BULLI","KOMPAKT"};
     const float x=cockpit613[0], y=cockpit613[1], sc=cockpit613[7];
@@ -45592,6 +45630,7 @@ static void drawCockpit613(qword_t **q) {
     }
     emitScreenQuad(q,x+11,y+69,282,1,69,87,98);
     drawUiTextFit(q,x+11,y+72,"L1/O Handbremse . R1 Radio . /\\ Aussteigen",223,231,240,284,cockpit613[11]);
+    cockpitInd626(q); // 626: Blinker/Fernlicht-Indikatoren
 }
 
 static void drawHud(qword_t **q) {
@@ -48543,6 +48582,71 @@ static void __attribute__((noinline)) carSignals615(qword_t **pq) {
     }
     emitTest1(pq, 0, 0, 1);
 }
+// 626: Warme Strassenlaternen-Korona am Lampenkopf + weicher Boden-Lichtpool je
+// 568-Laterne (echte Mesh-Instanzen), max. 24 nahe Laternen <= 70 m ab Kamera.
+// Nur nachts (nightAmt > k626[0], weich mit nightAmt normiert), tags 0 Draws.
+// GEQUAL ohne Z-Schreiben; Pools strikt VOR emitContactShadows578 (Caller).
+static void __attribute__((noinline)) corona626(qword_t **pq, float x, float y, float z, float size, int alpha) {
+    float w[3] = {x, y, z}, v[3]; toView(w, v);
+    if (v[2] < k626[20]) return;
+    float f626 = NL590(41) / v[2], cx626 = NL590(5) + v[0] * f626, cy626 = NL590(6) - v[1] * f626;
+    unsigned int depth626 = gsZFromInvZSt524f(NL590(0) / v[2], NL590(42), 0);
+    depth626 = depth626 > 65407u ? 65535u : depth626 + 128u; // 580-Bias: Leuchtflaeche verdeckt Kern nicht
+    float rx626 = f626 * size, px626 = cx626 + rx626, py626 = cy626;
+    for (int i = 1; i <= 8; i++) {
+        float a626 = (float)i * k626[19];
+        float nx626 = cx626 + rx626 * cosf(a626), ny626 = cy626 + rx626 * sinf(a626);
+        nightTri590(pq, cx626, cy626, depth626, alpha, px626, py626, depth626, 0, nx626, ny626, depth626, 0, 255, 214, 130);
+        px626 = nx626; py626 = ny626;
+    }
+}
+static void __attribute__((noinline)) lampHalo626(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return; // 626: LAB/Innenraum 0 Draws
+    if (nightAmt <= k626[0]) return; // tagsueber 0 Extra-Draws
+    float nf626 = (nightAmt - k626[0]) / k626[1];
+    if (nf626 > 1.0f) nf626 = 1.0f;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    { // GEQUAL-Test + Alpha + ZBUF ohne Z-Schreiben (wie emitNight590)
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 1), GS_REG_ZBUF_1); q++;
+        *pq = q;
+    }
+    int n626 = 0;
+    for (int i = 0; i < numCpuMeshes && n626 < 24; i++) {
+        CpuMeshInst &m = cpuMeshes[i];
+        if (m.hidden || m.secSt == 2) continue;
+        short id = m.meshId;
+        if (id != MESH_LAMP568 && id != MESH_LAMP568_MID) continue;
+        float dx626 = m.x - viewEye[0], dy626 = m.y - viewEye[1];
+        float d2_626 = dx626 * dx626 + dy626 * dy626;
+        if (d2_626 > k626[3] || d2_626 < k626[18]) continue;
+        float d626 = sqrtf(d2_626);
+        float fade626 = d626 > k626[16] ? (k626[2] - d626) / k626[17] : 1.0f;
+        int aPool626 = (int)(k626[7] * nf626 * fade626);
+        int aCor626 = (int)(k626[13] * nf626 * fade626);
+        if (aPool626 < 3 && aCor626 < 3) continue;
+        n626++;
+        float rPool626 = k626[4] * m.sz;
+        if (rPool626 < k626[5]) rPool626 = k626[5]; else if (rPool626 > k626[6]) rPool626 = k626[6];
+        if (aPool626 >= 3) nightBlob590(pq, m.x, m.y, m.z + k626[15], rPool626, rPool626 * k626[9], 0, aPool626, 255, 178, 92, rPool626 * k626[8]);
+        float rCor626 = k626[10] * m.sz;
+        if (rCor626 < k626[11]) rCor626 = k626[11]; else if (rCor626 > k626[12]) rCor626 = k626[12];
+        if (aCor626 >= 3) corona626(pq, m.x, m.y, m.z + k626[14] * m.sz, rCor626, aCor626);
+    }
+    {
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 0), GS_REG_ZBUF_1); q++;
+        *pq = q;
+    }
+    emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie 590/580
+}
+
 
 #ifndef ASYLHEIM_WORLD477
 // Test one enclosing box before expanding long features. No permanent slots
@@ -49155,6 +49259,7 @@ s_figTex548 = 0; // 548
     emitFountain617(&q); // 617-DORFBRUNNEN
     emitTaxi620(&q); // 620 taxi620 Bodenringe strikt vor emitContactShadows578
     emit625(&q); // 625 schirm625/baustelle625/wimpel625
+    lampHalo626(&q); // 626: Laternen-Koronen + Bodenpools vor Kontakt-Schatten (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
