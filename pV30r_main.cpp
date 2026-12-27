@@ -13198,7 +13198,8 @@ static void outlets476() {
     lex.part(k644[66],-k644[67],k644[68],k644[69],k644[70],k644[71],ink);
     lex.part(k644[72],k644[73],k644[68],k644[74],10,k644[75],ink);
     for(int i=0;i<2;i++) lex.part(24.f,1.f+8*i,0,k644[27],k644[27],k644[68],metal,-1,false,true);
-    Shop476(k644[76],k644[77],k644[48]).pumps(k644[78],k644[7],true);
+    Shop476 tmp644shop(k644[76],k644[77],k644[48]); // 644: benanntes Temporar (Temporar-Syntax mit k644[...] loest GCC-3.2-Vexing-Parse-Fehler aus; pumps() const, identisch)
+    tmp644shop.pumps(k644[78],k644[7],true);
 }
 
 // 493: local metres, +Y faces north. No dependency on streamed roof boxes.
