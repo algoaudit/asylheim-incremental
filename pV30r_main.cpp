@@ -4212,6 +4212,48 @@ static volatile float k636[] __attribute__((section(".data"))) = {
     0.22f,                        // 98 Fahrplanzeilen-Schritt z
     0.0f                          // 99 Reserve/Null
 };
+// ---- 641: Getraenke-Kuehlbox an der Tankstelle (Cola-Kauf) + laendlicher
+// Holzzaun am Bahnhof Hesepe + zwei schwarz-gelbe Tempo-30-Bremsschwellen auf
+// der Regerstrasse. Alle neuen Floats in EINER .data-Tabelle k641 (GP-Schonung
+// wie 635/640), 0 neue .lit4-Werte, 0 neue GS-Texturen. Feste Props als CpuBoxen
+// im opaken Tri-Pool-Pass (box610 wie 631b, emit641Dressing nach emitTotem628 im
+// regulaeren Outdoor-Emit), strikt !playerInHall(), damit Spieler/Fahrzeuge sie
+// per Szenen-Z immer sauber verdecken (0 X-Ray, kein spaeter GEQUAL-Pass).
+static volatile float k641[58] __attribute__((section(".data"))) = {
+    3600.0f,                  // 0 Cullingradius^2 ab viewEye (60 m)
+    0.5f,                     // 1 Halb
+    2.0f,                     // 2 Zwei
+    27.0f, 24.5f,             // 3,4 Kuehlbox-Mitte (ostlich der Tankstellen-Front)
+    5.76f,                    // 5 Interaktionsradius^2 (2,4 m)
+    20.0f, 2.0f, 15.0f,       // 6..8 Cola-Cooldown s, Preis EUR, Heilung LP
+    100.0f,                   // 9 LP-Maximum
+    3.5f,                     // 10 Meldungsdauer s
+    0.075f, 0.075f,           // 11,12 Sockel Mitten-z/Halbe z (0..0,15 m)
+    0.475f, 0.325f,           // 13,14 Korpus rot Mitten-z/Halbe z (0,15..0,80 m)
+    0.91f, 0.11f,             // 15,16 Korpus weiss Mitten-z/Halbe z (0,80..1,02 m)
+    1.06f, 0.04f,             // 17,18 Deckel Mitten-z/Halbe z (1,02..1,10 m)
+    0.6f, 0.325f,             // 19,20 Kuehlbox Halben x/y (1,2 x 0,65 m)
+    0.47f, 0.15f,             // 21,22 Glasstreifen Mitten-z/Halbe z (0,32..0,62 m)
+    0.5f, -0.335f, 0.01f,     // 23 Glas Halbe x, 24 Frontversatz y (Suedfront), 25 Glas Halbe y
+    0.71f, 0.05f, 0.35f,      // 26..28 Logo-Balken Mitten-z/Halbe z/Halbe x (0,66..0,76 m)
+    0.25f, 0.02f, 0.015f,     // 29..31 Glassteg Teilung x, Halben x/y
+    -0.35f,                   // 32 Glassteg-Versatz y (vor Glasfront)
+    301.0f, -427.0f,          // 33,34 Holzzaun Westende/Suedkante Bahnhof (Vorfeld/Feld)
+    1.9f,                     // 35 Zaunfeld-Laenge (8 Felder = 15,2 m)
+    0.06f, 0.525f, 0.525f,    // 36..38 Pfosten Halbe, Mitten-z, Halbe z (1,05 m hoch)
+    0.35f, 0.8f,              // 39,40 Latten-Mitten-z unten/oben
+    0.06f, 0.025f,            // 41,42 Latten Halbe z/y-orientiert (Halbe z, Halbe dick)
+    0.3f,                     // 43 Zaun-Kollisionsdicke
+    308.6f,                   // 44 Zaun-Cullingmitte x (Linienmitte)
+    -32.517772f, -11.493387f, 0.573947f,              // 45..47 Schwelle 1 Mitte x/y/Yaw (Reger s=68,5 vor Sparkasse)
+    68.5f,                    // 48 Schwelle 1 Station s596
+    17.249277f, 13.977712f, 0.393935f,              // 49..51 Schwelle 2 Mitte x/y/Yaw (Reger s=124,5 hinter Markt)
+    124.5f,                   // 52 Schwelle 2 Station s596
+    0.96f,                    // 53 Schwellen-Segmentbreite quer (5 x 0,96 = 4,8 m)
+    0.275f,                   // 54 Schwelle Halblaenge laengs (0,55 m)
+    0.025f, 0.02f,            // 55,56 Schwelle Mitten-z/Halbe z (Band 0,005..0,045, Hoehe 0,04)
+    0.0f                      // 57 Reserve
+};
 static int privHausStufe = 0;
 static int privAutoStufe = 0;
 static int privSchaden = 0;
@@ -6424,6 +6466,46 @@ static void rast624HintOverride(void) {
     if (nb499ShopOpen) return;
     if (rastCd624 <= 0.0f && playerHp < k624[41] && rast624NearBank()) strcpy(hintText, "X AUSRUHEN (+15 LP)");
 }
+// 641-KUEHLBOX: Cola-Kauf zu Fuss < 2,4 m (X, 2 EUR, 20 s Cooldown, +15 LP
+// gecappt auf 100). Zone disjunkt zu 617-Automaten (Bank/Bahnhof) und 624
+// (Validator); strikt ausserhalb der Halle.
+static float colaCd641 __attribute__((section(".bss"))) = 0.0f;
+static int cola641Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx641 = playerX - k641[3], dy641 = playerY - k641[4];
+    return dx641 * dx641 + dy641 * dy641 <= k641[5];
+}
+static void cola641FrameHook(float dt, unsigned int pressed) {
+    if (colaCd641 > 0.0f) colaCd641 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (playerInHall()) return;
+    if (!cola641Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (colaCd641 > 0.0f) {
+        showMsg("KUEHLBOX", "NUR KURZ WARTEN", "", "", 200, 220, 255, k641[10], false);
+        audioTone(2);
+    } else if (geld < (int)k641[7]) {
+        showMsg("KUEHLBOX", "ZU WENIG GELD", "COLA KOSTET 2 EUR", "", 255, 120, 110, k641[10], false);
+        audioTone(2);
+    } else {
+        colaCd641 = k641[6];
+        geld -= (int)k641[7];
+        playerHp += k641[8];
+        if (playerHp > k641[9]) playerHp = k641[9];
+        showMsg("EISKALTE COLA +15 LP", "KUEHLBOX AN DER TANKSTELLE", "", "", 140, 255, 160, k641[10], false);
+        audioTone(1);
+        printf("[cola641] hp=%.0f geld=%d x=%.2f y=%.2f\n", (double)playerHp, geld, (double)playerX, (double)playerY);
+        fflush(stdout);
+    }
+}
+static void cola641HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (playerInHall()) return;
+    if (colaCd641 <= 0.0f && cola641Near()) strcpy(hintText, "X: COLA KAUFEN (2 EUR)");
+}
+
 // 624-DRIFT: Handbremsen-Drift (L1/KREIS) ueber 28 km/h mit starkem Einschlag, sauber >=1,1 s.
 static void drift624Tick(float dt, bool hand624, float steer624, float kmh624, float crashDmg624, float crashCd624) {
     if (driftCd624 > 0.0f) driftCd624 -= dt;
@@ -21467,6 +21549,16 @@ static void build636(void) {
     addGlowBox(cx636, cy636, k636[48], k636[49], k636[49], k636[49], makeColor(255, 190, 90)); // Warmlampe
     addCollisionBox(cx636, cy636, k636[50], k636[51]);
 }
+// 641-KOLLISIONEN: Kuehlbox + 8 Holzzaun-Felder (einmalig in buildVillage).
+// Schwellen bewusst ohne Kollision (Autos rollen glatt darueber).
+static void build641Collisions(void) {
+    addCollisionBox(k641[3], k641[4], k641[19] + k641[19], k641[20] + k641[20]);
+    for (int i641 = 0; i641 < 8; i641++) {
+        float cx641 = k641[33] + k641[35] * k641[1] + (float)i641 * k641[35];
+        addCollisionBox(cx641, k641[34], k641[35], k641[43]);
+    }
+}
+
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -22078,6 +22170,7 @@ static void buildVillage() {
         // 536a: Suedring-Baumreihe (y=-70,4) mit dem Suedring gestrichen.
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
     build628Dressing(); // 628 Bahnsteig-Baenke/Muelleimer/Linie + Totem-Kollision
+    build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
         build519Furniture(); // 519b Strassenmoebel
         build568Parked(); // 568 Parkauto CC0
         // Geparkte Autos an den neuen Strassen (6)
@@ -32063,6 +32156,7 @@ static void updateGame(float dt, float elapsed) {
     automaten617FrameHook(dt, pressed); // 617-AUTOMATEN
     baecker636FrameHook(dt, pressed); // 636 baecker636
     mood636FrameHook(dt); // 636 mood636
+    cola641FrameHook(dt, pressed); // 641 Cola-Kuehlbox
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
     for (int i = 0; i < 9; i++) { // Welt-Pickups nach 180 s sanft zurueck (Rasier 240 s)
@@ -34404,6 +34498,7 @@ static void updateGame(float dt, float elapsed) {
     rast624HintOverride(); // 624 rast624
     baecker636HintOverride(); // 636 baecker636
     trink634HintOverride(); // 634 trink634 Hinweis X: TRINKEN (+10 LP)
+    cola641HintOverride(); // 641 Cola-Kuehlbox
 
     if(service614.mist>0) service614.mist-=dt;
     for(int i=0;i<2;i++) if(service614.water[i]>0) service614.water[i]-=dt;
@@ -49707,6 +49802,73 @@ static void __attribute__((noinline)) emit631Dressing() {
     feuerwehr631Dress();
     parkLinien631Dress();
 }
+// 641-DRESSING: Kuehlbox/Holzzaun/Bremsschwellen als CpuBoxen im opaken
+// Tri-Pool-Pass (box610/worldBox616 -> emitCpuBox -> cpuTris, wie 631b), damit
+// Spieler/Fahrzeuge sie per Szenen-Z sauber verdecken. Kein GEQUAL-/Overlay-Pass.
+static void __attribute__((noinline)) box641H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// 641-KUEHLBOX: 1,2x0,65x1,1 m an der Tankstellen-Ostfront (Front suedlich):
+// anthraziter Sockel, roter Korpus mit weissem Oberteil/Deckel, verglaster
+// Kuehlfach-Streifen mit 3 Stegen und hellem Logo-Balken auf der Rotflaeche.
+static void __attribute__((noinline)) tankeBox641Dress() {
+    float dx641 = k641[3] - viewEye[0], dy641 = k641[4] - viewEye[1];
+    if (dx641 * dx641 + dy641 * dy641 > k641[0]) return;
+    float bx641 = k641[3], by641 = k641[4];
+    box641H(bx641, by641, k641[11], k641[19], k641[20], k641[12], 44, 46, 52, 0.0f, 0);   // Sockel anthrazit
+    box641H(bx641, by641, k641[13], k641[19], k641[20], k641[14], 205, 35, 40, 0.0f, 0);  // Korpus rot
+    box641H(bx641, by641, k641[15], k641[19], k641[20], k641[16], 242, 242, 238, 0.0f, 0); // Oberteil weiss
+    box641H(bx641, by641, k641[17], k641[19], k641[20], k641[18], 44, 46, 52, 0.0f, 0);   // Deckel anthrazit
+    box641H(bx641, by641 + k641[24], k641[21], k641[23], k641[25], k641[22], 36, 58, 70, 0.0f, 0); // Glasstreifen suedlich
+    box641H(bx641, by641 + k641[24], k641[26], k641[28], k641[25], k641[27], 250, 250, 245, 0.0f, 0); // Logo-Balken hell
+    for (int i641 = -1; i641 <= 1; i641++) {
+        float mx641 = bx641 + (float)i641 * k641[29];
+        box641H(mx641, by641 + k641[32], k641[21], k641[30], k641[31], k641[22], 242, 242, 238, 0.0f, 0); // Glassteg weiss
+    }
+}
+// 641-HOLZZAUN: 8 Felder am Bahnhof Hesepe (Suedwest-Kante Vorplatz/Feld):
+// 9 dunkle Pfosten (1,05 m) + je 2 horizontale Holz-Latten als opake Boxen.
+static void __attribute__((noinline)) bahnZaun641Dress() {
+    float dx641 = k641[44] - viewEye[0], dy641 = k641[34] - viewEye[1];
+    if (dx641 * dx641 + dy641 * dy641 > k641[0]) return;
+    for (int i641 = 0; i641 < 9; i641++) {
+        float px641 = k641[33] + (float)i641 * k641[35];
+        box641H(px641, k641[34], k641[37], k641[36], k641[36], k641[38], 92, 68, 44, 0.0f, 0); // Pfosten dunkel
+    }
+    for (int i641 = 0; i641 < 8; i641++) {
+        float cx641 = k641[33] + k641[35] * k641[1] + (float)i641 * k641[35];
+        box641H(cx641, k641[34], k641[39], k641[35] * k641[1], k641[42], k641[41], 138, 105, 70, 0.0f, 0); // Latte unten
+        box641H(cx641, k641[34], k641[40], k641[35] * k641[1], k641[42], k641[41], 138, 105, 70, 0.0f, 0); // Latte oben
+    }
+}
+// 641-BREMSSCHWELLEN: zwei flache Tempo-30-Schwellen quer ueber die Regerstrasse
+// (vor Sparkasse/Dorfmitte und hinter dem Markt, Stationen s aus roads596): je
+// 5 Segmente dunkelgrau/gelb (4,8 m breit, 0,55 m lang, 0,04 m hoch) als opake
+// Tri-Pool-Slabs wie 631b-Parklinien (Band 0,005..0,045 ueber Asphalt), o. Kollision.
+static void __attribute__((noinline)) schwelle641Dress() {
+    static const int tIdx641[2] = {45, 49};
+    for (int t641 = 0; t641 < 2; t641++) {
+        float cx641 = k641[tIdx641[t641]], cy641 = k641[tIdx641[t641] + 1], yaw641 = k641[tIdx641[t641] + 2];
+        float dx641 = cx641 - viewEye[0], dy641 = cy641 - viewEye[1];
+        if (dx641 * dx641 + dy641 * dy641 > k641[0]) continue;
+        float nx641 = -sinf(yaw641), ny641 = cosf(yaw641);
+        for (int i641 = 0; i641 < 5; i641++) {
+            float off641 = (float)(i641 - 2) * k641[53];
+            int gelb641 = i641 & 1;
+            box641H(cx641 + nx641 * off641, cy641 + ny641 * off641, k641[55], k641[54], k641[53] * k641[1], k641[56],
+                    gelb641 ? 242 : 48, gelb641 ? 196 : 48, gelb641 ? 48 : 52, yaw641, 0); // dunkelgrau/gelb im Wechsel
+        }
+    }
+}
+// 641-GESAMT Dressing: opaker Tri-Pool-Pass (Aufruf nach emitTotem628 wie 635b).
+static void __attribute__((noinline)) emit641Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    tankeBox641Dress();
+    bahnZaun641Dress();
+    schwelle641Dress();
+}
+
 // 631-GLOW (unveraendert im GEQUAL-Pass): nur der weiche rote Feuerwehr-Bodenschimmer nachts,
 // strikt vor emitContactShadows578. Alle festen Props laeuft jetzt emit631Dressing oben.
 static void __attribute__((noinline)) emit631(qword_t **pq) {
@@ -50442,6 +50604,7 @@ s_figTex548 = 0; // 548
     emitBahnhof621(); // 621 bahnhofRad621 Staender + Abfahrtstafel
     tanke635Op(); // 635b tanke635op Leuchtstreifen/Preisanzeigen opak im Outdoor-Emit
             emitTotem628(); // 628 Tankstellen-Preismast totem628
+            emit641Dressing(); // 641 Kuehlbox/Holzzaun/Bremsschwellen (opaker 3D-Pass)
     }
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
