@@ -4127,6 +4127,45 @@ static volatile float k631[] __attribute__((section(".data"))) = {
     0.02f,                  // 96 Frontpanel-Tiefe Halbe (eingebettet in Schrankfront)
     0.0f                    // 97 Reserve
 };
+// 634-SPIELPLATZ/PICKNICK/TRINKBRUNNEN: alle neuen Floats in einer .data-Tabelle
+// (GP-Fenster-Schonung wie 633). Spielplatz (-20,19) 13x8 m im NW-Gruen des
+// Ortskerns (Validator: 0 Treffer gegen alle OSM-Strassen/roads596/Gebaeude-OBBs/
+// replizierte Baeume/Bestand); Trinkbrunnen (-20,13) am Suedeingang; Picknick
+// (-808.8,532.5) an der LAB-Zufahrt (Dorfweg LAB<->Ortskern).
+static volatile float k634[] __attribute__((section(".data"))) = {
+    0.0f, 1.0f,                    // 0 null, 1 eins
+    -20.0f, 19.0f,                 // 2,3 Spielplatz-Mitte x/y
+    6.5f, 4.0f,                    // 4,5 Zaun-Halbmasse x/y (13x8 m)
+    0.78f, 0.30f, 0.58f, 0.09f,    // 6 Zaunpfosten-H, 7/8 Latten-z0 (tief/hoch), 9 Latten-H
+    0.09f, 1.1f,                   // 10 Pfosten-W, 11 Eingangs-Halbweite (Suedseite)
+    -0.04f, 0.07f,                 // 12 Mulchflaeche z0, 13 Mulch-H (Oberkante 0,03)
+    2.3f, 2.3f, 0.14f, 2.34f,      // 14 Schaukelbalken-Yversatz, 15 Pfosten-Xversatz, 16 Pfosten-W, 17 Drehpunkt-z
+    1.7f, 1.35f, 0.17f,            // 18 Kettenlaenge, 19 Schaukel-Rate rad/s, 20 Schaukel-Amplitude rad
+    -1.2f, 1.2f,                   // 21,22 Schaukel-Xversatz je Stufe
+    -3.6f, -1.9f, 2.7f, 0.24f,     // 23,24 Sandkasten-X/Yversatz, 25 Sandkasten-Groesse, 26 Rahmen-H
+    0.10f, 0.12f,                  // 27 Sandfuell-z0, 28 Sandfuell-H
+    3.3f, -1.7f, 0.5f, 0.32f,      // 29,30 Wippen-X/Yversatz, 31 Drehpunkt-H (fulcrum z0=0), 32 Brettbreite (Quer)
+    3.4f, 0.06f, 0.6f, 0.07f,      // 33 Brettlaenge, 34 Bretthoehe, 35 Wippen-Rate, 36 Wippen-Amplitude rad
+    -17.2f, 13.0f,                 // 37,38 Trinkbrunnen x/y
+    4.0f, 10.0f, 100.0f, 25.0f,    // 39 Interaktionsradius^2 (2 m), 40 Heilung LP, 41 LP-Max, 42 Cooldown s
+    2.5f, 1600.0f,                 // 43 Meldungsdauer s, 44 Emit-Cullingradius^2 (40 m)
+    2.6f, 0.30f, 0.30f,            // 45 Strahl-Pulsrate, 46 Strahl-Aufstieg m, 47 Strahl-Falltiefe-Faktor
+    -808.8f, 532.5f,               // 48,49 Picknick-Mitte x/y (LAB-Zufahrt)
+    4.5f, 3.0f,                    // 50,51 Picknick-Halbmasse (9x6 m)
+    0.72f, 0.44f, 1.85f, 0.85f,    // 52 Tischplatten-z0, 53 Bank-z0, 54 Tischlaenge, 55 Plattentiefe
+    0.07f, 0.28f, 0.62f, 0.10f,    // 56 Platten-H, 57 Banktiefe, 58 Bankversatz, 59 Endpaneel-W
+    0.72f,                         // 60 Endpaneel-H (= Tischplatten-z0)
+    -1.9f, 0.7f, 2.0f, -0.9f,      // 61,62 Tisch1 Versatz x/y, 63,64 Tisch2 Versatz x/y
+    0.1f, 1.9f, 0.72f, 0.5f,       // 65,66 Papierkorb-Versatz x/y, 67 Korb-H, 68 Korb-W
+    0.12f, 0.5f, 1.625f,           // 69 Schaukelbalken-H, 70 Halb (keine Float-Literale im Code), 71 Zaunpfosten-Schritt
+    0.28f, 0.025f, 0.14f, 0.04f,   // 72 Sitz-Halb-X, 73 Sitz-Halb-Kettendir, 74 Sitz-Halb-Tiefe, 75 Ketten-Halbstaerke
+    140.0f, 0.055f, 0.92f, 0.2f,   // 76 Strahl-Alpha, 77 Tropfen-Groesse, 78 Tropfen-Streckung, 79 Strahl-Phasenschritt
+    0.82f, 0.78f, 0.12f, 0.8f,     // 80 Beckenwasser-z, 81 Saeulen-H (ueber Plinthe), 82 Plinthen-H, 83 Plinthen-W
+    0.7f, 0.44f, 0.74f, 0.08f,     // 84 Plinthen-T, 85 Saeulen-W, 86 Beckenplatte-Seite, 87 Becken-H
+    0.16f, 0.1f, 0.06f, 2.0f,      // 88 Aufsatz-W, 89 Aufsatz-H, 90 Strahl-Radius, 91 Zwei
+    0.18f, 0.24f, 0.56f, 0.0f      // 92 Zaun-Koll-Tiefe, 93 Sandkasten-Rahmen-W, 94 Korbrand-W, 95 Reserve
+};
+static float trinkCd634 = 0.0f; // 634: Trinkbrunnen-Cooldown s
 static int privHausStufe = 0;
 static int privAutoStufe = 0;
 static int privSchaden = 0;
@@ -6356,6 +6395,39 @@ static void drift624Tick(float dt, bool hand624, float steer624, float kmh624, f
         fflush(stdout);
     }
     driftT624 = 0.0f;
+}
+// 634-TRINKEN: zu Fuss <2 m am Trinkbrunnen (Spielplatz-Eingang), LP<100 zeigt
+// den Hinweis; X heilt +10 LP (Cap 100), Cooldown 25 s. Kollisionsfrei zu den
+// 617-Automaten (Sparkasse 23 m) und 624-Parkbaenken (Validator), strikt
+// !playerInHall() wie alle Aussen-Interaktionen (624-Regel).
+static int trinkNear634(void) {
+    if (gameState != GS_PLAY || drivingBulli || playerInHall()) return 0;
+    float dx634 = playerX - k634[37], dy634 = playerY - k634[38];
+    return dx634 * dx634 + dy634 * dy634 <= k634[39] ? 1 : 0;
+}
+static void trink634FrameHook(float dt, unsigned int pressed) {
+    if (trinkCd634 > 0.0f) trinkCd634 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if ((pressed & (uint32)sk::PADCROSS) && trinkNear634()) { // X am Trinkbrunnen
+        if (playerHp >= k634[41] || trinkCd634 > 0.0f) {
+            showMsg("TRINKBRUNNEN", playerHp >= k634[41] ? "LP BEREITS VOLL" : "GLEICH WIEDER", "", "", 255, 190, 120, k634[43], false);
+            audioTone(2);
+        } else {
+            trinkCd634 = k634[42];
+            playerHp += k634[40];
+            if (playerHp > k634[41]) playerHp = k634[41];
+            showMsg("ERFRISCHT! +10 LP", "TRINKBRUNNEN", "", "", 140, 255, 160, k634[43], false);
+            audioTone(1);
+            printf("[trink634] hp=%.0f x=%.2f y=%.2f\n", (double)playerHp, (double)playerX, (double)playerY);
+        }
+        fflush(stdout);
+    }
+}
+static void trink634HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (trinkCd634 <= 0.0f && playerHp < k634[41] && trinkNear634()) strcpy(hintText, "X: TRINKEN (+10 LP)");
 }
 // Story-Bedingung je Kapitel (strenge Reihenfolge, siehe oben).
 // --- Feature d-beds: Betten anzuenden / Brandstifter (Adapter) ------
@@ -21225,6 +21297,81 @@ static void build635(void) {
     }
 }
 
+// 634-BAU: Dorf-Spielplatz (Schaukelgeruest-Statik, Sandkasten, Wippen-Drehpunkt,
+// niedriger Schutzzaun mit Suedeingang), Picknick-Ecke an der LAB-Zufahrt
+// (2 Tische + Papierkorb) und Trinkbrunnen am Spielplatz-Eingang. Statisch
+// (CPU-Boxen wie 622-Moebel); Schaukelsitze/Strahl animiert emit634.
+static void build634(void) {
+    float spx634 = k634[2], spy634 = k634[3];
+    float hw634 = k634[4], hd634 = k634[5];
+    RGBA wood634 = makeColor(146, 110, 66);
+    RGBA woodD634 = makeColor(122, 88, 50);
+    addBoxTex(spx634, spy634, k634[12], hw634 + hw634, hd634 + hd634, k634[13], makeColor(198, 180, 140), TEX_GRASS, TEX_GRASS); // Mulchflaeche
+    // Schutzzaun: Latten Nord/West/Ost voll, Sued mit Eingangs-Luecke (Mitte).
+    float segLen634 = hw634 - k634[11], segC634 = k634[11] + segLen634 * k634[70];
+    for (int r634 = 0; r634 < 2; r634++) {
+        float rz634 = r634 ? k634[8] : k634[7];
+        addBoxTex(spx634, spy634 + hd634, rz634, hw634 + hw634, k634[10], k634[9], wood634, TEX_WOOD, TEX_WOOD);
+        addBoxTex(spx634 - segC634, spy634 - hd634, rz634, segLen634, k634[10], k634[9], wood634, TEX_WOOD, TEX_WOOD);
+        addBoxTex(spx634 + segC634, spy634 - hd634, rz634, segLen634, k634[10], k634[9], wood634, TEX_WOOD, TEX_WOOD);
+        addBoxTex(spx634 - hw634, spy634, rz634, k634[10], hd634 + hd634, k634[9], wood634, TEX_WOOD, TEX_WOOD);
+        addBoxTex(spx634 + hw634, spy634, rz634, k634[10], hd634 + hd634, k634[9], wood634, TEX_WOOD, TEX_WOOD);
+    }
+    for (int i634 = 0; i634 < 9; i634++) {
+        float fx634 = spx634 - hw634 + (float)i634 * k634[71];
+        addBoxTex(fx634, spy634 + hd634, 0.0f, k634[10], k634[10], k634[6], woodD634, TEX_WOOD, TEX_WOOD);
+        if (i634 != 4) addBoxTex(fx634, spy634 - hd634, 0.0f, k634[10], k634[10], k634[6], woodD634, TEX_WOOD, TEX_WOOD); // Mitte = Eingang
+    }
+    addCollisionBox(spx634, spy634 + hd634, hw634 + hw634, k634[92]);
+    addCollisionBox(spx634 - segC634, spy634 - hd634, segLen634, k634[92]);
+    addCollisionBox(spx634 + segC634, spy634 - hd634, segLen634, k634[92]);
+    addCollisionBox(spx634 - hw634, spy634, k634[92], hd634 + hd634);
+    addCollisionBox(spx634 + hw634, spy634, k634[92], hd634 + hd634);
+    // Schaukelgeruest: 2 Pfosten + Querbalken am Drehpunkt (Sitze/Ketten emit634).
+    float postH634 = k634[17] + k634[69] * k634[70];
+    addBoxTex(spx634 - k634[15], spy634 + k634[14], 0.0f, k634[16], k634[16], postH634, woodD634, TEX_WOOD, TEX_WOOD);
+    addBoxTex(spx634 + k634[15], spy634 + k634[14], 0.0f, k634[16], k634[16], postH634, woodD634, TEX_WOOD, TEX_WOOD);
+    addBoxTex(spx634, spy634 + k634[14], k634[17] - k634[69] * k634[70], (k634[15] + k634[70]) * k634[91], k634[16], k634[69], woodD634, TEX_WOOD, TEX_WOOD);
+    // Sandkasten: Holzrahmen (4 Leisten) + Sandfuellung + Eckbretter.
+    float sandCx634 = spx634 + k634[23], sandCy634 = spy634 + k634[24];
+    float sandHalf634 = k634[25] * k634[70], frameHalf634 = k634[93] * k634[70];
+    addBoxTex(sandCx634, sandCy634 + sandHalf634 + frameHalf634, k634[27], k634[25] + k634[93] + k634[93], k634[93], k634[26], wood634, TEX_WOOD, TEX_WOOD);
+    addBoxTex(sandCx634, sandCy634 - sandHalf634 - frameHalf634, k634[27], k634[25] + k634[93] + k634[93], k634[93], k634[26], wood634, TEX_WOOD, TEX_WOOD);
+    addBoxTex(sandCx634 - sandHalf634 - frameHalf634, sandCy634, k634[27], k634[93], k634[25], k634[26], wood634, TEX_WOOD, TEX_WOOD);
+    addBoxTex(sandCx634 + sandHalf634 + frameHalf634, sandCy634, k634[27], k634[93], k634[25], k634[26], wood634, TEX_WOOD, TEX_WOOD);
+    addBoxTex(sandCx634, sandCy634, k634[27], k634[25], k634[25], k634[28], makeColor(232, 214, 168), TEX_PLASTER, TEX_PLASTER);
+    // Wippe: Drehpunkt-Bock + gestuftes Brett (West gelb tief, Ost gruen hoch).
+    float wipX634 = spx634 + k634[29], wipY634 = spy634 + k634[30];
+    float wipHalf634 = k634[33] * k634[70];
+    addBoxTex(wipX634, wipY634, 0.0f, k634[70], k634[32], k634[31], makeColor(52, 56, 60), TEX_METAL, TEX_METAL);
+    addBoxTex(wipX634, wipY634, 0.0f, k634[32], k634[32], k634[9], makeColor(70, 74, 78), TEX_METAL, TEX_METAL);
+    addBoxTex(wipX634 - wipHalf634 * k634[70], wipY634, k634[31] - k634[34] - k634[9], wipHalf634, k634[32], k634[34], makeColor(240, 196, 52), TEX_METAL, TEX_METAL);
+    addBoxTex(wipX634 + wipHalf634 * k634[70], wipY634, k634[31] + k634[9], wipHalf634, k634[32], k634[34], makeColor(58, 164, 84), TEX_METAL, TEX_METAL);
+    addCollisionBox(wipX634, wipY634, k634[70], k634[32]);
+    // Trinkbrunnen: Plinthe, Saeule (blau-silber), Beckenplatte, Wasser, Aufsatz.
+    float trx634 = k634[37], try634 = k634[38];
+    RGBA silber634 = makeColor(168, 176, 184);
+    addBoxTex(trx634, try634, 0.0f, k634[85], k634[85], k634[81], makeColor(72, 124, 180), TEX_METAL, TEX_METAL);
+    addBoxTex(trx634, try634, k634[81], k634[86], k634[86], k634[87], silber634, TEX_METAL, TEX_METAL);
+    addBoxTex(trx634, try634, k634[81] + k634[87], k634[88], k634[88], k634[89], silber634, TEX_METAL, TEX_METAL);
+    addCollisionBox(trx634, try634, k634[83], k634[84]);
+    // Picknick-Ecke: 2 Tische (Platte, Baenke, Endpaneele) + Papierkorb.
+    for (int t634 = 0; t634 < 2; t634++) {
+        float tcx634 = k634[48] + (t634 ? k634[63] : k634[61]);
+        float tcy634 = k634[49] + (t634 ? k634[64] : k634[62]);
+        addBoxTex(tcx634, tcy634, k634[52], k634[54], k634[55], k634[56], wood634, TEX_WOOD, TEX_WOOD);
+        addBoxTex(tcx634, tcy634 - k634[58], k634[53], k634[54], k634[57], k634[56], woodD634, TEX_WOOD, TEX_WOOD);
+        addBoxTex(tcx634, tcy634 + k634[58], k634[53], k634[54], k634[57], k634[56], woodD634, TEX_WOOD, TEX_WOOD);
+        float panelD634 = (k634[58] + k634[57] * k634[70]) * k634[91];
+        float panelX634 = k634[54] * k634[70] - k634[59] * k634[70];
+        addBoxTex(tcx634 - panelX634, tcy634, 0.0f, k634[59], panelD634, k634[60], woodD634, TEX_WOOD, TEX_WOOD);
+        addBoxTex(tcx634 + panelX634, tcy634, 0.0f, k634[59], panelD634, k634[60], woodD634, TEX_WOOD, TEX_WOOD);
+        addCollisionBox(tcx634, tcy634, k634[54], panelD634);
+    }
+    float binX634 = k634[48] + k634[65], binY634 = k634[49] + k634[66];
+    addBoxTex(binX634, binY634, 0.0f, k634[68], k634[68], k634[67], makeColor(44, 84, 58), TEX_METAL, TEX_METAL);
+    addCollisionBox(binX634, binY634, k634[68], k634[68]);
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -21791,6 +21938,7 @@ static void buildVillage() {
         addCollisionBox(lit623[91], -27.9f, lit623[27], lit623[47]);
     }
     buildMoebel622(); // 622: Baenke/Briefkaesten/Altglas Ortskern+LAB (statisch)
+    build634(); // 634 spielplatz634/picknick634/trink634 (statisch)
     build635(); // 635 blumen635 Blumenrabatten LAB/Sparkasse/Dorfplatz (statisch)
     {   // R10-Welt: Suedring-Strasse (segmentiert) mit Verbindungswegen
         // von der Rueckgasse, Felder an den Ortsenden, Laternen/Baeume/
@@ -31729,6 +31877,7 @@ static void updateGame(float dt, float elapsed) {
     ahpTrFrameHook(dt); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen je Spielbild (Hauptmenue/Pause oben schon raus)
     dorf394FrameHook(dt); // 394-DORFMISSION: Nebenmission je Spielbild
     koffer624FrameHook(dt, pressed); // 624 koffer624/rast624
+    trink634FrameHook(dt, pressed); // 634 trink634 Trinken +10 LP
     neben499FrameHook(dt, pressed); // 499-NEBENAKTIVITAETEN
     automaten617FrameHook(dt, pressed); // 617-AUTOMATEN
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -34069,6 +34218,7 @@ static void updateGame(float dt, float elapsed) {
     neben499HintOverride(); // 499-NEBENAKTIVITAETEN
     automaten617HintOverride(); // 617-AUTOMATEN (nur in den 2,2-m-Zonen)
     rast624HintOverride(); // 624 rast624
+    trink634HintOverride(); // 634 trink634 Hinweis X: TRINKEN (+10 LP)
 
     if(service614.mist>0) service614.mist-=dt;
     for(int i=0;i<2;i++) if(service614.water[i]>0) service614.water[i]-=dt;
@@ -49051,6 +49201,53 @@ static void __attribute__((noinline)) wimpel625(qword_t **pq, float vv[31][3], f
 }
 // 625-GESAMT: Schirme nur bei Regen (weatherBlend608-Gate) und ausserhalb von Halle/Gebaeuden,
 // Distanz-Culling ab viewEye; Baken/Wimpelkette immer ausserhalb der Halle (GEQUAL-Pass vor 578).
+// 634-EMIT: Schaukelsitze/Ketten (Windschwingen)
+// und Trinkbrunnen-Sprudel im GEQUAL-Pass wie 625 (emitTest1, kein Z-Schreiben,
+// nightClipTri/box625), strikt vor emitContactShadows578 und !playerInHall().
+static void __attribute__((noinline)) emit634(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    float dxs634 = k634[2] - viewEye[0], dys634 = k634[3] - viewEye[1];
+    float dxt634 = k634[37] - viewEye[0], dyt634 = k634[38] - viewEye[1];
+    int spielIn634 = dxs634 * dxs634 + dys634 * dys634 <= k634[44] ? 1 : 0;
+    int trinkIn634 = dxt634 * dxt634 + dyt634 * dyt634 <= k634[44] ? 1 : 0;
+    if (!spielIn634 && !trinkIn634) return;
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // 634 GEQUAL, kein Z-Schreiben
+    float vv634[31][3]; float va634[31];
+    if (spielIn634) {
+        static const int kettenCol634[6][3] = {{52, 54, 58}, {30, 30, 33}, {44, 46, 50}, {36, 38, 42}, {48, 50, 54}, {34, 36, 40}};
+        static const int sitzRot634[6][3] = {{224, 84, 52}, {150, 48, 34}, {196, 68, 42}, {168, 56, 38}, {210, 76, 48}, {158, 52, 36}};
+        float axX634[3] = {1.0f, 0.0f, 0.0f};
+        for (int sw634 = 0; sw634 < 2; sw634++) {
+            float px634 = k634[2] + (sw634 ? k634[22] : k634[21]);
+            float ang634 = sinf(gameClock * k634[19] + (float)sw634 * k634[70]) * k634[20]; // leichter Windschwingen
+            float sa634 = sinf(ang634), ca634 = cosf(ang634);
+            float aChain634[3] = {0.0f, sa634, -ca634};
+            float aNorm634[3] = {0.0f, ca634, sa634};
+            float pivY634 = k634[3] + k634[14];
+            float seatY634 = pivY634 + sa634 * k634[18], seatZ634 = k634[17] - ca634 * k634[18];
+            float halfChain634 = k634[18] * k634[70];
+            for (int ch634 = -1; ch634 <= 1; ch634 += 2) {
+                float chX634 = px634 + (float)ch634 * k634[72] * k634[70];
+                box625(pq, vv634, va634, 0, chX634, pivY634 + sa634 * halfChain634, k634[17] - ca634 * halfChain634,
+                       axX634, aChain634, aNorm634, k634[75], halfChain634, k634[75], kettenCol634, k634[76]);
+            }
+            box625(pq, vv634, va634, 8, px634, seatY634, seatZ634, axX634, aChain634, aNorm634,
+                   k634[72], k634[73], k634[74], sitzRot634, k634[76]);
+        }
+    }
+    if (trinkIn634) { // Sprudel: Bogen vom Aufsatz in die Beckenmulde (617-Puffs)
+        float spurZ634 = k634[81] + k634[87] + k634[89];
+        for (int j634 = 0; j634 < 6; j634++) {
+            float ph634 = fmodf(gameClock * k634[45] + (float)j634 * k634[79], k634[1]);
+            float angJ634 = (float)j634 * k634[91];
+            float risJ634 = spurZ634 + k634[46] * (k634[1] - ph634) * (k634[1] - ph634) - (spurZ634 - k634[80]) * ph634;
+            int alpJ634 = (int)(k634[76] * (k634[70] + k634[70] * k634[70] * sinf(gameClock * k634[45] + (float)j634 * k634[91])));
+            puff617(pq, k634[37] + cosf(angJ634) * k634[90] * ph634, k634[38] + sinf(angJ634) * k634[90] * ph634, risJ634,
+                    k634[77] * (k634[1] - k634[70] * k634[70] * ph634), k634[78], alpJ634);
+        }
+    }
+    emitTest1(pq, 0, 0, 1);
+}
 // 635b-TANKE635OP: Leuchtstreifen + Preisanzeige-Felder als opake
 // box610-Flaechen im regulaeren Outdoor-Emit (normales Z-Test/-
 // Schreiben wie 621: Bus/Bulli/Gebaeude verdecken sie sauber - kein
@@ -49901,6 +50098,7 @@ static void renderFrame() {
     s_heavyMeshesDrawn = 0;
     s_carFull509 = 0; // 509w
 s_figTex548 = 0; // 548
+    emit634(&q); // 634 schaukel/wippe/trinkstrahl GEQUAL strikt vor emitContactShadows578
 #ifdef ASYLHEIM_FIG550
     s_fig550Reset557(); // 557
 #endif
