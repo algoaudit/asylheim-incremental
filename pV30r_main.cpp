@@ -4340,6 +4340,18 @@ static volatile float k636[] __attribute__((section(".data"))) = {
     0.22f,                        // 98 Fahrplanzeilen-Schritt z
     0.0f                          // 99 Reserve/Null
 };
+// ---- 657: P0-9 Einstiegs-/Menue-/HUD-Feinschliff (DEEP_QA_V98 Audit):
+// Warmlampe636 buendig, Blueten-Z635, Menue-/Dialog-Bestaetigungs-Latches.
+// Alle neuen Floats in EINER .data-Tabelle k657 (GP-neutral, Stock -G8,
+// 0 neue .lit4-Werte). Statics in .bss (0-init).
+static volatile float k657[] __attribute__((section(".data"))) = {
+    0.10f,   // 0 Warmlampe636 z0-Delta (2,02+0,10=2,12; Oberkante 2,30 = Dachunterkante k636[29])
+    -0.04f,  // 1 Blueten635 z0-Delta (effektiv 0,26)
+    300.0f,  // 2 tri632-Wache: min. Screenbreite px@640 (legit Blatt max ~147px; Q1-Q4 328..640px, V100-MID)
+};
+static bool menuOkUsed657 __attribute__((section(".bss"))); // 657: Menue-Kreuz-Latch (verbraucht bis Loslassen)
+static bool dlgArm657 __attribute__((section(".bss")));     // 657: Dialog-Latch (scharf erst nach Loslassen)
+static bool dlgPrev657 __attribute__((section(".bss")));    // 657: Dialog-Kante (frisch offen -> unscharf)
 // ---- 641: Getraenke-Kuehlbox an der Tankstelle (Cola-Kauf) + laendlicher
 // Holzzaun am Bahnhof Hesepe + zwei schwarz-gelbe Tempo-30-Bremsschwellen auf
 // der Regerstrasse. Alle neuen Floats in EINER .data-Tabelle k641 (GP-Schonung
@@ -22152,7 +22164,7 @@ static void build635(void) {
                 float fs635 = k635[39] + ((i635 + j635 + b635) & 1 ? k635[50] : 0.0f);
                 float fx635 = bcx635 + (float)(i635 - 3) * k635[42];
                 float fy635 = bcy635 + (j635 ? k635[43] : -k635[43]);
-                addBoxTex(fx635, fy635, k635[40], fs635, fs635, k635[41], flo635, TEX_PLASTER, -1); // rote/gelbe/blaue Bluete
+                addBoxTex(fx635, fy635, k635[40] + k657[1], fs635, fs635, k635[41], flo635, TEX_PLASTER, -1); // rote/gelbe/blaue Bluete (657: buendig)
             }
         }
         addCollisionBox(bcx635, bcy635, hw635 + hw635, hd635 + hd635);
@@ -22280,7 +22292,7 @@ static void build636(void) {
             addBox(lx636, cy636 + k636[43], lz636, px636, px636, px636, makeColor(84, 44, 20)); // BAECKER-Pixel (636-fix3 mittig, Tiefe=Mass)
         }
     }
-    addGlowBox(cx636, cy636, k636[48], k636[49], k636[49], k636[49], makeColor(255, 190, 90)); // Warmlampe
+    addGlowBox(cx636, cy636, k636[48] + k657[0], k636[49], k636[49], k636[49], makeColor(255, 190, 90)); // Warmlampe (657: buendig am Dach)
     addCollisionBox(cx636, cy636, k636[50], k636[51]);
 }
 // 641-KOLLISIONEN: Kuehlbox + 8 Holzzaun-Felder (einmalig in buildVillage).
@@ -31469,13 +31481,13 @@ static void dorf394FrameHook(float dt) { // 394-DORFMISSION je Spielbild
     ev = dorf394Tick(&dorf394State, dt, px, py, 0, dorf394DoneBit());
     if (ev == DM394_EV_OPEN_HEIM) {
         showMsg("1 DOPPELT GEBUCHT / LEYLAS ZETTEL", "HOL DEN BELEG AM BANKFENSTER.",
-                "ZURUECK ZUM TOR. 8 MIN.", "", 255, 210, 90, 0.0f, true); // 543 W3.1a
+                "ZURUECK ZUM TOR. 8 MIN.", "KREUZ=WEITER", 255, 210, 90, 0.0f, true); // 543 W3.1a
         modalKind = MODAL_DORF394;
         g544SoftDlg = 1; g544SoftHp544 = playerHp; // 544 W3.2b: weicher Dialog
         printf("dorf394 open heim dialog stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_OPEN_BANK) {
         showMsg("BERATER: ZWEI ABBUCHUNGEN.", "GEPRUEFT GIBT LEYLA DIR 60 EUR.",
-                "ODER DU NIMMST DIE KOPIE FUER 35.", "", 120, 255, 140, 0.0f, true);
+                "ODER DU NIMMST DIE KOPIE FUER 35.", "KREUZ=WEITER", 120, 255, 140, 0.0f, true);
         modalKind = MODAL_DORF394;
         g544SoftDlg = 1; g544SoftHp544 = playerHp; // 544 W3.2b: weicher Dialog
         printf("dorf394 open bank dialog stage=%d\n", dorf394State.stage);
@@ -32987,6 +32999,16 @@ static void updateGame(float dt, float elapsed) {
     uint32 buttons = sk::pad.buttons;
     uint32 pressed = buttons & ~prevButtons;
     prevButtons = buttons;
+    {   // 657: Dialog-Bestaetigungs-Latch (scharf erst nach Loslassen;
+        // faengt von Schwester-Zweigen/Last gefressene Kanten genau einmal)
+        uint32 dlgBtn657 = (uint32)sk::PADCROSS | (uint32)sk::PADCIRCLE | (uint32)sk::PADSQUARE;
+        if (msgModal && !dlgPrev657) dlgArm657 = false;
+        dlgPrev657 = msgModal;
+        if (msgModal) {
+            if ((buttons & dlgBtn657) == 0) dlgArm657 = true;
+            else if (dlgArm657) { pressed |= (buttons & dlgBtn657); dlgArm657 = false; }
+        }
+    }
     if (pressed && !(gameState==GS_MENU && (pressed & (uint32)sk::PADCROSS))) audioTone(0);
     updateSections(false);        // R12: Abschnitt beim Kreuzen nachladen
     if (g_ccEnabled) ccRenderTickHook(dt); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: 0 Calls im Ruhezustand
@@ -33017,6 +33039,8 @@ static void updateGame(float dt, float elapsed) {
         return; // frozen fail screen, checkpoint reload follows
     }
     if (gameState == GS_MENU) { // Hauptmenue: Welt haelt an, Musik laeuft
+        if (!(buttons & (uint32)sk::PADCROSS)) menuOkUsed657 = false; // 657: Loslassen scharft das Menue-Latch neu
+        else if (!menuOkUsed657) { pressed |= (uint32)sk::PADCROSS; menuOkUsed657 = true; } // 657: gehaltenes Kreuz feuert einmal (Route-B-Race)
         if(pressed & (uint32)sk::PADCROSS) audioTone(1);
         hideViewModels();
         updateMainMenu(pressed);
@@ -45674,6 +45698,7 @@ static void hupeReact633(float x633, float y633, float yaw633) { // 633: von der
 static void drawKofferInd633(qword_t **q) { // 633 kofferInd633: nur zu Fuss, <=18 m, draussen; sonst 0 Extra-Draws
     if (gameState != GS_PLAY || pauseOpen || msgModal || ahpPhotoOn || drivingBulli) return;
     if (notorietyStars > 0) return; // 613-Fahndungsleiste besitzt den y104-Slot, kein Overlap
+    if (msgCount > 0 && msgTtl > 0.0f) return; // 657: aktive Meldungs-/Fahndungs-Karte besitzt den oberen Bereich (653/01)
     if (playerInHall()) return; // 624: Koffer nur draussen einsammelbar (Innenraeume bleiben clean)
     float rad633 = k633[2];
     float best633 = rad633 * rad633;
@@ -49889,6 +49914,13 @@ static void __attribute__((noinline)) nightTri590(qword_t **pq, float x0, float 
                         float x1, float y1, unsigned int z1, int a1,
                         float x2, float y2, unsigned int z2, int a2,
                         int rC, int gC, int bC) {
+    { float mnx=(x0<x1?(x0<x2?x0:x2):(x1<x2?x1:x2)); float mxx=(x0>x1?(x0>x2?x0:x2):(x1>x2?x1:x2));
+      float mny=(y0<y1?(y0<y2?y0:y2):(y1<y2?y1:y2)); float mxy=(y0>y1?(y0>y2?y0:y2):(y1>y2?y1:y2));
+      unsigned int mgz=z0>z1?(z0>z2?z0:z2):(z1>z2?z1:z2);
+      if((int)(mxx-mnx)>=300&&(int)(mxy-mny)<=34&&mgz>8000u&&gC-bC>=60){
+        float fhx=viewFwd[0],fhy=viewFwd[1]; float vyH=fhx*viewUp[0]+fhy*viewUp[1]; float vzH=fhx*viewFwd[0]+fhy*viewFwd[1];
+        float hzY = vzH>0.0f ? 224.0f-415.0f*vyH/vzH : 224.0f;
+        if(mny<hzY+(float)60) return; } } // 657 Gruenband-Wache
     if (*pq + 16 > gifPkt + kGifPktCap - 16) return; // Lichtinseln entbehrlich, nie als Drop zaehlen
     prim_t prim;
     prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
@@ -50381,6 +50413,7 @@ static void __attribute__((noinline)) tri632(qword_t **pq, float ax, float ay, f
     float w0[3] = {ax, ay, az}, w1[3] = {bx, by, bz}, w2[3] = {cx, cy, cz};
     float sx0, sy0, sx1, sy1, sx2, sy2; unsigned int gz0, gz1, gz2;
     if (!wetProj608(w0, &sx0, &sy0, &gz0) || !wetProj608(w1, &sx1, &sy1, &gz1) || !wetProj608(w2, &sx2, &sy2, &gz2)) return;
+    { float mnx632 = sx0 < sx1 ? sx0 : sx1; if (sx2 < mnx632) mnx632 = sx2; float mxx632 = sx0 > sx1 ? sx0 : sx1; if (sx2 > mxx632) mxx632 = sx2; if (mxx632 - mnx632 >= k657[2] && cg - cb >= 60) return; } // 657: Riesen-Flachquad (Q1-Q4 Blattpalette) verwerfen
     prim_t prim;
     prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
     prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
@@ -52557,6 +52590,14 @@ s_figTex548 = 0; // 548
     // Textur-Buckets (0 = untexturiert, 1..12 = TEX 0..11) als
     // verkettete Listen, einmal je Bild O(N) aufgebaut: keine
     // Heap-Allokation, kein Sortieren (HW-Z-Test ordnet je Pixel).
+    // 657: Horizontlinie (Screen-y) fuer die Gruenband-Wache im Flush unten
+    int horizonY657 = 224;
+    { float fhx = viewFwd[0], fhy = viewFwd[1];
+      float vyH = fhx * viewUp[0] + fhy * viewUp[1];
+      float vzH = fhx * viewFwd[0] + fhy * viewFwd[1];
+      if (vzH > 0.0f) horizonY657 = 224 - (int)(415.0f * vyH / vzH); }
+    int bandTopPx657 = (horizonY657 + 60 + 2048) * 16;
+    int bandTopPx45_657 = (horizonY657 - 45 + 2048) * 16;
     {
         static int texHead[TEX_COUNT + 1];
         for (int i = 0; i <= TEX_COUNT; i++) texHead[i] = -1;
@@ -52603,6 +52644,7 @@ s_figTex548 = 0; // 548
                 int j = idx;
                 while (t < fit && j >= 0) {
                     const CpuTri *tr = &cpuTris[j];
+                    { int mnx9=tr->px[0],mxx9=mnx9,mny9=tr->py[0],mxy9=mny9; unsigned int mgz9=tr->gv[0]; for(int k9=1;k9<3;k9++){ if(tr->px[k9]<mnx9)mnx9=tr->px[k9]; if(tr->px[k9]>mxx9)mxx9=tr->px[k9]; if(tr->py[k9]<mny9)mny9=tr->py[k9]; if(tr->py[k9]>mxy9)mxy9=tr->py[k9]; if(tr->gv[k9]>mgz9)mgz9=tr->gv[k9]; } if(mxx9-mnx9>=4800&&(mxy9-mny9)<=544&&mny9<bandTopPx657&&mgz9>8000u&&(int)tr->cv[0][1]-(int)tr->cv[0][2]>=60){ j=triNext[j]; continue; } } // 657 Gruenband-Wache: nahes gesaettigtes Querband verwerfen
                     dw[0] = GIF_SET_RGBAQ(tr->cv[0][0], tr->cv[0][1], tr->cv[0][2],
                                           0x80, 0x3F800000);
                     dw[1] = GIF_SET_XYZ(tr->px[0],
@@ -52669,6 +52711,7 @@ s_figTex548 = 0; // 548
                 int j = idx;
                 while (t < fit && j >= 0) {
                     const CpuTri *tr = &cpuTris[j];
+                    { int mnx9=tr->px[0],mxx9=mnx9,mny9=tr->py[0],mxy9=mny9; unsigned int mgz9=tr->gv[0]; for(int k9=1;k9<3;k9++){ if(tr->px[k9]<mnx9)mnx9=tr->px[k9]; if(tr->px[k9]>mxx9)mxx9=tr->px[k9]; if(tr->py[k9]<mny9)mny9=tr->py[k9]; if(tr->py[k9]>mxy9)mxy9=tr->py[k9]; if(tr->gv[k9]>mgz9)mgz9=tr->gv[k9]; } if(mxx9-mnx9>=4800&&(mxy9-mny9)<=544&&mny9<bandTopPx657&&mgz9>8000u&&((int)tr->cv[0][1]-(int)tr->cv[0][2]>=60||(tex==TEX_GRASS&&mxx9-mnx9>=9600&&(mxy9-mny9)<=480&&mny9<bandTopPx45_657))){ j=triNext[j]; continue; } } // 657 Gruenband-Wache: nahes gesaettigtes Querband verwerfen
                     dw[0] = GIF_SET_RGBAQ(tr->cv[0][0], tr->cv[0][1], tr->cv[0][2],
                                           0x80, floatBits(tr->qv[0]));
                     dw[1] = GIF_SET_ST(floatBits(tr->stv[0][0]), floatBits(tr->stv[0][1]));
