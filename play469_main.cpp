@@ -12058,6 +12058,51 @@ static const float kPitchMax = 1.25f; // ~72 degrees each way
 // nie am unteren Bildrand hereinschauen.
 // ---- 651: Schwarze Fuesse (P0-2) + rundes Bewegungsgefuehl (P0-3) ----
 
+// ---- 655: Saubere Passanten-Wege + NPC-Darstellung + ruhiger Verkehr ----
+// Alle neuen Floats in EINER .data-Tabelle k655 (GP-Schonung wie 651/654),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. Indizes: 0 Schuh-Abdunkel-Faktor
+// (nur Fussknochen, wie 651), 1 Schuh-Z-Schwelle mm, 2 Schrittphase je m
+// Wegstrecke (pi/0,70 statt dt*Tempo*3,4 = Mond-Rutschen), 3 Schwung-Amplitude,
+// 4 Probe-Radius m, 5 Voraus-Sicht m, 6/7 Seitenschritt m, 8 Seitenschritt-Tempo
+// m/s, 9 Endzone m, 10 Mindest-Tempo-Faktor am Streckenende, 11 Yaw-Rate rad/s,
+// 12 Tempo-Faktor beim Ausweichen, 13/14 Daempfung Anfahren/Bremsen 1/s,
+// 15 Null, 16/17 Strassen-Spuren Nord/Sued, 18 Streckenende |x|, 19 Eins,
+// 20 min. Schwung-Faktor, 21 pi, 22 Epsilon m, 23 Tempo-Snap m/s.
+static volatile float k655[24] __attribute__((section(".data"))) = {
+    0.85f,    // 0 Fuss-Schattierung nur an Schuh-Vertices (651-Paritaet)
+    220.0f,   // 1 Schuh-Z-Schwelle (Restpose, mm)
+    4.49f,    // 2 Schrittphase je Meter (Schrittlaenge 0,70 m: pi/0,70)
+    0.38f,    // 3 Schwung-Amplitude (bisher 0,38 an allen Aufrufen)
+    0.35f,    // 4 Probe-Radius wie 591 (blocked482)
+    1.20f,    // 5 Voraus-Sicht der Ausweich-Probe
+    0.85f,    // 6 Seitenschritt nah
+    1.70f,    // 7 Seitenschritt weit
+    0.90f,    // 8 Seitenschritt-Tempo m/s (sanftes Spurwechseln)
+    8.0f,     // 9 Endzone: Tempo sanft herunter (vorher harter Flip bei 140)
+    0.12f,    // 10 Mindest-Tempo-Faktor in der Endzone (0,12 x 1,1 m/s Kriechtempo)
+    2.6f,     // 11 Yaw-Drehrate rad/s (Umdrehen/Ecken weich statt Sprung)
+    0.75f,   // 12 Tempo-Faktor waehrend Seitenschritt
+    2.2f,    // 13 Daempfung Anfahren 1/s (Tempo folgt Ziel weich)
+    3.0f,    // 14 Daempfung Bremsen 1/s (Caps k610/kBus619 bleiben: Stoppweg)
+    0.0f,    // 15 Null
+    -29.15f, // 16 Nordspur Strassen-Walker (ANNA/BERTA/CARL, pedDef)
+    -34.95f, // 17 Suedspur Strassen-Walker (DORA/EMIL, pedDef)
+    140.0f,  // 18 Streckenende (bisher hart 140)
+    1.0f,    // 19 Eins
+    0.25f,   // 20 min. Schwung-Faktor (Tempo fast 0 -> Beine fast ruhig)
+    3.14159265f, // 21 pi (Yaw-Ziele ohne neues Literal)
+    0.03f,   // 22 Epsilon m
+    0.15f    // 23 Tempo-Snap: |Ziel-Tempo| darunter -> exakt Ziel (kein exp. Kriechen)
+};
+static __attribute__((noinline)) float yawStep655(float cur, float tgt, float maxStep) { // 655: Zwilling von r591YawStep (Def. vor allen Aufrufen; keine fwd-Dekl. gegen spaetere noinline-Def.)
+    if (maxStep < k655[15]) maxStep = k655[15];
+    float d655 = tgt - cur;
+    if (d655 > k655[21]) d655 -= k655[21] * 2.0f; else if (d655 < -k655[21]) d655 += k655[21] * 2.0f;
+    if (d655 > maxStep) d655 = maxStep; else if (d655 < -maxStep) d655 = -maxStep;
+    float r655 = cur + d655;
+    if (r655 > k655[21]) r655 -= k655[21] * 2.0f; else if (r655 < -k655[21]) r655 += k655[21] * 2.0f;
+    return r655;
+}static __attribute__((noinline)) bool blocked655(float x, float y) { return blocked482(x, y, k655[4]); } // 655: Probe noinline (blocked482-Kette nie in Walker-Funktionen inlinen, GCC3.2.3)
 static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*dt), dt-unabhaengige Zeitkonstante
     float a = 1.0f - expf(-rate * dt); // 423-FAHRGEFUEHL
     if (a < 0.0f) a = 0.0f; // 423-FAHRGEFUEHL
@@ -24978,7 +25023,10 @@ static void ortsleben589Init() {
     fflush(stdout);
 }
 
+static float ortsYaw655[6]  __attribute__((section(".bss"))); // 655: geposetes Yaw (Ecken weich)
+static int ortsInit655  __attribute__((section(".bss")))= 0; // 655
 static void updateOrtsleben589(float dt) {
+    if (!ortsInit655) { ortsInit655 = 1; for (int k655i = 0; k655i < 6; k655i++) ortsYaw655[k655i] = ortsW589[k655i].yaw; } // 655 Seed
     ortsT589 += dt;
     for (int i = 0; i < 6; i++) {
         Orts589W *w = &ortsW589[i];
@@ -25040,8 +25088,8 @@ static void updateOrtsleben589(float dt) {
                 float fr = w->progr / segLen;
                 w->x = w->ax + sdx * fr; w->y = w->ay + sdy * fr;
                 w->yaw = atan2f(sdy, sdx);
-                yawNow = w->yaw;
-                w->walkPhase += dt * w->speed * kWc589Lit09;
+                yawNow = ortsYaw655[i] = yawStep655(ortsYaw655[i], w->yaw, k655[11] * dt); // 655: Ecken-Yaw weich statt Segment-Sprung
+                w->walkPhase += dt * w->speed * k655[2]; // 655: Schrittphase 3,4 (Lit09 = zMax!) -> 4,49/m wie alle Systeme
             }
             swing = sinf(w->walkPhase) * kWc589Lit29;
         }
@@ -28978,8 +29026,11 @@ static void tick619(float dt) {
         }
     }
     b.brake = tgt < b.v ? 1 : 0;
-    if (b.v < tgt) { b.v += kBus619[2] * dt; if (b.v > tgt) b.v = tgt; }
-    else { b.v -= kBus619[3] * dt; if (b.v < tgt) b.v = tgt; }
+    { float dSp655 = tgt - b.v; // 655: Bus sanft anfahren/bremsen (619-Raten als Caps)
+      if (fabsf(dSp655) < k655[23]) b.v = tgt; // 655: Ziel erreicht (kein asymptotisches Kriechen)
+      else { float dv655 = dSp655 * ah423Damp(dt, dSp655 > k655[15] ? k655[13] : k655[14]);
+      if (dv655 > kBus619[2] * dt) dv655 = kBus619[2] * dt; else if (dv655 < -kBus619[3] * dt) dv655 = -kBus619[3] * dt;
+      b.v += dv655; } }
     if (b.v < 0) b.v = kBus619[176];
     b.s += b.dir * b.v * dt;
     b.wheel += b.dir * b.v * dt / kBus619[16];
@@ -28991,6 +29042,8 @@ static void tick619(float dt) {
         b.v = kBus619[176]; b.dwell = kBus619[9]; b.dir = -b.dir; b.halted = 0;
     }
 }
+static float wkDodgeY655[5]  __attribute__((section(".bss"))); // 655: Ausweich-Spur je Strassen-Walker (Init = pedDef-Spur)
+static int wkDodgeInit655  __attribute__((section(".bss")))= 0; // 655
 static void updateTrafficWalkers(float dt, float elapsed) {
     tick610(dt);
     tick619(dt); // 619 Linienbus auf der Regerstrasse
@@ -29102,8 +29155,12 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         if(brake610)target=fminf(target,fminf(k610[130]*stop610,sqrtf(fmaxf(k610[6],k610[15]*stop610))));
         target = react591BrakeTarget(dt, i, target); // 591: < 11 m voraus bremsen statt hineinrasen
         slowing607[i] = target < c->speed - kLit598[11] || target <= kLit598[11];
-        if (target > c->speed) c->speed += k610[141] * dt; // 351-tempo: vorher 7,0 m/s^2
-        else c->speed -= k610[142] * dt; // 351-tempo: vorher 16,0 m/s^2 (Wandbremsung)
+        { float dSp655 = target - c->speed; // 655: sanfter Tempo-Anker (Ampel/Warteschlange/Spieler) statt Ziel-Sprung-Ruck
+          if (fabsf(dSp655) < k655[23]) c->speed = target; // 655: Ziel erreicht (kein asymptotisches Kriechen)
+          else { float dv655 = dSp655 * ah423Damp(dt, dSp655 > k655[15] ? k655[13] : k655[14]);
+          float up655 = k610[141] * dt, dn655 = k610[142] * dt; // 655: 610-Caps bleiben = Stoppweg/Ampel-Anfahrt unveraendert
+          if (dv655 > up655) dv655 = up655; else if (dv655 < -dn655) dv655 = -dn655;
+          c->speed += dv655; } }
         if (c->speed < k610[6]) c->speed = k610[6];
         if (c->speed > c->maxSpeed && !policePursuit) c->speed = c->maxSpeed;
         if (c->speed > k610[15] && !policePursuit) c->speed = k610[15]; // 351-tempo: harte Kappe 28,8 statt 37,8 km/h; 543 A1: Verfolgung ausgenommen (Ziel 10,0)
@@ -29155,20 +29212,40 @@ static void updateTrafficWalkers(float dt, float elapsed) {
     float nearD = 2.3f;
     for (int i = 0; i < numWalkers; i++) {
         Walker *w = &walkers[i];
+        if (!wkDodgeInit655) { wkDodgeInit655 = 1; for (int k655i = 0; k655i < 5; k655i++) wkDodgeY655[k655i] = (k655i < 3) ? k655[16] : k655[17]; } // 655 Seed aus pedDef-Spuren
         int step504 = p504WalkerStep(i, w);
         if (step504 > 1 && ((p504Frame504 + i) % step504)) continue;
         float dt504in = dt;
         { float dt = dt504in * (float)step504; // 504: gestaffelt
+        float swAmp655 = k655[3]; // 655: Schwung folgt dem echten Tempo (Scope: VOR dem else-Block, Pose unten nutzt ihn auch im 591-Zweig)
         if (w->tennisImpactT > 0.0f) { // TENNISBALL: taumelt am Platz, laeuft nicht weiter
             w->tennisImpactT -= dt;
             if (w->tennisImpactT < 0.0f) w->tennisImpactT = 0.0f;
         } else {
-            if (!react591WalkerPre(dt, i)) { // 591: Flucht/Ausweichen erledigt den Schritt sonst selbst
-            w->x += (float)w->dir * w->speed * dt;
-            if (w->x > 140.0f) { w->x = 140.0f; w->dir = -1; }
-            if (w->x < -140.0f) { w->x = -140.0f; w->dir = 1; }
-            w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
-            w->phase += dt * w->speed * 3.4f;
+            if (!react591WalkerPre(dt, i)) { // 591: Flucht/Ausweichen erledigt den Schritt sonst selbst (655: swAmp655 oben deklariert)
+            float laneY655 = (i < 3) ? k655[16] : k655[17]; // 655: Soll-Spur (pedDef/T PedY482)
+            float fwdX655 = w->x + (float)w->dir * k655[5];
+            float dodgeY655 = wkDodgeY655[i];
+            if (blocked655(fwdX655, w->y)) { // 655: Hindernis voraus (Bank/Beet/Brunnen/Stand/Ecke): sanft zur Seite statt Durchlaufen
+                float cand655; cand655 = laneY655 + k655[6]; if (!blocked655(fwdX655, cand655)) dodgeY655 = cand655;
+                else { cand655 = laneY655 - k655[6]; if (!blocked655(fwdX655, cand655)) dodgeY655 = cand655;
+                else { cand655 = laneY655 + k655[7]; if (!blocked655(fwdX655, cand655)) dodgeY655 = cand655;
+                else { cand655 = laneY655 - k655[7]; if (!blocked655(fwdX655, cand655)) dodgeY655 = cand655; } } }
+            } else if (dodgeY655 != laneY655 && !blocked655(w->x, laneY655) && !blocked655(fwdX655, laneY655)) dodgeY655 = laneY655; // 655: zurueck erst wenn Spur hier UND voraus frei (kein Ecken-Schneiden)
+            wkDodgeY655[i] = dodgeY655;
+            { float dy655 = dodgeY655 - w->y; float st655 = k655[8] * dt; if (dy655 > st655) dy655 = st655; else if (dy655 < -st655) dy655 = -st655; w->y += dy655; } // 655: Seitenschritt 0,9 m/s
+            float tE655 = (k655[18] - fabsf(w->x)) / k655[9]; if (tE655 < k655[15]) tE655 = k655[15]; else if (tE655 > k655[19]) tE655 = k655[19];
+            float fEnd655 = k655[10] + (k655[19] - k655[10]) * tE655 * tE655 * (3.0f - 2.0f * tE655); // 655: Smoothstep zur Endzone (3/2 = Bestandswerte)
+            float fSpd655 = fEnd655; if (fabsf(dodgeY655 - w->y) > k655[22]) fSpd655 *= k655[12]; // 655: beim Ausweichen langsamer
+            float oldX655 = w->x;
+            w->x += (float)w->dir * w->speed * fSpd655 * dt;
+            if (blocked655(w->x, w->y)) w->x = oldX655; // 655: letzte Clip-Bremse: stehen statt durchs Prop
+            if (w->x > k655[18]) { w->x = k655[18]; w->dir = -1; }
+            if (w->x < -k655[18]) { w->x = -k655[18]; w->dir = 1; }
+            w->yaw = yawStep655(w->yaw, w->dir > 0 ? k655[15] : k655[21], k655[11] * dt); // 655: weiches Umdrehen statt 0/pi-Sprung
+            w->phase += fabsf(w->x - oldX655) * k655[2]; // 655: Schrittphase an Wegstrecke (vorher dt*Tempo*3,4)
+            float ampF655 = fSpd655; if (ampF655 < k655[20]) ampF655 = k655[20]; if (ampF655 > k655[19]) ampF655 = k655[19];
+            swAmp655 = k655[3] * ampF655;
             }
         }
         {
@@ -29180,7 +29257,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
                     w->tennisImpactHead, w->tennisImpactDur);
                 wImpP = &wImp;
             }
-            poseFigure(&w->fig, w->x, w->y, w->yaw, sinf(w->phase) * 0.38f, 0.0f, wImpP);
+            poseFigure(&w->fig, w->x, w->y, w->yaw, sinf(w->phase) * swAmp655, 0.0f, wImpP); // 655: Schwung tempo-gekoppelt
         }
         float dx = playerX - w->x, dy = playerY - w->y;
         float d = sqrtf(dx * dx + dy * dy);
@@ -29519,7 +29596,7 @@ static int react591WalkerPre(float dt, int i) { // 1 = Schritt hier erledigt (Fl
         w->x += dx / d * step;
         w->y += dy / d * step;
         if (!flee591) w->dir = dx >= R591L22 ? 1 : -1;
-        w->phase += dt * spd591 * R591L13;
+        w->phase += step * k655[2]; // 655: Schrittphase an Schrittweite (vorher dt*Tempo*3,4, bei Flucht falsch)
     }
     if (flee591) { w->yaw = atan2f(dy, dx); }
     else {
@@ -29567,16 +29644,43 @@ static float react591BrakeTarget(float dt, int i, float curTarget) {
     return desired;
 }
 
+static float dorfPhase655[6]  __attribute__((section(".bss"))); // 655: Wegphasen (Header 3,4 wird nicht mehr geposet)
+static float dorfPrevPX655[6]  __attribute__((section(".bss"))), dorfPrevPY655[6]  __attribute__((section(".bss"))); // 655: letzte Pose-Position
+static float dorfYaw655[6]  __attribute__((section(".bss"))), dorfOff655[6]  __attribute__((section(".bss"))), dorfOffTgt655[6]  __attribute__((section(".bss"))); // 655: weiches Yaw + Seitenversatz
+static int dorfInit655  __attribute__((section(".bss")))= 0; // 655
 static void updateDorfAlltag(float dt) {
+    if (!dorfState.inited) return;
+    if (!dorfInit655) { dorfInit655 = 1; for (int k655i = 0; k655i < 6; k655i++) { dorfPrevPX655[k655i] = dorfState.w[k655i].x; dorfPrevPY655[k655i] = dorfState.w[k655i].y; dorfYaw655[k655i] = dorfState.w[k655i].yaw; dorfPhase655[k655i] = dorfState.w[k655i].walkPhase; } } // 655 Seed aus Header-Start
+    daStep(&dorfState, dt, dayClock);
     if (!dorfState.inited) return;
     daStep(&dorfState, dt, dayClock);
     hupeReact633DorfTick(dt); // 633 hupeReact633: weicher Seitenschritt vor der Pose
     for (int i = 0; i < DA_MAX_WALKERS; i++) {
         DaWalker *w = &dorfState.w[i];
         bool walking = (w->phase == DA_PH_WALK_OUT || w->phase == DA_PH_WALK_BACK);
+        float hdx655 = cosf(w->yaw), hdy655 = sinf(w->yaw); // 655: Gehrichtung (logisch aus daStep)
+        float ppx655 = -hdy655, ppy655 = hdx655; // 655: Rechte Normale fuer Seitenversatz
+        float fx655 = w->x + hdx655 * k655[5], fy655 = w->y + hdy655 * k655[5]; // 655: Sichtpunkt voraus
+        if (walking) {
+            if (blocked655(fx655 + ppx655 * dorfOff655[i], fy655 + ppy655 * dorfOff655[i])) { // 655: Hindernis auf der Linie: Versatz-Ziel waehlen
+                float c655; c655 = k655[6]; if (!blocked655(fx655 + ppx655 * c655, fy655 + ppy655 * c655)) dorfOffTgt655[i] = c655;
+                else { c655 = -k655[6]; if (!blocked655(fx655 + ppx655 * c655, fy655 + ppy655 * c655)) dorfOffTgt655[i] = c655;
+                else { c655 = k655[7]; if (!blocked655(fx655 + ppx655 * c655, fy655 + ppy655 * c655)) dorfOffTgt655[i] = c655;
+                else { c655 = -k655[7]; if (!blocked655(fx655 + ppx655 * c655, fy655 + ppy655 * c655)) dorfOffTgt655[i] = c655; } } }
+            } else if (dorfOffTgt655[i] != k655[15] && !blocked655(fx655, fy655) && !blocked655(w->x, w->y)) dorfOffTgt655[i] = k655[15]; // 655: zurueck auf Linie wenn frei
+        } else dorfOffTgt655[i] = k655[15]; // Pause: Versatz faellt weich zurueck
+        { float do655 = dorfOffTgt655[i] - dorfOff655[i]; float st655 = k655[8] * dt; if (do655 > st655) do655 = st655; else if (do655 < -st655) do655 = -st655; dorfOff655[i] += do655; }
+        float poseX655 = w->x + ppx655 * dorfOff655[i], poseY655 = w->y + ppy655 * dorfOff655[i];
+        if (blocked655(poseX655, poseY655)) { poseX655 = dorfPrevPX655[i]; poseY655 = dorfPrevPY655[i]; } // 655: Pose nie im Prop (Versatz schiebt Folge-Frames seitwaerts)
+        float dist655 = sqrtf((poseX655 - dorfPrevPX655[i]) * (poseX655 - dorfPrevPX655[i]) + (poseY655 - dorfPrevPY655[i]) * (poseY655 - dorfPrevPY655[i]));
+        dorfPhase655[i] += dist655 * k655[2]; // 655: Schrittphase an echte Pose-Wegstrecke
+        dorfYaw655[i] = yawStep655(dorfYaw655[i], w->yaw, k655[11] * dt); // 655: Ecken-Yaw weich statt Segment-Sprung
+        float ampF655 = k655[19];
+        if (dt > k655[15] && w->speed > k655[15]) { ampF655 = dist655 / (dt * w->speed); if (ampF655 > k655[19]) ampF655 = k655[19]; else if (ampF655 < k655[20]) ampF655 = k655[20]; }
         if (p504DorfPose(i, w->x, w->y)) // 504: ferne Pose seltener
-        poseFigure(&dorfFig[i], w->x, w->y, w->yaw,
-                   walking ? sinf(w->walkPhase) * 0.38f : 0.0f);
+        poseFigure(&dorfFig[i], poseX655, poseY655, dorfYaw655[i],
+                   walking ? sinf(dorfPhase655[i]) * k655[3] * ampF655 : k655[15]);
+        dorfPrevPX655[i] = poseX655; dorfPrevPY655[i] = poseY655;
         if (w->phase == DA_PH_PAUSE_DEST && dorfPrevPhase[i] != DA_PH_PAUSE_DEST) {
             printf("dorf alltag name=%s dest=%s pause=%.0f x=%.1f y=%.1f track=%d\n",
                    kDorfName[i], kDorfDestName[w->dest], (double)w->pauseT,
@@ -29584,11 +29688,11 @@ static void updateDorfAlltag(float dt) {
             fflush(stdout);
         }
         dorfPrevPhase[i] = w->phase;
-        float dx = playerX - w->x, dy = playerY - w->y;
+        float dx = playerX - poseX655, dy = playerY - poseY655; // 655: Push an der Pose (Versatz inklusive)
         float d = sqrtf(dx * dx + dy * dy);
         if (d > 0.001f && d < 0.55f) { // wie Strassen-Walker oben
-            playerX = w->x + dx / d * 0.55f;
-            playerY = w->y + dy / d * 0.55f;
+            playerX = poseX655 + dx / d * 0.55f;
+            playerY = poseY655 + dy / d * 0.55f;
         }
     }
 }
@@ -29612,7 +29716,7 @@ static void initRouteLeben465() {
     addCharMesh(&routeFig465, routeState465.x, routeState465.y, routeState465.yaw,
                 makeColor(150, 96, 52));
     poseFigure(&routeFig465, routeState465.x, routeState465.y,
-               routeState465.yaw, 0.0f, -0.20f);
+               routeState465.yaw, 0.0f, k655[15]); // 655: Bodenkontakt exakt 0 statt -0,20 (Einsinken im Grasstreifen)
     routePrevPhase465 = routeState465.phase;
     printf("routeleben ready name=FRIDA x=%.1f y=%.1f\n",
            (double)routeState465.x, (double)routeState465.y);
@@ -29621,6 +29725,10 @@ static void initRouteLeben465() {
            numCpuMeshes - meshesBefore465);
     fflush(stdout);
 }
+static float rlPhase655  __attribute__((section(".bss"))); // 655: Wegphase FRIDA
+static float rlPrevX655  __attribute__((section(".bss"))), rlPrevY655  __attribute__((section(".bss"))); // 655
+static float rlYaw655  __attribute__((section(".bss"))); // 655: weiches Yaw
+static int rlInit655  __attribute__((section(".bss")))= 0; // 655
 static void updateRouteLeben465(float dt) {
     if (!routeState465.inited) return;
     if (!rlInCullRange(&routeState465, playerX, playerY)) {
@@ -29628,6 +29736,7 @@ static void updateRouteLeben465(float dt) {
             cpuMeshes[routeFig465.meshIdx].hidden = 1; // 465-CULL: fern = aus
         return;
     }
+    if (!rlInit655) { rlInit655 = 1; rlPrevX655 = routeState465.x; rlPrevY655 = routeState465.y; rlYaw655 = routeState465.yaw; rlPhase655 = routeState465.walkPhase; } // 655 Seed
     rlStep(&routeState465, dt);
     RlState *w = &routeState465;
     // Q3 uses 8.4 m for characters. Its 8 m hysteresis kept the walker
@@ -29636,8 +29745,12 @@ static void updateRouteLeben465(float dt) {
         float dx=playerX-w->x, dy=playerY-w->y;
         if(dx*dx+dy*dy<324) cpuMeshes[routeFig465.meshIdx].lodProxy=0;
     }
-    poseFigure(&routeFig465, w->x, w->y, w->yaw,
-               rlWalking(w) ? sinf(w->walkPhase) * 0.38f : 0.0f, -0.20f);
+    float dist655 = sqrtf((w->x - rlPrevX655) * (w->x - rlPrevX655) + (w->y - rlPrevY655) * (w->y - rlPrevY655)); // 655
+    rlPhase655 += dist655 * k655[2]; // 655: Schrittphase an Wegstrecke (Header 3,4 faellt weg)
+    rlYaw655 = yawStep655(rlYaw655, w->yaw, k655[11] * dt); // 655: Yaw weich
+    poseFigure(&routeFig465, w->x, w->y, rlYaw655,
+               rlWalking(w) ? sinf(rlPhase655) * k655[3] : k655[15], k655[15]); // 655: exakt auf Boden (z=0 flach)
+    rlPrevX655 = w->x; rlPrevY655 = w->y;
     if (w->phase != routePrevPhase465 &&
         (w->phase == RL_PH_PAUSE_MID || w->phase == RL_PH_PAUSE_END ||
          w->phase == RL_PH_PAUSE_HOME)) {
@@ -30012,6 +30125,9 @@ static void lb494PushPlayerFromCar(const Lb494Agent *a) {
 }
 
 static float k616[] __attribute__((section(".data"))) = {0.5f, 1.0f, 0.042f, 361.0f, 4.0f, 29.0f, 3.0f, 0.0f, 1.48353f, 2.0f, 347.0f, 0.084f, 24.0f, 5.6f, 0.054f, 10.0f, 2.7f, 0.59f, 0.43f, 0.39f, 1.3f, 1.12f, 0.46f, 0.41f, 0.24f, 1.16f, 0.48f, 0.16f, 0.65f, 0.52f, 1.26f, 0.13f, 2.65f, 0.14f, 0.047f, 2.35f, 0.8f, 0.6f, 0.55f, 0.275f, 0.19f, 3.21f, 0.27f, 0.96f, 0.53f, 0.35f, 32.0f, 0.22f, 0.31f, 0.34f, 342.0f, 38.0f, 406.0f, 341.51f, 406.5f, 1.345f, 0.035f, 0.49f, 341.55f, 1.21f, 0.085f, 0.018f, 0.37f, 0.028f, 58.0f, 60.0f, 0.12f, 0.026f, 0.055f, 0.082f, 1.5f, 1.145f, 0.4f, 0.3f, 14.8f, 25.0f, 20.8f, 2.3f, 1.55f, 0.17f, 1.02f, 14.32f, 2.54f, 2.08f, 0.093f, 20.7f, 0.21f, 0.034f, 0.02f, 0.032f, 0.145f, 0.147f, 0.036f, 0.04f, 0.087f, 0.024f, 0.022f, 0.115f, 0.5235988f, 0.315f, 348.0f, 55.0f, 0.25f, 3.65f, 0.32051f, 0.94725f};
+static float lbPhase655[LB494_MAX_AGENTS]  __attribute__((section(".bss"))); // 655: Wegphasen FUSS
+static float lbPrevX655[LB494_MAX_AGENTS]  __attribute__((section(".bss"))), lbPrevY655[LB494_MAX_AGENTS]  __attribute__((section(".bss"))); // 655
+static float lbYaw655[LB494_MAX_AGENTS]  __attribute__((section(".bss"))); // 655: weiche Yaws (Seed je Slot beim (Re-)Spawn sichtbar)
 static void updateLeben494(float dt) {
     if (!lb494In || dt <= 0.0f) return;
     if (lb494PrintT > 0.0f) lb494PrintT -= dt;
@@ -30085,9 +30201,18 @@ static void updateLeben494(float dt) {
                 continue;
             }
             if (!lb494Stepped[i] && s->vis == 1) continue; // Pose steht
-            float swing = (a->speed > 0.05f) ? sinf(a->walkPhase) * 0.38f : 0.0f;
+            if (s->vis != 1) { lbPrevX655[i] = a->x; lbPrevY655[i] = a->y; lbYaw655[i] = a->yaw; lbPhase655[i] = a->walkPhase; } // 655: (Re-)Spawn-Samen (kein Weg-Sprung)
+            float poseX655 = a->x, poseY655 = a->y;
+            if (blocked655(poseX655, poseY655)) { poseX655 = lbPrevX655[i]; poseY655 = lbPrevY655[i]; } // 655: Pose nie im Prop
+            float dist655 = sqrtf((poseX655 - lbPrevX655[i]) * (poseX655 - lbPrevX655[i]) + (poseY655 - lbPrevY655[i]) * (poseY655 - lbPrevY655[i]));
+            lbPhase655[i] += dist655 * k655[2]; // 655: Schrittphase an Wegstrecke (Header 3,4 faellt weg)
+            lbYaw655[i] = yawStep655(lbYaw655[i], a->yaw, k655[11] * dt); // 655: Netz-Ecken-Yaw weich
+            float ampF655 = k655[19];
+            { int band655 = (dist2 < 3600.0f) ? 1 : ((dist2 < 14400.0f) ? 2 : 4); float stepDt655 = dt * (float)band655; if (stepDt655 > k655[15] && a->speed > k655[15]) { ampF655 = dist655 / (stepDt655 * a->speed); if (ampF655 > k655[19]) ampF655 = k655[19]; else if (ampF655 < k655[20]) ampF655 = k655[20]; } } // 655: Schwung folgt echtem Tempo
+            float swing = (a->speed > 0.05f) ? sinf(lbPhase655[i]) * k655[3] * ampF655 : k655[15];
             if (a->fleeT > 0.0f) swing *= 1.35f;
-            poseFigure(&s->fig, a->x, a->y, a->yaw, swing);
+            poseFigure(&s->fig, poseX655, poseY655, lbYaw655[i], swing);
+            lbPrevX655[i] = poseX655; lbPrevY655[i] = poseY655;
             s->vis = 1;
             lb494PushPlayerFrom(a->x, a->y);
         } else if (a->kind == LB494_K_RAD) {
