@@ -48548,6 +48548,162 @@ static void __attribute__((noinline)) emitFountain617(qword_t **pq) {
     }
     emitTest1(pq, 0, 0, 1);
 }
+// 632-WINDLAUB/INFOKASTEN/BRUNNENGLANZ: GTA-IV-Atmosphaere am Dorfplatz.
+// Alle neuen Float-Konstanten gebuendelt in k632 (.data, 0 neue .lit4-Werte);
+// im Code nur 0.0f/1.0f. windLaub632 (GS, GEQUAL ohne Z-Schreiben):
+// bei trockenem/bewolktem Wetter draussen 14 kleine Rauten-Blaetter im Wind
+// (<= 28 m um viewEye, sanftes Taumeln); LAB-Halle und betretbare Gebaeude
+// exakt 0 Draws (Ruecksprung vor jedem TEST-Block). infoKasten632 (CPU-Boxen):
+// holzgerahmter Schaukasten GEMEINDE HESEPE mit Satteldach am freien
+// Dorfplatz-Suedrand (-0,9,-26,6), 65-m-Culling ab viewEye. wasser632 (GS,
+// GEQUAL ohne Z-Schreiben, strikt vor emitContactShadows578): feine
+// feine Lichtreflexe (expandierende Wellenringe, silberblau) auf dem
+// 617b-Brunnenwasser, nur draussen (!playerInHall).
+static volatile float k632[] __attribute__((section(".data"))) = {
+    0.001f, 14.0f, 28.0f, 56.0f, // 0,1,2,3 Hash-Teiler (int%1000 -> Anteil 0..1); Windlaub-Blattanzahl (int-Cast); Windlaub-Radius um viewEye (m); Wickelspanne 2*Radius (Wind-Drift)
+    1.35f, 1.9f, 0.35f, 215.0f, // 4,5,6,7 Windgeschwindigkeit klar (m/s, +x); Windgeschwindigkeit bewoelkt (m/s); Regen-Gate weatherBlend608 (darueber keine Blaetter); Windlaub-Alpha Basis, bewoelkt (int-Cast)
+    0.85f, 0.55f, 0.16f, 0.09f, // 8,9,10,11 Windlaub-Alpha-Faktor bei klarem Wetter; Windlaub-Nacht-Abdimmen (Anteil von glowAmt); Blatt-Halblaenge Rauten-Spitze (m); Blatt-Halbbreite Rauten-Seite (m)
+    0.38f, 2.3f, 0.32f, 1.9f, // 12,13,14,15 Blatt-Hoehe Minimum ueber Grund (m); Blatt-Hoehenbereich (m); Blatt-Huepf-Amplitude (m); Blatt-Huepf-Rate (rad/s)
+    1.15f, 0.95f, 6.283185f, 3.14159265f, // 16,17,18,19 Taumel-Basisrate (rad/s); Taumel-Ratenbereich (rad/s); 2 pi (Phasen); pi (Dach-Geometrie-Herleitung)
+    0.55f, 0.5f, 0.63f, 0.37f, // 20,21,22,23 Blatt-Kipp-Amplitude (Taumel); Halb-Faktor (statt 0,5f-Literal); Blatt-Kipp-Rate A; Reserve (Kipp-Rate B, gestrafft)
+    0.7f, 1.6f, 2.2f, -0.9f, // 24,25,26,27 Blatt Taumel-Kippung (z-Staffel der Raute); Reserve (Quer-Schwankung, gestrafft); Reserve (Quer-Schwankung, gestrafft); InfoKasten-Mitte x (Dorfplatz-Suedrand)
+    -26.6f, 1.5f, 0.12f, 0.66f, // 28,29,30,31 InfoKasten-Mitte y; InfoKasten-Tafelbreite (m); InfoKasten-Pfosten Vollmass (m); InfoKasten-Pfostenversatz x (m)
+    0.22f, 1.35f, 0.95f, 2.42f, // 32,33,34,35 InfoKasten-Pfostenversatz y (m); InfoKasten-Tafel Unterkante z (m); InfoKasten-Tafel Hoehe (m); InfoKasten-Traufhoehe z (m)
+    0.559f, 0.68f, 0.2875f, 2.6f, // 36,37,38,39 InfoKasten-Dachneigung (rad); InfoKasten-Schraegenlaenge (m); InfoKasten-Schraegen-Mittenversatz y (m); InfoKasten-Schraegen-Mittenhoehe z (m)
+    2.18f, 0.06f, 2.8f, 4225.0f, // 40,41,42,43 InfoKasten-Dachbreite mit Ueberstand (m); InfoKasten-Dachstaerke (m); InfoKasten-Firsthoehe z (m); InfoKasten-Cullingradius^2, 65 m
+    0.35f, 0.1f, 0.05f, 0.16f, // 44,45,46,47 Reserve (Nacht-Schwelle gestrafft); InfoKasten-Rahmenstaerke (m); InfoKasten-Tafelstaerke (m); Reserve (Buchstaben gestrafft, EE-Waage)
+    0.56f, 0.07f, 0.11f, 0.055f, // 48,49,50,51 Reserve (Buchstaben gestrafft); Reserve (Buchstaben gestrafft); Reserve (Buchstaben gestrafft); InfoKasten-Frontrahmen-Versatz y (m)
+    0.45f, 0.015f, 0.34f, 0.78f, // 52,53,54,55 Reserve (Unterbau gestrafft); Brunnen-Glanz Hoehenbias ueber Wasserspiegel (m); Brunnen-Ring Innenradius Basis (m); Brunnen-Ring Radiusbereich (m)
+    0.16f, 118.0f, 64.0f, 0.05f, // 56,57,58,59 Brunnen-Ring Expansionsrate (1/s); Brunnen-Ring Alpha Tag (int-Cast); Reserve (Ring-Alpha Nacht gestrafft); Brunnen-Ring Bandbreite (m)
+    150.0f, 2.6f, 0.74f, 0.15f, // 60,61,62,63 Reserve (Glitzer gestrafft, EE-Waage); Reserve (Glitzer gestrafft); Reserve (Glitzer gestrafft); Reserve (Glitzer gestrafft)
+    0.035f, 16.0f, 0.9f, 95.0f, // 64,65,66,67 Reserve (Glitzer gestrafft); Reserve (wetProj608-Bias intern); Reserve (wetProj608-Nahe intern); Reserve (wetProj608-Ferne intern)
+    2.62f, 0.2f, 0.02f, 0.09f, // 68,69,70,71 InfoKasten-Pfostenoberkante z (beruehrt Schraegen); Reserve (Kopfzeile gestrafft); Kopfzeilen-Buchstaben Tiefe (m); InfoKasten-Textzeilen Abstand Kopfzeile (m)
+    0.13f, 0.18f, 0.045f, 0.3f, // 72,73,74,75 InfoKasten-Textzeilen Schrittweite (m); InfoKasten-Textzeilen Verkürzung je Zeile (m); InfoKasten-Textzeilen Hoehe (m); Reserve (Plakat gestrafft)
+    0.24f, 0.38f, 0.34f, 0.3333333f, // 76,77,78,79 Reserve (Plakat gestrafft); Reserve (Plakat gestrafft); Reserve (Unterbau gestrafft); Drittel (Ringphasen 0/1/3)
+    0.3f, 0.12f, 0.0f, // 80,81,82 Reserve (Glitzer gestrafft); Reserve (Glitzer-Schwung gestrafft); Reserve
+};
+
+
+static void __attribute__((noinline)) emitInfoKasten632() { // infoKasten632 Schaukasten am Dorfplatz-Suedrand
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    float cx = k632[27], cy = k632[28];
+    float dx = cx - viewEye[0], dy = cy - viewEye[1];
+    if (dx * dx + dy * dy > k632[43]) return;
+    RGBA woodD = makeColor(92, 62, 38);
+    RGBA cream = makeColor(240, 234, 214);
+    float half = k632[21];
+    float bz0 = k632[33], bh = k632[34], bzc = bz0 + bh * half, bzt = bz0 + bh;
+    float fy = cy + k632[51];
+    for (int px = -1; px <= 1; px += 2) // Vorderpfosten (Rueckseite traegt die Tafel)
+        box610(cx + (float)px * k632[31], cy + k632[32], k632[68] * half, k632[30], k632[30], k632[68], woodD);
+    box610(cx, cy, bzc, k632[29], k632[46], bh, cream); // helle Aushang-Tafel
+    for (int pf = -1; pf <= 1; pf += 2) // Rahmen oben/unten (Holz; Seiten bilden die Pfosten)
+        box610(cx, fy, bzc + (float)pf * (bh * half - k632[45] * half), k632[29] + k632[45], k632[45], k632[45], woodD);
+    float cp632 = cosf(k632[36]), sp632 = sinf(k632[36]); // Dachschraegen mit Neigung pitch (Front +y bei sg=+1)
+    for (int sg = -1; sg <= 1; sg += 2) {
+        CpuBox b = {};
+        b.cen[0] = cx; b.cen[1] = cy + (float)sg * k632[38]; b.cen[2] = k632[39];
+        b.ax0[0] = 1.0f;
+        b.ax1[1] = cp632; b.ax1[2] = -(float)sg * sp632;
+        b.ax2[1] = (float)sg * sp632; b.ax2[2] = cp632;
+        b.hx = k632[40] * half; b.hy = k632[37] * half; b.hz = k632[41] * half;
+        b.rad = k632[40];
+        b.texTop = b.texSide = -1;
+        b.col = b.colB = makeColor(128, 66, 48);
+        worldBox616(&b);
+    }
+}
+static void __attribute__((noinline)) tri632(qword_t **pq, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, int alpha, int cr, int cg, int cb) { // Projektion+Prim wie wetTri608 (Regen, bewaehrt sichtbar; kGsZScale-Tiefe)
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) return;
+    float w0[3] = {ax, ay, az}, w1[3] = {bx, by, bz}, w2[3] = {cx, cy, cz};
+    float sx0, sy0, sx1, sy1, sx2, sy2; unsigned int gz0, gz1, gz2;
+    if (!wetProj608(w0, &sx0, &sy0, &gz0) || !wetProj608(w1, &sx1, &sy1, &gz1) || !wetProj608(w2, &sx2, &sy2, &gz2)) return;
+    prim_t prim;
+    prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
+    prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
+    prim.blending = DRAW_ENABLE; prim.antialiasing = DRAW_DISABLE;
+    prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
+    color_t color;
+    color.r = (u8)cr; color.g = (u8)cg; color.b = (u8)cb;
+    color.a = (u8)(alpha < 0 ? 0 : (alpha > 127 ? 127 : alpha)); color.q = 1.0f;
+    float ssx[3] = {sx0, sx1, sx2}, ssy[3] = {sy0, sy1, sy2};
+    unsigned int ggz[3] = {gz0, gz1, gz2};
+    qword_t *pktStart = *pq;
+    u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
+    for (int vi = 0; vi < 3; vi++) {
+        *dw++ = GIF_SET_RGBAQ(cr, cg, cb, alpha, floatBits(1.0f));
+        *dw++ = GIF_SET_ST(0, 0);
+        *dw++ = GIF_SET_XYZ((int)((ssx[vi] + (float)2048) * (float)16), (int)((ssy[vi] + (float)2048) * (float)16), (int)ggz[vi]);
+    }
+    if ((unsigned int)dw & 15u) *dw++ = 0;
+    *pq = emitPrimEndDirect(pktStart, dw, 3);
+}
+static void __attribute__((noinline)) test632(qword_t **pq) { // GEQUAL ohne Z-Schreiben (wie 617/624)
+    emitTest1(pq, 1, 2, 1);
+    fx500SetAlpha500(pq, 0);
+}
+static void __attribute__((noinline)) emitWindLaub632(qword_t **pq) { // windLaub632 treibendes Wind-Laub draussen
+    if (gameState != GS_PLAY) return;
+    if (playerInHall()) return; // LAB innen: exakt 0 Draws (vor TEST-Block)
+    if (insideEnterableBuilding(playerX, playerY, 0)) return;
+    if (weatherBlend608 > k632[6]) return; // Regenwetter: Blaetter am Boden, keine Draws
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    test632(pq);
+    static const int kLeafCol632[4][3] = {{110, 158, 66}, {140, 176, 78}, {196, 146, 64}, {222, 172, 84}}; // Gruen/Goldbraun
+    float wind = (weatherState == 1) ? k632[5] : k632[4];
+    int alpha = (int)(k632[7] * k632[8]); // Alpha-Basis (klar-Faktor k632[8], bewoelkt via wind-Variante gleich stark)
+    int nLeaf = (int)k632[1];
+    for (int i = 0; i < nLeaf; i++) {
+        unsigned int sd = (unsigned int)(i * 40503 + 77);
+        float f1 = (float)(sd % 1000u) * k632[0];
+        float f2 = (float)((sd / 7u) % 1000u) * k632[0];
+        float along = f1 * k632[3] - k632[2] + gameClock * wind; // Winddrift +x, in 2*Radius gewickelt
+        along = along - k632[3] * floorf((along + k632[2]) / k632[3]) - k632[2];
+        float across = f2 * k632[3] - k632[2];
+        float d2 = along * along + across * across;
+        if (d2 > k632[2] * k632[2]) continue; // strikt <= 28 m um die Kamera
+        float lx = viewEye[0] + along, ly = viewEye[1] + across;
+        float lz = k632[12] + f2 * k632[13] + sinf(gameClock * k632[15] + f1 * k632[18]) * k632[14];
+        float rot = gameClock * (k632[16] + f1 * k632[17]) + f2 * k632[18]; // Taumelphase
+        float cr_ = cosf(rot), sr_ = sinf(rot);
+        int m = i & 3;
+        int crC = kLeafCol632[m][0], cgC = kLeafCol632[m][1], cbC = kLeafCol632[m][2];
+        float ph2 = rot * k632[20] + f1 * k632[18]; // Taumel-Kippung aus der Flugphase (Raute kippt aus der Horizontale)
+        float rz1 = sinf(ph2) * k632[24], rz2 = cosf(ph2) * k632[24];
+        float t1x = lx + cr_ * k632[10], t1y = ly + sr_ * k632[10], t1z = lz + rz1 * k632[10];
+        float t2x = lx - cr_ * k632[10], t2y = ly - sr_ * k632[10], t2z = lz - rz1 * k632[10];
+        float s1x = lx - sr_ * k632[11], s1y = ly + cr_ * k632[11], s1z = lz - rz2 * k632[11];
+        float s2x = lx + sr_ * k632[11], s2y = ly - cr_ * k632[11], s2z = lz + rz2 * k632[11];
+        tri632(pq, t1x, t1y, t1z, s1x, s1y, s1z, t2x, t2y, t2z, alpha, crC, cgC, cbC); // taumelnde Raute, 2 Dreiecke
+        tri632(pq, t1x, t1y, t1z, t2x, t2y, t2z, s2x, s2y, s2z, alpha, crC, cgC, cbC);
+    }
+    emitTest1(pq, 0, 0, 1);
+}
+static void __attribute__((noinline)) emitWasser632(qword_t **pq) { // wasser632 Glitzern auf dem 617b-Brunnenwasser
+    if (gameState != GS_PLAY) return;
+    if (playerInHall()) return; // nur draussen
+    float dx = k617[4] - playerX, dy = k617[5] - playerY;
+    if (dx * dx + dy * dy > k617[7]) return; // 65-m-Culling wie Fontaeene 617
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    int baseA = (int)k632[57]; // Ring-Alpha (EE-Waage: keine Nacht-Staffel)
+    int crC = 168, cgC = 200, cbC = 232; // silberblau
+    float wz = k617[35] + k632[53]; // Wasserspiegel 617b + Bias (GEQUAL-sicher ueber der Wasserbox)
+    test632(pq);
+    for (int ring = 0; ring < 3; ring++) { // drei sanft expandierende Wellenringe (16-Eck, k615-Einheitskreis)
+        float ph = gameClock * k632[56] + (float)ring * k632[79];
+        ph -= floorf(ph);
+        float rad = k632[54] + ph * k632[55];
+        int aRing = (int)((float)baseA * (1.0f - ph));
+        for (int s = 0; s < 16; s++) {
+            int s1 = (s + 1) & 15;
+            float c0 = k615[185 + s * 2], s0 = k615[186 + s * 2];
+            float c1 = k615[185 + s1 * 2], t1 = k615[186 + s1 * 2];
+            tri632(pq, k617[4] + c0 * rad, k617[5] + s0 * rad, wz, k617[4] + c0 * (rad + k632[59]), k617[5] + s0 * (rad + k632[59]), wz, k617[4] + c1 * (rad + k632[59]), k617[5] + t1 * (rad + k632[59]), wz, aRing, crC, cgC, cbC);
+            tri632(pq, k617[4] + c0 * rad, k617[5] + s0 * rad, wz, k617[4] + c1 * (rad + k632[59]), k617[5] + t1 * (rad + k632[59]), wz, k617[4] + c1 * rad, k617[5] + t1 * rad, wz, aRing, crC, cgC, cbC);
+        }
+    }
+    emitTest1(pq, 0, 0, 1);
+}
 
 // 618 Regen-Gischt: weiche Spritzwasser-Faecher hinter den Hinterraedern.
 // Kameraparallele Gouraud-Faecher wie puff614, GEQUAL ohne Z-Schreiben
@@ -49851,6 +50007,7 @@ s_figTex548 = 0; // 548
     emit610();
     emit631Dressing(); // 631b tempo631/feuerwehr631/parkLinien631 als CpuBoxen im Tri-Pool-Pass
     emitBusDekoUhr619(); // 619 Bus/Haltestelle/Fahnen/Uhren
+    emitInfoKasten632(); // 632 infoKasten632 Dorfplatz-Schaukasten
     emit630(); // 630 Kirchturmuhr/Wetterhahn kirche630, Fussgaengerampel pedSignal630, Markise markise630
     emit627Deko(); // 627 Rampe/Waschanlage/Strassenschilder
     if(!hallOccludes478 && outdoor616()){
@@ -50160,6 +50317,8 @@ s_figTex548 = 0; // 548
     lampHalo626(&q); // 626: Laternen-Koronen + Bodenpools vor Kontakt-Schatten (GEQUAL, kein Z-Schreiben)
     emitShopGlow630(&q); // 630 shops630: warme Schaufenster vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitKoffer624(&q); // 624 koffer624
+    emitWindLaub632(&q); // 632 windLaub632 treibendes Wind-Laub (GEQUAL, vor 578)
+    emitWasser632(&q); // 632 wasser632 Brunnen-Glitzern (GEQUAL, strikt vor emitContactShadows578)
     emit631(&q); // 631b nur Feuerwehr-Bodenschimmer (GEQUAL) strikt vor emitContactShadows578
     emitWashFoam627(&q); // 627 wash627 Schaum strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
