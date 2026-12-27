@@ -3877,14 +3877,14 @@ static float stamina  __attribute__((section(".data")))= 1.0f;       // Sprint-A
 static float dayClock  __attribute__((section(".data")))= 10.5f;            // Spielstunde 0..24 (Definition frueh, Sky nutzt sie spaet)
 // 624-KOFFER/DRIFT/RAST: alle neuen Floats in einer .data-Tabelle (GP-Fenster-Schonung wie 617).
 static float k624[64] = {
-    -817.881f, 552.804f,   // 0,1 Koffer 0 LAB-Vorhof-Ecke (lab522World u=2.0 v=-11.5, vor der SE-Fassade)
-    -26.5f, -14.0f,        // 2,3 Koffer 1 Sparkassen-Seite (westlich der Bank)
-    2.5f, -8.5f,           // 4,5 Koffer 2 Thomas-Philipps-Seite (Baumarkt-Ostseite)
-    13.2f, 20.2f,          // 6,7 Koffer 3 Tankstelle-Rand (SW-Ecke)
+    -816.33f, 554.37f,   // 0,1 Koffer 0 LAB-Vorhof-Ecke (lab522World u=2.0 v=-11.5, vor der SE-Fassade)
+    -26.6f, -14.0f,        // 2,3 Koffer 1 Sparkassen-Seite (westlich der Bank)
+    13.0f, -15.25f,        // 4,5 Koffer 2 Baumarkt-Ostseite (V100: 653-Stand 4.2/-14.5 lag 0,88 m an 640-Buecherzelle, s. Validator-Abschnitt 27)
+    10.6f, 17.8f,          // 6,7 Koffer 3 Tankstelle-Rand (SW-Ecke)
     324.5f, -411.0f,       // 8,9 Koffer 4 Bahnhof-Vorplatz (westlich HES-03)
-    -0.5f, -17.8f,         // 10,11 Koffer 5 Dorfplatz-Ecke (NO des Platzes)
+    -0.8f, -17.9f,         // 10,11 Koffer 5 Dorfplatz-Ecke (NO des Platzes)
     -70.0f, -20.5f,        // 12,13 Koffer 6 Ortsausgang West (NW am Ortseingang)
-    15.5f, -1.0f,          // 14,15 Koffer 7 Markt-Seite (Ostseite Nahversorger)
+    17.2f, -1.0f,          // 14,15 Koffer 7 Markt-Seite (Ostseite Nahversorger)
     34.5f, -68.5f,         // 16,17 Koffer 8 Suedring-Weggabelung (westlich Verbindungsweg x=38)
     302.0f, -398.0f,       // 18,19 Koffer 9 Bahnhofsweg (Westanfahrt)
     3.24f,                 // 20 Einsammelradius^2 (1,8 m, zu Fuss)
@@ -3937,11 +3937,11 @@ static float k622[] = {
     0.86f, 0.10f, 0.52f, 0.98f, 1.82f, 0.44f, 0.44f, 0.08f, 0.02f, // 12 Rahmen-Versatz,13 Rahmen-W,14 Rahmen-D,15 Rahmen-H,16 Sitz-W,17 Sitz-D,18 Sitz-z0,19 Sitz-H,20 Sitz-Vorversatz
     1.82f, 0.08f, 0.58f, 0.44f, -0.22f, 1.9f, 0.6f,  // 21 Lehne-W,22 Lehne-D,23 Lehne-z0,24 Lehne-H,25 Lehne-Versatz,26 Bank-Koll-W,27 Bank-Koll-D
     0.16f, 1.02f, 0.34f, 0.08f, 0.56f, 0.34f, 0.52f,  // 28 Kasten-Pfosten-W,29 Pfosten-H (=Kasten-z0),30 Platte-W,31 Platte-H,32 Kasten-W,33 Kasten-D,34 Kasten-H
-    0.60f, 0.38f, 1.54f, 0.07f, 0.40f, 0.04f, 1.38f, 0.06f, -0.19f, 0.5f, 0.4f, // 35 Deckel-W,36 Deckel-D,37 Deckel-z0,38 Deckel-H,39 Schlitz-W,40 Schlitz-D,41 Schlitz-z0,42 Schlitz-H,43 Schlitz-Versatz,44 Koll-W,45 Koll-D
+    0.60f, 0.38f, 1.54f, 0.07f, 0.40f, 0.04f, 1.38f, 0.06f, -0.27f, 0.5f, 0.4f, // 35 Deckel-W,36 Deckel-D,37 Deckel-z0,38 Deckel-H,39 Schlitz-W,40 Schlitz-D,41 Schlitz-z0,42 Schlitz-H,43 Schlitz-Versatz,44 Koll-W,45 Koll-D
     1.15f, 0.72f, 1.02f, 1.05f, 0.60f, 0.22f, 1.19f, 0.76f, 1.24f, 0.08f, // 46 Glas-Koerper-W,47 -D,48 -H (=Oberteil-z0),49 Oberteil-W,50 -D,51 -H,52 Deckel-W,53 -D,54 Deckel-z0,55 Deckel-H
-    0.55f, 0.05f, 1.10f, 0.09f, -0.32f, 1.2f, 0.8f,  // 56 Glas-Schlitz-W,57 -D,58 -z0,59 -H,60 -Versatz,61 Koll-W,62 Koll-D
+    0.55f, 0.05f, 1.10f, 0.09f, -0.39f, 1.2f, 0.8f,  // 56 Glas-Schlitz-W,57 -D,58 -z0,59 -H,60 -Versatz,61 Koll-W,62 Koll-D
     -21.0f, -28.6f, 20.5f, -28.6f, 0.5f, -21.5f, 27.5f, 12.0f, // 63..70 Baenke x/y (B1,B2,B3,B4)
-    -11.9f, -20.2f, 1.5f, -27.8f, 14.8f, -6.5f,      // 71..76 Briefkaesten x/y (K1,K2,K3)
+    -11.9f, -20.2f, 3.2f, -27.8f, 14.8f, -6.5f,      // 71..76 Briefkaesten x/y (K1,K2,K3)
     -810.6532f, 547.5538f, -809.6667f, 548.5472f     // 77..80 Altglas x/y (weiss,gruen; LAB-Zufahrt Ost, lokal 3.9/5.3,-19.8)
 };
 // 617-AUTOMATEN/BRUNNEN: alle neuen Floats in einer .data-Tabelle (GP-Fenster-Schonung wie 614).
@@ -4083,7 +4083,7 @@ static volatile float k635[] __attribute__((section(".data"))) = {
     0.30f, 0.04f, 0.16f,             // 20/21/22 Anzeige-Halbmasse
     2.0f, 2200.0f,                   // 23 Pumpen-Xversatz, 24 Emit-Cullingradius^2
     0.5f,                            // 25 Halb
-    -814.0f, 536.0f,                 // 26,27 Blumenbeet LAB-Zufahrt x/y
+    -814.8f, 536.9f,                 // 26,27 Blumenbeet LAB-Zufahrt x/y
     -23.0f, 10.0f,                   // 28,29 Blumenbeet Sparkassen-Rand x/y
     -6.0f, -40.0f,                   // 30,31 Blumenbeet Dorfplatz-Rand x/y
     2.5f, 1.0f,                      // 32,33 Beet-Halbmasse (5x2 m)
@@ -4191,14 +4191,14 @@ static volatile float k634[] __attribute__((section(".data"))) = {
     1.7f, 1.35f, 0.17f,            // 18 Kettenlaenge, 19 Schaukel-Rate rad/s, 20 Schaukel-Amplitude rad
     -1.2f, 1.2f,                   // 21,22 Schaukel-Xversatz je Stufe
     -3.6f, -1.9f, 2.7f, 0.24f,     // 23,24 Sandkasten-X/Yversatz, 25 Sandkasten-Groesse, 26 Rahmen-H
-    0.10f, 0.12f,                  // 27 Sandfuell-z0, 28 Sandfuell-H
+    0.03f, 0.12f,                  // 27 Sandfuell-z0, 28 Sandfuell-H
     3.3f, -1.7f, 0.5f, 0.32f,      // 29,30 Wippen-X/Yversatz, 31 Drehpunkt-H (fulcrum z0=0), 32 Brettbreite (Quer)
     3.4f, 0.06f, 0.6f, 0.07f,      // 33 Brettlaenge, 34 Bretthoehe, 35 Wippen-Rate, 36 Wippen-Amplitude rad
     -17.2f, 13.0f,                 // 37,38 Trinkbrunnen x/y
     4.0f, 10.0f, 100.0f, 25.0f,    // 39 Interaktionsradius^2 (2 m), 40 Heilung LP, 41 LP-Max, 42 Cooldown s
     2.5f, 1600.0f,                 // 43 Meldungsdauer s, 44 Emit-Cullingradius^2 (40 m)
     2.6f, 0.30f, 0.30f,            // 45 Strahl-Pulsrate, 46 Strahl-Aufstieg m, 47 Strahl-Falltiefe-Faktor
-    -808.8f, 532.5f,               // 48,49 Picknick-Mitte x/y (LAB-Zufahrt)
+    -807.9f, 531.5f,               // 48,49 Picknick-Mitte x/y (LAB-Zufahrt)
     4.5f, 3.0f,                    // 50,51 Picknick-Halbmasse (9x6 m)
     0.72f, 0.44f, 1.85f, 0.85f,    // 52 Tischplatten-z0, 53 Bank-z0, 54 Tischlaenge, 55 Plattentiefe
     0.07f, 0.28f, 0.62f, 0.10f,    // 56 Platten-H, 57 Banktiefe, 58 Bankversatz, 59 Endpaneel-W
@@ -4310,7 +4310,7 @@ static volatile float k641[58] __attribute__((section(".data"))) = {
     3600.0f,                  // 0 Cullingradius^2 ab viewEye (60 m)
     0.5f,                     // 1 Halb
     2.0f,                     // 2 Zwei
-    27.0f, 24.5f,             // 3,4 Kuehlbox-Mitte (ostlich der Tankstellen-Front)
+    28.2f, 24.5f,             // 3,4 Kuehlbox-Mitte (ostlich der Tankstellen-Front)
     5.76f,                    // 5 Interaktionsradius^2 (2,4 m)
     20.0f, 2.0f, 15.0f,       // 6..8 Cola-Cooldown s, Preis EUR, Heilung LP
     100.0f,                   // 9 LP-Maximum
@@ -21800,8 +21800,8 @@ static void build634(void) {
     float wipHalf634 = k634[33] * k634[70];
     addBoxTex(wipX634, wipY634, 0.0f, k634[70], k634[32], k634[31], makeColor(52, 56, 60), TEX_METAL, TEX_METAL);
     addBoxTex(wipX634, wipY634, 0.0f, k634[32], k634[32], k634[9], makeColor(70, 74, 78), TEX_METAL, TEX_METAL);
-    addBoxTex(wipX634 - wipHalf634 * k634[70], wipY634, k634[31] - k634[34] - k634[9], wipHalf634, k634[32], k634[34], makeColor(240, 196, 52), TEX_METAL, TEX_METAL);
-    addBoxTex(wipX634 + wipHalf634 * k634[70], wipY634, k634[31] + k634[9], wipHalf634, k634[32], k634[34], makeColor(58, 164, 84), TEX_METAL, TEX_METAL);
+    addBoxTex(wipX634 - wipHalf634 * k634[70], wipY634, k634[31] - k634[34], wipHalf634, k634[32], k634[34], makeColor(240, 196, 52), TEX_METAL, TEX_METAL);
+    addBoxTex(wipX634 + wipHalf634 * k634[70], wipY634, k634[31], wipHalf634, k634[32], k634[34], makeColor(58, 164, 84), TEX_METAL, TEX_METAL);
     addCollisionBox(wipX634, wipY634, k634[70], k634[32]);
     // Trinkbrunnen: Plinthe, Saeule (blau-silber), Beckenplatte, Wasser, Aufsatz.
     float trx634 = k634[37], try634 = k634[38];
@@ -49583,7 +49583,7 @@ static volatile float k632[] __attribute__((section(".data"))) = {
     0.55f, 0.5f, 0.63f, 0.37f, // 20,21,22,23 Blatt-Kipp-Amplitude (Taumel); Halb-Faktor (statt 0,5f-Literal); Blatt-Kipp-Rate A; Reserve (Kipp-Rate B, gestrafft)
     0.7f, 1.6f, 2.2f, -0.9f, // 24,25,26,27 Blatt Taumel-Kippung (z-Staffel der Raute); Reserve (Quer-Schwankung, gestrafft); Reserve (Quer-Schwankung, gestrafft); InfoKasten-Mitte x (Dorfplatz-Suedrand)
     -26.6f, 1.5f, 0.12f, 0.66f, // 28,29,30,31 InfoKasten-Mitte y; InfoKasten-Tafelbreite (m); InfoKasten-Pfosten Vollmass (m); InfoKasten-Pfostenversatz x (m)
-    0.22f, 1.35f, 0.95f, 2.42f, // 32,33,34,35 InfoKasten-Pfostenversatz y (m); InfoKasten-Tafel Unterkante z (m); InfoKasten-Tafel Hoehe (m); InfoKasten-Traufhoehe z (m)
+    0.16f, 1.35f, 0.95f, 2.42f, // 32,33,34,35 InfoKasten-Pfostenversatz y (m); InfoKasten-Tafel Unterkante z (m); InfoKasten-Tafel Hoehe (m); InfoKasten-Traufhoehe z (m)
     0.559f, 0.68f, 0.2875f, 2.6f, // 36,37,38,39 InfoKasten-Dachneigung (rad); InfoKasten-Schraegenlaenge (m); InfoKasten-Schraegen-Mittenversatz y (m); InfoKasten-Schraegen-Mittenhoehe z (m)
     2.18f, 0.06f, 2.8f, 4225.0f, // 40,41,42,43 InfoKasten-Dachbreite mit Ueberstand (m); InfoKasten-Dachstaerke (m); InfoKasten-Firsthoehe z (m); InfoKasten-Cullingradius^2, 65 m
     0.35f, 0.1f, 0.05f, 0.16f, // 44,45,46,47 Reserve (Nacht-Schwelle gestrafft); InfoKasten-Rahmenstaerke (m); InfoKasten-Tafelstaerke (m); Reserve (Buchstaben gestrafft, EE-Waage)
@@ -49592,7 +49592,7 @@ static volatile float k632[] __attribute__((section(".data"))) = {
     0.16f, 118.0f, 64.0f, 0.05f, // 56,57,58,59 Brunnen-Ring Expansionsrate (1/s); Brunnen-Ring Alpha Tag (int-Cast); Reserve (Ring-Alpha Nacht gestrafft); Brunnen-Ring Bandbreite (m)
     150.0f, 2.6f, 0.74f, 0.15f, // 60,61,62,63 Reserve (Glitzer gestrafft, EE-Waage); Reserve (Glitzer gestrafft); Reserve (Glitzer gestrafft); Reserve (Glitzer gestrafft)
     0.035f, 16.0f, 0.9f, 95.0f, // 64,65,66,67 Reserve (Glitzer gestrafft); Reserve (wetProj608-Bias intern); Reserve (wetProj608-Nahe intern); Reserve (wetProj608-Ferne intern)
-    2.62f, 0.2f, 0.02f, 0.09f, // 68,69,70,71 InfoKasten-Pfostenoberkante z (beruehrt Schraegen); Reserve (Kopfzeile gestrafft); Kopfzeilen-Buchstaben Tiefe (m); InfoKasten-Textzeilen Abstand Kopfzeile (m)
+    2.66f, 0.2f, 0.02f, 0.09f, // 68,69,70,71 InfoKasten-Pfostenoberkante z (beruehrt Schraegen); Reserve (Kopfzeile gestrafft); Kopfzeilen-Buchstaben Tiefe (m); InfoKasten-Textzeilen Abstand Kopfzeile (m)
     0.13f, 0.18f, 0.045f, 0.3f, // 72,73,74,75 InfoKasten-Textzeilen Schrittweite (m); InfoKasten-Textzeilen Verkürzung je Zeile (m); InfoKasten-Textzeilen Hoehe (m); Reserve (Plakat gestrafft)
     0.24f, 0.38f, 0.34f, 0.3333333f, // 76,77,78,79 Reserve (Plakat gestrafft); Reserve (Plakat gestrafft); Reserve (Unterbau gestrafft); Drittel (Ringphasen 0/1/3)
     0.3f, 0.12f, 0.0f, // 80,81,82 Reserve (Glitzer gestrafft); Reserve (Glitzer-Schwung gestrafft); Reserve
