@@ -50485,7 +50485,6 @@ static void renderFrame() {
     s_heavyMeshesDrawn = 0;
     s_carFull509 = 0; // 509w
 s_figTex548 = 0; // 548
-    emit634(&q); // 634 schaukel/wippe/trinkstrahl GEQUAL strikt vor emitContactShadows578
 #ifdef ASYLHEIM_FIG550
     s_fig550Reset557(); // 557
 #endif
@@ -50927,6 +50926,7 @@ s_figTex548 = 0; // 548
     emitWasser632(&q); // 632 wasser632 Brunnen-Glitzern (GEQUAL, strikt vor emitContactShadows578)
     emit631(&q); // 631b nur Feuerwehr-Bodenschimmer (GEQUAL) strikt vor emitContactShadows578
     emitWashFoam627(&q); // 627 wash627 Schaum strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
+    emit634(&q); // 634 schaukel/wippe/trinkstrahl GEQUAL strikt vor emitContactShadows578
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
