@@ -1720,6 +1720,10 @@ struct Lab522EarlyInit {
 static Lab522EarlyInit lab522EarlyInitInstance;
 static float playerX = kLab522SpawnX;
 static float playerY = kLab522SpawnY;
+// 650 (GP-neutral): Konstanten Dach-/Clip-Fix (VU-Guard-Kugel, Funnel-Wache, secSt-Hysterese)
+static volatile float k650[] __attribute__((section(".data"))) = {1.45f, 0.75f, 0.35f, 12.0f, 3600.0f, 4624.0f, 36100.0f, 29584.0f, 0.30f, 0.75f, 0.85f}; // 650b: [8] Schuerzen-Z-Abstand, [9] Gebaeude-Nebel-Distanzskala, [10] Gebaeude-Nebel-Obergrenze
+static int s_cnt650VuFall __attribute__((section(".bss")))= 0; // 650: VU-Guard-Fallbacks (vu551c-Log)
+static int s_cnt650Funnel __attribute__((section(".bss")))= 0; // 650: Funnel-Wachen-Verwerfungen (vu551c-Log)
 
 // ---- Abschnitts-Nachladung (R12) -----------------------------------
 // Nur der Spieler-Abschnitt und seine Nachbarn (+-1) sind voll aktiv,
@@ -1750,19 +1754,21 @@ static void meshGridBuild398(int psx, int psy); // 398-MESHGRID: Impl nach cpuMe
 static void meshGridBoot398(void); // 398-MESHGRID: Boot-Zahl fixieren + Erstaufbau
 static bool meshGridVisible398(int e); // 398-MESHGRID: Impl nach cpuMeshVisibleEx
 static int s_lastSecX  __attribute__((section(".data")))= -999, s_lastSecY  __attribute__((section(".data")))= -999;
-static int secStateForSec(int sec, float x, float y, int psx, int psy) {
+static int secStateForSec(int sec, float x, float y, int psx, int psy, int cur = -1) { // 650: cur = aktueller Zustand (Hysterese)
     int dx = secOfX(sec) - psx; if (dx < 0) dx = -dx;
     int dy = secOfY(sec) - psy; if (dy < 0) dy = -dy;
     int d = dx > dy ? dx : dy;
     if (d <= 1) return 0; // eigener + Nachbar-Abschnitt: voll (kein Float nötig)
     float ex = x - playerX, ey = y - playerY;
-    if (d == 2) return (ex * ex + ey * ey) < 4096.0f ? 0 : 1; // < 64 m immer voll
+    if (d == 2) { float dd650 = ex * ex + ey * ey; if (dd650 < k650[4]) return 0; if (dd650 > k650[5]) return 1; if (cur == 0) return 0; if (cur == 1) return 1; return dd650 < 4096.0f ? 0 : 1; } // 650-Hysterese: <60 m voll, >68 m LOD
+    if (cur == 1) return (ex * ex + ey * ey) < k650[6] ? 1 : 2; // 650-Hysterese: LOD haelt bis 190 m
+    if (cur == 2) return (ex * ex + ey * ey) < k650[7] ? 1 : 2; // 650-Hysterese: zurueck erst unter 172 m
     // Achsen-Schnelltest: ferne Boxen ohne Multiplikation als aus.
     if (ex > 180.0f || ex < -180.0f || ey > 180.0f || ey < -180.0f) return 2; // RONNIE58-V58
     return (ex * ex + ey * ey) < 32400.0f ? 1 : 2; // RONNIE58-V58: < 180 m mindestens LOD
 }
-static int secStateFor(float x, float y, int psx, int psy) {
-    return secStateForSec(secIndexOf(x, y), x, y, psx, psy);
+static int secStateFor(float x, float y, int psx, int psy, int cur = -1) { // 650
+    return secStateForSec(secIndexOf(x, y), x, y, psx, psy, cur);
 }
 
 // ---- R15: HESEPE.PAK Disc-Chunks (tools/gen_hesepe_pak.py) ----
@@ -2558,6 +2564,39 @@ static void publish473() {
             if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
             int cell572=sj572*152+si572; s_next572[i572]=s_head572[cell572]; s_head572[cell572]=(short)(i572+1);
         }
+        for(int i650b=0;i650b<n572;i650b++){ CpuBox &b650b=cpuBoxes[PAK_BOX_WIN_START+i650b];
+            if(b650b.pattern!=49) continue;
+            unsigned int h650b=2166136261u;
+            h650b=(h650b^(unsigned int)(int)(b650b.cen[0]*4.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.cen[1]*4.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.cen[2]*4.0f))*16777619u;
+            h650b=(h650b^(unsigned int)(int)(b650b.hx*16.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.hy*16.0f))*16777619u;
+            h650b=(h650b^(unsigned int)(int)(b650b.ax0[0]*64.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax0[1]*64.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax1[0]*64.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax1[1]*64.0f))*16777619u;
+            h650b|=1u;
+            int si650b=(int)((b650b.cen[0]+9728.0f)/128.0f), sj650b=(int)((b650b.cen[1]+8704.0f)/128.0f);
+            if(si650b<0)si650b=0; if(si650b>151)si650b=151; if(sj650b<0)sj650b=0; if(sj650b>135)sj650b=135;
+            unsigned char nb650b=0;
+            for(int k650b=0;k650b<4;k650b++){
+                float ox650b,oy650b,mx650b,my650b;
+                if(k650b==0){ox650b=b650b.ax1[0];oy650b=b650b.ax1[1];mx650b=b650b.cen[0]+ox650b*b650b.hy;my650b=b650b.cen[1]+oy650b*b650b.hy;}
+                else if(k650b==1){ox650b=-b650b.ax1[0];oy650b=-b650b.ax1[1];mx650b=b650b.cen[0]-b650b.ax1[0]*b650b.hy;my650b=b650b.cen[1]-b650b.ax1[1]*b650b.hy;}
+                else if(k650b==2){ox650b=b650b.ax0[0];oy650b=b650b.ax0[1];mx650b=b650b.cen[0]+ox650b*b650b.hx;my650b=b650b.cen[1]+oy650b*b650b.hx;}
+                else{ox650b=-b650b.ax0[0];oy650b=-b650b.ax0[1];mx650b=b650b.cen[0]-b650b.ax0[0]*b650b.hx;my650b=b650b.cen[1]-b650b.ax0[1]*b650b.hy;}
+                float px650b=mx650b+ox650b*2.2f, py650b=my650b+oy650b*2.2f; bool nach650b=false;
+                for(int sj2=sj650b-1;sj2<=sj650b+1&&!nach650b;sj2++){ if(sj2<0||sj2>135)continue;
+                    for(int si2=si650b-1;si2<=si650b+1&&!nach650b;si2++){ if(si2<0||si2>151)continue;
+                        for(int j650b=s_head572[sj2*152+si2];j650b!=0;j650b=s_next572[j650b-1]){
+                            int qi650b=j650b-1; if(qi650b==i650b)continue;
+                            CpuBox &q650b=cpuBoxes[PAK_BOX_WIN_START+qi650b];
+                            float dx650b=px650b-q650b.cen[0], dy650b=py650b-q650b.cen[1];
+                            if(dx650b>40.0f||dx650b<-40.0f||dy650b>40.0f||dy650b<-40.0f)continue;
+                            float uu650b=dx650b*q650b.ax0[0]+dy650b*q650b.ax0[1], vv650b=dx650b*q650b.ax1[0]+dy650b*q650b.ax1[1];
+                            if(uu650b<=q650b.hx+2.5f&&uu650b>=-q650b.hx-2.5f&&vv650b<=q650b.hy+2.5f&&vv650b>=-q650b.hy-2.5f){ nach650b=true; break; }
+                        }
+                    }
+                }
+                if(!nach650b)nb650b|=(unsigned char)(k650b==0?1:(k650b==1?2:(k650b==2?4:8)));
+            }
+            s_key572[i650b]=h650b; s_glow572[i650b]=nb650b;
+        }
     }
     memcpy(s_meshHouse+PAK_MESH_WIN_START,nextHouseM473,s_pakStageM408*sizeof(short));
     memcpy(s_pakSecBox381,nextBox473,sizeof(nextBox473));
@@ -2930,17 +2969,17 @@ static void updateSections(bool force) {
     int nFull = 0, nLod = 0, nOff = 0;
     for (int i = 0; i < numCpuBoxes; i++) {
         CpuBox *b = &cpuBoxes[i];
-        int st = secStateForSec(b->sec, b->cen[0], b->cen[1], psx, psy);
+        int st = secStateForSec(b->sec, b->cen[0], b->cen[1], psx, psy, b->secSt);
         if (st == 2 && b->rad > SEC_SIZE) st = 1; // Grasplatten nie ganz weg
         b->secSt = st;
         if (st == 0) nFull++; else if (st == 1) nLod++; else nOff++;
     }
     for (int i = 0; i < numCpuMeshes; i++)
-        cpuMeshes[i].secSt = (uint8)secStateFor(cpuMeshes[i].x, cpuMeshes[i].y, psx, psy);
+        cpuMeshes[i].secSt = (uint8)secStateFor(cpuMeshes[i].x, cpuMeshes[i].y, psx, psy, cpuMeshes[i].secSt);
     for (int i = 0; i < numWallCols; i++) {
         WallCol *wc = &wallCols[i];
         float cx = (wc->minX + wc->maxX) * 0.5f, cy = (wc->minY + wc->maxY) * 0.5f;
-        wc->secSt = secStateForSec(wc->sec, cx, cy, psx, psy);
+        wc->secSt = secStateForSec(wc->sec, cx, cy, psx, psy, wc->secSt);
     }
     s_lastSecX = psx; s_lastSecY = psy;
     meshGridBuild398(psx, psy); // 398-MESHGRID: Eintraege zur neuen Spieler-Sektion (secSt oben unveraendert)
@@ -11521,17 +11560,17 @@ static void updateSecStates408(int psx, int psy) { // 408-STREAM: secSt/Kollisio
     int nFull = 0, nLod = 0, nOff = 0;
     for (int i = 0; i < numCpuBoxes; i++) {
         CpuBox *b = &cpuBoxes[i];
-        int st = secStateForSec(b->sec, b->cen[0], b->cen[1], psx, psy);
+        int st = secStateForSec(b->sec, b->cen[0], b->cen[1], psx, psy, b->secSt);
         if (st == 2 && b->rad > SEC_SIZE) st = 1;
         b->secSt = st;
         if (st == 0) nFull++; else if (st == 1) nLod++; else nOff++;
     }
     for (int i = 0; i < numCpuMeshes; i++)
-        cpuMeshes[i].secSt = (uint8)secStateFor(cpuMeshes[i].x, cpuMeshes[i].y, psx, psy);
+        cpuMeshes[i].secSt = (uint8)secStateFor(cpuMeshes[i].x, cpuMeshes[i].y, psx, psy, cpuMeshes[i].secSt);
     for (int i = 0; i < numWallCols; i++) {
         WallCol *wc = &wallCols[i];
         float cx = (wc->minX + wc->maxX) * 0.5f, cy = (wc->minY + wc->maxY) * 0.5f;
-        wc->secSt = secStateForSec(wc->sec, cx, cy, psx, psy);
+        wc->secSt = secStateForSec(wc->sec, cx, cy, psx, psy, wc->secSt);
     }
 } // 408-STREAM
 static void trafficReset482(); // 482-RESET Vorab-Deklaration (Def. unten)
@@ -37013,7 +37052,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         if (a[2] < 0.0f || b[2] < 0.0f || c[2] < 0.0f) {
             float mnx510d = 9e9f, mxx510d = -9e9f, mny510d = 9e9f;
             for (int j510d = 0; j510d < na; j510d++) { float rx510d = src[j510d][0] / src[j510d][2], ry510d = src[j510d][1] / src[j510d][2]; if (rx510d < mnx510d) mnx510d = rx510d; if (rx510d > mxx510d) mxx510d = rx510d; if (ry510d < mny510d) mny510d = ry510d; }
-            if (mnx510d < -0.76f && mxx510d > 0.76f && mny510d > 0.10f) return;
+            if (mnx510d < -0.76f && mxx510d > 0.76f && mny510d > 0.10f) { float minZ650 = a[2] < b[2] ? a[2] : b[2]; if (c[2] < minZ650) minZ650 = c[2]; if (minZ650 < -k650[3]) { s_cnt650Funnel++; return; } } // 650: 510d-Wache nur fuer Riesenflaechen (Scheitel >12 m hinter dem Auge); Nahflaechen an Hausecken werden korrekt geclippt
         }
     }
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
@@ -37159,7 +37198,7 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
             if (vz <= kFogStart) {
                 t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
             } else {
-                float hz = fogFactor(vz) * fogMul;
+                float hz = fogFactor(vz * ((tex==TEX_ROOF||tex==TEX_BRICK||tex==TEX_PLASTER||tex==TEX_STONE||tex==TEX_FASSADE553K||tex==TEX_FASSADE553P) ? k650[9] : 1.0f)) * fogMul; if(hz>k650[10] && (tex==TEX_ROOF||tex==TEX_BRICK||tex==TEX_PLASTER||tex==TEX_STONE||tex==TEX_FASSADE553K||tex==TEX_FASSADE553P)) hz=k650[10]; // 650b: Gebaeude nie voll vernebelt (kein Himmel-Camouflage im Cull-Bereich)
                 int mr, mg, mb;
                 int lim569 = 160;
                 if (false) { // 569-Adapter AUS V66-Probe
@@ -37709,7 +37748,7 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
         if (vz <= kFogStart) {
             ccv[k][0] = uFlatR; ccv[k][1] = uFlatG; ccv[k][2] = uFlatB;
         } else {
-            float hz = fogFactor(vz) * fogMul;
+            float hz = fogFactor(vz * ((tex==TEX_ROOF||tex==TEX_BRICK||tex==TEX_PLASTER||tex==TEX_STONE||tex==TEX_FASSADE553K||tex==TEX_FASSADE553P) ? k650[9] : 1.0f)) * fogMul; if(hz>k650[10] && (tex==TEX_ROOF||tex==TEX_BRICK||tex==TEX_PLASTER||tex==TEX_STONE||tex==TEX_FASSADE553K||tex==TEX_FASSADE553P)) hz=k650[10]; // 650b: Gebaeude nie voll vernebelt (kein Himmel-Camouflage im Cull-Bereich)
             int mr, mg, mb;
             int lim569 = 160;
             if (false) { // 569-Adapter AUS V66-Probe
@@ -38241,9 +38280,18 @@ struct House493 {
         detNear575=close; detMid575=(dist<K575_5625p0f); wallMat575=mat; doorU575=K575_1e9f; // 575: Detailstufen
         int triVor575=numCpuTris; // 575: Poly-Bilanz
         s_triSoftCap=kTriBudget;
+        int pside650=-1; float pA650=0.0f,pF650=0.0f; int pTint650=0,pMat650=TEX_BRICK; int sT0_650=numCpuTris, sD0_650=droppedCpuTris; // 650b-M2: Seiten-Rollback
         for(side=0;side<4;side++){
+            if(pside650>=0 && droppedCpuTris!=sD0_650){ numCpuTris=sT0_650; droppedCpuTris=sD0_650; int saveSide650=side; side=pside650;
+                if(pside650<2){ float L650=sqrtf(Y*Y+(T-E)*(T-E)); face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,L650*.5f,X,0,(X-R)*.5f); }
+                else if(hip){ face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*.5f,Y,0,0,true); }
+                if(pside650>=2&&!hip)face(wall(-pA650,pF650,H),wall(pA650,pF650,H),wall(0,pF650,T),wall(0,pF650,T),pTint650,pMat650,-pA650/texTileWorld[pMat650],-H/texTileWorld[pMat650],pA650/texTileWorld[pMat650],-T/texTileWorld[pMat650],0,true);
+                panel(-pA650,pA650,0.0f,H,pF650,pTint650,pMat650);
+                side=saveSide650; }
+            sT0_650=numCpuTris; sD0_650=droppedCpuTris;
             float s=(side&1)?-1:1;
             float eye=(side<2?ey:ex)*s,F=side<2?D:W,A=side<2?W:D;
+            pside650=side; pA650=A; pF650=F; pTint650=tint; pMat650=mat; // 650b-M2
             curA553b=A;curF553b=F;curH553b=H; // 553b panelAO
             float sun=s*(side<2?cs*daySunDir[1]-sn*daySunDir[0]:cs*daySunDir[0]+sn*daySunDir[1]);
             shade=dayAmb+daySunI*.42f*clampf(.55f*daySunDir[2]+.8f*sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
@@ -38368,6 +38416,12 @@ struct House493 {
             if(rows==2&&(detNear575||detMid575))panel(-A,A,H*K575_p5f-K575_p07f,H*K575_p5f+K575_p07f,F+K575_p035f,0xb5a996); // 575: Geschossband
             if(detNear575){panel(-A-K575_p02f,-A+K575_p22f,lower,H,F+K575_p03f,0xa89888);panel(A-K575_p22f,A+K575_p02f,lower,H,F+K575_p03f,0xa89888);} // 575: Eckpilaster nah
         }
+        if(pside650>=0 && droppedCpuTris!=sD0_650){ numCpuTris=sT0_650; droppedCpuTris=sD0_650; int saveSide650=side; side=pside650;
+                if(pside650<2){ float L650=sqrtf(Y*Y+(T-E)*(T-E)); face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,L650*.5f,X,0,(X-R)*.5f); }
+                else if(hip){ face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*.5f,Y,0,0,true); }
+                if(pside650>=2&&!hip)face(wall(-pA650,pF650,H),wall(pA650,pF650,H),wall(0,pF650,T),wall(0,pF650,T),pTint650,pMat650,-pA650/texTileWorld[pMat650],-H/texTileWorld[pMat650],pA650/texTileWorld[pMat650],-T/texTileWorld[pMat650],0,true);
+                panel(-pA650,pA650,0.0f,H,pF650,pTint650,pMat650);
+                side=saveSide650; }
         if(home&&code<10&&(detNear575||detMid575)){ // 575: Fallrohr + Firstziegel (Anbauteile, Dachflaeche unveraendert)
             int fs575=b->tuerNord?0:1; float fd575=fs575<2?D:W, pA575=fs575<2?W:D;
             float fEye575=fs575==0?ey:fs575==1?-ey:fs575==2?ex:-ex;
@@ -38903,7 +38957,7 @@ struct Irreg505 {
         float light=dayAmb+daySunI*0.42f*sun;
         int cap=s_triSoftCap;s_triSoftCap=numCpuTris+8; // 572: Schuerze immer zeichnen
         float dz569=(float)(signed char)b->col.blue*0.025f; // 569: Oberkante folgt der Dachneigung (Endkante), Langkante dz=0
-        float topM569=b->cen[2]+b->hz+0.03f, bot569=b->cen[2]-b->hz-0.03f;
+        float topM569=b->cen[2]+b->hz+k650[8], bot569=b->cen[2]-b->hz-k650[8]; // 650b: Z-Abstand gegen Fugenflackern
         float A[3],B[3],C[3],D[3];
         wpt(-b->hx,0.0f,bot569,A);wpt(b->hx,0.0f,bot569,B);wpt(b->hx,0.0f,topM569+dz569*0.5f,C);wpt(-b->hx,0.0f,topM569-dz569*0.5f,D);
         float tile569=texTileWorld[mat];
@@ -38927,14 +38981,14 @@ static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg za
             v.x=b->cen[0];v.y=b->cen[1];v.w=2*b->hx;v.d=2*b->hy;
             v.hoehe=2*b->hz;v.typ=7;v.tuerNord=1;v.sg=b->col.green;
             House493 kit;kit.draw(&v,(int)fabsf(v.x*7+v.y*13),b->pattern-32,b->ax0);
-            if(droppedCpuTris!=lost505b){ numCpuTris=begin505b; droppedCpuTris=lost505b; emitCpuBoxBody(b); } // 475: keine Teilfassade (V22 505-F3)
+            // 650b-M2: kein Fassaden-Rollback mehr (Seiten-Recovery in House493::draw)
         }
     }else if(b->pattern==9){
         int bi=s_boxHouse[b-cpuBoxes];
         if(bi>=0&&numCpuTris<s_triSoftCap){
             int begin505b=numCpuTris,lost505b=droppedCpuTris;
             House493 kit;kit.draw(&kVillageBuildings[bi],bi,-1,b->ax0);
-            if(droppedCpuTris!=lost505b){ numCpuTris=begin505b; droppedCpuTris=lost505b; emitCpuBoxBody(b); } // V22 505-F3
+            // 650b-M2: kein Fassaden-Rollback mehr (Seiten-Recovery in House493::draw)
         }else emitCpuBoxBody(b); // 505: kein Index/Budget voll -> Body statt Loch (R1-S2b.1)
     }else{
         if((unsigned int)b>=(unsigned int)(cpuBoxes+PAK_BOX_WIN_START) && (unsigned int)b<(unsigned int)(cpuBoxes+MAX_CPU_BOXES)){
@@ -44246,14 +44300,16 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     if (vuTrisFrame551 + d->tCount > 1048576) { vuFall551++; return 0; } // 574b: VU-eigenes Frame-Budget; 551h: 1M Tris (Spill-Kicks zaehlen mit)
     if (d->tCount > kVuMaxTri551) { vuFall551++; return 0; } // 551h: Queue voll -> Spill unten statt CPU
     float msx = m->sx > m->sy ? m->sx : m->sy; if (m->sz > msx) msx = m->sz;
-    float rs = d->radius * msx;
-    if (MT[2] - rs < 0.10f /* 574a: Guard gelockert (Mikrocode-Nahverwerfung + GS-Clip tragen), sonst HD-Karosserie bei <2,8 m CPU */) { vuFall551++; return 0; }
-    if (MT[2] + rs > kFarZ) { vuFall551++; return 0; }
+    float hz650 = d->halfZ * m->sz; float rsBase650 = d->radius * msx; // 650: Kugelzentrum = Ursprung + (0,0,halfZ*sz); Tabellen-Radius ist nur XY-Radius, nicht 3D-Kugel
+    float rs650 = sqrtf(rsBase650 * rsBase650 + hz650 * hz650) * k650[0] + k650[1]; // 650: ehrliche 3D-Kugel (Faktor + Marge), deckt alle Vertices
+    float C650[3]; C650[0] = MT[0] + viewRight[2] * hz650; C650[1] = MT[1] + viewUp[2] * hz650; C650[2] = MT[2] + viewFwd[2] * hz650; // 650: Kugelzentrum in Sichtraum
+    if (C650[2] - rs650 < k650[2]) { vuFall551++; s_cnt650VuFall++; return 0; } // 650-Guard (574a verschaerft): Kugel gegen Near-Ebene
+    if (C650[2] + rs650 > kFarZ) { vuFall551++; s_cnt650VuFall++; return 0; }
     const float g551 = 4.932f, gn551 = 5.032f;
-    if (MT[0] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
-    if (-MT[0] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
-    if (MT[1] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
-    if (-MT[1] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
+    if (C650[0] - g551 * C650[2] + gn551 * rs650 > 0.0f) { vuFall551++; s_cnt650VuFall++; return 0; }
+    if (-C650[0] - g551 * C650[2] + gn551 * rs650 > 0.0f) { vuFall551++; s_cnt650VuFall++; return 0; }
+    if (C650[1] - g551 * C650[2] + gn551 * rs650 > 0.0f) { vuFall551++; s_cnt650VuFall++; return 0; }
+    if (-C650[1] - g551 * C650[2] + gn551 * rs650 > 0.0f) { vuFall551++; s_cnt650VuFall++; return 0; }
     int listOk551 = vuListEnsure551(id); // 551h: Liste fehlt (Pool/Bau-Budget) -> Spill-Kick baut im Flush
     VuQ551 qq551; float (*uu)[4] = (float (*)[4])qq551.uni;
     for (int i = 0; i < 128; i++) qq551.uni[i] = 0.0f;
@@ -44368,14 +44424,16 @@ static int vuQueueFig551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     if (vuTrisFrame551 + d->tCount > 1048576) { vuFall551++; return 0; } // 574b-Budget wie vuQueue551; 551h: 1M
     if (d->tCount > kVuMaxTri551) { vuFall551++; return 0; } // 551h: kein Fig-Cap mehr (Dyn-Strom/Queue voll -> Spill-Rebuild)
     float msx = m->sx > m->sy ? m->sx : m->sy; if (m->sz > msx) msx = m->sz;
-    float rs = d->radius * msx;
-    if (MT[2] - rs < 0.10f) { vuFall551++; return 0; } // Guard wie vuQueue551 (574a)
-    if (MT[2] + rs > kFarZ) { vuFall551++; return 0; }
+    float hz650 = d->halfZ * m->sz; float rsBase650 = d->radius * msx; // 650: Kugelzentrum = Ursprung + (0,0,halfZ*sz); Tabellen-Radius ist nur XY-Radius, nicht 3D-Kugel
+    float rs650 = sqrtf(rsBase650 * rsBase650 + hz650 * hz650) * k650[0] + k650[1]; // 650: ehrliche 3D-Kugel (Faktor + Marge), deckt alle Vertices
+    float C650[3]; C650[0] = MT[0] + viewRight[2] * hz650; C650[1] = MT[1] + viewUp[2] * hz650; C650[2] = MT[2] + viewFwd[2] * hz650; // 650: Kugelzentrum in Sichtraum
+    if (C650[2] - rs650 < k650[2]) { vuFall551++; s_cnt650VuFall++; return 0; } // 650-Guard (574a verschaerft): Kugel gegen Near-Ebene
+    if (C650[2] + rs650 > kFarZ) { vuFall551++; s_cnt650VuFall++; return 0; }
     const float g551 = 4.932f, gn551 = 5.032f;
-    if (MT[0] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
-    if (-MT[0] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
-    if (MT[1] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
-    if (-MT[1] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
+    if (C650[0] - g551 * C650[2] + gn551 * rs650 > 0.0f) { vuFall551++; s_cnt650VuFall++; return 0; }
+    if (-C650[0] - g551 * C650[2] + gn551 * rs650 > 0.0f) { vuFall551++; s_cnt650VuFall++; return 0; }
+    if (C650[1] - g551 * C650[2] + gn551 * rs650 > 0.0f) { vuFall551++; s_cnt650VuFall++; return 0; }
+    if (-C650[1] - g551 * C650[2] + gn551 * rs650 > 0.0f) { vuFall551++; s_cnt650VuFall++; return 0; }
     int dynOff551 = 0, dynQwc551 = 0;
     int dynOk551 = vuBuildFig551(d, tex548, &dynOff551, &dynQwc551); // 551h: 0 = Dyn-Strom voll -> Spill (Flush baut neu)
     VuQ551 qq551; float (*uu)[4] = (float (*)[4])qq551.uni;
@@ -53316,7 +53374,7 @@ AppEventHandler(sk::Event e, void *param)
                    ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f), skip531, wkY473, f3w473, f3r473, rnW473, rnR473, latN473, (double)latTicks473 / 294912.0, (double)latMax473 / 294912.0); // 556
             fflush(stdout);
 #if defined(ASYLHEIM_VU1_551)
-            if (vuTris551 || vuFall551) printf("vu551c tris=%d inst=%d usPerTri=%.3f fall=%d broken=%d ticks=%u phDma=%u phGrace=%u phClear=%u pollMax=%u welt=%u flush=%u hud=%u pre=%u lists=%d poolKB=%d resets=%d spill=%d kicks=%d skE=%d\n", vuTris551, vuInst551, vuTris551 ? (double)vuTicks551 * 1000.0 / (294912.0 * (double)vuTris551) : 0.0, vuFall551, vuBroken551, vuTicks551, vuPhDma551, vuPhGrace551, vuPhClear551, vuPollMax551, vuPhWelt551, vuPhFlush551, vuPhHud551, vuPhPre551, vuListBuilds551, vuPoolUsed551 / 256, vuPoolResets551, vuSpillTot551, vuKicks551, vuSkipE551);
+            if (vuTris551 || vuFall551) printf("vu551c tris=%d inst=%d usPerTri=%.3f fall=%d broken=%d ticks=%u phDma=%u phGrace=%u phClear=%u pollMax=%u welt=%u flush=%u hud=%u pre=%u lists=%d poolKB=%d resets=%d spill=%d kicks=%d skE=%d f650=%d fun650=%d\n", vuTris551, vuInst551, vuTris551 ? (double)vuTicks551 * 1000.0 / (294912.0 * (double)vuTris551) : 0.0, vuFall551, vuBroken551, vuTicks551, vuPhDma551, vuPhGrace551, vuPhClear551, vuPollMax551, vuPhWelt551, vuPhFlush551, vuPhHud551, vuPhPre551, vuListBuilds551, vuPoolUsed551 / 256, vuPoolResets551, vuSpillTot551, vuKicks551, vuSkipE551, s_cnt650VuFall, s_cnt650Funnel);
 #endif
             printf("phhist528d %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", phHist528d[0], phHist528d[1], phHist528d[2], phHist528d[3], phHist528d[4], phHist528d[5], phHist528d[6], phHist528d[7], phHist528d[8], phHist528d[9], phHist528d[10], phHist528d[11], phHist528d[12], phHist528d[13], phHist528d[14], phHist528d[15], phHist528d[16], phHist528d[17], phHist528d[18], phHist528d[19], phHist528d[20], phHist528d[21], phHist528d[22], phHist528d[23], phHist528d[24], phHist528d[25], phHist528d[26], phHist528d[27], phHist528d[28], phHist528d[29], phHist528d[30], phHist528d[31], phHist528d[32], phHist528d[33], phHist528d[34], phHist528d[35], phHist528d[36], phHist528d[37], phHist528d[38], phHist528d[39], phHist528d[40], phHist528d[41], phHist528d[42], phHist528d[43], phHist528d[44], phHist528d[45], phHist528d[46], phHist528d[47], phHist528d[48], phHist528d[49], phHist528d[50], phHist528d[51], phHist528d[52], phHist528d[53], phHist528d[54], phHist528d[55], phHist528d[56], phHist528d[57], phHist528d[58], phHist528d[59], phHist528d[60], phHist528d[61], phHist528d[62], phHist528d[63], phHist528d[64], phHist528d[65], phHist528d[66], phHist528d[67]);
             printf("gshist528e %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", gsHist528e[0], gsHist528e[1], gsHist528e[2], gsHist528e[3], gsHist528e[4], gsHist528e[5], gsHist528e[6], gsHist528e[7], gsHist528e[8], gsHist528e[9], gsHist528e[10], gsHist528e[11], gsHist528e[12], gsHist528e[13], gsHist528e[14], gsHist528e[15], gsHist528e[16], gsHist528e[17], gsHist528e[18], gsHist528e[19], gsHist528e[20], gsHist528e[21], gsHist528e[22]);
