@@ -3987,7 +3987,7 @@ static float k622[] = {
     0.86f, 0.10f, 0.52f, 0.98f, 1.82f, 0.44f, 0.44f, 0.08f, 0.02f, // 12 Rahmen-Versatz,13 Rahmen-W,14 Rahmen-D,15 Rahmen-H,16 Sitz-W,17 Sitz-D,18 Sitz-z0,19 Sitz-H,20 Sitz-Vorversatz
     1.82f, 0.08f, 0.58f, 0.44f, -0.22f, 1.9f, 0.6f,  // 21 Lehne-W,22 Lehne-D,23 Lehne-z0,24 Lehne-H,25 Lehne-Versatz,26 Bank-Koll-W,27 Bank-Koll-D
     0.16f, 1.02f, 0.34f, 0.08f, 0.56f, 0.34f, 0.52f,  // 28 Kasten-Pfosten-W,29 Pfosten-H (=Kasten-z0),30 Platte-W,31 Platte-H,32 Kasten-W,33 Kasten-D,34 Kasten-H
-    0.60f, 0.38f, 1.54f, 0.07f, 0.40f, 0.04f, 1.38f, 0.06f, -0.27f, 0.5f, 0.4f, // 35 Deckel-W,36 Deckel-D,37 Deckel-z0,38 Deckel-H,39 Schlitz-W,40 Schlitz-D,41 Schlitz-z0,42 Schlitz-H,43 Schlitz-Versatz,44 Koll-W,45 Koll-D
+    0.60f, 0.38f, 1.54f, 0.07f, 0.40f, 0.04f, 1.38f, 0.06f, -0.19f, 0.5f, 0.4f, // 35 Deckel-W,36 Deckel-D,37 Deckel-z0,38 Deckel-H,39 Schlitz-W,40 Schlitz-D,41 Schlitz-z0,42 Schlitz-H,43 Schlitz-Versatz,44 Koll-W,45 Koll-D
     1.15f, 0.72f, 1.02f, 1.05f, 0.60f, 0.22f, 1.19f, 0.76f, 1.24f, 0.08f, // 46 Glas-Koerper-W,47 -D,48 -H (=Oberteil-z0),49 Oberteil-W,50 -D,51 -H,52 Deckel-W,53 -D,54 Deckel-z0,55 Deckel-H
     0.55f, 0.05f, 1.10f, 0.09f, -0.39f, 1.2f, 0.8f,  // 56 Glas-Schlitz-W,57 -D,58 -z0,59 -H,60 -Versatz,61 Koll-W,62 Koll-D
     -21.0f, -28.6f, 20.5f, -28.6f, 0.5f, -21.5f, 27.5f, 12.0f, // 63..70 Baenke x/y (B1,B2,B3,B4)
