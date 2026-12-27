@@ -31025,7 +31025,7 @@ static void automaten617HintOverride(void) {
 }
 // 636-BAECKERSTAND baecker636: Broetchen-Kauf per KREUZ (X) zu Fuss in der
 // 2,2-m-Zone, strikt !playerInHall(); Hinweis nur bei LP<100 (617/624-Muster).
-static float broetCd636 = 0.0f; // 636: Broetchen-Cooldown s
+static float broetCd636 __attribute__((section(".bss"))) = 0.0f; // 636: Broetchen-Cooldown s
 static int baecker636Zone(void) {
     if (gameState != GS_PLAY || drivingBulli || playerInHall()) return 0;
     float dx636 = playerX - k636[0], dy636 = playerY - k636[1];
@@ -31069,11 +31069,11 @@ static void baecker636HintOverride(void) {
 // (Sonnenaufgang 6,5 h / Abendrot 17,75 h / Regenbeginn weatherState 0/1->2).
 // Kein neuer Draw: Normalbetrieb exakt 0 Extra-Draws (nur strcpy auf hintText,
 // Aufruf VOR den Interaktions-Ueberschreibungen 499/617/624/636).
-static float moodT636 = 0.0f;    // Restdauer s
-static float prevDay636 = 0.0f;  // dayClock im Vorframe
-static int prevWet636 = 0;       // weatherState im Vorframe
-static int moodInit636 = 0;      // Erstframe: Vorframe = Ist (kein Fehlalarm)
-static int moodKind636 = 0;      // 1 Morgen, 2 Abendrot, 3 Regen
+static float moodT636 __attribute__((section(".bss"))) = 0.0f;    // Restdauer s
+static float prevDay636 __attribute__((section(".bss"))) = 0.0f;  // dayClock im Vorframe
+static int prevWet636 __attribute__((section(".bss"))) = 0;       // weatherState im Vorframe
+static int moodInit636 __attribute__((section(".bss"))) = 0;      // Erstframe: Vorframe = Ist (kein Fehlalarm)
+static int moodKind636 __attribute__((section(".bss"))) = 0;      // 1 Morgen, 2 Abendrot, 3 Regen
 static int mood636MissionLike(const char *t) { // wie hud480MissionLike (480-HUD-Klassifikation)
     static const char *kPre636[8] = {"STORY", "NAECHSTES ZIEL", "BESCHWERDE",
         "HERMANN HAT SICH", "MUSIK+TANZ IN DER HALLE", "ROULETTE ",
