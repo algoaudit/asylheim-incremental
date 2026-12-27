@@ -8122,6 +8122,23 @@ static void project482(float *x,float *y,float r,float ox,float oy) {
     }
 
 }
+// Alle neuen Floats in EINER .data-Tabelle k651 (GP-Schonung wie 631/649),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. Indizes: 0 Schuh-Abdunkel-Faktor
+// (nur Fussknochen), 1 Schuh-Z-Schwelle mm, 2 Analogkurven-Steigung,
+// 3 Kamera-dt-Klemme s, 4 Kamera-Teleport-Distanz^2, 5 Kamera-Ausfahr-Rate
+// (wie 509), 6 Kollisions-Korrektur-Schwelle^2, 7 Null.
+static volatile float k651[10] __attribute__((section(".data"))) = {
+    0.85f,    // 0 Fuss-Schattierung nur an Schuh-Vertices (vorher x0,12 auf alles <220 mm)
+    220.0f,   // 1 Schuh-Z-Schwelle (Restpose, mm)
+    0.15f,   // 2 Analogkurve: len*(0,85+0,15*len), Voll==1 unveraendert
+    0.05f,   // 3 dt-Klemme Kamera-Glaettung
+    9.0f,    // 4 Teleport-Schwelle Kamera^2 (3 m, wie 509/g518)
+    2.2f,    // 5 Kamera-Ausfahr-Rate 1/s (wie 509-Fahrtkamera)
+    0.0001f, // 6 Korrektur^2-Schwelle Wand-Slide-Abgleich (0,01 m)
+    0.0f,    // 7 Null (Vergleiche ohne neues Literal)
+    0.5f,    // 8 Halber Schritt (slide482-Fallback statt Stillstand)
+    0.45f    // 9 Kamera-Probe-Radius ueber PAK-Waende (P3.8)
+};
 // Opposing normals at tight corners can push the final projection back into
 // a previous wall. Keep a valid tangential step, otherwise stay on the safe side.
 static void slide482(float *x,float *y,float r,float ox,float oy) {
@@ -8131,7 +8148,10 @@ static void slide482(float *x,float *y,float r,float ox,float oy) {
     if(fabsf(*x-ox)+fabsf(*y-oy)<0.55f && !blocked482(*x,*y,r)) return;
     if(!blocked482(tx,oy,r)) { *x=tx; *y=oy; }
     else if(!blocked482(ox,ty,r)) { *x=ox; *y=ty; }
-    else { *x=ox; *y=oy; }
+    else { float hx=ox+(tx-ox)*k651[8],hy=oy+(ty-oy)*k651[8]; // 651: halber Tangentialschritt im Eck statt Stillstand/Ecksnap
+           project482(&hx,&hy,r,ox,oy);
+           if(fabsf(hx-ox)+fabsf(hy-oy)<0.55f && !blocked482(hx,hy,r)) { *x=hx; *y=hy; }
+           else { *x=ox; *y=oy; } }
 }
 // Three overlapping discs cover nose, cabin and tail, including stolen cars.
 static void vehicleSlide482(float *x,float *y,float ox,float oy,float yaw) {
@@ -12036,6 +12056,8 @@ static const float kPitchMax = 1.25f; // ~72 degrees each way
 // Wandabstand um 0,35 m gestrafft: Boom max. 3,05 m statt 3,4 m und
 // Wand-Aufweitung 0,63 m statt 0,28 m, damit hintere Hallenwaende
 // nie am unteren Bildrand hereinschauen.
+// ---- 651: Schwarze Fuesse (P0-2) + rundes Bewegungsgefuehl (P0-3) ----
+
 static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*dt), dt-unabhaengige Zeitkonstante
     float a = 1.0f - expf(-rate * dt); // 423-FAHRGEFUEHL
     if (a < 0.0f) a = 0.0f; // 423-FAHRGEFUEHL
@@ -12189,11 +12211,33 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
                 break;
             }
         }
+        if (!blocked && blocked482(cx, cy, k651[9])) blocked = true; // 651 P3.8: PAK-orientierte Waende/Meshes in der Kamera-Probe (vorher nur wallCols478)
         if (blocked) break;
         dist = d;
     }
-    eye[0] = playerX + fy * kH518Shoulder - fx * dist; // 518a: Schulterkamera
-    eye[1] = playerY - fx * kH518Shoulder - fy * dist;
+    float dist651 = dist; // 651: geglaettete Kamera-Distanz (Einziehen sofort, Ausfahren federt)
+    {   // 651 P0-3: 0,20-m-Stufen der Wandprobe nicht mehr direkt ins Auge geben.
+        static float camDist651  __attribute__((section(".data")))= -1.0f;
+        static float camClock651  __attribute__((section(".data")))= -1.0f;
+        static float camLastX651  __attribute__((section(".bss")))= 0.0f, camLastY651  __attribute__((section(".bss")))= 0.0f;
+        float dtCam651 = k651[7];
+        if (camClock651 >= k651[7]) dtCam651 = gameClock - camClock651;
+        if (dtCam651 < k651[7]) dtCam651 = k651[7];
+        if (dtCam651 > k651[3]) dtCam651 = k651[3];
+        camClock651 = gameClock;
+        float jx651 = playerX - camLastX651, jy651 = playerY - camLastY651;
+        camLastX651 = playerX; camLastY651 = playerY;
+        if (camDist651 < k651[7] || jx651 * jx651 + jy651 * jy651 > k651[4]) {
+            camDist651 = dist; // Erst-/Teleport-Frame: Abstand der Probe uebernehmen
+        } else if (dist < camDist651) {
+            camDist651 = dist; // sofort einziehen: Auge nie weiter als erlaubt (keine Wand-Clips)
+        } else {
+            camDist651 += (dist - camDist651) * ah423Damp(dtCam651, k651[5]); // Ausfahren weich wie 509
+        }
+        dist651 = camDist651;
+    }
+    eye[0] = playerX + fy * kH518Shoulder - fx * dist651; // 518a: Schulterkamera (651: geglaettete Distanz)
+    eye[1] = playerY - fx * kH518Shoulder - fy * dist651;
     // In der LAB-Halle Kamera sauber im Innenraum halten, damit sie nie
     // hinter geschlossener SE-Tuer oder Aussenwaenden steht (LAB522:
     // Clamp im Hallenframe, lokale Grenzen wie frueher x/y).
@@ -33622,7 +33666,8 @@ static void updateGame(float dt, float elapsed) {
                 float tjx = playerX - g527.lx, tjy = playerY - g527.ly;
                 if (tjx*tjx + tjy*tjy > kLit594[18]) { g527.vx = kLit594[0]; g527.vy = kLit594[0]; }
             }
-            float tgtSpd527 = h527TargetSpeed(len, sprinting ? 1 : 0, cfgWalkTempo, cfgSprintTempo);
+            float lenEff651 = len * (k651[0] + k651[2] * len); // 651: feine Mitte (1->1, 0,5->0,4625), Richtung unveraendert
+            float tgtSpd527 = h527TargetSpeed(lenEff651, sprinting ? 1 : 0, cfgWalkTempo, cfgSprintTempo);
             tgtSpd527 *= h527DirFactor(fwd, strafe, len); // 527b: seitwaerts/rueckwaerts ~80 % vor dem Traegheitsschritt; Substanz-Deckel danach unveraendert
             if (sprinting && subSt.smokeT > kLit594[0]) tgtSpd527 *= kLit594[153]; // SUBSTANCE: Kippe -10% Sprint (527-Merge V37)
             if (sprinting && subSt.hangoverT > kLit594[0] && tgtSpd527 > kLit594[196]) tgtSpd527 = kLit594[196]; // SUBSTANCE: Kater-Sprintdeckel 4,4 (527-Merge V37)
@@ -33647,7 +33692,7 @@ static void updateGame(float dt, float elapsed) {
             if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * kLit594[189]) * kLit594[8] * noiseBasis527 * dt; pStepY += cosf(gameClock * kLit594[18]) * kLit594[8] * noiseBasis527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
             if (moving && subStageNow() >= 2) { float lat518 = sinf(gameClock * kLit594[44]) * kLit594[85] * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s (527-Merge V37)
             if (thirdPerson && pStepX * pStepX + pStepY * pStepY > kLit594[198]) // 518a: Figur dreht weich zur Laufrichtung (nur 3. Person; Ego behaelt Blickrichtung, Strafe dreht nicht mit)
-                playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, kLit594[18]);
+                playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, k527LookSmoothRate); // 651: 14/s statt 9/s (exp. Ende kriecht sonst)
             playerX += pStepX;
             playerY += pStepY;
         }
@@ -33716,6 +33761,15 @@ static void updateGame(float dt, float elapsed) {
         }
         playerX = curX392;
         playerY = curY392;
+        if (!drivingBulli && dt > k651[7]) { // 651: Wand-Slide - Ist-Tempo an die echte Bewegung koppeln (nur bei Korrektur)
+            float corrX651 = (playerX - startX481) - pStepX, corrY651 = (playerY - startY481) - pStepY;
+            if (corrX651 * corrX651 + corrY651 * corrY651 > k651[6]) {
+                float avx651 = (playerX - startX481) / dt, avy651 = (playerY - startY481) / dt;
+                float asp651 = sqrtf(avx651 * avx651 + avy651 * avy651);
+                if (asp651 > k527SprintMaxTempo) { float f651 = k527SprintMaxTempo / asp651; avx651 *= f651; avy651 *= f651; }
+                g527.vx = avx651; g527.vy = avy651; // Tangentialtempo bleibt, Wanddruck baut sich nicht auf
+            }
+        }
     }
     Actor481 *hero481 = actor481(playerMeshIdx);
     if (hero481) {
@@ -41625,7 +41679,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         float nd = knx * sunF574[0] + kny * sunF574[1] + knz * sunF574[2]; // 574b-v3: Shade aus Skin-Normale (R^T*Sonne je Figur); kn ist bereits Einheitsnormale (i8/127 oben) - frueher faelschlich nochmal /127 (Shading praktisch nur Ambient)
         if (nd < kLit594[0]) nd = kLit594[0];
         sShade[i] = dayAmb + sunK * nd;
-        if (bz < kLit594[164]) sShade[i] *= kLit594[8]; // 565k: Schuhe an beiden Fuessen dunkel (alle Stufen/Figuren)
+        if ((bones[i] == 15 || bones[i] == 16 || bones[i] == 19 || bones[i] == 20) && bz < k651[1]) sShade[i] *= k651[0]; // 651 P0-2: nur Schuhknochen leicht dunkel (565k x0,12 unter 220 mm traf Haut/Unterschenkel = schwarze Fuesse, auch in der Halle)
         float vx = MT[0] + MV[0][0] * mx + MV[0][1] * my + MV[0][2] * mz;
         float vy = MT[1] + MV[1][0] * mx + MV[1][1] * my + MV[1][2] * mz;
         float tvz = MT[2] + MV[2][0] * mx + MV[2][1] * my + MV[2][2] * mz;
