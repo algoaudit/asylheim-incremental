@@ -14756,6 +14756,51 @@ struct PortGuardAdapter : public GtaGfxGuardHost {
 };
 static GtaGfxGuardState g_portGuardState;
 static PortGuardAdapter g_portGuardHost;
+// 656-ALTWELT (P0-8): alle neuen Floats in EINER .data-Tabelle (GP-neutral, 0 neue .lit4).
+// [0]=Gebaeude-Marge Baumschutz 1,5 m, [1]=Wimpel-Abstand^2 (4 m), [2]=Anzahl Rects unten,
+// [3..6]=Wimpelkette (-10.5,-16.2)-(0.5,-16.2) wie k625[49..52],
+// [7..81]=15 Baum-Ausschlussrects (cx,cy,hw,hd,exp): typ6-Pflaster/Brunnen, Baecker 636,
+// Spielplatz 634, Schaukasten 632, Standuhr 619, Hauptstr.-Band (PAK-Fahrbahn+Gehweg),
+// Haltestellen 508/X2/X4, GfxBus-LAB, 619-Haltestelle s150, P29-Torhaus (Altort-Frame),
+// [82..85]=Utility-Boxen neu, [86..89]=ShelterX2 neu, [90]=Torweg-Halbe (OK +0,02),
+// [91]=Einfahrt-Mitten-z (OK +0,02), [92..95]=Bus-LAB-AABB, [96..99]=P35-LAB-Pylon-AABB,
+// [100..103]=P44-Mast1-AABB, [104..107]=P44-Mast3-AABB, [108..111]=P29-Altort-AABB,
+// [112]=Aushang-Senkung 584, [113..132]=519b-Nachrueckpaare (orig x,y -> neu x,y; k656[113..127] orig, x4 je Eintrag)
+static volatile float k656[] __attribute__((section(".data"))) = {
+    1.5f, 16.0f, 15.0f,                    // 0..2 Margen/Anzahl
+    -10.5f, -16.2f, 0.5f, -16.2f,          // 3..6 Wimpel-Segment
+    -5.0f, -21.5f, 3.8f, 4.05f, 0.0f,      // 7..11 typ6-Pflaster 6x6,5 + 0,8 (Brunnen darin)
+    2.5f, -38.0f, 2.8f, 2.35f, 0.0f,       // 12..16 Baeckerstand 636 + 1,5
+    -20.0f, 19.0f, 8.0f, 5.5f, 0.0f,       // 17..21 Spielplatz 634 (6,5/4,0) + 1,5
+    -0.9f, -26.6f, 2.7f, 2.7f, 0.0f,       // 22..26 Schaukasten 632 r2,7
+    -5.0f, -28.5f, 2.5f, 2.5f, 0.0f,       // 27..31 Standuhr 619 r2,5
+    0.0f, -32.0f, 160.0f, 2.9f, 0.8f,      // 32..36 Hauptstr.-Band y[-35,7,-28,3] (Fahrbahn+Gehwege)
+    -34.0f, -28.75f, 3.4f, 3.4f, 0.0f,     // 37..41 Haltestelle 508 West
+    34.0f, -35.15f, 3.4f, 3.4f, 0.0f,      // 42..46 Haltestelle 508 Ost
+    20.0f, -27.6f, 3.4f, 2.2f, 0.0f,       // 47..51 ShelterX2 neu West (Nordverge-Luecke)
+    138.0f, -37.2f, 3.4f, 2.2f, 0.0f,      // 52..56 ShelterX2 neu Ost (Ortsende suedl. Verge, Luecken im Kern <6,2 m)
+    -118.0f, -28.75f, 3.4f, 3.4f, 0.0f,    // 57..61 Haltestelle Ortsende West
+    118.0f, -28.75f, 3.4f, 3.4f, 0.0f,     // 62..66 Haltestelle Ortsende Ost
+    12.5f, -18.0f, 3.4f, 3.4f, 0.0f,       // 67..71 GfxBus-LAB-Haeuschen (Altort-Frame)
+    40.8f, 23.8f, 5.0f, 5.0f, 0.0f,        // 72..76 619-Haltestelle (Reger s=150)
+    8.0f, -18.5f, 4.0f, 3.4f, 0.0f,        // 77..81 P29-Torhaus (LAB-Frame im Altort)
+    -18.0f, -27.5f, 20.1f, -21.8f,         // 82..85 Utility-Boxen neu (s. buildVillage)
+    56.0f, -8.55f, 94.0f, -18.15f,         // 86..89 ShelterX2-Deltas (Basis -36/44, -19,05 -> Ziele 20,-27,6 / 138,-37,2)
+    0.12f, -0.03f,                         // 90,91 Torweg-Halbe / Einfahrt-z (Oberkanten +0,02)
+    10.5f, 14.5f, -20.5f, -15.5f,          // 92..95 Bus-LAB-AABB
+    -41.0f, -39.0f, -26.0f, -24.0f,        // 96..99 P35-LAB-Pylon-AABB
+    11.5f, 12.7f, -52.0f, -50.8f,          // 100..103 P44-Mast1-AABB (im Haus 9)
+    97.5f, 98.5f, -27.0f, -26.0f,          // 104..107 P44-Mast3-AABB (im Haus 63)
+    -25.0f, 15.0f, -25.0f, 18.0f,          // 108..111 P29-Altort-Frame-AABB (alle 42 Boxen)
+    -60.0f,                                // 112 Aushang-Senkung (P29 am LAB, Kasten folgt nicht)
+    2.2f, -22.8f, 1.0f, -23.0f,           // 113..116 Radbuegel R1 (2.2,-22.8) -> neu
+    -36.97f, -18.42f, -31.97f, -18.42f,    // 117..120 Radbuegel R2 (Fahrbahnrand Reger) -> neu
+    26.5f, -23.5f, 24.75f, -19.25f,          // 121..124 Radbuegel R3 (Hauswand) -> neu
+    47.0f, -53.2f, 42.5f, -58.2f,          // 125..128 Radbuegel R4 -> neu
+    -9.0f, -20.6f, -10.25f, -18.75f,        // 129..132 Bank 519 (0,9 m vor Haus20) -> neu
+    -0.20f, -0.24f,                          // 133,134 585-A-Gras-Mitten-z (OK -0,10/-0,14 statt -0,27/-0,31)
+    -10.5f, -18.5f, -32.4f, 1.6f             // 135..138 Felsen neu (Sparkasse raus / Reger-Asphalt raus)
+};
 struct PortBusAdapter : public GfxBusShelterHost {
     virtual int addBox(float cx, float cy, float cz, float yaw,
                        float hx, float hy, float hz,
@@ -14771,6 +14816,7 @@ struct PortBusAdapter : public GfxBusShelterHost {
         cpuBoxes[ci].texTop = tex508ByForm(hx, hy, hz, r, g, b, glow); // 508
         cpuBoxes[ci].texSide = cpuBoxes[ci].texTop; // 508
         if (glow) cpuBoxes[ci].glow = 1;
+        if (cx > k656[92] && cx < k656[93] && cy > k656[94] && cy < k656[95]) hideCpuBox(ci); // 656: LAB-Haeuschen im LAB-Frame steht im Altort -> aus
         return ci;
     }
 };
@@ -15200,6 +15246,7 @@ static int p29HostAddBox(void *ctx, float cx, float cy, float cz,
     cpuBoxes[ci].texTop = tex514ByForm(hx, hy, hz, r, g, b, glow); // 514
     cpuBoxes[ci].texSide = cpuBoxes[ci].texTop; // 514
     cpuBoxes[ci].glow = glow ? 1 : 0;
+    if (cx > k656[108] && cx < k656[109] && cy > k656[110] && cy < k656[111]) hideCpuBox(ci); // 656: Campus-Boxen (LAB-Frame) gehoeren nicht in den Altort
     return ci;
 }
 static P29State g_p29State;
@@ -15470,6 +15517,7 @@ static int gp35HostAddBox(void *ctx, float cx, float cy, float cz,
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
     cpuBoxes[ci].texSide = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
     cpuBoxes[ci].glow = glow ? 1 : 0;
+    if (cx > k656[96] && cx < k656[97] && cy > k656[98] && cy < k656[99]) hideCpuBox(ci); // 656: LAB-Pylon (LAB-Frame) im Altort aus
     return ci;
 }
 static Gp35State g_gp35State;
@@ -16032,6 +16080,8 @@ static int gp44HostAddBox(void *ctx, float cx, float cy, float cz,
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
     cpuBoxes[ci].texSide = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
     cpuBoxes[ci].glow = glow ? 1 : 0;
+    if (cx > k656[100] && cx < k656[101] && cy > k656[102] && cy < k656[103]) hideCpuBox(ci); // 656: Warnmast 1 steht im Haus 9 -> aus
+    if (cx > k656[104] && cx < k656[105] && cy > k656[106] && cy < k656[107]) hideCpuBox(ci); // 656: Warnmast 3 steht im Haus 63 -> aus
     return ci;
 }
 static Gp44State g_gp44State;
@@ -18879,7 +18929,7 @@ static int tree349Free(float x, float y) {
             float c = cosf(b->yaw), s = sinf(b->yaw);
             lx = dx * c + dy * s; ly = -dx * s + dy * c;
         }
-        float mx = b->w * 0.5f + 0.8f, my = b->d * 0.5f + 0.8f;
+        float mx = b->w * 0.5f + k656[0], my = b->d * 0.5f + k656[0]; // 656: 1,5 m statt 0,8 m (Kronen frei von Waenden)
         if (lx >= -mx && lx <= mx && ly >= -my && ly <= my) return 0;
     }
     for (i = 0; i < t349N; i++) {
@@ -18902,6 +18952,18 @@ static int tree349Free(float x, float y) {
         float tt628 = clampf(((x - ax628) * ex628 + (y - ay628) * ey628) / (ex628 * ex628 + ey628 * ey628), k628[0], k628[1]);
         float qx628 = ax628 + ex628 * tt628 - x, qy628 = ay628 + ey628 * tt628 - y;
         if (qx628 * qx628 + qy628 * qy628 < k628[6]) return 0;
+    }
+    // 656: Kern-Altlasten (Pflaster/Props/Wimpelkette/Fahrbahn-Band/Haltestellen) aus k656.
+    for (int ri656 = 0; ri656 < (int)k656[2]; ri656++) {
+        const volatile float *r656 = &k656[7 + ri656 * 5];
+        if (x >= r656[0] - r656[2] - r656[4] && x <= r656[0] + r656[2] + r656[4] &&
+            y >= r656[1] - r656[3] - r656[4] && y <= r656[1] + r656[3] + r656[4]) return 0;
+    }
+    {   // Wimpelkette 625: Stamm >= 4 m vom Seil (Krone haengt nicht im Seil)
+        float ex656 = k656[5] - k656[3], ey656 = k656[6] - k656[4];
+        float tt656 = clampf(((x - k656[3]) * ex656 + (y - k656[4]) * ey656) / (ex656 * ex656 + ey656 * ey656), k628[0], k628[1]);
+        float qx656 = k656[3] + ex656 * tt656 - x, qy656 = k656[4] + ey656 * tt656 - y;
+        if (qx656 * qx656 + qy656 * qy656 < k656[1]) return 0;
     }
     return 1;
 }
@@ -22175,7 +22237,7 @@ static void buildVillage() {
     RGBA pave = makeColor(168, 160, 140);
     // Torweg (Verlaengerung des Heim-Hauptwegs) und Ost-West-Strasse.
     // Asphalt/Platten mit Stein-Muster, Mittellinie in hellem Gelb.
-    addBoxTex(0, -27.0f, -lit623[0], lit623[1], 10.0f, lit623[2], makeColor(160, 152, 130), TEX_STONE, -1); // Torweg: Oberkante 0,02 ueber der Strasse
+    addBoxTex(0, -27.0f, -lit623[0], lit623[1], 10.0f, k656[90], makeColor(160, 152, 130), TEX_STONE, -1); // 656: Torweg-OK +0,02 (war -0,02, 1 cm ueber Gehwegplatten = Flimmern)
     {   // R10: Hauptstrasse 300 m in 10-m-Asphaltplatten mit Naehten,
         // Gehwege in 6-m-Platten, Bordsteine in 10-m-Stuecken,
         // Kanaldeckel und Ablaufgitter (viele kleine Boxen statt
@@ -22376,8 +22438,8 @@ static void buildVillage() {
             }
         }
     }
-        addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, lit623[6], lit623[6], 1.0f, 128, 128, 128, 58.0f);
-        addCollisionBox(-24.0f, -28.85f, lit623[8], lit623[27]);
+        addMeshInst(MESH_UTILITY_BOX, k656[82], k656[83], 0.0f, 0.0f, lit623[6], lit623[6], 1.0f, 128, 128, 128, 58.0f); // 656: vor Haus5-Fassade -> Luecke Haus5/Haus20 (2,0 m Wand, 2,3 m Fahrbahn)
+        addCollisionBox(k656[82], k656[83], lit623[8], lit623[27]);
         // Verkehrshelfer: Leitkegel am Torweg/Parkplatz, Schranke an der
         // Parkplatzeinfahrt, Stromkasten an der Tankstelle, Schild am Tor.
         addMeshInst(MESH_CONE, -lit623[49], -lit623[50], 0.0f, 0.0f, lit623[11], lit623[11], lit623[11], 128, 128, 128, 58.0f);
@@ -22399,8 +22461,8 @@ static void buildVillage() {
     }
         addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, lit623[46], lit623[46], lit623[46], 195, 160, 130, 58.0f);
         addCollisionBox(-14.6f, -10.5f, 0.5f, lit623[10]);
-        addMeshInst(MESH_UTILITY_BOX, lit623[55], -24.3f, 0.0f, lit623[31], lit623[47], lit623[47], 1.0f, 128, 128, 128, 58.0f); // 586: westlich der Wand (frei statt Wanddurchdringung)
-        addCollisionBox(lit623[55], -24.3f, lit623[11], lit623[46]);
+        addMeshInst(MESH_UTILITY_BOX, k656[84], k656[85], 0.0f, lit623[31], lit623[47], lit623[47], 1.0f, 128, 128, 128, 58.0f); // 656: vor Haus21-Ostfenstern -> freie Flaeche NO (7,9 m)
+        addCollisionBox(k656[84], k656[85], lit623[11], lit623[46]);
         addMeshInst(MESH_STREET_SIGN, lit623[56], -lit623[55], 0.0f, -lit623[57], 1.0f, 1.0f, lit623[58], 150, 160, 170, 58.0f);
         addCollisionBox(lit623[56], -lit623[55], lit623[48], lit623[48]);
         addSignQuad(SIGN549_PARK, lit623[56], -14.13f, lit623[32], lit623[59], lit623[60], -lit623[57]); // 549 Parken am Tor
@@ -22415,9 +22477,9 @@ static void buildVillage() {
         addOrts558Quad(ORTS558_HESEPE310, -60.16f, -24.4f, lit623[62], lit623[28], lit623[43], lit623[41]);
         addOrts558Quad(ORTS558_HESEPE311, -60.04f, -24.4f, lit623[62], lit623[28], lit623[43], 0.0f);
         // 585-A: Ortsrand-West-Boden. Westlich des Schildes fehlt die PAK-Grundflaechen-Sektion (blaue Leere ab Schildkante).
-        // Ergaenzungs-Gras 7-11 cm unter Fallback-Gras (OK -0.25) und 26 cm unter Strasse (OK -0.08): kein Z-Fighting, Strasse bleibt frei. Nah-Box in Schild-Sektion, Fern-Box dahinter.
-        addBoxTex(-95.0f, -30.0f, -lit623[63], 76.0f, 100.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A nah: x -133..-57, y -80..20, OK -0.32
-        addBoxTex(-210.0f, -30.0f, -lit623[64], 170.0f, 100.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A fern: x -295..-125, y -80..20, OK -0.36
+        // 656: OK jetzt -0.10/-0.14 (2/6 cm unter Strasse -0.08, Stufe 19/23 cm -> geglaettet, kein Z-Fight: Fallback -0.25). // Ergaenzungs-Gras 7-11 cm unter Fallback-Gras (OK -0.25) und 26 cm unter Strasse (OK -0.08): kein Z-Fighting, Strasse bleibt frei. Nah-Box in Schild-Sektion, Fern-Box dahinter.
+        addBoxTex(-95.0f, -30.0f, k656[133], 76.0f, 100.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A nah: x -133..-57, y -80..20, OK -0.10 (656)
+        addBoxTex(-210.0f, -30.0f, k656[134], 170.0f, 100.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A fern: x -295..-125, y -80..20, OK -0.14 (656)
         addBox(58.0f, -36.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100)); // 558c: Osttor suedlich der Fahrbahn (Nordseite war von der Hausfront verdeckt)
         addBox(58.0f, -34.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
         addBox(58.0f, -35.4f, 1.75f, lit623[2], 2.5f, lit623[38], makeColor(30, 32, 36));
@@ -22596,7 +22658,7 @@ static void buildVillage() {
         static const float driveWD2[6][2] = {{4.0f, 3.4f}, {4.0f, 3.4f}, {4.0f, 1.6f},
                                              {4.0f, 1.6f}, {4.0f, 1.6f}, {4.0f, 1.6f}};
         for (int di2 = 0; di2 < 6; di2++)
-            addBoxPTex(driveXY2[di2][0], driveXY2[di2][1], -lit623[7],
+            addBoxPTex(driveXY2[di2][0], driveXY2[di2][1], k656[91], // 656: Einfahrt-OK +0,02 statt koplanar 0,00 (PAK-Gras)
                        driveWD2[di2][0], driveWD2[di2][1], lit623[7], pave, 4,
                        makeColor(138, 130, 112), TEX_STONE, -1);
         // Geparkte Autos: Rueckgasse, Hofgasse, Ringstrassen.
@@ -22637,9 +22699,9 @@ static void buildVillage() {
             addCollisionBox(lx3, ly3, lit623[45], lit623[45]);
         }
         // Bushaltestellen mit Unterstand an den Ringstrassen.
-        static const float shelterX2[2] = {-36.0f, 44.0f};
+        static const float shelterX2[2] = {-36.0f, 44.0f}; // 656: Basiswerte (Ziele = Basis + k656-Delta, sdata-stabil)
         for (int si4 = 0; si4 < 2; si4++) {
-            float bx4 = shelterX2[si4], by4 = -lit623[79];
+            float bx4 = shelterX2[si4] + k656[86 + si4 * 2], by4 = -lit623[79] + k656[87 + si4 * 2]; // 656: aus den Gartenhecken (y=-19,05) auf freie Verge-Luecken // 656: aus den Gartenhecken (y=-19,05) auf freie Verge-Luecken, >=2 m ab Asphalt, >=1,5 m ab Haeusern
             addBox(bx4 - lit623[11], by4, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
             addBox(bx4 + lit623[11], by4, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
             addBox(bx4, by4, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(70, 120, 80));
@@ -22706,7 +22768,7 @@ static void buildVillage() {
         {70,74,80},{70,74,80},{70,74,80},{70,74,80},{170,200,215},
         {170,200,215},{170,200,215},{170,200,215},{190,215,228}};
     for (int i584 = 0; i584 < 14; i584++)
-        addBox(kAus584[i584][0], kAus584[i584][1], kAus584[i584][2],
+        addBox(kAus584[i584][0], kAus584[i584][1], kAus584[i584][2] + k656[112], // 656: Aushang hing am fehlplatzierten P29-Torhaus -> mit aus
                kAus584[i584][3], kAus584[i584][4], kAus584[i584][5],
                makeColor(kAus584C[i584][0], kAus584C[i584][1], kAus584C[i584][2]));
 }
@@ -22772,7 +22834,17 @@ static void buildVillage() {
 
     build638Collisions(); // 638 Packstation/Osthalt/Leitpfosten-Kollisionen (einmalig)
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
+        int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
+        for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
+            for (int pj656 = 0; pj656 < 5; pj656++) {
+                int oi656 = 113 + pj656 * 4; // 656: orig x,y (k656) -> neu x,y; nur Radbuegel/Bank (0 Kollision)
+                if (cpuMeshes[mi656].x == k656[oi656] && cpuMeshes[mi656].y == k656[oi656 + 1] &&
+                    (cpuMeshes[mi656].meshId == MESH_BIKERACK519 || cpuMeshes[mi656].meshId == MESH_BENCH)) {
+                    cpuMeshes[mi656].x = k656[oi656 + 2]; cpuMeshes[mi656].y = k656[oi656 + 3]; // 656
+                }
+            }
+        }
         build568Parked(); // 568 Parkauto CC0
         // Geparkte Autos an den neuen Strassen (6)
         makeCar(54.0f, -53.85f, makeColor(150, 90, 70)); // 599: Luecke vor haus45 (war in Footprint); 509r: war jenseits des Pflasters (Gras)
@@ -23537,10 +23609,14 @@ static void buildRoom() {
                 addMeshInst(tm, wx49, wy49, 0.0f, (float)i * lit623[83], ts, ts, ts, 105, 135, 100, 100.0f);
                 addCollisionBox(wx49, wy49, lit623[94], lit623[94]); // 349-FAHRBAHN: fehlte
             }
-            addMeshInst(MESH_ROCK, -18.0f, -12.5f, 0.0f, 0.5f, lit623[82], lit623[82], lit623[83], 160, 160, 155, 58.0f);
+            addMeshInst(MESH_ROCK, k656[135], k656[136], 0.0f, 0.5f, lit623[82], lit623[82], lit623[83], 160, 160, 155, 58.0f); // 656: war mitten in der Sparkasse -> Garten Ost
+            addCollisionBox(k656[135], k656[136], lit623[82] * 0.5f, lit623[82] * 0.5f); // 656: Kollisionsbox fehlte
             addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, lit623[66], lit623[83], lit623[83], lit623[92], 155, 155, 150, 58.0f);
+            addCollisionBox(17.0f, -13.0f, lit623[83] * 0.5f, lit623[83] * 0.5f); // 656: Kollisionsbox fehlte
             addMeshInst(MESH_ROCK, 24.0f, 2.0f, 0.0f, lit623[91], 1.5f, 1.5f, lit623[62], 165, 165, 160, 58.0f);
-            addMeshInst(MESH_ROCK, -28.9f, -lit623[58], 0.0f, lit623[92], lit623[62], lit623[62], 1.0f, 158, 158, 152, 58.0f);
+            addCollisionBox(24.0f, 2.0f, 1.5f * 0.5f, 1.5f * 0.5f); // 656: Kollisionsbox fehlte
+            addMeshInst(MESH_ROCK, k656[137], k656[138], 0.0f, lit623[92], lit623[62], lit623[62], 1.0f, 158, 158, 152, 58.0f); // 656: war 1,6 m vor Reger-Asphalt -> NW-Gras
+            addCollisionBox(k656[137], k656[138], lit623[62] * 0.5f, lit623[62] * 0.5f); // 656: Kollisionsbox fehlte
         }
     }
 
