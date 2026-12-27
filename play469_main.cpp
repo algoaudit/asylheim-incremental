@@ -4303,7 +4303,57 @@ static volatile float k641[58] __attribute__((section(".data"))) = {
     0.025f, 0.02f,            // 55,56 Schwelle Mitten-z/Halbe z (Band 0,005..0,045, Hoehe 0,04)
     0.0f                      // 57 Reserve
 };
+// ---- 640: Deutscher Dorf-Wegweiser-Mast am Ortskern + gelbe Buecherzelle am
+// Dorfplatz-Rand (X-Interaktion +5 EUR) + warme Abend-Schaufenster Sparkasse /
+// Thomas Philipps. Alle neuen Floats in EINER .data-Tabelle k640 (GP-Schonung wie
+// 625/630/631), 0 neue .lit4-Werte, 0 neue GS-Texturen. Feste Props als CpuBoxen
+// im opaken Tri-Pool-Pass (box610 wie 631b, emit640Dressing nach emitTotem628 im
+// regulaeren Outdoor-Emit), strikt !playerInHall(), damit Spieler/Fahrzeuge sie
+// per Szenen-Z immer sauber verdecken (kein spaeter Overlay-Pass).
+static volatile float k640[112] __attribute__((section(".data"))) = {
+    3600.0f,                  // 0 Cullingradius^2 ab viewEye (60 m)
+    0.25f,                    // 1 Nacht-Gate (nightAmt > 0,25)
+    5.0f, -12.5f,             // 2,3 Wegweiser-Mast Ortskern (frei: Reger 18,9 m, Baumarkt 3,7 m)
+    0.06f, 1.6f, 1.6f,        // 4..6 Mast Halbe xy, Mitten-z, Halbe z (3,2 m hoch)
+    0.17f, 0.06f, 0.06f,      // 7..9 Mastfuss Halbe, Mitten-z, Halbe z
+    0.10f, 3.26f, 0.06f,      // 10..12 Mastkappe Halbe, Mitten-z, Halbe z
+    0.04f,                    // 13 Schild-Rueckversatz (Mitte = 13 + Laenge*Halb)
+    0.22f, 0.04f,             // 14,15 Schild Hoehe, Dicke
+    0.03f, 0.28f, 0.02f, 0.015f, // 16..19 Rand Mehrlaenge je Seite, Hoehe, Dicke, Rueckversatz
+    0.30f, 0.10f, 0.34f, 0.015f, // 20..23 Pfeilspitze Groesse, Spit-zenversatz ab Schildende, Randgroesse, Rueckversatz
+    0.7853982f,               // 24 pi/4 (Pfeilspitzen-Yaw)
+    2.45f, 2.75f, 3.05f,      // 25..27 Schild-Mitten-z BAHNHOF/TANKSTELLE/LAB HESEPE
+    -0.906f, 1.0956f, 2.541f, // 28..30 Zielwinkel ab Mast (echte Richtungen zu Taxi-Stopps)
+    1.30f, 1.60f, 1.62f,      // 31..33 Schild-Laengen BAHNHOF/TANKSTELLE/LAB HESEPE
+    4.5f, -16.0f,             // 34,35 Buecherzelle Dorfplatz-Ostrand (frei: Brunnen 11,0 m)
+    5.76f,                    // 36 Interaktionsradius^2 (2,4 m)
+    60.0f, 5.0f, 3.5f,        // 37..39 Cooldown s, Guthaben EUR, Meldungsdauer s
+    0.09f, 0.09f, 0.55f,      // 40..42 Sockel Mitten-z, Halbe z, Halbe (1,1 m)
+    0.055f, 1.175f, 0.995f, 0.495f, // 43..46 Eckpfosten Halbe, Mitten-z, Halbe z, Achsenversatz
+    0.62f, 2.235f, 0.065f,    // 47..49 Dach Halbe, Mitten-z, Halbe z
+    0.58f, 2.315f, 0.035f,    // 50..52 Kopfrahmen Halbe, Mitten-z (Oberkante 2,35), Halbe z
+    0.47f, 0.03f, 0.44f, 1.15f, 0.97f, // 53..57 Rueckwand Versatz x, Halben x/y, Mitten-z, Halbe z
+    0.55f, 0.50f, 0.025f,     // 58..60 Regalbrett 0 Mitten-z, Stufung, Halbe z
+    0.42f, 0.44f, -0.02f,     // 61..63 Regalbrett Halben x/y, Versatz x
+    -0.32f, 0.16f,            // 64,65 Buecher Startversatz y, Teilung
+    0.15f, 0.10f, 0.06f, -0.10f, // 66..69 Buch Halbe z/x/y, Versatz x
+    0.50f, 0.03f, 0.50f,      // 70..72 Front Versatz -x, Halbe x, Rahmen Halbe y
+    2.05f, 0.12f, 0.30f,      // 73..75 Front Oberrahmen Mitten-z, Halbe z, Unterrahmen Mitten-z
+    0.33f, 0.04f, 1.15f, 0.85f, // 76..79 Frontstege Teilung y, Halbe y, Mitten-z, Halbe z
+    0.50f, 0.02f, 0.44f,      // 80..82 Seitenscheiben Versatz y, Halbe y, Halbe x
+    0.02f, 0.40f, 0.40f, 1.85f, 0.22f, // 83..87 Innenlicht-Panel Halbe x, Versatz x, Halbe y, Mitten-z, Halbe z
+    0.30f, 1.30f,             // 88,89 Kollisionsbox Wegweiser/Zelle (Vollmasse)
+    0.388f, 0.01f,            // 90,91 Ladenlicht Panel |v|-Mitte (Shop476), Panel Halbe v
+    0.12f, 0.06f,             // 92,93 Ladenlicht Panel Einzug u/z in der Glas-Laibung
+    5.66f,                    // 94 Shop476-Frontwinkel (lit623[44] buildVillageBuilding)
+    0.5f,                     // 95 Halb (keine Float-Literale im Code)
+    -19.0f, -15.6f, 12.0f, 9.0f, 0.39f, // 96..100 Sparkasse x/y/w/d, Fenster-Sill (Shop476 kind 0)
+    -5.5f, -8.5f, 13.0f, 10.0f, 1.52f,  // 101..105 Thomas Philipps x/y/w/d, Sill (kind 1)
+    0.038f,                   // 106 Wegweiser-Schrift Pixelgrosse (3x5-Glyphen wie 627)
+    1.55f, 0.20f, 0.09f, 2.60f, 0.75f, // 107..111 Shop476 Spanne-Einzug, Glas-Einzug, Sill+, Glas-Oberkante, Mitte-Versatz
+};
 static int privHausStufe  __attribute__((section(".bss")))= 0;
+
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
 static int privSchaden  __attribute__((section(".bss")))= 0;
 static int stressStatus  __attribute__((section(".bss")))= 0;
@@ -6561,6 +6611,34 @@ static void cola641HintOverride(void) {
     if (nb499ShopOpen) return;
     if (playerInHall()) return;
     if (colaCd641 <= 0.0f && cola641Near()) strcpy(hintText, "X: COLA KAUFEN (2 EUR)");
+}
+
+// 640-BUECHERZELLE: Interaktion zu Fuss < 2,4 m, X gibt +5 EUR (60 s Cooldown).
+// Zone disjunkt zu 617-Automaten (Bank/Bahnhof) und allen 624-Zonen (Validator).
+static float zelleCd640 __attribute__((section(".bss"))) = 0.0f;
+static int zelle640Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx640 = playerX - k640[34], dy640 = playerY - k640[35];
+    return dx640 * dx640 + dy640 * dy640 <= k640[36];
+}
+static void zelle640FrameHook(float dt, unsigned int pressed) {
+    if (zelleCd640 > 0.0f) zelleCd640 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (playerInHall()) return;
+    if (!zelle640Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (zelleCd640 > 0.0f) { showMsg("BUECHERZELLE", "NUR KURZ WARTEN", "", "", 200, 220, 255, k640[39], false); audioTone(2); return; }
+    zelleCd640 = k640[37];
+    creditGeldNow((int)k640[38]);
+    showMsg("TIPP GEFUNDEN! +5 EUR", "BUECHERZELLE AM DORFPLATZ", "", "", 255, 205, 80, k640[39], false);
+    audioTone(1);
+}
+static void zelle640HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (playerInHall()) return;
+    if (zelleCd640 <= 0.0f && zelle640Near()) strcpy(hintText, "X: BUECHERZELLE (+5 EUR)");
 }
 
 // 624-DRIFT: Handbremsen-Drift (L1/KREIS) ueber 28 km/h mit starkem Einschlag, sauber >=1,1 s.
@@ -21825,6 +21903,12 @@ static void pack638HintOverride(void) {
     if (nb499ShopOpen) return;
     if (paketCd638 <= 0.0f && pack638Zone()) strcpy(hintText, "X: PAKET ABHOLEN (+15 EUR)");
 }
+
+// 640-KOLLISIONEN: Wegweiser-Mast + Buecherzelle (einmalig in buildVillage).
+static void build640Collisions(void) {
+    addCollisionBox(k640[2], k640[3], k640[88], k640[88]);
+    addCollisionBox(k640[34], k640[35], k640[89], k640[89]);
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -22436,6 +22520,8 @@ static void buildVillage() {
         // 536a: Suedring-Baumreihe (y=-70,4) mit dem Suedring gestrichen.
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
     build628Dressing(); // 628 Bahnsteig-Baenke/Muelleimer/Linie + Totem-Kollision
+    build640Collisions(); // 640 Wegweiser/Buecherzelle-Kollisionen (einmalig)
+
     build638Collisions(); // 638 Packstation/Osthalt/Leitpfosten-Kollisionen (einmalig)
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
         build519Furniture(); // 519b Strassenmoebel
@@ -32571,6 +32657,8 @@ static void updateGame(float dt, float elapsed) {
     mood636FrameHook(dt); // 636 mood636
     cola641FrameHook(dt, pressed); // 641 Cola-Kuehlbox
     pack638FrameHook(dt, pressed); // 638 post638 Paket-Abholung
+    zelle640FrameHook(dt, pressed); // 640 Buecherzelle-Tipp
+
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
     for (int i = 0; i < 9; i++) { // Welt-Pickups nach 180 s sanft zurueck (Rasier 240 s)
@@ -34910,6 +34998,8 @@ static void updateGame(float dt, float elapsed) {
     baecker636HintOverride(); // 636 baecker636
     trink634HintOverride(); // 634 trink634 Hinweis X: TRINKEN (+10 LP)
     cola641HintOverride(); // 641 Cola-Kuehlbox
+    zelle640HintOverride(); // 640 Buecherzelle
+
 
     if(service614.mist>0) service614.mist-=dt;
     for(int i=0;i<2;i++) if(service614.water[i]>0) service614.water[i]-=dt;
@@ -50443,6 +50533,159 @@ static void __attribute__((noinline)) emit641Dressing() {
     schwelle641Dress();
 }
 
+// 640-DRESSING: Wegweiser/Buecherzelle/Ladenlicht als CpuBoxen im opaken
+// Tri-Pool-Pass (box610/worldBox616 -> emitCpuBox -> cpuTris, wie 631b), damit
+// Spieler/Fahrzeuge sie per Szenen-Z sauber verdecken. Kein GEQUAL-/Overlay-Pass.
+static void __attribute__((noinline)) box640H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// 640-TEXT: 3x5-Glyphen wie 627 (Glyphen-/Pixelmasse aus k627), beidseitig lesbar
+// (+Seite gespiegelt wie text627Box, -Seite ungespiegelt), K-Glyphe ergaenzt,
+// Leerzeichen bleibt leer. Schriftfarbe schwarz auf Gelb/Weiss.
+static void __attribute__((noinline)) text640Box(float cx, float cy, float cz, float yaw, float side,
+                                                 const char *text, float px, RGBA col) {
+    float fx640 = cosf(yaw), fy640 = sinf(yaw);
+    float nx640 = -fy640 * side, ny640 = fx640 * side;
+    int n640 = 0; while (text[n640]) n640++;
+    float tot640 = (float)(n640 * 4 - 1) * px;
+    static const int kK640[5] = {5, 6, 4, 6, 5}; // K-Bits wie glyph627 (Spalte 0 = Bit 4)
+    for (int ci640 = 0; ci640 < n640; ci640++) {
+        char ch640 = text[ci640];
+        if (ch640 == ' ') continue;
+        int g640 = glyphIdx627(ch640);
+        for (int row640 = 0; row640 < 5; row640++) {
+            int mask640 = (ch640 == 'K') ? kK640[row640] : glyph627At(g640, row640);
+            for (int col640 = 0; col640 < 3; col640++) {
+                if (!(mask640 & (1 << (2 - col640)))) continue;
+                float u640 = -tot640 * k627[45] + (float)(ci640 * 4 + col640) * px + px * k627[45];
+                if (side > 0.0f) u640 = -u640;
+                float zz640 = cz + (k627[77] - (float)row640) * px;
+                box610(cx + fx640 * u640 + nx640 * k627[73], cy + fy640 * u640 + ny640 * k627[73],
+                       zz640, px * k627[74], k627[49], px * k627[74], col, yaw);
+            }
+        }
+    }
+}
+// 640-WEGWEISER: Anthrazit-Mast (3,2 m) mit 3 Pfeilschildern in die echten
+// Richtungen zu BAHNHOF (weiss), TANKSTELLE und LAB HESEPE (gelb, schwarzer Rand).
+static void __attribute__((noinline)) wegweiser640Dress() {
+    float dx640 = k640[2] - viewEye[0], dy640 = k640[3] - viewEye[1];
+    if (dx640 * dx640 + dy640 * dy640 > k640[0]) return;
+    float mx640 = k640[2], my640 = k640[3];
+    box640H(mx640, my640, k640[8], k640[7], k640[7], k640[9], 84, 88, 92, 0.0f, 0);   // Mastfuss
+    box640H(mx640, my640, k640[5], k640[4], k640[4], k640[6], 52, 56, 60, 0.0f, 0);   // Mast anthrazit
+    box640H(mx640, my640, k640[11], k640[10], k640[10], k640[12], 52, 56, 60, 0.0f, 0); // Mastkappe
+    static const int angIdx640[3] = {28, 29, 30};
+    static const int lenIdx640[3] = {31, 32, 33};
+    static const int zIdx640[3] = {25, 26, 27};
+    static const char *txt640[3] = {"BAHNHOF", "TANKSTELLE", "LAB HESEPE"};
+    for (int sg640 = 0; sg640 < 3; sg640++) {
+        float ang640 = k640[angIdx640[sg640]];
+        float len640 = k640[lenIdx640[sg640]];
+        float fx640 = cosf(ang640), fy640 = sinf(ang640);
+        float off640 = k640[13] + len640 * k640[95];
+        float cz640 = k640[zIdx640[sg640]];
+        int white640 = (sg640 == 0) ? 1 : 0;
+        int pr640 = white640 ? 242 : 245, pg640 = white640 ? 240 : 200, pb640 = white640 ? 235 : 55;
+        box640H(mx640 + fx640 * (off640 - k640[19]), my640 + fy640 * (off640 - k640[19]), cz640,
+                (len640 + k640[16] + k640[16]) * k640[95], k640[18] * k640[95], k640[17] * k640[95], 28, 28, 30, ang640, 0); // Rand schwarz
+        box640H(mx640 + fx640 * off640, my640 + fy640 * off640, cz640,
+                len640 * k640[95], k640[15] * k640[95], k640[14] * k640[95], pr640, pg640, pb640, ang640, 0); // Schild
+        float tipOff640 = off640 + len640 * k640[95] + k640[21];
+        box640H(mx640 + fx640 * tipOff640, my640 + fy640 * tipOff640, cz640,
+                k640[20] * k640[95], k640[20] * k640[95], k640[14] * k640[95], pr640, pg640, pb640, ang640 + k640[24], 0); // Spitze
+        for (int sd640 = -1; sd640 <= 1; sd640 += 2) {
+            float fs640 = (float)sd640;
+            text640Box(mx640 + fx640 * off640, my640 + fy640 * off640, cz640, ang640, fs640, txt640[sg640], k640[106], makeColor(30, 30, 34));
+        }
+    }
+}
+// 640-BUECHERZELLE: Gelbe Zelle 1,1x1,1x2,35 m (Sockel, 4 Eckpfosten, Dach +
+// Kopfrahmen, halbdunkle Seitenscheiben, Frontstege, bunte Buecher auf 3 Regalen).
+// Nachts warmes Innenlicht-Panel oben (glow), tagsueber dunkel.
+static void __attribute__((noinline)) zelle640Dress() {
+    float dx640 = k640[34] - viewEye[0], dy640 = k640[35] - viewEye[1];
+    if (dx640 * dx640 + dy640 * dy640 > k640[0]) return;
+    float zx640 = k640[34], zy640 = k640[35];
+    int night640 = (nightAmt > k640[1]) ? 1 : 0;
+    box640H(zx640, zy640, k640[40], k640[42], k640[42], k640[41], 48, 48, 52, 0.0f, 0); // Sockel dunkel
+    for (int e640 = -1; e640 <= 1; e640 += 2) for (int f640 = -1; f640 <= 1; f640 += 2) {
+        float fe640 = (float)e640, ff640 = (float)f640;
+        box640H(zx640 + fe640 * k640[46], zy640 + ff640 * k640[46], k640[44], k640[43], k640[43], k640[45], 245, 195, 45, 0.0f, 0); // Eckpfosten gelb
+    }
+    box640H(zx640, zy640, k640[48], k640[47], k640[47], k640[49], 245, 195, 45, 0.0f, 0); // Dach gelb
+    box640H(zx640, zy640, k640[51], k640[50], k640[50], k640[52], 210, 165, 35, 0.0f, 0); // Kopfrahmen
+    box640H(zx640 + k640[53], zy640, k640[56], k640[54], k640[55], k640[57], 120, 95, 60, 0.0f, 0); // Rueckwand
+    static const int book640[5][3] = {{196, 42, 36}, {52, 122, 72}, {54, 90, 190}, {232, 180, 60}, {150, 90, 160}};
+    for (int bk640 = 0; bk640 < 15; bk640++) {
+        float bcz640 = k640[58] + (float)(bk640 / 5) * k640[59];
+        if (bk640 % 5 == 0) box640H(zx640 + k640[63], zy640, bcz640, k640[61], k640[62], k640[60], 110, 80, 50, 0.0f, 0); // Regalbrett
+        int bc640 = bk640 % 5;
+        box640H(zx640 + k640[69], zy640 + k640[64] + (float)bc640 * k640[65], bcz640 + k640[60] + k640[66], k640[67], k640[68], k640[66], book640[bc640][0], book640[bc640][1], book640[bc640][2], 0.0f, 0); // Buch
+    }
+    static const int railIdx640[2] = {73, 75};
+    for (int rl640 = 0; rl640 < 2; rl640++)
+        box640H(zx640 - k640[70], zy640, k640[railIdx640[rl640]], k640[71], k640[72], k640[74], 245, 195, 45, 0.0f, 0); // Frontrahmen
+    for (int vb640 = -1; vb640 <= 1; vb640++) {
+        box640H(zx640 - k640[70], zy640 + (float)vb640 * k640[76], k640[78], k640[71], k640[77], k640[79], 245, 195, 45, 0.0f, 0); // Frontsteg
+    }
+    for (int s640 = -1; s640 <= 1; s640 += 2) {
+        float fs640 = (float)s640;
+        box640H(zx640, zy640 + fs640 * k640[80], k640[56], k640[82], k640[81], k640[57], 64, 78, 84, 0.0f, 0); // Seitenscheibe halbdunkel
+    }
+    box640H(zx640 + k640[84], zy640, k640[86], k640[83], k640[85], k640[87], night640 ? 255 : 70, night640 ? 196 : 62, night640 ? 105 : 48, 0.0f, night640); // Innenlicht
+}
+// 640-LADENLICHT: Warme Schaufenster-Panel exakt in den Shop476-Glas-Laibungen
+// von Sparkasse (kind 0) und Thomas Philipps (kind 1), 3 mm vor der Glasfront,
+// hinter den Frontstegen. Nur nachts (nightAmt > 0,25) warm leuchtend (glow),
+// tagsueber dunkles Glas. Als opake Boxen im Tri-Pool immer sauber verdeckt.
+static void __attribute__((noinline)) ladenlicht640Dress() {
+    float ca640 = cosf(k640[94]), sa640 = sinf(k640[94]);
+    int night640 = (nightAmt > k640[1]) ? 1 : 0;
+    for (int b640 = 0; b640 < 2; b640++) {
+        float bx640 = b640 ? k640[101] : k640[96];
+        float by640 = b640 ? k640[102] : k640[97];
+        float bw640 = b640 ? k640[103] : k640[98];
+        float bd640 = b640 ? k640[104] : k640[99];
+        float sill640 = b640 ? k640[105] : k640[100];
+        float dx640 = bx640 - viewEye[0], dy640 = by640 - viewEye[1];
+        if (dx640 * dx640 + dy640 * dy640 > k640[0]) continue;
+        float doorY640 = by640 + bd640 * k640[95];
+        float half640 = bw640 * k640[95];
+        float span640 = half640 - k640[107];
+        float hu640 = (span640 - k640[108]) * k640[95] - k640[92];
+        float z0p640 = sill640 + k640[109] + k640[93];
+        float z1p640 = k640[110] - k640[93];
+        float czp640 = (z0p640 + z1p640) * k640[95];
+        float hzp640 = (z1p640 - z0p640) * k640[95];
+        float vv640 = -k640[90];
+        for (int sd640 = -1; sd640 <= 1; sd640 += 2) {
+            float fs640 = (float)sd640;
+            float m640 = fs640 * (half640 + k640[111]) * k640[95];
+            CpuBox pb640 = {};
+            pb640.cen[0] = bx640 + ca640 * m640 - sa640 * vv640;
+            pb640.cen[1] = doorY640 + sa640 * m640 + ca640 * vv640;
+            pb640.cen[2] = czp640;
+            pb640.ax0[0] = ca640; pb640.ax0[1] = sa640;
+            pb640.ax1[0] = -sa640; pb640.ax1[1] = ca640;
+            pb640.ax2[2] = 1.0f;
+            pb640.hx = hu640; pb640.hy = k640[91]; pb640.hz = hzp640;
+            pb640.rad = hu640 + hzp640;
+            pb640.texTop = pb640.texSide = -1;
+            pb640.col = pb640.colB = night640 ? makeColor(255, 196, 105) : makeColor(52, 66, 74); pb640.glow = night640;
+            worldBox616(&pb640);
+        }
+    }
+}
+// 640-GESAMT Dressing: opaker Tri-Pool-Pass (Aufruf nach emitTotem628 wie 639).
+static void __attribute__((noinline)) emit640Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    wegweiser640Dress();
+    zelle640Dress();
+    ladenlicht640Dress();
+}
+
 // 631-GLOW (unveraendert im GEQUAL-Pass): nur der weiche rote Feuerwehr-Bodenschimmer nachts,
 // strikt vor emitContactShadows578. Alle festen Props laeuft jetzt emit631Dressing oben.
 static void __attribute__((noinline)) emit631(qword_t **pq) {
@@ -51252,6 +51495,7 @@ s_figTex548 = 0; // 548
             emitTotem628(); // 628 Tankstellen-Preismast totem628
     build638Dressing(); // 638 Packstation/Osthalt/Leitpfosten (opaker 3D-Pass)
             emit641Dressing(); // 641 Kuehlbox/Holzzaun/Bremsschwellen (opaker 3D-Pass)
+            emit640Dressing(); // 640 Wegweiser/Buecherzelle/Ladenlicht (opaker 3D-Pass)
     }
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
