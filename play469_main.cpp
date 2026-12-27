@@ -15271,6 +15271,17 @@ static void vcBootHook() {
 // Gauben, Fallrohre/Leuchten) VOR dem Spieler-Block ueber
 // appendCpuBox (Pool-Wache und sec/rad macht die aktive Linie),
 // 0 neue Wandkollisionen, keine Atomics, danach 0 Laufzeitkosten.
+// 658: P0-10 (Haustuer-Haltestelle/Bretter/Portal, 383-Baumfilter, HD-Polizist) - ALLE neuen Float-Konstanten
+static volatile float k658[90] __attribute__((section(".data"))) = {
+    1.2f, 2.0f, 2.8f, 3.6f, 4.5f, 5.5f, 6.5f, 8.0f, 10.0f, 12.5f, 15.0f, 18.0f, 22.0f, 27.0f, 33.0f, 40.0f, 48.0f, 57.0f, 68.0f, // 0..18 Spiralradien
+    0.39269908f, 0.65f, 1.2f, 0.8f, -32.0f, 2.24f, 200.0f, 16.0f, -10.5f, -16.2f, 0.5f, 11.56f, // 19 Schritt 20 Phase 21 Gebaeude-Marge 22 Strassen-Marge 23 Hauptband-Mitte 24 Hauptband-Halbbreite 25 Hauptband-Halblaenge 26 Wimpel-Dist2 27/28 Wimpel-A 29 Wimpel-Bx 30 Haltestellen-Dist2
+    -34.0f, -28.75f, 34.0f, -35.15f, -36.0f, -19.05f, 44.0f, -19.05f, -118.0f, -28.75f, 118.0f, -28.75f, 12.5f, -18.0f, // 31..44 Haltestellen alt (508W/508E/X2W/X2E/busW/busE/GfxBusLAB)
+    -4.0f, -28.75f, 40.75f, -35.15f, 20.0f, -28.75f, 38.0f, -28.75f, 112.0f, -28.75f, // 45..54 Haltestellen neu (508W/508E/X2W/X2E/busE)
+    -210.0f, 270.0f, -100.0f, 70.0f, 1.0f, 2.4f, 0.016f, // 55..61 Altort-Fenster, Weltmarge, Polizist-Tempo, dt-Ersatz
+    -19.0f, -40.5f, 7.0f, 6.5f, -46.75f, -25.0f, 6.75f, 4.0f, 8.0f, -32.0f, 15.0f, 5.0f, // 62..73 p31-Hide-Rechtecke (Bank/Schule/GruppeD-Ost) cx,cy,hx,hy
+    14.6f, 25.4f, -25.6f, -15.6f, -12.6f, -8.5f, 1.4f, -1.0f, // 74..81 WF-Neon-Ziele (Tankstelle/Bank/Baumarkt/Markt)
+    10.3f, 14.7f, -20.7f, -15.3f, 0.5f, 0.0f, 0.71f, 1.5f // 82..89 GfxBus-LAB-AABB, Positions-Toleranz, Reserve, rr-Faktor/-Add
+};
 static int p31HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
@@ -15291,6 +15302,11 @@ static int p31HostAddBox(void *ctx, float cx, float cy, float cz,
         ax0[0] = kLab522C; ax0[1] = kLab522S;
         ax1[0] = -kLab522S; ax1[1] = kLab522C;
     }
+    int hr658; int hide658 = 0; // 658: p31-Bank/Schule/GruppeD-Ost an 1:1-Design- statt PS2-Fassaden (schwebend) -> ausblenden
+    for (hr658 = 0; hr658 < 3; hr658++) {
+        float rcx658 = k658[62 + hr658 * 4], rcy658 = k658[63 + hr658 * 4];
+        if (fabsf(cx - rcx658) <= k658[64 + hr658 * 4] && fabsf(cy - rcy658) <= k658[65 + hr658 * 4]) hide658 = 1;
+    }
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
     ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
                       makeColor(r, g, b));
@@ -15298,6 +15314,7 @@ static int p31HostAddBox(void *ctx, float cx, float cy, float cz,
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
     cpuBoxes[ci].texSide = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
     cpuBoxes[ci].glow = glow ? 1 : 0;
+    if (hide658) hideCpuBox(ci);
     return ci;
 }
 static P31State g_p31State;
@@ -18965,6 +18982,9 @@ static void portBuildDressing() {
     if (gfxBusShelterBuild(&g_portBusState, &g_portBusHost) == GFXBUS_TOTAL_BOXES)
         printf("ps2 gfx bus shelters ready boxen=%d cpu_boxes=%d first=%d\n",
                g_portBusState.builtBoxes, numCpuBoxes, before);
+    { int gi658; for (gi658 = before; gi658 < numCpuBoxes; gi658++) { // 658: LAB-Haltestellen-Boxen ((12.5,-18)-Frame) aus dem Altort
+          if (cpuBoxes[gi658].cen[0] > k658[82] && cpuBoxes[gi658].cen[0] < k658[83] && cpuBoxes[gi658].cen[1] > k658[84] && cpuBoxes[gi658].cen[1] < k658[85]) hideCpuBox(gi658);
+      } }
     before = numCpuBoxes;
     g_portHe3dHost.addBox = portHe3dAddBox;
     g_portHe3dHost.updateBox = portHe3dUpdateBox;
@@ -20567,14 +20587,59 @@ static const PakTreeFix383 kPakTreeFix383[9390] = {
     {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
     {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}
 };
+static int tree383Free658(float x, float y) { // 658: tree349Free (Welt/Strassen/Rechtecke/Gebaeude+0,8/Parkwagen/Reger) + OBB+1,2 inkl. Platz + Wimpel + Haltestellen
+    int i;
+    if (!tree349Free(x, y)) return 0;
+    if (fabsf(x) <= k658[25] && fabsf(y - k658[23]) <= k658[24]) return 0; // Hauptband
+    for (i = 0; i < kNumVillageBuildings; i++) {
+        const VillageBuilding *b = &kVillageBuildings[i];
+        float dx = x - b->x, dy = y - b->y;
+        float rr = (b->w + b->d) * k658[88] + k658[89];
+        if (dx * dx + dy * dy > rr * rr) continue;
+        float lx, ly;
+        if (b->yaw == 0.0f) { lx = dx; ly = dy; }
+        else {
+            float c = cosf(b->yaw), s = sinf(b->yaw);
+            lx = dx * c + dy * s; ly = -dx * s + dy * c;
+        }
+        float mx = b->w * 0.5f + k658[21], my = b->d * 0.5f + k658[21];
+        if (lx >= -mx && lx <= mx && ly >= -my && ly <= my) return 0; // Gebaeude-OBB +1,2 m (inkl. typ6 Platz)
+    }
+    { float tw658 = clampf((x - k658[27]) / (k658[29] - k658[27]), k628[0], k628[1]);
+      float wx658 = k658[27] + (k658[29] - k658[27]) * tw658 - x;
+      float wy658 = k658[28] - y;
+      if (wx658 * wx658 + wy658 * wy658 < k658[26]) return 0; } // Wimpelkette
+    for (i = 0; i < 12; i++) {
+        float dx = x - k658[31 + i * 2], dy = y - k658[32 + i * 2];
+        if (dx * dx + dy * dy < k658[30]) return 0; // Haltestellen alt+neu
+    }
+    return 1;
+}
+static void tree383Relocate658(float *px, float *py) {
+    float x0 = *px, y0 = *py;
+    int ri658, k658i;
+    if (tree383Free658(x0, y0)) return;
+    for (ri658 = 0; ri658 < 19; ri658++) {
+        for (k658i = 0; k658i < 16; k658i++) {
+            float ang = (float)k658i * k658[19] + (float)ri658 * k658[20];
+            float nx = x0 + cosf(ang) * k658[ri658];
+            float ny = y0 + sinf(ang) * k658[ri658];
+            if (tree383Free658(nx, ny)) { *px = nx; *py = ny; return; }
+        }
+    } // kein freier Platz im Spiralsuchraum: Original behalten (wie tree349-Fallback)
+}
+
 static void tree383PakFix(int sec, int ord, float *px, float *py) {
     int idx;
     // Ordinals in this fix table belong solely to the original disc.
-    if (SEC_COLS != 34 || SEC_ROWS != 25 || sec < 0 || sec >= 850 || ord < 0) return;
-    idx = (int)kPakTreeSecStart383[sec] + ord;
-    if (idx < 0 || idx >= 9390) return;
-    *px += (float)kPakTreeFix383[idx].dxCm * 0.01f;
-    *py += (float)kPakTreeFix383[idx].dyCm * 0.01f;
+    if (SEC_COLS == 34 && SEC_ROWS == 25 && sec >= 0 && sec < 850 && ord >= 0) {
+        idx = (int)kPakTreeSecStart383[sec] + ord;
+        if (idx >= 0 && idx < 9390) {
+            *px += (float)kPakTreeFix383[idx].dxCm * 0.01f;
+            *py += (float)kPakTreeFix383[idx].dyCm * 0.01f;
+        }
+    }
+    if (*px > k658[55] && *px < k658[56] && *py > k658[57] && *py < k658[58]) tree383Relocate658(px, py); // 658: Altort-Zonenfilter (Strassen/Platz/Wimpel/Gebaeude+1,2m/Haltestellen)
 }
 static void t383PakReset383(void) {
     if (gPakWallBase383 >= 0) numWallCols = gPakWallBase383;
@@ -22610,7 +22675,7 @@ static void buildVillage() {
     // 522d4: Bahnhofsweg/Bahnsteig/Gleisbett am Kern-Altstand (50,-58) entfallen - Neubau HES-03/04 im Builder
     // 522d4-A3: Schienen/Schwellen/Wartehaeuschen am Altort (50,-58) entfallen (Review); Gleis am Neubau spaeter eigenes Paket.
     {   // 508 Bushaltestellen: Metallpfosten/-dach, Holzlatten-Bank, Rueckwand
-        static const float busXY[2][2] = {{-34.0f, -28.75f}, {34.0f, -35.15f}};
+        float busXY[2][2] = {{k658[45], k658[46]}, {k658[47], k658[48]}}; // 658: 508West/Ost von Haustueren weg auf freie Gehweg-Flaechen
         for (int bi2 = 0; bi2 < 2; bi2++) {
             float bx3 = busXY[bi2][0], by3 = busXY[bi2][1];
             float bdir = (by3 > -32.0f) ? 1.0f : -1.0f;
@@ -23007,6 +23072,21 @@ static void buildVillage() {
             addCollisionBox(bx4 - lit623[11], by4, lit623[31], lit623[31]);
             addCollisionBox(bx4 + lit623[11], by4, lit623[31], lit623[31]);
         }
+        { // 658: X2-Gartenhaltestellen (West/Ost in den Hecken) an freie Gehwegplaetze (Hide+Neubau, Loop-Zeilen unberuehrt)
+            int xi658 = numCpuBoxes - 8;
+            if (xi658 >= 0 && fabsf(cpuBoxes[xi658 + 2].cen[0] - k658[35]) < k658[86] && fabsf(cpuBoxes[xi658 + 2].cen[1] - k658[36]) < k658[86] &&
+                fabsf(cpuBoxes[xi658 + 6].cen[0] - k658[37]) < k658[86] && fabsf(cpuBoxes[xi658 + 6].cen[1] - k658[38]) < k658[86]) {
+                int xj658;
+                for (xj658 = 0; xj658 < 8; xj658++) hideCpuBox(xi658 + xj658);
+                for (int si658 = 0; si658 < 2; si658++) {
+                    float bx658 = k658[49 + si658 * 2], by658 = k658[50 + si658 * 2];
+                    addBox(bx658 - lit623[11], by658, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+                    addBox(bx658 + lit623[11], by658, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+                    addBox(bx658, by658, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(70, 120, 80));
+                    addBox(bx658, by658, lit623[27], lit623[28], lit623[45], lit623[2], makeColor(140, 120, 92));
+                }
+            }
+        }
     }
     {   // Dichte2: feste Plaetze (Kirchplatz/Schulhof/Bahnhofsvorplatz
         // vergroessert und eingefriedet), Felder nur am Suedrand,
@@ -23150,7 +23230,7 @@ static void buildVillage() {
         // 536a: Parkwagen auf entfernter Rueckgasse-West (-100,-53,9) gestrichen.
         // 536a: Parkwagen auf Nordring-Aussen (+/-80) und Suedring (+/-112) gestrichen.
         // Bushaltestellen an den Ortsenden (2 Unterstaende)
-        static const float busX4[2] = {-118.0f, 118.0f};
+        float busX4[2] = {-118.0f, k658[53]}; // 658: Ortsende-Ost von haus90-Tuer weg (war 118 = Tuerachse)
         for (int bi4 = 0; bi4 < 2; bi4++) {
             float bx3 = busX4[bi4], by3 = -28.75f;
             addBox(bx3 - lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
@@ -41630,6 +41710,12 @@ static void fig560PostMulY(float q[4], float ang) { // q = q * AxisY(ang) (597: 
     q[3] = w * c - y * s;
 }
 static const volatile float kFig595Jump[45] __attribute__((section(".rodata"))) = {0.95f, -0.50f, 0.55f, -1.25f, 0.40f, -0.90f, 0.38f, 0.35f, 0.24f, 0.12f, 0.40f, 0.20f, -0.95f, 0.35f, -0.85f, -0.30f, 1.05f, 0.98f, 1.04f, 75.0f, 0.30f, 0.34f, 0.20f, 0.18f, 0.14f, 0.24f, 0.22f, 0.30f, 0.10f, 0.12f, 0.13f, 0.16f, 0.34f, 0.30f, 0.06f, 0.65f, -0.75f, 35.0f, 1.5f, 0.72f, -2.39f, -0.75f, 0.12f, 20.0f, 32.0f}; // 595e/597: [0]Oberschenkel Flug [1]Absprung-Streck [2]Landung [3]Unterschenkel Flug [4]Absprung-Streck [5]Landung-Beuge [6]Lauf-Kniehub [7]Fuss Flug [8]Brust Laufneige [9]Ruecken Laufneige [10]Brust Landung [11]Brust Flug [12]Oberarm Flug [13]Oberarm Landung [14]Unterarm Flug [15]Unterarm Landung [16]Schulter-Breite [17]Taille [18]Oberarm-Umfang [19]Landungs-Senkung mm [20]Geh-Armhub [21]Lauf-Armhub [22]Geh-Ellbogen-Basis [23]Lauf-Ellbogen-Basis [24]Geh-Ellbogen-Pumpe [25]Lauf-Ellbogen-Pumpe [26]Geh-Fussrolle [27]Lauf-Fussrolle [28]Geh-Hueftgier [29]Geh-Schultergier [30]Lauf-Hueftgier [31]Lauf-Schultergier [32]Lauf-Oberschenkelhub [33]Lauf-Abdrueck [34]Geh-Brustneige [35]Absprung-Kauern Oberschenkel [36]Absprung-Kauern Unterschenkel [37]Absprung-Senkung mm [38]Flug-Schaerfung [39]Armphase links [40]Armphase rechts [41]Fussphasen-Versatz [42]Kauer-Schwelle m [43]Geh-Wippen mm [44]Lauf-Wippen mm
+static Actor481 s_actor490658 __attribute__((section(".bss"))); // 658: eigener Animations-Actor fuer die Fahndungs-Tempfigur
+static int s_actor490Init658 __attribute__((section(".bss"))) = 0;
+static float s_prev490X658 __attribute__((section(".bss"))) = 0.0f;
+static float s_prev490Y658 __attribute__((section(".bss"))) = 0.0f;
+static float s_prev490Yaw658 __attribute__((section(".bss"))) = 0.0f;
+static int s_490Tier658 __attribute__((section(".bss"))) = -1;
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1; int tier574 = 2; // 574b Stufe: 0 HD, 1 MID, 2 LOD1
@@ -41646,15 +41732,34 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     if (t574 == 2 && vz <= k574MidIn) t574 = 1;
     if (t574 >= 1 && vz <= (isPlayer ? k574HdIn : k574NpcHdIn)) t574 = 0;
     if (!isPlayer && m->meshId != MESH_CHAR_FULL) return false;
-    if (!isPlayer) { var557 = fig557Variant557(m); fem557 = (var557 == 0); }
+    int is490c658 = (!isPlayer && dispatchMesh490 == m) ? 1 : 0; // 658: Fahndungs-Tempfigur (Stack-Mesh aus mesh490, kein Pool-Index)
+    if (!isPlayer) { var557 = is490c658 ? 3 : fig557Variant557(m); fem557 = (var557 == 0); } // 658: Polizist = Wache-var3 (FIG557G + Muetzen-Extra)
     int tDes574 = t574; // 574b: Wunschstufe fuer Hysterese (Deckel unten nur Anzeige)
     if (t574 == 0 && s_figHd574 >= 2) t574 = 1; // 574b: HD-Deckel 2 inkl. Spieler (p99-Schutz: Spieler-HD + max. 1 NPC-HD)
     if (t574 == 1 && !isPlayer && s_figMid574 >= 4) t574 = 2; // 574b: MID-Deckel 4 (p99-Schutz)
+    if (is490c658 && vz <= k574NpcHdIn) t574 = 0; // 658: Nah-Polizist immer HD (max. 1 Temp-Figur)
     if (t574 == 2 && !isPlayer && s_figLod574 >= 8) return false; // Rest: Legacy-Figur
     if (t574 == 3) return false; // Fern-NPC: CHAR_FULL-Gang wie Basis
     tier574 = t574; lod = t574; // 574b Stufen mit Hysterese statt 8-m-Klippe
-    Actor481 *a = actor481((int)(m - cpuMeshes));
-    if (!a) return false;
+    Actor481 *a;
+    if (is490c658) { // 658: eigener .bss-Actor + advance481 aus der Bewegung (Pool-Index des Stack-Meshs waere Garbage)
+        float dt490 = poseDt481;
+        if (!(dt490 > 0.0f)) dt490 = k658[61];
+        if (!s_actor490Init658) {
+            memset(&s_actor490658, 0, sizeof(s_actor490658));
+            s_actor490658.localY = 1;
+            s_prev490X658 = m->x; s_prev490Y658 = m->y; s_prev490Yaw658 = m->yaw;
+            s_actor490Init658 = 1;
+        }
+        { float dx490 = m->x - s_prev490X658, dy490 = m->y - s_prev490Y658;
+          float spd490 = sqrtf(dx490 * dx490 + dy490 * dy490) / dt490;
+          advance481(&s_actor490658, dx490, dy490, m->yaw, s_prev490Yaw658, dt490, (spd490 > k658[60]) ? 1 : 0, true, 0.0f);
+          s_prev490X658 = m->x; s_prev490Y658 = m->y; s_prev490Yaw658 = m->yaw; }
+        a = &s_actor490658;
+    } else {
+        a = actor481((int)(m - cpuMeshes));
+        if (!a) return false;
+    }
     if (a->fall > kLit594[107]) return false;   // 594b: Skinned-Figur bis kurz vor der Liegepose (kein Pose-Sprung mitten im Fall)
     if (m->pitch >= kLit594[148]) return false; // Liegen: poseFigureLie bleibt
     // 574b: Stufen-Zaehler erst nach dem Tri-Guard unten (Fallback sonst verbraucht)
@@ -41681,6 +41786,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     int ntEmit574 = extraOk574 ? nt : ntMain574;
     if (t574 >= 2 && numCpuTris + ntEmit574 > s_triSoftCap) return false; // 594e: HD/MID immer FIG550 (CPU-Ersatzpose: Dreck-Aermel/gebogener Zielarm) // 594e: Spieler immer FIG550 (Zielarm/Pistole sonst CPU-Ersatzpose) // 574b: lieber ganze Legacy-Figur als gerissene HD-Figur
     if (tier574 == 0) s_figHd574++; else if (!isPlayer && tier574 == 1) s_figMid574++; else if (!isPlayer) s_figLod574++;
+    if (is490c658) s_490Tier658 = t574; // 658: Stufe an mesh490/draw490 melden (Muetzen-Boxen-Regel)
     if (mi574 >= 0 && mi574 < MAX_CPU_MESHES) s_figTier574[mi574] = (unsigned char)tDes574;
     float amp = a->amp; if (amp < kLit594[0]) amp = kLit594[0]; else if (amp > kLit594[13]) amp = kLit594[13];
     float runF = a->run; if (runF < kLit594[0]) runF = kLit594[0]; else if (runF > kLit594[13]) runF = kLit594[13];
@@ -47876,8 +47982,9 @@ static void __attribute__((noinline)) emit627Deko() { // 627: Rampe + Waschporta
     }
 }
 
-static void mesh490(int id,float x,float y,float yaw,int r,int g,int b) {
+static int mesh490(int id,float x,float y,float yaw,int r,int g,int b) { // 658: Rueckgabe = 574b-Stufe des Hooks (-1 = Legacy/unsichtbar)
     CpuMeshInst m={}; float vz,rad;
+    s_490Tier658 = -1;
     m.x=x; m.y=y; m.yaw=yaw; m.meshId=id; m.maxDist=85;
     m.tr=r; m.tg=g; m.tb=b;
     m.sx=id==MESH_CHAR_FULL?.62f:1.04f; m.sy=1; m.sz=1;
@@ -47886,6 +47993,7 @@ static void mesh490(int id,float x,float y,float yaw,int r,int g,int b) {
         emitCpuMeshFast(&m,vz);
         dispatchMesh490=0;
     }
+    return s_490Tier658;
 }
 static void draw490() {
     Hunt490 &h=hunt490;
@@ -47898,9 +48006,11 @@ static void draw490() {
             part490(h.unitX,h.unitY,.12f,.30f,1.70f,.24f,makeColor(35,52,80),a);
             part490(h.unitX+cosf(a)*.75f,h.unitY+sinf(a)*.75f,.12f,.24f,.24f,.24f,makeColor(30,30,34),a);
         } else {
-            mesh490(MESH_CHAR_FULL,h.unitX,h.unitY,a,55,70,135);
-            part490(h.unitX,h.unitY,1.71f,.25f,.245f,.085f,black,a);
-            part490(h.unitX,h.unitY,1.77f,.18f,.19f,.05f,black,a);
+            { int t490658 = mesh490(MESH_CHAR_FULL,h.unitX,h.unitY,a,55,70,135);
+              if (t490658 < 0 || t490658 >= 2) { // 658: Legacy/LOD1 braucht die Muetzen-Boxen; HD/MID traegt die Muetze im 574b-Mesh (var3-Extra)
+                  part490(h.unitX,h.unitY,1.71f,.25f,.245f,.085f,black,a);
+                  part490(h.unitX,h.unitY,1.77f,.18f,.19f,.05f,black,a);
+              } }
         }
     }
     if(h.unit2) { // 525: Bundeswehr ist eine EIGENE neue Einheit (ab Stufe 6), oliv, besiegbar
@@ -49047,6 +49157,16 @@ static void fxRenderTickHook() {
     if (g_fxWfEnabled) {
         wfTick(&g_fxWfState, &g_fxWfHost, dt,
                glowAmt); // GTA-ACTIVE-FX-BUNDLE HOOK
+        for (int ni658 = 0; ni658 < 4; ni658++) { // 658: Leuchtreklame an echte PS2-Westfassaden (Designlagen lagen 20-50 m daneben in der Luft)
+            int nidx658 = g_fxWfState.boxIdx[15 + ni658];
+            if (nidx658 >= 0 && nidx658 < numCpuBoxes) {
+                cpuBoxes[nidx658].cen[0] = k658[74 + ni658 * 2];
+                cpuBoxes[nidx658].cen[1] = k658[75 + ni658 * 2];
+                cpuBoxes[nidx658].hidden = 0;
+                cpuBoxes[nidx658].sec = secIndexOf(k658[74 + ni658 * 2], k658[75 + ni658 * 2]);
+            }
+        }
+        if (g_fxWfState.boxIdx[19] >= 0 && g_fxWfState.boxIdx[19] < numCpuBoxes) hideCpuBox(g_fxWfState.boxIdx[19]); // 658: Schule-Neon (rotierte 522d3-Schule weit im Sueden) aus
     }
     if (g_fxTlEnabled) {
         TlPose poses[TL_VEHICLE_COUNT];
