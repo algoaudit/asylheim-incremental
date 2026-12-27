@@ -3407,6 +3407,7 @@ static bool pauseMapLabels  __attribute__((section(".data")))= true; // 458: POI
 // Nicht-const .data (GP/lit4-Grenze Stock -G8 wie 592h); Knoten dm (short), Kanten uchar.
 // Graph: LAB/W-Trunk (587, gegen streets477 geprueft) -> Regerstrasse roads596 (+Shop-Snaps) -> E-Trunk/Bahnhof.
 static float kLit598[70] = {0.0f, 0.1f, 0.01f, 10.0f, -1.0f, 1.0f, 6.0f, 18.0f, 4.0f, 625.0f, 0.75f, 0.4f, 1.35f, 0.25f, 1.9f, 0.5f, 0.35f, 2.6f, 5.0f, 20.0f, 0.85f, 15.0f, 0.7f, 2.0f, 14.0f, 40.0f, 3.0f, 6.283185f, 8.0f, 0.8f, 34.0f, 3.5f, 12.0f, 1600.0f, 144.0f, 0.62f, 9.424778f, 7.0f, 42.0f, 2.5f, 16.0f, 0.72f, 0.78f, 48.0f, 0.95f, 86.0f, 43.0f, 84.0f, 13.0f, 0.96f, 29.0f, 62.0f, 4.2f, 0.55f, -0.25f, 1.1f, 0.92f, 12.8f, 4.3f, 1.6f, 5.8f, 2.2f, 0.45f, -0.45f, 0.9f, 1.5708f, -1.5708f, 3.141593f, -3.141593f, 100000.0f};
+static volatile float k654[16] __attribute__((section(".data"))) = {7.0f, 3.0f, 50.0f, 30.0f, 0.25f, 8.0f, 3.5f, 2.6f, 0.12f, 5.0f, 35.0f, 0.45f, 0.65f, 80.0f, 64.0f, 60.0f}; // 654: [0]Lenkdaempfung langsam [1]Lenkdaempfung schnell [2]50km/h-Schwelle [3]Lenk-Fade-Breite [4]Lenkabschwaechung Tempo [5]Kamera-Yaw langsam [6]Kamera-Yaw schnell [7]Kamera-Snap [8]Kamera-Hoehenfeder-Amplitude [9]Feder-Rate [10]Streif-dv-Schwelle [11]Streif-Istanteil [12]Streif-Tempoanteil [13]Textur-Nebelspanne [14]Mesh-Nebelspanne [15]Gruen-Nebelspanne
 struct NaviTarget587 { const char *name; float x, y; char letter; int r, g, b; };
 static NaviTarget587 kNaviTarget587[9] = { // 598: 596-Zentren (village_data) + LAB/Polizei/Bahnhof/Rplatz wie 592
     {"LAB HESEPE", -824.0449f, 555.3558f, 'H', 40, 230, 230},
@@ -4799,6 +4800,8 @@ static void navi587Tick(void) { // je Bild (GS_PLAY): Ankunft <18 m + Neubau nac
 static float savedBulliX  __attribute__((section(".bss")))= 0.0f, savedBulliY  __attribute__((section(".bss")))= 0.0f, savedBulliYaw  __attribute__((section(".bss")))= 0.0f;
 static float savedBulliTank  __attribute__((section(".bss")))= 0.0f;
 static float bulliSteer  __attribute__((section(".bss")))= 0.0f, bulliLook  __attribute__((section(".bss")))= 0.0f, bulliHornCd  __attribute__((section(".bss")))= 0.0f;
+static float vehCamYaw654  __attribute__((section(".bss")))= 0.0f, camPitch654  __attribute__((section(".bss")))= 0.0f; // 654: Fahrzeugkamera-Zustand (GP-neutral .bss)
+static int vehCamInit654  __attribute__((section(".bss")))= 0; // 654: vorgeglaetteter Kamera-Yaw einmal gesetzt
 static int bulliToggleGuard  __attribute__((section(".bss")))= 0;
 static int bulliLightCpu[4] = {-1, -1, -1, -1};
 // ---- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3) -------
@@ -12135,7 +12138,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         { float rx2 = -fy2, ry2 = fx2; // 509: Seitenversatz bei Enge
           eye[0] = bulliX - fx2 * dist + rx2 * lat509;
           eye[1] = bulliY - fy2 * dist + ry2 * lat509; }
-        eye[2] = 3.4f + clampf((3.2f - dist) * 0.35f, 0.0f, 0.9f) + h518g1SpeedBoost518(bulliSpeed) * 0.35f; // 509+518g1
+        eye[2] = 3.4f + clampf((3.2f - dist) * 0.35f, 0.0f, 0.9f) + h518g1SpeedBoost518(bulliSpeed) * 0.35f + camPitch654; // 509+518g1+654 Kamera-Hoehenfeder mit Gas/Bremse
         h518g1BusTarget518(bulliX, bulliY, cyaw, tgt); // 518g1 A1: Ziel aus cyaw
         camClear592(eye, tgt); // 598 (592 P0-1): Fahrzeug zwischen Kamera und Bulli darf das Bild nicht zudecken (Sichtkegel)
         return;
@@ -30353,8 +30356,13 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     bulliSpeed=clampf(bulliSpeed,-ahKmhToMps(12),top);
     float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
     if (subStageNow() == 2) steerIn += sinf(gameClock * 0.9f) * 0.18f; // SUBSTANCE: Lenkdrift Stufe 2
-    bulliSteer += (steerIn - bulliSteer) * ah423Damp(dt, 7.0f); // 423-FAHRGEFUEHL: Zeitkonstante 1/7 s bleibt
+    float kmh654 = ahMpsToKmh(fabsf(bulliSpeed)); // 654: Tempo fuer Lenk-/Kamera-Daempfung
+    float hi654 = clampf((kmh654 - k654[2]) / k654[3], kLit598[0], kLit598[5]); // 654: 0 bis 50 km/h, 1 ab 80 km/h
+    float steerDamp654 = k654[0] + (k654[1] - k654[0]) * hi654; // 654: Lenkung bei Tempo ruhiger (kein Zickzack-Ausbrechen)
+    float steerIn654 = steerIn * (kLit598[5] - k654[4] * hi654); // 654: Einschlag bei Tempo gedeckelt (Vollanschlag 0,75 bleibt ueber 0,55 Drift-Schwelle 624)
+    bulliSteer += (steerIn654 - bulliSteer) * ah423Damp(dt, steerDamp654); // 654 ersetzt 423-Daempfung 7/s fest (bei Stillstand identisch)
     if (bulliCrashDmg >= 30.0f && !bulliCrashWreck561) { float pull561 = bulliCrashPull561 * clampf((bulliCrashDmg - 30.0f) / 70.0f, 0.0f, 1.0f) * 0.30f; bulliSteer = clampf(bulliSteer + pull561 * dt, -1.0f, 1.0f); } // 561b Lenkung zieht zur Trefferseite
+    float steerSmooth654 = bulliSteer; // 654: geglaetteter Lenkwinkel (speed-adaptiv) fuer Gier-Rate unten
     float sf = fabsf(bulliSpeed);
     float spdFac558 = clampf(sf / 5.0f, 0.0f, 1.0f); float creep558 = clampf(sf / 1.5f, 0.0f, 1.0f) * 0.4f; if (creep558 > spdFac558) spdFac558 = creep558; float turnTop558 = 1.5f; if (sf > 11.0f) turnTop558 = clampf(16.5f / sf, 0.7f, 1.5f); float turnRate = (tune ? tune[3] / 1.5f : 1.0f) * turnTop558 * spdFac558; // 558b Lenkdecke wie Vorlage: 250 km/h = 0,7 rad/s, Kriechtempo drehbar
     float fast607 = clampf((sf - kLit598[28]) / kLit598[19], kLit598[0], kLit598[5]);
@@ -30364,8 +30372,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float load607 = clampf((bulliSpeed - oldSpeed607) / fmaxf(dt * kLit598[28], kLit598[2]), kLit598[4], kLit598[5]);
     lean607[0] += (bulliSteer * fminf(sf / kLit598[24], kLit598[5]) * tune607[0] - lean607[0]) * spring607;
     lean607[1] += (load607 * tune607[1] - lean607[1]) * spring607;
+    camPitch654 += (load607 * k654[8] - camPitch654) * ah423Damp(dt, k654[9]); // 654: Kamera-Hoehe federt mit Last (leichtes Ein-/Ausfedern Gas/Bremse)
     float turn = turnRate * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
-    bulliYaw = wrapYaw(bulliYaw - bulliSteer * turn * dt);
+    bulliYaw = wrapYaw(bulliYaw - steerSmooth654 * turn * dt); // 654: Gier aus geglaettetem Lenkwinkel statt Roh-Einschlag
     float bulliCosYaw623 = cosf(bulliYaw), bulliSinYaw623 = sinf(bulliYaw); // 623: yaw unchanged until bStep below
     float bFromX482 = bulliX, bFromY482 = bulliY; // 482-KOLLISION: Schritt fuer Teilschritte unten
     // Vor der Kollisionsantwort, die die Geschwindigkeit auf null setzen kann.
@@ -30491,7 +30500,13 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             float vxI561 = (bulliX - bFromX482) / dt, vyI561 = (bulliY - bFromY482) / dt;
             float dvx561 = vxS561 - vxI561, dvy561 = vyS561 - vyI561;
             float dvKmh561 = sqrtf(dvx561 * dvx561 + dvy561 * dvy561) * 3.6f;
-            if (dvKmh561 >= 20.0f) {
+            float istAlong654 = vxI561 * cosf(bulliYaw) + vyI561 * sinf(bulliYaw); // 654: Ist-Tempo entlang Fahrzeugachse nach Kollision
+            if (dvKmh561 < k654[10] && fabsf(istAlong654) > sf * k654[11]) { // 654: leichter Streifer (<35 km/h Delta-v) gleitet an Wand/Zaun ab statt Festkleben
+                float keep654 = sf * k654[12]; if (fabsf(istAlong654) > keep654) keep654 = fabsf(istAlong654);
+                if (bulliSpeed >= 0.0f) bulliSpeed = clampf(keep654, kLit598[0], bulliSpeed); else bulliSpeed = clampf(-keep654, bulliSpeed, kLit598[0]); // 654: Tempo groesstenteils behalten statt abrupt 0
+                printf("654 graze dv=%.0fkmh sf=%.0fkmh keep=%.0fkmh\n", (double)dvKmh561, (double)(sf * 3.6f), (double)(keep654 * 3.6f)); fflush(stdout); // 654 Streif-Kollision (kein Schaden unter der Schwelle)
+                bulliCrashCd = 0.35f; // 654: kurze Sperre wie 561b-Schrammen
+            } else if (dvKmh561 >= 20.0f) {
                 int alt561 = crash561StageOf(bulliCrashDmg);
                 bulliCrashDmg += crash561DmgForDv(dvKmh561) * ownMass561; if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f;
                 float istAlong561 = vxI561 * cosf(bulliYaw) + vyI561 * sinf(bulliYaw);
@@ -30525,7 +30540,10 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float lookIn = clampf(sk::pad.rightx, -1.0f, 1.0f); // 423-FAHRGEFUEHL
     if(fabsf(lookIn)<.06f) lookIn=0;
     bulliLook = clampf(bulliLook - lookIn * 1.8f * dt, -1.2f, 1.2f); // 423-FAHRGEFUEHL: stetig ab Mitte statt 0,15-Sprung (Rate 1,8 rad/s bleibt)
-    h518g1Drive518(dt, lookIn, bulliYaw, bulliSpeed); // 518g1: Orbit + weiches Nachziehen (+A3-Rueckfuehrung)
+    { float dyawIn654 = wrapYaw(bulliYaw - vehCamYaw654); // 654: Kamera-Ziel-Yaw vorgeglaettet (weiches Nachziehen statt steifes Mitrotieren)
+      if (!vehCamInit654 || dyawIn654 > k654[7] || dyawIn654 < -k654[7]) { vehCamYaw654 = bulliYaw; vehCamInit654 = 1; } // 654: Teleport/Einstieg sofort (nie durch die Wand drehen)
+      else { float camRate654 = k654[5] + (k654[6] - k654[5]) * hi654; vehCamYaw654 = wrapYaw(vehCamYaw654 + dyawIn654 * ah423Damp(dt, camRate654)); } } // 654: bei Tempo weicher
+    h518g1Drive518(dt, lookIn, vehCamYaw654, bulliSpeed); // 518g1+654: Orbit + weiches Nachziehen (+A3-Rueckfuehrung)
     // 518g1: kein Zurueckfedern — der Orbit bleibt stehen; nur A3 fuehrt ihn bei Fahrt ohne Stick nach 1,5 s zurueck (bulliLook nur mitgefuehrt)
     bulliSyncMesh();
     portBulliFrame(dt); // PORT-BULLI
@@ -36082,17 +36100,17 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
 #include "feat_510.h" // 510: Proxy-Formen (Traktor/Anhaenger/Ultra/Fern-Haus)
 static inline float fogFactor(float depth) {
     if (depth <= kFogStart) return 0.0f;
-    float f = (depth - kFogStart) * (kFogMax / kFogSpan);
+    float f = (depth - kFogStart) * (kFogMax / k654[13]); // 654: Textur-Nebel Vollnebel erst 160 m (vorher 140 m) = weicherer Fernuebergang vor Cull 180 m
     return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f); // RONNIE58-V58: Smoothstep wie V58 (Parallel-Linie linear verworfen)
 }
 static inline float fogFactorMesh(float depth) { // 569m: Untexturiert-Nebel ab 76 m, Vollnebel 91 m (569i 40/65 zurueckgenommen, Platten unter 80 m frei)
     if (depth <= 76.0f) return 0.0f;
-    float f = (depth - 76.0f) * (1.0f / 15.0f);
+    float f = (depth - 76.0f) * (1.0f / k654[14]); // 654: Mesh-Nebel 76->140 m statt Vollnebel ab 91 m (kein harter Schnitt zum Textur-Nebel)
     return f >= 1.0f ? 1.0f : f*f*(3.0f-2.0f*f);
 }
 static inline float fogFactorMeshStark(float depth) { // 569m: gruene Flaechen wie 569i ab 40 m, Vollnebel 65 m
     if (depth <= 40.0f) return 0.0f;
-    float f = (depth - 40.0f) * (1.0f / 25.0f);
+    float f = (depth - 40.0f) * (1.0f / k654[15]); // 654: Gruen-Nebel 40->100 m statt Vollnebel ab 65 m (Baeume blenden weich aus; LAB innen <40 m bleibt nebefrei)
     return f >= 1.0f ? 1.0f : f*f*(3.0f-2.0f*f);
 }
 static inline float fogFactorMeshFarbe(float depth, int r, int g, int b) { // 569m: nur gruene Untexturiert-Flaechen stark
