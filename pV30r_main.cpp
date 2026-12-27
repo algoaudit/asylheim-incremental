@@ -4351,6 +4351,57 @@ static volatile float k640[112] __attribute__((section(".data"))) = {
     0.038f,                   // 106 Wegweiser-Schrift Pixelgrosse (3x5-Glyphen wie 627)
     1.55f, 0.20f, 0.09f, 2.60f, 0.75f, // 107..111 Shop476 Spanne-Einzug, Glas-Einzug, Sill+, Glas-Oberkante, Mitte-Versatz
 };
+// 637-BOLZPLATZ/KIOSK/GULLY: alle neuen Floats in einer .data-Tabelle
+// (GP-Fenster-Schonung wie 628/635/636). Bolzplatz bolzplatz637 auf freier
+// Dorfwiese (-22/26; Validator >=6 m zu Strassen/Gebaeuden), Tore 15 m,
+// Fussball mit 2D-Physik (Abprall an Pfosten, TOR! +10 EUR CD 15 s).
+// Kiosk kiosk637 am Bahnhofs-Vorplatz (333,5/-382, Front Nord), Currywurst
+// 4 EUR/+25 LP/CD 20 s. gully637: 8 Deckel an der Reger-Rinne (596, +-2,35 m).
+static volatile float k637[] __attribute__((section(".data"))) = {
+    -22.0f, 29.0f,                // 0,1 Bolzplatz-Mitte x/y (Dorfwiese NW)
+    7.5f, 2.5f, 2.2f, 0.12f,      // 2 Tor-Halbdistanz (15 m), 3 Tor-Halbbreite (5 m), 4 Torhoehe, 5 Pfostenstaerke
+    1.5f, 1.45f, 0.05f,           // 6 Netz-Tiefe hinter Tor, 7 hintere Netzpfosten-Hoehe, 8 Netzstreben-Staerke
+    0.16f, 0.02f, 7.0f,           // 9,10,11 Mittellinie Breite/Hoehe/Laenge
+    0.23f, 0.46f, 0.35f,          // 12,13,14 Ballradius/-durchmesser, Spieler-Kontakt-Radius
+    2.8f, 11.0f, 1.5f, 0.08f,     // 15 Schuss-Boost, 16 Max-Balltempo, 17 Bodenreibung (m/s^2), 18 Stop-Schwelle
+    0.65f, 0.25f, 15.0f, 2.0f,    // 19 Pfosten-Abprall, 20 Schuss-Cooldown, 21 Tor-Cooldown s, 22 Tor-Reset s
+    11.0f, 6.0f,                  // 23,24 Ball-Bahngrenze Halbmasse x/y ab Mitte
+    0.16f, 0.185f,                // 25,26 Ball-Fleck Groesse/Versatz-Magnitude
+    4900.0f, 2.5f,                // 27 Sicht-Culling^2 (70 m), 28 Meldungsdauer s
+    0.5f, 1.0f, 2.0f,             // 29,30,31 Hilfswerte Halb/Eins/Zwei
+    333.5f, -382.0f,              // 32,33 Kiosk-Mitte x/y (Bahnhofs-Vorplatz Nord)
+    6.76f, 1.15f, 0.35f,          // 34 Zone^2 (2,6 m), 35 Zone-Versatz Nord (Thekenfront), 36 Frontseiten-Minimum
+    4.0f, 25.0f, 100.0f, 20.0f,   // 37 Preis EUR, 38 Heilung LP, 39 LP-Max, 40 Currywurst-Cooldown s
+    3.2f, 2.2f, 0.25f,            // 41,42,43 Sockel (dunkel) W/D/H
+    3.0f, 1.9f, 2.05f,            // 44,45,46 Korpus W/D/H (Holz)
+    2.0f, 0.85f, 1.15f, 0.06f,    // 47,48,49,50 Ausgabefenster W/H/z0/Staerke
+    2.4f, 0.5f, 0.08f, 0.98f,     // 51,52,53,54 Theke W/D/H(z0)/z0
+    1.2f,                         // 55 Thekenplatten-Versatz (Nordfront)
+    3.5f, 2.4f, 0.12f, 2.3f,      // 56,57,58,59 Dach W/D/H/z0
+    0.22f, 0.05f, 0.5f,           // 60,61,62 Dachkanten-Streifen H/Staerke/Segmentbreite (rot-weiss)
+    8.0f, 0.34f, 2.42f, 0.06f,    // 63 Anzahl Gullydeckel, 64,65,66 Reserve
+    0.9f, 0.7f, 1.25f,            // 67,68,69 Seitenfenster D/H/z0 (Westseite)
+    2.6f, 0.75f, 0.06f, 2.08f,    // 70,71,72,73 Vordach W/D/H/z0
+    1.25f, 0.18f, 0.1f,           // 74 Vordach-Versatz Nord, 75,76 Warmlampe Groesse/Hoehe
+    0.25f, 0.75f,                 // 77,78 Nacht-Schwelle, Nacht-Blenden-Normierung
+    0.04f, 1.7f, 1.1f, 110.0f,    // 79,80,81,82 Bodenschimmer vor Fenster z/Halbmassen/Alpha
+    1.4f, 150.0f,                 // 83 Saumfeder, 84 Fenster-Nachtlicht-Alpha
+    18.0f, 30.0f,                 // 85,86 Gully-Start-s / -Schritt an Reger-596 (8 Stueck)
+    2.35f, 0.75f,                 // 87 Gully-Abstand Mittellinie, 88 Spur-Extra (2,35-1,6 Fahrspur)
+    0.025f, 0.028f,               // 89,90 Gully z Basis/Schlitze
+    0.72f, 0.45f, 0.09f,          // 91,92,93 Gully laengs/breit/Rand-Inset
+    0.07f, 0.17f,                 // 94,95 Schlitzbreite/-schritt (3 Querschlitze)
+    235.0f, 3600.0f,              // 96,97 Gully-Alpha, Sicht-Culling^2 (60 m)
+    0.3f, 1.6f,                   // 98 Pfosten-Kollisionsbox, 99 Fahrspur-Versatz 596 (1,6 m)
+    -76.3362f, -36.5418f, 0.8609f, 0.5087f, // 100..103 Gully0 Mitte x/y + Richtung (s=18)
+    -48.4570f, -24.5973f, 0.8398f, 0.5430f, // 104..107 Gully1 (s=48)
+    -25.4256f, -4.7292f, 0.8715f, 0.4904f,  // 108..111 Gully2 (s=78)
+    16.7662f, 11.2320f, 0.9234f, 0.3838f,     // 112..115 Gully3 (s=123, Integration V100: s=108 lag auf 631b-Marktbucht)
+    28.8133f, 21.3294f, 0.9234f, 0.3838f,   // 116..119 Gully4 (s=138)
+    58.3194f, 28.5041f, 0.9234f, 0.3838f,   // 120..123 Gully5 (s=168)
+    84.8624f, 43.0975f, 0.9472f, 0.3205f,   // 124..127 Gully6 (s=198)
+    114.7860f, 48.2613f, 0.9472f, 0.3205f,  // 128..131 Gully7 (s=228)
+};
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -6632,6 +6683,116 @@ static void zelle640HintOverride(void) {
     if (zelleCd640 <= 0.0f && zelle640Near()) strcpy(hintText, "X: BUECHERZELLE (+5 EUR)");
 }
 
+// 637-FUSSBALL fussball637: spielbarer Ball am Bolzplatz (2D-Physik je
+// Bild: Spielerlauf schiesst, Bodenreibung, Abprall an den 4 Torpfosten,
+// TOR! +10 EUR via creditGeldNow bei Durchlauf durch ein Tor, Reset nach 2 s).
+static float ballX637 __attribute__((section(".bss"))), ballY637 __attribute__((section(".bss"))), ballVX637 __attribute__((section(".bss"))), ballVY637 __attribute__((section(".bss"))), ballRoll637 __attribute__((section(".bss"))), ballAx637 __attribute__((section(".bss"))), ballAy637 __attribute__((section(".bss")));
+static float prevPX637 __attribute__((section(".bss"))), prevPY637 __attribute__((section(".bss"))), kickCd637 __attribute__((section(".bss"))), goalCd637 __attribute__((section(".bss"))), goalReset637 __attribute__((section(".bss")));
+static int ballInit637 __attribute__((section(".bss")));
+static void __attribute__((noinline)) ball637FrameHook(float dt) {
+    float bcx637 = k637[0], bcy637 = k637[1];
+    if (!ballInit637) {
+        ballInit637 = 1; ballX637 = bcx637; ballY637 = bcy637;
+        ballVX637 = ballVY637 = ballRoll637 = ballAy637 = 0.0f; ballAx637 = k637[30];
+        prevPX637 = playerX; prevPY637 = playerY;
+    }
+    if (goalCd637 > 0.0f) goalCd637 -= dt;
+    if (kickCd637 > 0.0f) kickCd637 -= dt;
+    if (gameState == GS_PLAY && dt > 0.0f) {
+        float ghd637 = k637[2], ghw637 = k637[3], bR637 = k637[12];
+        if (goalReset637 > 0.0f) { // nach TOR: Ball zurueck in die Mitte
+            goalReset637 -= dt;
+            if (goalReset637 <= 0.0f) { ballX637 = bcx637; ballY637 = bcy637; ballVX637 = ballVY637 = 0.0f; }
+        }
+        if (!drivingBulli && !playerInHall() && kickCd637 <= 0.0f) { // zu Fuss gegen den Ball laufen = Schuss
+            float dx637 = ballX637 - playerX, dy637 = ballY637 - playerY;
+            float cr637 = bR637 + k637[14];
+            if (dx637 * dx637 + dy637 * dy637 < cr637 * cr637) {
+                float pvx637 = (playerX - prevPX637) / dt, pvy637 = (playerY - prevPY637) / dt;
+                float sp637 = sqrtf(pvx637 * pvx637 + pvy637 * pvy637);
+                float ux637 = -ballAy637, uy637 = ballAx637; // letzte Ballrichtung als Fallback
+                if (sp637 > k637[18]) { ux637 = pvx637 / sp637; uy637 = pvy637 / sp637; }
+                float ns637 = sp637 + k637[15]; if (ns637 > k637[16]) ns637 = k637[16];
+                ballVX637 = ux637 * ns637; ballVY637 = uy637 * ns637;
+                kickCd637 = k637[20];
+            }
+        }
+        float pbx637 = ballX637;
+        ballX637 += ballVX637 * dt; ballY637 += ballVY637 * dt;
+        float sp637 = sqrtf(ballVX637 * ballVX637 + ballVY637 * ballVY637);
+        if (sp637 > 0.0f) { // Bodenreibung + Stop-Schwelle; Rollachse quer zur Fahrtrichtung
+            if (sp637 > k637[18]) ballRoll637 += sp637 * dt / bR637;
+            float nsp637 = sp637 - k637[17] * dt;
+            if (nsp637 <= k637[18]) { ballVX637 = ballVY637 = 0.0f; }
+            else { float fs637 = nsp637 / sp637; ballVX637 *= fs637; ballVY637 *= fs637; }
+        }
+        float rr637 = bR637 + k637[5] * k637[29], rf637 = k637[30] + k637[19];
+        for (int gi637 = 0; gi637 < (int)k637[31]; gi637++) { // Abprall an den Torpfosten
+            float gx637 = bcx637 + (gi637 ? ghd637 : -ghd637);
+            for (int pi637 = 0; pi637 < (int)k637[31]; pi637++) {
+                float gy637 = bcy637 + (pi637 ? ghw637 : -ghw637);
+                float dx637 = ballX637 - gx637, dy637 = ballY637 - gy637;
+                float d2_637 = dx637 * dx637 + dy637 * dy637;
+                if (d2_637 < rr637 * rr637 && d2_637 > 0.0f) {
+                    float il637 = k637[30] / sqrtf(d2_637);
+                    float nx637 = dx637 * il637, ny637 = dy637 * il637;
+                    ballX637 = gx637 + nx637 * rr637; ballY637 = gy637 + ny637 * rr637;
+                    float vn637 = ballVX637 * nx637 + ballVY637 * ny637;
+                    if (vn637 < 0.0f) { float rb637 = rf637 * vn637; ballVX637 -= rb637 * nx637; ballVY637 -= rb637 * ny637; }
+                }
+            }
+        }
+        if (goalReset637 <= 0.0f && fabsf(ballY637 - bcy637) < ghw637 - bR637) { // Tor-Durchlauf zwischen den Pfosten
+            float gl637 = bcx637 + ghd637;
+            if ((pbx637 < gl637 && ballX637 >= gl637) || (pbx637 > bcx637 - ghd637 && ballX637 <= bcx637 - ghd637)) {
+                goalReset637 = k637[22];
+                if (goalCd637 <= 0.0f) {
+                    goalCd637 = k637[21];
+                    creditGeldNow(10);
+                    showMsg("TOR! +10 EUR", "BALL IM TOR AM BOLZPLATZ", "SAUBER GESCHOSSEN", "", 255, 205, 80, k637[28], false);
+                    audioTone(1);
+                }
+            }
+        }
+        if (fabsf(ballX637 - bcx637) > k637[23] || fabsf(ballY637 - bcy637) > k637[24]) { // Bahn verlassen: zurueck in die Mitte
+            ballX637 = bcx637; ballY637 = bcy637; ballVX637 = ballVY637 = 0.0f;
+        }
+    }
+    prevPX637 = playerX; prevPY637 = playerY;
+}
+// 637-KIOSK kiosk637: Currywurst am Bahnhof per KREUZ (X) zu Fuss < 2,6 m
+// vor der Theke (Nordfront), strikt !playerInHall(); Zonen disjunkt zu
+// 617-Automat (24,6 m) und 624-Parkbaenken (Dorfplatz, >300 m).
+static float curryCd637 __attribute__((section(".bss"))) = 0.0f;
+static int __attribute__((noinline)) kiosk637Zone(void) {
+    if (gameState != GS_PLAY || drivingBulli || playerInHall()) return 0;
+    if (k637[33] - playerY <= k637[36]) return 0; // nur auf der Frontseite (Nord)
+    float dx637 = playerX - k637[32], dy637 = playerY - (k637[33] - k637[35]);
+    return (dx637 * dx637 + dy637 * dy637 <= k637[34]) ? 1 : 0;
+}
+static void __attribute__((noinline)) kiosk637FrameHook(float dt, unsigned int pressed) {
+    if (curryCd637 > 0.0f) curryCd637 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli || nb499ShopOpen) return;
+    if (!(pressed & (uint32)sk::PADCROSS) || !kiosk637Zone()) return;
+    const char *t1_637, *t2_637, *tt637 = "CURRYWURST";
+    int r637 = 140, g637 = 255, b637 = 160, snd637 = 1;
+    if (geld < (int)k637[37]) { t1_637 = "ZU WENIG GELD"; t2_637 = "KOSTET 4 EUR"; r637 = 255; g637 = 120; b637 = 110; snd637 = 2; }
+    else if (curryCd637 > 0.0f) { t1_637 = "GERADE GESESSEN"; t2_637 = "KURZ WARTEN"; r637 = 200; g637 = 220; b637 = 255; snd637 = 2; }
+    else {
+        t1_637 = "HEISS AM BAHNHOF-KIOSK"; t2_637 = ""; tt637 = "CURRYWURST GEGESSEN +25 LP";
+        geld -= (int)k637[37];
+        playerHp += k637[38];
+        if (playerHp > k637[39]) playerHp = k637[39];
+        curryCd637 = k637[40];
+    }
+    showMsg(tt637, t1_637, t2_637, "", r637, g637, b637, k637[28], false);
+    audioTone(snd637);
+}
+static void kiosk637HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (kiosk637Zone()) strcpy(hintText, "X: CURRYWURST (4 EUR)");
+}
 // 624-DRIFT: Handbremsen-Drift (L1/KREIS) ueber 28 km/h mit starkem Einschlag, sauber >=1,1 s.
 static void drift624Tick(float dt, bool hand624, float steer624, float kmh624, float crashDmg624, float crashCd624) {
     if (driftCd624 > 0.0f) driftCd624 -= dt;
@@ -21819,6 +21980,43 @@ static void build640Collisions(void) {
     addCollisionBox(k640[2], k640[3], k640[88], k640[88]);
     addCollisionBox(k640[34], k640[35], k640[89], k640[89]);
 }
+// 637-BAU bolzplatz637/kiosk637: Fussballtore + Mittellinie und Imbiss-Kiosk
+// als solide 3D-Boxen (statisch wie 622/628, opaker Pass mit Z-Test/-Write).
+// Bolzplatz (-22/26) = freie Dorfwiese (Validator >=6 m zu Strassen/
+// Gebaeuden), Kiosk (333,5/-382) = freier Bahnhofs-Vorplatz (Validator:
+// >=5,8 m zu Gebaeude/Gleis/Platform/621/628/617b/Walter).
+static void __attribute__((noinline)) build637(void) {
+    float cx637 = k637[0], cy637 = k637[1];
+    RGBA white637 = makeColor(245, 245, 240), grey637 = makeColor(172, 176, 180);
+    int n2_637 = (int)k637[31]; // volatile Schranke: Schleifen bleiben geloopt (EE-Groesse)
+    for (int s637 = -1; s637 < n2_637; s637 += 2) { // zwei Tore, 15 m auseinander, Oeffnung zur Mitte
+        float gx637 = cx637 + (float)s637 * k637[2];
+        float rx637 = gx637 + (float)s637 * k637[6]; // Netz hinter dem Tor (aussen)
+        float gw637 = k637[3] * k637[31];
+        for (int p637 = -1; p637 < n2_637; p637 += 2) {
+            float py637 = cy637 + (float)p637 * k637[3];
+            addBox(gx637, py637, 0.0f, k637[5], k637[5], k637[4], white637); // Torpfosten
+            addCollisionBox(gx637, py637, k637[98], k637[98]); // Pfosten-Kollision
+            addBox((gx637 + rx637) * k637[29], py637, k637[4] - k637[5], k637[6], k637[8], k637[8], grey637); // oberer Seitenstab (Netzrahmen)
+        }
+        addBox(gx637, cy637, k637[4], k637[5], gw637 + k637[5], k637[5], white637); // Latte
+        addBox(rx637, cy637, k637[7] - k637[8], k637[8], gw637, k637[8], grey637); // hintere obere Netzstrebe
+    }
+    addBox(cx637, cy637, 0.0f, k637[9], k637[11], k637[10], white637); // Mittellinie am Boden
+    float kx637 = k637[32], ky637 = k637[33];
+    RGBA wood637 = makeColor(158, 110, 62), woodL637 = makeColor(198, 148, 92), dark637 = makeColor(44, 46, 50);
+    RGBA glass637 = makeColor(30, 36, 44), red637 = makeColor(208, 44, 36), cream637 = makeColor(250, 238, 198);
+    addBox(kx637, ky637, 0.0f, k637[41], k637[42], k637[43], dark637); // dunkler Sockel dunkelgrau
+    addBox(kx637, ky637, k637[43], k637[44], k637[45], k637[46], wood637); // Holz-Korpus warmbraun
+    addGlowBox(kx637, ky637 - k637[45] * k637[29] - k637[50] * k637[29], k637[49], k637[47], k637[50], k637[48], makeColor(255, 196, 105)); // Ausgabefenster warm (nachts leuchtend), Front Nord
+    addBox(kx637, ky637 - k637[55], k637[54], k637[51], k637[52], k637[53], woodL637); // Thekenplatte helles Holz
+    addBox(kx637, ky637, k637[59], k637[56], k637[57], k637[58], makeColor(74, 66, 60)); // Dach graubraun
+    for (int st637 = 0; st637 < (int)k637[63] - 1; st637++) { // rot-weiss gestreifte Dachkante (Front, 7 Segmente)
+        float sx637 = kx637 - k637[56] * k637[29] + k637[62] * k637[29] + (float)st637 * k637[62];
+        addBox(sx637, ky637 - k637[57] * k637[29] + k637[61] * k637[29], k637[59] + k637[58] - k637[60], k637[62], k637[61], k637[60], (st637 & 1) ? cream637 : red637);
+    }
+    addCollisionBox(kx637, ky637, k637[44], k637[45]); // Kiosk-Kollisionsbox
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -22385,6 +22583,7 @@ static void buildVillage() {
         addCollisionBox(lit623[91], -27.9f, lit623[27], lit623[47]);
     }
     buildMoebel622(); // 622: Baenke/Briefkaesten/Altglas Ortskern+LAB (statisch)
+    build637(); // 637 bolzplatz637/kiosk637 (statisch)
     build634(); // 634 spielplatz634/picknick634/trink634 (statisch)
     build636(); // 636 baecker636 (statisch)
     build635(); // 635 blumen635 Blumenrabatten LAB/Sparkasse/Dorfplatz (statisch)
@@ -32421,6 +32620,8 @@ static void updateGame(float dt, float elapsed) {
     mood636FrameHook(dt); // 636 mood636
     cola641FrameHook(dt, pressed); // 641 Cola-Kuehlbox
     pack638FrameHook(dt, pressed); // 638 post638 Paket-Abholung
+    ball637FrameHook(dt); // 637 fussball637
+    kiosk637FrameHook(dt, pressed); // 637 kiosk637
     zelle640FrameHook(dt, pressed); // 640 Buecherzelle-Tipp
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -34762,6 +34963,7 @@ static void updateGame(float dt, float elapsed) {
     neben499HintOverride(); // 499-NEBENAKTIVITAETEN
     automaten617HintOverride(); // 617-AUTOMATEN (nur in den 2,2-m-Zonen)
     rast624HintOverride(); // 624 rast624
+    kiosk637HintOverride(); // 637 kiosk637
     pack638HintOverride(); // 638 post638
     baecker636HintOverride(); // 636 baecker636
     trink634HintOverride(); // 634 trink634 Hinweis X: TRINKEN (+10 LP)
@@ -45999,6 +46201,27 @@ static void __attribute__((noinline)) box610(float x,float y,float z,float w,flo
     worldBox616(&b);
 }
 
+// 637-FUSSBALL-BILD fussball637: weisser Ball mit schwarzen Flecken im
+// NORMALEN opaken 3D-Pass (wie emit610/627Deko: Z-Test + Z-Schreiben der
+// Szene, niemals Overlay) - der Ball wird von Spieler/Autos sauber
+// verdeckt und verdeckt selbst korrekt. Oben/Unten-Flecken rotieren mit.
+static void __attribute__((noinline)) emitBall637(void) {
+    if (gameState != GS_PLAY || !ballInit637 || playerInHall() || hallOccludes478) return;
+    float dx637 = ballX637 - viewEye[0], dy637 = ballY637 - viewEye[1];
+    if (dx637 * dx637 + dy637 * dy637 > k637[27]) return;
+    float po637 = k637[26], bR637 = k637[12];
+    float yaw637 = atan2f(ballVY637, ballVX637);
+    float tx637 = cosf(yaw637), ty637 = sinf(yaw637);
+    float sa637 = sinf(ballRoll637) * po637, ca637 = cosf(ballRoll637) * po637;
+    for (int i637 = 0; i637 < (int)k637[11] - 4; i637++) { // i=0 Ballkoerper weiss, i=1/2 Flecken oben/unten (rotierend)
+        float sg637 = (i637 & 1) ? k637[30] : -k637[30];
+        float px637 = i637 ? tx637 * sa637 * sg637 : 0.0f;
+        float py637 = i637 ? ty637 * sa637 * sg637 : 0.0f;
+        float pz637 = i637 ? ca637 * sg637 : 0.0f;
+        float ps637 = i637 ? k637[25] : k637[13];
+        box610(ballX637 + px637, ballY637 + py637, bR637 + pz637, ps637, ps637, ps637, i637 ? makeColor(24, 24, 28) : makeColor(245, 245, 240), yaw637, 0);
+    }
+}
 // 616: share the existing outdoor test to avoid duplicating LAB literals.
 static bool __attribute__((noinline)) outdoor616(){return gameState==GS_PLAY && !playerInHall();}
 // 616: local Y/Z rotation about the hinge. Keep both faces visible from either approach.
@@ -49091,6 +49314,50 @@ static void __attribute__((noinline)) puff614(qword_t **pq,float x,float y,float
         px=nx; py=ny;
     }
 }
+static void __attribute__((noinline)) emitGully637(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // 637 GEQUAL, kein Z-Schreiben
+    int ga637 = (int)k637[96];
+    float hw637 = k637[91] * k637[29], hd637 = k637[92] * k637[29];
+    for (int i637 = 0; i637 < (int)k637[63]; i637++) { // 8 Deckel aus Tabelle (596-Polyline, +-2,35 m), Sicht-Culling einzeln
+        float gx637 = k637[100 + i637 * 4], gy637 = k637[101 + i637 * 4];
+        float dx637 = gx637 - viewEye[0], dy637 = gy637 - viewEye[1];
+        if (dx637 * dx637 + dy637 * dy637 > k637[97]) continue;
+        float fx637 = k637[102 + i637 * 4], fy637 = k637[103 + i637 * 4], rx637 = fy637, ry637 = -fx637;
+        for (int it637 = 0; it637 < (int)k637[11] - 3; it637++) { // it0 Rahmen, it1..3 Querschlitze (Quad-Projektion wie 630)
+            float sl637 = (float)(it637 - 1) * k637[95];
+            float qx637 = it637 ? gx637 + fx637 * sl637 : gx637, qy637 = it637 ? gy637 + fy637 * sl637 : gy637;
+            float qhw637 = it637 ? k637[94] * k637[29] : hw637, qhd637 = it637 ? (hd637 - k637[93]) : hd637;
+            float qz637 = it637 ? k637[90] : k637[89];
+            int qr637 = it637 ? 14 : 44;
+            float w637[4][3] = {{qx637 - fx637 * qhw637 - rx637 * qhd637, qy637 - fy637 * qhw637 - ry637 * qhd637, qz637},
+                                {qx637 + fx637 * qhw637 - rx637 * qhd637, qy637 + fy637 * qhw637 - ry637 * qhd637, qz637},
+                                {qx637 + fx637 * qhw637 + rx637 * qhd637, qy637 + fy637 * qhw637 + ry637 * qhd637, qz637},
+                                {qx637 - fx637 * qhw637 + rx637 * qhd637, qy637 - fy637 * qhw637 + ry637 * qhd637, qz637}};
+            float sx637[4], sy637[4]; unsigned int sz637[4]; int ok637 = 1;
+            for (int c637 = 0; c637 < 4; c637++) {
+                float v637[3]; toView(w637[c637], v637);
+                if (v637[2] < k637[30]) { ok637 = 0; break; }
+                float f637 = NL590(41) / v637[2];
+                sx637[c637] = NL590(5) + v637[0] * f637; sy637[c637] = NL590(6) - v637[1] * f637;
+                sz637[c637] = gsZFromInvZSt524f(NL590(0) / v637[2], NL590(42), 0);
+            }
+            if (!ok637) continue;
+            for (int kk637 = 0; kk637 < (int)k637[31]; kk637++) { // 2 Dreiecke aus den 4 Ecken
+                int ib637 = 1 + kk637, ic637 = 2 + kk637;
+                nightTri590(pq, sx637[0], sy637[0], sz637[0], ga637, sx637[ib637], sy637[ib637], sz637[ib637], ga637, sx637[ic637], sy637[ic637], sz637[ic637], ga637, qr637, qr637, qr637 + 4);
+            }
+        }
+    }
+    if (nightAmt > k637[77]) { // Kiosk-Nacht: Bodenschimmer vor der Theke (gleiches GEQUAL, Fensterlicht s. Glowbox im Bau)
+        float dx637 = k637[32] - viewEye[0], dy637 = k637[33] - viewEye[1];
+        if (dx637 * dx637 + dy637 * dy637 <= k637[27]) {
+            float nf637 = (nightAmt - k637[77]) / k637[78]; if (nf637 > 1.0f) nf637 = 1.0f;
+            nightBlob590(pq, k637[32], k637[33] - k637[35], k637[79], k637[80], k637[81], 0.0f, (int)(k637[82] * nf637), 255, 205, 120, k637[83]);
+        }
+    }
+    emitTest1(pq, 0, 0, 1);
+}
 static void __attribute__((noinline)) emitService614(qword_t **pq) {
     if(gameState!=GS_PLAY || playerInHall() || *pq+8>gifPkt+kGifPktCap-16) return;
     Service614 &s=service614;
@@ -51099,6 +51366,7 @@ s_figTex548 = 0; // 548
     emitInfoKasten632(); // 632 infoKasten632 Dorfplatz-Schaukasten
     emit630(); // 630 Kirchturmuhr/Wetterhahn kirche630, Fussgaengerampel pedSignal630, Markise markise630
     emit627Deko(); // 627 Rampe/Waschanlage/Strassenschilder
+    emitBall637(); // 637 fussball637 (opak, Z-Test+Z-Write wie 610/627)
     if(!hallOccludes478 && outdoor616()){
         tyres616();
         if(fabsf(viewEye[0]-k616[100])<k616[101] && fabsf(viewEye[1]+k616[3])<k616[101])crossing616();
@@ -51416,6 +51684,7 @@ s_figTex548 = 0; // 548
     emit634(&q); // 634 schaukel/wippe/trinkstrahl GEQUAL strikt vor emitContactShadows578
     emitBusStop636Glow(&q); // 636 busStop636 Abendlicht vor Kontaktschatten (GEQUAL)
     emit638NightGlow(&q); // 638 Nacht-Glanzer vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
+    emitGully637(&q); // 637 gully637 + Kiosk-Nacht-Bodenschimmer vor Kontaktschatten (GEQUAL)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
