@@ -4215,6 +4215,45 @@ static volatile float k634[] __attribute__((section(".data"))) = {
     0.18f, 0.24f, 0.56f, 0.0f      // 92 Zaun-Koll-Tiefe, 93 Sandkasten-Rahmen-W, 94 Korbrand-W, 95 Reserve
 };
 static float trinkCd634  __attribute__((section(".bss")))= 0.0f; // 634: Trinkbrunnen-Cooldown s
+// ---- 643: Festtanne Dorfplatz (fest643) + Tankstellen-Fahrradstaender/gelbe Tonne (tankeDeko643) + Gleisschild 1/Fahrkarten-Entwerter Hesepe (gleis643) ----
+// Alle neuen Floats in EINER .data-Tabelle k643 (GP-Schonung wie 635/642), 0 neue .lit4-Werte,
+// 0 neue GS-Texturen. Alle 3D-Elemente als box610 im opaken Outdoor-Pass (emit643Dressing),
+// strikt !playerInHall(). Festtanne (-14,-33) SW-Ecke Dorfplatz; Tanke Nordwand (23,9/30,35);
+// Gleisschild/Entwerter exakt im Frame522d4 (342,-400,3,-1,578): Mast u=-14 v=1,15, Entwerter u=-11,8 v=1,15.
+static volatile float k643[80] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.25f, 0.75f, 0.5f,     // 0 null, 1 eins, 2 Nacht-Schwelle, 3 Nacht-Normspanne, 4 Halb
+    -14.0f, -33.0f,                    // 5,6 fest643 Mitte x/y (Dorfplatz-SW)
+    0.34f, 0.85f,                      // 7,8 Stamm B/H
+    2.2f, 0.65f, 1.25f,                // 9,10,11 Stufe1 B/z0/H (bis 1,9 m)
+    1.6f, 1.75f, 1.15f,                // 12,13,14 Stufe2 B/z0/H (bis 2,9 m)
+    1.05f, 2.75f, 1.05f,               // 15,16,17 Stufe3 B/z0/H (bis 3,8 m)
+    0.42f, 3.75f, 0.5f,                // 18,19,20 Spitze B/z0/H (bis 4,25 m)
+    4.42f, 0.42f, 0.34f, 0.07f,        // 21,22,23,24 Stern Mitten-z/Hohe/Breite/Staerke
+    0.13f,                             // 25 Lichtkugel-Groesse
+    1.3f, 2.3f,                        // 26,27 Lichtkugel-z Stufe1/Stufe2
+    0.44f, 3600.0f,                    // 28 Stamm-Kollisionsmass, 29 Cullradius^2 (60 m)
+    23.9f, 30.35f,                     // 30,31 tankeDeko643 Mitte x/y (Nordwand Tankstelle)
+    5.2f, 0.95f,                       // 32,33 Fussabdruck-Reihe B/T (inkl. Tonne)
+    1.05f, -2.3f,                      // 34 Buegel-Teilung, 35 erster Buegel-Versatz ab Mitte
+    0.85f, 0.56f, 0.055f,              // 36,37,38 Buegel-Hoehe/-Tiefe, Rohrstaerke
+    0.52f, 0.92f, 0.58f, 0.09f,        // 39,40,41,42 Tonne B/H, Deckel B/H
+    2.25f,                             // 43 Tonnen-Versatz ab Reihenmitte (26,15)
+    342.0f, -400.3f, -1.578f,          // 44,45,46 Frame522d4 Ursprung/Achse Bahnsteig Hesepe
+    -14.0f, 1.15f,                     // 47,48 Gleisschild-Mast lokal u/v (Frame522d4)
+    343.25f, -386.31f,                 // 49,50 Mast Welt x/y (aus Frame pt u/v)
+    -11.8f, 1.15f,                     // 51,52 Entwerter lokal u/v
+    343.24f, -388.51f,                 // 53,54 Entwerter Welt x/y
+    0.25f,                             // 55 Bahnsteig-Oberkante z
+    2.85f, 0.09f,                      // 56,57 Mast-Hoehe ab Bahnsteig, Mast-Breite
+    2.6f, 0.95f, 0.72f, 0.06f,         // 58,59,60,61 Schild Mitten-z ab Bahnsteig/Breite/Hoehe/Staerke
+    0.095f, 0.025f,                    // 62,63 Pixel-Groesse/-Tiefe (Ziffer 1)
+    0.12f, 0.95f,                      // 64,65 Entwerter-Pfosten B/H
+    0.38f, 0.24f, 0.52f, 1.18f,        // 66,67,68,69 Entwerter-Kasten B(laengs)/T/H/Mitten-z ab Bahnsteig
+    0.22f, 0.045f,                     // 70,71 Schlitz B/H
+    1.5708f, 0.7854f, 0.72f,           // 72,73,74 pi/2, pi/4, Stufen-Diamantfaktor
+    0.18f, 0.16f,                      // 75,76 Mast-Kollisionsmass, Stern-Mittelwuerfel
+    0.0f, 0.0f, 0.0f                   // 77,78,79 Reserve
+};
 // 636-BAECKER/BUSHALTESTELLE/MOOD: alle neuen Floats in einer .data-Tabelle
 // (GP-Fenster-Schonung wie 635). Baeckerstand baecker636 auf freier
 // Dorfplatz-Suedecke (2,5/-38; Validator: >=2 m zu allen Strassen/
@@ -22107,6 +22146,12 @@ static void __attribute__((noinline)) build637(void) {
     }
     addCollisionBox(kx637, ky637, k637[44], k637[45]); // Kiosk-Kollisionsbox
 }
+static void build643Collisions(void) {
+    addCollisionBox(k643[5], k643[6], k643[28], k643[28]); // fest643 Stamm
+    addCollisionBox(k643[30], k643[31], k643[32], k643[33]); // tankeDeko643 Buegelreihe + Tonne
+    addCollisionBox(k643[49], k643[50], k643[75], k643[75]); // gleis643 Schildmast
+    addCollisionBox(k643[53], k643[54], k643[67], k643[66]); // gleis643 Entwerter
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -22719,6 +22764,7 @@ static void buildVillage() {
         // 536a: Suedring-Baumreihe (y=-70,4) mit dem Suedring gestrichen.
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
     build628Dressing(); // 628 Bahnsteig-Baenke/Muelleimer/Linie + Totem-Kollision
+    build643Collisions(); // 643 fest643/tankeDeko643/gleis643-Kollisionen (einmalig)
     build640Collisions(); // 640 Wegweiser/Buecherzelle-Kollisionen (einmalig)
 
     build638Collisions(); // 638 Packstation/Osthalt/Leitpfosten-Kollisionen (einmalig)
@@ -50953,6 +50999,90 @@ static void __attribute__((noinline)) emit640Dressing() {
     ladenlicht640Dress();
 }
 
+// 643-DRESSING: fest643 (3-stufige Tanne, Stern, 8 Lichtkugeln nachts warm opak),
+// tankeDeko643 (4 anthrazite Anlehnbuegel + gelbe Tonne mit Klappdeckel),
+// gleis643 (blaues Gleisschild mit weisser 1 beidseitig + gelber Entwerter)
+// - ALLES als box610 im opaken Outdoor-Pass (Z-Test/Z-Write, Spieler/Autos
+// verdecken immer sauber, 0 X-Ray). Strikt !playerInHall() im emit643Dressing-Guard.
+static void __attribute__((noinline)) fest643Dress() {
+    float dx643 = k643[5] - viewEye[0], dy643 = k643[6] - viewEye[1];
+    if (dx643 * dx643 + dy643 * dy643 > k643[29]) return;
+    float fx643 = k643[5], fy643 = k643[6];
+    float nf643 = (nightAmt - k643[2]) / k643[3];
+    if (nf643 < k643[0]) nf643 = k643[0];
+    if (nf643 > k643[1]) nf643 = k643[1];
+    box610(fx643, fy643, k643[8] * k643[4], k643[7], k643[7], k643[8], makeColor(92, 64, 40), 0, 0); // dunkler Stamm
+    float tw643[3] = {k643[9], k643[12], k643[15]};
+    float tz643[3] = {k643[10], k643[13], k643[16]};
+    float th643[3] = {k643[11], k643[14], k643[17]};
+    for (int t643 = 0; t643 < 3; t643++) {
+        RGBA gruen643 = t643 == 0 ? makeColor(34, 92, 44) : t643 == 1 ? makeColor(38, 100, 48) : makeColor(44, 108, 52);
+        float zc643 = tz643[t643] + th643[t643] * k643[4];
+        box610(fx643, fy643, zc643, tw643[t643], tw643[t643], th643[t643], gruen643, 0, 0); // Stufe (Quadrat)
+        box610(fx643, fy643, zc643, tw643[t643] * k643[74], tw643[t643] * k643[74], th643[t643], gruen643, k643[73], 0); // Stufe gedreht (Sternfuss)
+    }
+    box610(fx643, fy643, k643[19] + k643[20] * k643[4], k643[18], k643[18], k643[20], makeColor(30, 82, 40), 0, 0); // Spitze
+    RGBA licht643 = makeColor(170 + (int)(85 * nf643), 60 + (int)(130 * nf643), 36 + (int)(44 * nf643));
+    float off1643 = k643[9] * k643[4] + k643[25] * k643[4];
+    float off2643 = k643[12] * k643[4] + k643[25] * k643[4];
+    for (int i643 = 0; i643 < 4; i643++) {
+        float dirx643 = (float)(i643 == 0 ? 1 : i643 == 2 ? -1 : 0);
+        float diry643 = (float)(i643 == 1 ? 1 : i643 == 3 ? -1 : 0);
+        box610(fx643 + dirx643 * off1643, fy643 + diry643 * off1643, k643[26], k643[25], k643[25], k643[25], licht643, 0, 0); // Stufe1-Flaechen
+        box610(fx643 + dirx643 * off2643, fy643 + diry643 * off2643, k643[27], k643[25], k643[25], k643[25], licht643, 0, 0); // Stufe2-Flaechen
+    }
+    RGBA gold643 = makeColor(245, 196, 52);
+    box610(fx643, fy643, k643[21], k643[24], k643[24], k643[22], gold643, 0, 0); // Stern vertikal
+    box610(fx643, fy643, k643[21], k643[23], k643[24], k643[24], gold643, 0, 0); // Stern Querbalken X
+    box610(fx643, fy643, k643[21], k643[24], k643[23], k643[24], gold643, 0, 0); // Stern Querbalken Y
+    box610(fx643, fy643, k643[21], k643[76], k643[76], k643[76], gold643, 0, 0); // Stern-Mitte
+}
+static void __attribute__((noinline)) tanke643Dress() {
+    float dx643 = k643[30] - viewEye[0], dy643 = k643[31] - viewEye[1];
+    if (dx643 * dx643 + dy643 * dy643 > k643[29]) return;
+    RGBA anth643 = makeColor(38, 40, 44);
+    for (int i643 = 0; i643 < 4; i643++) {
+        float bx643 = k643[30] + k643[35] + (float)i643 * k643[34];
+        for (int s643 = -1; s643 <= 1; s643 += 2) {
+            box610(bx643, k643[31] + (float)s643 * k643[37] * k643[4], k643[36] * k643[4], k643[38], k643[38], k643[36], anth643, 0, 0); // Buegel-Pfosten
+        }
+        box610(bx643, k643[31], k643[36], k643[38], k643[37] + k643[38], k643[38], anth643, 0, 0); // Buegel-Querholm
+    }
+    float tx643 = k643[30] + k643[43];
+    box610(tx643, k643[31], k643[40] * k643[4], k643[39], k643[39], k643[40], makeColor(242, 196, 48), 0, 0); // gelbe Wertstofftonne
+    box610(tx643, k643[31], k643[40] + k643[42] * k643[4], k643[41], k643[41], k643[42], anth643, 0, 0); // dunkler Klappdeckel
+    box610(tx643, k643[31], k643[40] + k643[42] + k643[38] * k643[4], k643[70], k643[38] * (float)2, k643[38], anth643, 0, 0); // Deckelgriff
+}
+static void __attribute__((noinline)) gleis643Dress() {
+    float dx643 = k643[49] - viewEye[0], dy643 = k643[50] - viewEye[1];
+    if (dx643 * dx643 + dy643 * dy643 > k643[29]) return;
+    RGBA anth643 = makeColor(38, 40, 44);
+    float plat643 = k643[55];
+    box610(k643[49], k643[50], plat643 + k643[38] * k643[4], k643[57] * (float)3, k643[57] * (float)3, k643[38], anth643, 0, 0); // Mast-Fussplatte
+    box610(k643[49], k643[50], plat643 + k643[56] * k643[4], k643[57], k643[57], k643[56], anth643, 0, 0); // Schildmast
+    float bord643 = plat643 + k643[58];
+    box610(k643[49], k643[50], bord643, k643[59], k643[61], k643[60], makeColor(22, 64, 150), k643[72], 0); // blaues Gleisschild
+    RGBA weiss643 = makeColor(242, 244, 238);
+    float fxOff643 = (k643[61] + k643[63]) * k643[4];
+    for (int s643 = -1; s643 <= 1; s643 += 2) {
+        float px643 = k643[49] + (float)s643 * fxOff643;
+        box610(px643, k643[50], bord643 + k643[62] * k643[4], k643[62], k643[63], k643[62] * (float)4, weiss643, k643[72], 0); // 1-Stamm
+        box610(px643, k643[50] - k643[62], bord643 + k643[62] * (float)2, k643[62], k643[63], k643[62], weiss643, k643[72], 0); // 1-Fahne
+        box610(px643, k643[50], bord643 - k643[62] * (float)2, k643[62] * (float)3, k643[63], k643[62], weiss643, k643[72], 0); // 1-Fuss
+    }
+    box610(k643[53], k643[54], plat643 + k643[65] * k643[4], k643[64], k643[64], k643[65], anth643, k643[72], 0); // Entwerter-Pfosten
+    box610(k643[53], k643[54], plat643 + k643[38] * k643[4], k643[67], k643[66], k643[38], anth643, 0, 0); // Entwerter-Fussplatte
+    box610(k643[53], k643[54], plat643 + k643[69], k643[66], k643[67], k643[68], makeColor(242, 196, 48), k643[72], 0); // gelber Entwerter-Kasten
+    float slotX643 = k643[53] - (k643[67] + k643[63]) * k643[4];
+    box610(slotX643, k643[54], plat643 + k643[69] + k643[68] * k643[4] * k643[4], k643[70], k643[63], k643[71], makeColor(20, 20, 22), k643[72], 0); // schwarzer Schlitz (Westseite)
+    box610(slotX643, k643[54], plat643 + k643[69] - k643[68] * k643[4] * k643[4], k643[70] * k643[4], k643[63], k643[71] * (float)2, weiss643, k643[72], 0); // Schildchen unter Schlitz
+}
+static void __attribute__((noinline)) emit643Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    fest643Dress();
+    tanke643Dress();
+    gleis643Dress();
+}
 // 631-GLOW (unveraendert im GEQUAL-Pass): nur der weiche rote Feuerwehr-Bodenschimmer nachts,
 // strikt vor emitContactShadows578. Alle festen Props laeuft jetzt emit631Dressing oben.
 static void __attribute__((noinline)) emit631(qword_t **pq) {
@@ -51764,6 +51894,7 @@ s_figTex548 = 0; // 548
     build638Dressing(); // 638 Packstation/Osthalt/Leitpfosten (opaker 3D-Pass)
             emit641Dressing(); // 641 Kuehlbox/Holzzaun/Bremsschwellen (opaker 3D-Pass)
             emit640Dressing(); // 640 Wegweiser/Buecherzelle/Ladenlicht (opaker 3D-Pass)
+    emit643Dressing(); // 643 fest643/tankeDeko643/gleis643 opak (box610, Outdoor-Pass)
     }
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
