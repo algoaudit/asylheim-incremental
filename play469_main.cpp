@@ -12112,6 +12112,20 @@ static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*d
 static bool camOcclHide554c  __attribute__((section(".bss")))= false; // 554c: Blendsegment Auge->Figur (Innenraum) aktiv
 static float camOcclAx554c __attribute__((section(".bss"))), camOcclAy554c __attribute__((section(".bss"))), camOcclBx554c __attribute__((section(".bss"))), camOcclBy554c __attribute__((section(".bss"))); // Segmentenden (2D)
 static void camClear592(float eye[3], const float tgt[3]); // 598 (592 P0-1, Definition nach lb494St)
+// Alle neuen Floats in EINER .data-Tabelle k659 (GP-Schonung wie 651), 0 neue .lit4-Werte,
+// 0 neue GS-Texturen. Indizes: 0 Null, 1 dt-Substep-Schwelle s, 2 dt-Halbierung,
+// 3 Rueckwaerts-Halte-Schwelle (fwd < -Wert*len: Figur-Yaw halten statt 180-Grad-Drehung),
+// 4 Zielhoehe aussen, 5 Zielhoehe innen fern, 6 Mindestabstand innen nah (554c),
+// 7 Vorausblick-Minimum innen nah, 8 Zielbasis innen nah, 9 Augen-Deckel innen nah
+// (vor Hallenbonus), 10 Jump-Anteil im Augen-Deckel, 11 Karten-Top-Padding,
+// 12 Karten-Zeilenpitch, 13 Karten-Basis-Padding, 14 Fusszeilen-Hoehe, 15 Fusszeilen-Extraabstand.
+static volatile float k659[17] __attribute__((section(".data"))) = {
+    0.0f, 0.025f, 0.5f, 0.2f,
+    1.38f, 0.85f, 2.0f, 1.15f,
+    0.62f, 1.45f, 0.85f, 5.0f,
+    17.0f, 9.0f, 19.0f, 2.0f, 3.2f // 16 Nah-Framing-Grenze innen (2,20->3,20)
+};
+static float yawPreTurn659 __attribute__((section(".bss")))= 0.0f; // 659: Spieler-Yaw vor der Laufdrehung (Rueckwaerts-Halte unten)
 static void computeCameraPos(float eye[3], float tgt[3]) {
     camOcclHide554c = false; // 554c: je Aufruf zuruecksetzen
     if (intro479>0) { // LAB522 (LAB-b F01): Fahrt lokal (-1.1,-33)->(1.05,-18), Ziel lokal (-0.4..0,-10) im LAB-Frame
@@ -12304,7 +12318,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     if (eye[2] < 0.5f) eye[2] = 0.5f;
     tgt[0] = playerX + fy * kH518Shoulder + fx * 3.0f; // 518a: Blick parallel versetzt
     tgt[1] = playerY - fx * kH518Shoulder + fy * 3.0f;
-    tgt[2] = 1.68f + playerJumpZ + sinPitch623 * 3.0f; // 623
+    tgt[2] = k659[4] + playerJumpZ + sinPitch623 * 3.0f; // 659: Ziel tiefer (war 1,68): Fuesse/Bodenhaftung im Bild, Horizont bleibt
     // 554c Innenraum: nur bei echtem Innenraum (betretbares Gebaeude oder
     // LAB-Halle). Bei kurzer Probe (dist < 2,20 m; innen fast immer der
     // 0,45-m-Fall grosser Wandspalten-AABBs) steht das Auge mindestens
@@ -12315,8 +12329,8 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     // 1,25 m), kleiner Vorausblick - Neigung ~20 Grad. Ab 2,20 m
     // bleibt die flache V53-Linie mit Zielbasis 1,45 m.
     if (insideEnterableBuilding(playerX, playerY, 0) || plInHall623) { // 623
-        if (dist < 2.20f) {
-            float distE554 = dist < 1.35f ? 1.35f : dist;
+        if (dist < k659[16]) { // 659b: Nah-Framing bis 2,60 m (Respawn-Wandfall: Fuss-Winkel im Bild)
+            float distE554 = dist < k659[6] ? k659[6] : dist; // 659: Mindestabstand innen nah (war 1,35)
             float eyeBlend554 = dist / 1.75f;
             if (eyeBlend554 < 0.35f) eyeBlend554 = 0.35f;
             if (eyeBlend554 > 1.0f) eyeBlend554 = 1.0f;
@@ -12335,15 +12349,16 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
                 }
             }
             float tgtAhead554 = distE554 * 0.55f;
-            if (tgtAhead554 < 0.75f) tgtAhead554 = 0.75f;
+            if (tgtAhead554 < k659[7]) tgtAhead554 = k659[7]; // 659: Vorausblick innen nah (war 0,75)
+            { float eyeCap659 = k659[9] + playerJumpZ * k659[10]; if (eye[2] > eyeCap659) eye[2] = eyeCap659; } // 659: Auge innen nah nicht ueber die Figur heben (Fuesse im Bild)
             tgt[0] = playerX + fy * kH518Shoulder * eyeBlend554 + fx * tgtAhead554;
             tgt[1] = playerY - fx * kH518Shoulder * eyeBlend554 + fy * tgtAhead554;
-            tgt[2] = 1.25f + playerJumpZ + sinPitch623 * tgtAhead554 * 0.6f; // 623
+            tgt[2] = k659[8] + playerJumpZ + sinPitch623 * tgtAhead554 * 0.6f; // 659: Zielbasis innen nah (war 1,25)
             camOcclHide554c = true;
             camOcclAx554c = eye[0]; camOcclAy554c = eye[1];
             camOcclBx554c = playerX; camOcclBy554c = playerY;
         } else {
-            tgt[2] = 1.45f + playerJumpZ + sinPitch623 * 3.0f; // 623
+            tgt[2] = k659[5] + playerJumpZ + sinPitch623 * 3.0f; // 659: Zielbasis innen fern (war 1,45)
         }
     }
     // In der hohen LAB-Halle (Binder-Unterkante 5,80 m) Kamera leicht
@@ -33810,7 +33825,13 @@ static void updateGame(float dt, float elapsed) {
             float curSpd527 = sqrtf(g527.vx*g527.vx + g527.vy*g527.vy);
             float tgtTot527 = sqrtf(tx527*tx527 + ty527*ty527);
             int brake527 = (!moving || tgtTot527 < curSpd527 * kLit594[197]) ? 1 : 0;
-            h527VelStep(&g527, tx527, ty527, dt, brake527);
+            yawPreTurn659 = playerYaw; // 659: Yaw vor der Laufdrehung merken (Rueckwaerts-Halte nach dem Block)
+            {   // 659: dt-Spitzen unter Last in 2 Teilschritte splitten (h527Damp in feat_527.h klemmt je Schritt, unberuehrt)
+                float dtV659 = dt;
+                int nSub659 = 1;
+                if (dt > k659[1]) { nSub659 = 2; dtV659 = dt * k659[2]; }
+                for (int s659 = 0; s659 < nSub659; s659++) h527VelStep(&g527, tx527, ty527, dtV659, brake527);
+            }
             pStepX = g527.vx * dt;
             pStepY = g527.vy * dt;
             float noiseBasis527 = len > kLit594[83] ? tgtSpd527 / len : tgtSpd527; // 527b W3: Rausch-Basis ohne Stick-Betrag (V37-Paritaet)
@@ -33823,6 +33844,9 @@ static void updateGame(float dt, float elapsed) {
         }
         g527.lx = playerX; g527.ly = playerY; g527.init = 1; // 527: Basis fuer naechsten Frame
     }
+    if (!drivingBulli && !jumpBound && entering489 < 0 && !enteringBulli588 && thirdPerson && moveInput
+        && pStepX * pStepX + pStepY * pStepY > kLit594[198] && fwd < -k659[3] * len)
+        playerYaw = yawPreTurn659; // 659: rueckwaerts ausweichen haelt die Blickrichtung (kein 180-Grad-Zurueckstarren; 651-Drehzeile unberuehrt)
     {   // 527: Sprint-FOV sanft +5 Grad, nur zu Fuss und nur bei echtem Tempo
         float vel527 = sqrtf(g527.vx*g527.vx + g527.vy*g527.vy);
         float tgtFov527 = (!drivingBulli && sprinting && vel527 > kLit594[173]) ? k527FovSprint : k527FovBase;
@@ -47937,7 +47961,10 @@ static void drawHud(qword_t **q) {
                 int ln = (int)strlen(disp512[5]);
                 if (ln >= 3) { disp512[5][ln - 3] = '.'; disp512[5][ln - 2] = '.'; disp512[5][ln - 1] = '.'; }
             }
-            float bh = 12.0f + (float)dispN * 19.0f + (msgSticky ? 20.0f : 0.0f);
+            bool hintInLines659 = false; // 659: R3-Hinweis steht schon in den Zeilen? (Beschwerde l3/l4)
+            for (int i659 = 0; i659 < dispN && !hintInLines659; i659++) { const char *s659 = disp512[i659]; while (*s659) { if (s659[0] == 'R' && s659[1] == '3') hintInLines659 = true; s659++; } } // 659: Scan ohne Stringliteral (GP-neutral)
+            bool fuss659 = msgSticky && !hintInLines659; // 659: doppelte Tasten-Zeile nur ohne Hinweis in den Zeilen
+            float bh = k659[13] + (float)dispN * k659[12] + (fuss659 ? k659[14] : k659[0]); // 659: kompakte Karte (Pitch/Padding gestrafft)
             emitGlassPanel(q, bx, by, bw, bh,
                            (msgPulse && !bright) ? msgR * 35 / 100 : msgR,
                            (msgPulse && !bright) ? msgG * 35 / 100 : msgG,
@@ -47945,15 +47972,15 @@ static void drawHud(qword_t **q) {
             for (int i = 0; i < dispN; i++) {
                 float w = uiTextWidth(disp512[i], 1.0f);
                 float sc = w > innerW ? innerW / w : 1.0f; // 512: kein Mindestmass (0.55 lief frueher ueber)
-                drawUiText(q, bx + (bw - w * sc) * 0.5f, by + 7.0f + (float)i * 19.0f,
+                drawUiText(q, bx + (bw - w * sc) * 0.5f, by + k659[11] + (float)i * k659[12], // 659: kompakte Zeilenlage
                            disp512[i], msgR, msgG, msgB, sc);
             }
-            if (msgSticky) {
+            if (fuss659) { // 659: nur wenn kein Hinweis in den Zeilen steht (sonst doppelt)
                 const char *prompt = "R3=Antwort . Viereck=Zahlen . L1=Betreuer";
                 float w = uiTextWidth(prompt, 1.0f);
                 float sc = w > innerW ? innerW / w : 1.0f;
                 drawUiText(q, bx + (bw - w * sc) * 0.5f,
-                           by + 7.0f + (float)dispN * 19.0f, prompt,
+                           by + k659[11] + (float)dispN * k659[12] + k659[15], prompt, // 659: kompakte Fusslage
                            bright ? 255 : 170, bright ? 255 : 150,
                            bright ? 255 : 140, sc);
             }
