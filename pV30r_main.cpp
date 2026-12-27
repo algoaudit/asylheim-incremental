@@ -49847,7 +49847,7 @@ static void __attribute__((noinline)) bahnZaun641Dress() {
 // 5 Segmente dunkelgrau/gelb (4,8 m breit, 0,55 m lang, 0,04 m hoch) als opake
 // Tri-Pool-Slabs wie 631b-Parklinien (Band 0,005..0,045 ueber Asphalt), o. Kollision.
 static void __attribute__((noinline)) schwelle641Dress() {
-    static const int tIdx641[2] = {45, 49};
+    static int tIdx641[2] __attribute__((section(".data"))) = {45, 49}; // 641 GP-Schutz (.data statt .sdata; const entfernt wg. Section-Konflikt)
     for (int t641 = 0; t641 < 2; t641++) {
         float cx641 = k641[tIdx641[t641]], cy641 = k641[tIdx641[t641] + 1], yaw641 = k641[tIdx641[t641] + 2];
         float dx641 = cx641 - viewEye[0], dy641 = cy641 - viewEye[1];
