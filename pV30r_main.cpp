@@ -4343,6 +4343,73 @@ static volatile float k641[58] __attribute__((section(".data"))) = {
     0.025f, 0.02f,            // 55,56 Schwelle Mitten-z/Halbe z (Band 0,005..0,045, Hoehe 0,04)
     0.0f                      // 57 Reserve
 };
+// ---- 646 V100-JUBILAEUM: stapler646/feuerwerk646/bogen646/pokal646 ----
+// Alle neuen Floats in EINER .data-Tabelle k646 (GP-Schonung wie 641/645),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. stapler646: gelb-schwarzer
+// Gabelstapler (Chassis/Gegengewicht/Raeder/Ueberrollkaefig/Mast) mit
+// animierter Hub-Gabel + Europalette + Kurbelkiste, Dach-Rundumlicht,
+// 2 gestapelte Paletten dahinter; X <=3,2 m: 3-s-Hubanimation, +20 EUR,
+// 30 s Cooldown. pokal646: Goldpokal auf Steinsockel, X <=2,6 m einmal
+// +50 EUR + LP=100. bogen646: Holz-/Gold-Torbogen mit 3D-Pixel-Schrift
+// V100 (Durchgang 4,58 m x 3,42 m). feuerwerk646: 2 wechselnde
+// Feuerwerks-Fontaenen/Ringe (Gold/Cyan/Rot/Smaragd) 42/50 m hoch, nur
+// nachts (nightAmt>0,25) draussen, GEQUAL vor emitContactShadows578.
+static volatile float k646[170] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,              // 0 null, 1 eins, 2 halb, 3 zwei
+    3600.0f,                             // 4 Emit-Cullingradius^2 (60 m)
+    -801.0f, 585.0f, 0.7889f,               // 5,6,7 stapler646 Mitte x/y, LAB-Yaw
+    10.24f, 30.0f, 3.0f,                 // 8 Stapler-Zone^2 (3,2 m), 9 CD s, 10 Meldungsdauer s
+    3.0f, 1.2f, 1.8f,                    // 11 Hubdauer s, 12 Hochphase s, 13 Absenk-Ab-s
+    0.10f, 1.15f,                        // 14 Gabel-Basis-z (Mitte), 15 Hubhoehe m
+    2.6f, 1.15f, 0.62f, 0.7f,            // 16..19 Chassis Laenge(u)/Breite(v)/Mitten-z/Hoehe (0,27..0,97)
+    -1.08f, 0.5f, 1.05f, 0.72f, 0.9f,    // 20..24 Gegengewicht u-Versatz/-Laenge/-Breite/-Mitten-z/-Hoehe schwarz
+    0.92f, 0.60f, 0.55f, 0.20f, 0.52f, 0.26f, // 25..30 Raeder u-/v-Versatz, Laenge/Breite/Hoehe/Mitten-z (4x dunkel)
+    0.82f, 0.48f, 0.09f, 1.52f, 1.1f,    // 31..35 Ueberrollkaefig Pfosten u-/v-Versatz, Staerke, Mitten-z/Hoehe
+    2.11f, 0.08f, 1.95f, 1.15f,          // 36..39 Dach Mitten-z/Hoehe/Laenge/Breite (gelb)
+    1.38f, 0.44f, 0.14f, 0.16f, 1.18f, 2.36f, // 40..45 Mast u-/v-Versatz, Laenge/Breite, Mitten-z/Hoehe (schwarz, 0..2,36)
+    2.24f, 0.16f,                        // 46,47 Mast-Querbalken Mitten-z/-Hoehe (oben)
+    1.49f, 1.02f, 0.46f, 0.34f,          // 48..51 Gabeltraeger u-Versatz, Breite(v), Hoehe, Mitten-z-Versatz ab Gabel-z (animiert)
+    1.18f, 0.28f, 0.13f, 0.06f,          // 52..55 Gabeln Laenge(u)/v-Versatz/Breite/Hoehe (animiert)
+    2.08f, 1.12f, 1.08f,                 // 56..58 Palette-auf-Gabeln u-Mitte, Laenge(u)/Breite(v) (animiert)
+    0.17f, 0.05f, 0.08f, 0.11f,          // 59..62 Paletten-Deck Mitten-z-Versatz/-Hoehe, Stringer Mitten-z/-Hoehe (ab Gabel-z)
+    0.45f, 0.82f, 0.82f, 0.5f,           // 63..66 Kurbelkiste Mitten-z-Versatz, Laenge/Breite/Hoehe (auf Palette, animiert)
+    -0.55f, 2.21f, 0.17f,                // 67..69 Rundumlicht u-Versatz, Mitten-z, Groesse (Dach)
+    -2.25f, 0.15f, 1.2f, 1.1f,           // 70..73 Seiten-Paletten u-Versatz (hinter Stapler), Stapel-Schritt-z, Laenge/Breite
+    5.7f, 1.4f,                         // 74,75 Stapler-Ensemble Laenge(u)/Breite(v) fuer Kollisions-AABB (-2,85..2,67)
+    -822.0f, 534.0f, 0.7889f,               // 76,77,78 pokal646 Mitte x/y, Yaw (LAB)
+    6.76f, 50.0f, 100.0f,                // 79 Pokal-Zone^2 (2,6 m), 80 Bonus EUR, 81 LP-Maximum (=gesetzt)
+    0.95f, 0.175f, 0.35f,                // 82..84 Sockelstufe1 Seite/Mitten-z/Hoehe (0..0,35, Stein)
+    0.65f, 0.55f, 0.4f,                  // 85..87 Sockelstufe2 Seite/Mitten-z/Hoehe (0,35..0,75)
+    0.82f, 0.80f, 0.10f,                 // 88..90 Sockelplatte Seite/Mitten-z/Hoehe (0,75..0,85)
+    0.36f, 0.90f, 0.10f,                 // 91..93 Pokalfuss Seite/Mitten-z/Hoehe (0,85..0,95, Gold)
+    0.17f, 1.05f, 0.20f,                 // 94..96 Pokalschaft Seite/Mitten-z/Hoehe (0,95..1,15)
+    0.52f, 1.30f, 0.30f,                 // 97..99 Pokalkelch unten Seite/Mitten-z/Hoehe (1,15..1,45)
+    0.64f, 1.60f, 0.30f,                 // 100..102 Pokalkelch oben Seite/Mitten-z/Hoehe (1,45..1,75)
+    0.72f, 1.79f, 0.08f,                 // 103..105 Pokalrand Seite/Mitten-z/Hoehe (1,75..1,83)
+    0.40f, 1.50f, 0.10f, 0.16f, 0.34f,   // 106..110 Henkel u-Versatz (2x), Mitten-z, Laenge/Breite/Hoehe
+    1.0f,                                // 111 Pokal-Kollisionsmass (Sockel)
+    10.0f, -38.0f, 1.5708f,               // 112,113,114 bogen646 Mitte x/y/Yaw
+    2.50f, 0.42f, 2.18f, 4.36f,          // 115..118 Pfosten u-Versatz, Seite, Mitten-z/Hoehe (0..4,36 Holz dunkel)
+    0.56f, 4.43f, 0.14f,                 // 119..121 Pfostenkappe Seite/Mitten-z/Hoehe (Gold)
+    5.86f, 0.46f, 3.88f, 0.92f,          // 122..125 Querbalken Laenge(u)/Tiefe(v)/Mitten-z/Hoehe (3,42..4,34, Durchfahrt 3,42 m)
+    -0.27f, 0.10f, 3.58f, 4.20f,         // 126..129 Goldzierleisten Front-v-Versatz/-Hoehe/-Mitten-z unten/oben
+    0.115f, 0.135f, 0.16f, 3.92f,        // 130..133 V100-Pixel Groesse/-Schritt/-Luecke, Schrift-Mitten-z
+    -0.28f, 0.06f,                       // 134,135 Schrift Front-v-Versatz, Pixel-Tiefe(v)
+    3.05f, 1.70f, 0.09f, 0.5f,           // 136..139 Strebe Ansatz-z/-u-Versatz am Balken, Staerke (beam621), Pfosten-Kollisionsmass
+    0.25f, 0.75f,                        // 140,141 Feuerwerk Nacht-Gate (nightAmt>), Nacht-Normspanne
+    -6.0f, 18.0f, 42.0f,                 // 142..144 Feuerwerk-Fontaene1 x/y/z (ueber Dorfplatz-Nord, 42 m; Sicht-Tiefe <70 m = ProjFern608-Grenze)
+    4.0f, 10.0f, 50.0f,                  // 145..147 Feuerwerk-Fontaene2 x/y/z (50 m; Tiefe <70 m)
+    3.0f, 1.5f, 3.4f,                    // 148..150 Feuerwerk Periode s, Ring-Radius0/-Zuwachs je s
+    115.0f, 0.80f, 1.05f,                // 151..153 Feuerwerk Alpha max, Partikel-Radialhalb, Fontaenen-Streifen-Halbhoehe
+    6.0f, 1.7f,                          // 154,155 Farbwechsel-Periode s, Fontaene2-Phasenversatz s
+    1.15f, 2.30f, 42.0f, 95.0f,          // 156..159 Rundumlicht-Gluehen (GEQUAL) Halbmass, Blob-z, Alpha nachts/animiert-blinkend
+    0.36f, -0.25f, 1.18f,                // 160..162 Paletten-Stringer v-Versatz, Fahrersitz u-Versatz/-Mitten-z
+    1.2f, 2.6f,                          // 163,164 Fontaenen-Streifen Radius0/-Zuwachs je s
+    0.5236f, 11.0f,                      // 165,166 Winkel-Schritt 12er-Ring (pi/6), Rundumlicht-Blinkrate (sin)
+    7.5f, 2.4f,                          // 167,168 Fontaenen-Streifen Aufstiegs-/Fallrate (z = vz*t - g*t^2)
+    0.0f                                 // 169 Reserve/Null
+};
+
 // ---- 640: Deutscher Dorf-Wegweiser-Mast am Ortskern + gelbe Buecherzelle am
 // Dorfplatz-Rand (X-Interaktion +5 EUR) + warme Abend-Schaufenster Sparkasse /
 // Thomas Philipps. Alle neuen Floats in EINER .data-Tabelle k640 (GP-Schonung wie
@@ -6696,6 +6763,72 @@ static void cola641HintOverride(void) {
     if (nb499ShopOpen) return;
     if (playerInHall()) return;
     if (colaCd641 <= 0.0f && cola641Near()) strcpy(hintText, "X: COLA KAUFEN (2 EUR)");
+}
+// 646-STAPLER/POKAL: Interaktionen zu Fuss draussen (strikt !playerInHall(),
+// !drivingBulli). stapler646 <=3,2 m: X startet die 3-s-Hubanimation
+// (Gabel+Palette fahren in stapler646Dress sichtbar hoch/runter, Dach-
+// Rundumlicht blinkt im GEQUAL-Pass emit646), +20 EUR via creditGeldNow,
+// 30 s Cooldown. pokal646 <=2,6 m: X einmal pro Sitzung +50 EUR, LP=100.
+static float staplerCd646 __attribute__((section(".bss"))) = 0.0f;
+static float staplerAnimT646 __attribute__((section(".bss"))) = 0.0f;
+static int pokalTaken646 __attribute__((section(".bss"))) = 0;
+static int __attribute__((noinline)) guard646(unsigned int pressed, int needPress) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (playerInHall()) return 0;
+    if (needPress && !(pressed & (uint32)sk::PADCROSS)) return 0;
+    return 1;
+}
+static void __attribute__((noinline)) msgTone646(const char *titel646, const char *zeile646, int r646, int g646, int b646, int tone646) {
+    showMsg(titel646, zeile646, "", "", r646, g646, b646, k646[10], false);
+    audioTone(tone646);
+}
+// Reine Distanz (Guards stehen in guard646 davor, EE-Budget).
+static int stapler646Near(void) {
+    float dx646 = playerX - k646[5], dy646 = playerY - k646[6];
+    return dx646 * dx646 + dy646 * dy646 <= k646[8];
+}
+static int pokal646Near(void) {
+    float dx646 = playerX - k646[76], dy646 = playerY - k646[77];
+    return dx646 * dx646 + dy646 * dy646 <= k646[79];
+}
+static void stapler646FrameHook(float dt, unsigned int pressed) {
+    if (staplerCd646 > 0.0f) staplerCd646 -= dt;
+    if (staplerAnimT646 > 0.0f) {
+        staplerAnimT646 += dt;
+        if (staplerAnimT646 >= k646[11]) staplerAnimT646 = 0.0f;
+    }
+    if (!guard646(pressed, 1)) return;
+    if (!stapler646Near()) return;
+    if (staplerCd646 > 0.0f || staplerAnimT646 > 0.0f) return; // Cooldown/Hub laeuft: X ohne Wirkung (Hinweis aus)
+    staplerCd646 = k646[9];
+    staplerAnimT646 = dt;
+    creditGeldNow(20);
+    msgTone646("GABELSTAPLER-BONUS! +20 EUR", "V100 LAGERMEISTER HESEPE", 255, 205, 80, 1);
+    printf("[stapler646] geld=%d\n", geld);
+    fflush(stdout);
+}
+static void stapler646HintOverride(void) {
+    if (!guard646(0, 0)) return;
+    if (staplerCd646 > 0.0f || staplerAnimT646 > 0.0f) return;
+    float dx646 = playerX - k646[5], dy646 = playerY - k646[6];
+    if (dx646 * dx646 + dy646 * dy646 <= k646[8]) strcpy(hintText, "X: PALETTE STAPELN (+20 EUR)");
+}
+static void pokal646FrameHook(float dt, unsigned int pressed) {
+    if (!guard646(pressed, 1)) return;
+    if (pokalTaken646) return;
+    if (!pokal646Near()) return;
+    pokalTaken646 = 1;
+    creditGeldNow(50);
+    playerHp = k646[81];
+    msgTone646("V100 JUBILAEUMS-BONUS! +50 EUR", "DANKE FUERS SPIELEN!", 255, 205, 80, 1);
+    printf("[pokal646] geld=%d hp=%d\n", geld, (int)playerHp);
+    fflush(stdout);
+}
+static void pokal646HintOverride(void) {
+    if (!guard646(0, 0)) return;
+    if (pokalTaken646) return;
+    float dx646 = playerX - k646[76], dy646 = playerY - k646[77];
+    if (dx646 * dx646 + dy646 * dy646 <= k646[79]) strcpy(hintText, "X: V100 BONUS (+50 EUR)");
 }
 
 // 640-BUECHERZELLE: Interaktion zu Fuss < 2,4 m, X gibt +5 EUR (60 s Cooldown).
@@ -22232,6 +22365,27 @@ static void build643Collisions(void) {
     addCollisionBox(k643[49], k643[50], k643[75], k643[75]); // gleis643 Schildmast
     addCollisionBox(k643[53], k643[54], k643[67], k643[66]); // gleis643 Entwerter
 }
+// 646-KOLLISIONEN: Stapler-Sockel als 3 AABB-Segmente entlang u (Ensemble
+// -2,85..+2,67, Mitte -0,09), Pokal-Sockel, 2 Festbogen-Pfosten (Durchgang
+// bleibt frei). Einmalig in buildVillage.
+static void build646Collisions(void) {
+    float cx646 = cosf(k646[7]), sx646 = sinf(k646[7]);
+    float seg646 = k646[74] / (k646[3] + k646[1]); // Segmentlaenge = Ensemble/3
+    float ax646 = fabsf(cx646), ay646 = fabsf(sx646);
+    float aw646 = seg646 * ax646 + k646[75] * ay646; // Segment-AABB-Breite (x)
+    float ad646 = seg646 * ay646 + k646[75] * ax646; // Segment-AABB-Tiefe (y)
+    for (int i646 = -1; i646 <= 1; i646++) {
+        float uo646 = (float)i646 * seg646; // Segmente -1,9/0/+1,9 (Ensemble -2,85..+2,67 abgedeckt)
+        addCollisionBox(k646[5] + cx646 * uo646, k646[6] + sx646 * uo646, aw646, ad646); // stapler646 Segment (Chassis/Mast/Paletten)
+    }
+    addCollisionBox(k646[76], k646[77], k646[111], k646[111]); // pokal646 Steinsockel
+    float bx646 = cosf(k646[114]), by646 = sinf(k646[114]);
+    for (int s646 = -1; s646 <= 1; s646 += 2) {
+        float pu646 = (float)s646 * k646[115];
+        addCollisionBox(k646[112] + bx646 * pu646, k646[113] + by646 * pu646, k646[139], k646[139]); // bogen646 Pfosten
+    }
+}
+
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -22849,6 +23003,7 @@ static void buildVillage() {
 
     build638Collisions(); // 638 Packstation/Osthalt/Leitpfosten-Kollisionen (einmalig)
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
+    build646Collisions(); // 646 Stapler/Pokal/Bogen-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -32944,6 +33099,8 @@ static void updateGame(float dt, float elapsed) {
     baecker636FrameHook(dt, pressed); // 636 baecker636
     mood636FrameHook(dt); // 636 mood636
     cola641FrameHook(dt, pressed); // 641 Cola-Kuehlbox
+    stapler646FrameHook(dt, pressed); // 646 stapler646 Hub-Minijob
+    pokal646FrameHook(dt, pressed); // 646 pokal646 Einmalbonus
     pack638FrameHook(dt, pressed); // 638 post638 Paket-Abholung
     ball637FrameHook(dt); // 637 fussball637
     kiosk637FrameHook(dt, pressed); // 637 kiosk637
@@ -35312,6 +35469,8 @@ static void updateGame(float dt, float elapsed) {
     baecker636HintOverride(); // 636 baecker636
     trink634HintOverride(); // 634 trink634 Hinweis X: TRINKEN (+10 LP)
     cola641HintOverride(); // 641 Cola-Kuehlbox
+    stapler646HintOverride(); // 646 stapler646 Hinweis X: PALETTE STAPELN (+20 EUR)
+    pokal646HintOverride(); // 646 pokal646 Hinweis X: V100 BONUS (+50 EUR)
     zelle640HintOverride(); // 640 Buecherzelle
 
 
@@ -51107,6 +51266,122 @@ static void __attribute__((noinline)) emit643Dressing() {
     tanke643Dress();
     gleis643Dress();
 }
+
+// 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
+// regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
+// verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
+// Aufruf nur im !hallOccludes478 && outdoor616()-Block (renderFrame):
+// GS_PLAY + strikt !playerInHall() dort geprueft, LAB innen 100 % sauber.
+// Nur Beacon-Gluehen + Feuerwerk laufen unten in emit646 (GEQUAL).
+// EE-Budget: Dress-Funktionen kopieren k646 einmal lokal (t646, Stack)
+// statt ~200 volatile .data-Zugriffe je Frame.
+static void __attribute__((noinline)) box646U(float cx, float cy, float ex, float ey, float fx, float fy,
+                                              float uo, float vo, float cz, float su, float sv, float hz,
+                                              RGBA col, float yaw, int glow) {
+    box610(cx + ex * uo + fx * vo, cy + ey * uo + fy * vo, cz, su, sv, hz, col, yaw, glow); // u/v-lokale Box
+}
+// stapler646: gelbes Chassis + schwarzes Gegengewicht, 4 dunkle Raeder,
+// Ueberrollkaefig + Dach, schwarzer Hubmast, animierte Gabeln
+// (staplerAnimT646 0..3 s: Dreieck-Profil hoch/runter, Gabel+Palette+
+// Kiste fahren sichtbar) mit Europalette, gelbes Dach-Rundumlicht
+// (opak, Glow im GEQUAL-Pass), 2 gestapelte Holzpaletten dahinter.
+static void __attribute__((noinline)) stapler646Dress() {
+    float t646[170];
+    memcpy(t646, (const void *)(const float *)k646, sizeof(t646));
+    float dx646 = t646[5] - viewEye[0], dy646 = t646[6] - viewEye[1];
+    if (dx646 * dx646 + dy646 * dy646 > t646[4]) return;
+    float ex646 = cosf(t646[7]), ey646 = sinf(t646[7]);
+    float fx646 = -ey646, fy646 = ex646;
+    float lift646 = t646[0];
+    if (staplerAnimT646 > 0.0f) {
+        float hd646 = t646[11] * t646[2];
+        float tA646 = staplerAnimT646;
+        lift646 = tA646 < hd646 ? tA646 / hd646 : (t646[11] - tA646) / hd646; // Hook klemmt t<dauer => lift in [0,1]
+    }
+    float forkZ646 = t646[14] + lift646 * t646[15];
+    RGBA gelb646 = makeColor(245, 196, 52);
+    RGBA schwarz646 = makeColor(30, 30, 34);
+    RGBA gabel646 = makeColor(170, 175, 180);
+    RGBA holz646 = makeColor(198, 166, 112);
+    float cx646 = t646[5], cy646 = t646[6], yaw646 = t646[7];
+    float forkL646 = t646[52];
+    box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[0], t646[0], t646[18], t646[16], t646[17], t646[19], gelb646, yaw646, 0); // Chassis gelb
+    box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[20], t646[0], t646[23], t646[21], t646[22], t646[24], schwarz646, yaw646, 0); // Gegengewicht schwarz
+    for (int a646 = -1; a646 <= 1; a646 += 2) {
+        for (int b646 = -1; b646 <= 1; b646 += 2) {
+            box646U(cx646, cy646, ex646, ey646, fx646, fy646, (float)a646 * t646[25], (float)b646 * t646[26], t646[30], t646[27], t646[28], t646[29], schwarz646, yaw646, 0); // Rad dunkel
+            box646U(cx646, cy646, ex646, ey646, fx646, fy646, (float)a646 * t646[31], (float)b646 * t646[32], t646[34], t646[33], t646[33], t646[35], schwarz646, yaw646, 0); // Kafig-Pfosten
+        }
+    }
+    box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[0], t646[0], t646[36], t646[38], t646[39], t646[37], gelb646, yaw646, 0); // Dach gelb
+    for (int b646 = -1; b646 <= 1; b646 += 2) {
+        box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[40], (float)b646 * t646[41], t646[44], t646[42], t646[43], t646[45], schwarz646, yaw646, 0); // Mast-Holme schwarz
+        box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[48] + forkL646 * t646[2], (float)b646 * t646[53], forkZ646, forkL646, t646[54], t646[55], gabel646, yaw646, 0); // Gabelzinken Stahl (animiert)
+    }
+    box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[48], t646[0], forkZ646 + t646[51], t646[42], t646[49], t646[50], schwarz646, yaw646, 0); // Gabeltraeger (animiert)
+    box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[56], t646[0], forkZ646 + t646[61] + t646[62] * t646[2], t646[57], t646[58], t646[62] + t646[60], holz646, yaw646, 0); // Europalette massiv auf Gabeln (animiert)
+    box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[67], t646[0], t646[68], t646[69], t646[69], t646[69], gelb646, yaw646, 1); // Rundumlicht-Kuppel gelb (Glow opak)
+    for (int i646 = 0; i646 < 2; i646++) {
+        float uz646 = (float)i646 * t646[71];
+        box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[70], t646[0], uz646 + (t646[62] + t646[60]) * t646[2], t646[72], t646[73], t646[62] + t646[60], holz646, yaw646, 0); // Stapelpalette massiv (gestapelt)
+    }
+}
+// bogen646: 2 Holzpfosten + Querbalken + Gold-Zierleisten +
+// 3D-Pixelschrift V100 (3x5, Front -v). Durchgang 4,58 m breit, 3,42 m hoch.
+static void __attribute__((noinline)) bogen646Dress() {
+    float t646[170];
+    memcpy(t646, (const void *)(const float *)k646, sizeof(t646));
+    float dx646 = t646[112] - viewEye[0], dy646 = t646[113] - viewEye[1];
+    if (dx646 * dx646 + dy646 * dy646 > t646[4]) return;
+    float ex646 = cosf(t646[114]), ey646 = sinf(t646[114]);
+    float fx646 = -ey646, fy646 = ex646;
+    RGBA holzD646 = makeColor(110, 80, 46);
+    RGBA holz646 = makeColor(132, 96, 58);
+    RGBA gold646 = makeColor(255, 214, 80);
+    float cx646 = t646[112], cy646 = t646[113], yaw646 = t646[114];
+    float postU646 = t646[115];
+    for (int s646 = -1; s646 <= 1; s646 += 2) {
+        float uo646 = (float)s646 * postU646;
+        box646U(cx646, cy646, ex646, ey646, fx646, fy646, uo646, t646[0], t646[117], t646[116], t646[116], t646[118], holzD646, yaw646, 0); // Pfosten Holz dunkel
+    }
+    box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[0], t646[0], t646[124], t646[122], t646[123], t646[125], holz646, yaw646, 0); // Querbalken Holz
+    box646U(cx646, cy646, ex646, ey646, fx646, fy646, t646[0], t646[126], t646[128], t646[122], t646[135], t646[127], gold646, yaw646, 0); // Goldzierleiste (Front)
+    static const int kLet646[41] = {0, 2, 3, 5, 6, 8, 9, 11, 13, 16, 18, 19, 22, 25, 27, 28, 29, 30, 31, 32, 33, 35, 36, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 50, 51, 53, 54, 56, 57, 58, 59}; // V100-Pixelzellen (Buchstabe*15+Zeile*3+Spalte)
+    float step646 = t646[131], pix646 = t646[130];
+    float pitch646 = (t646[3] + t646[1]) * step646 + t646[132];
+    float lCz646 = t646[133], lDp646 = t646[135];
+    float bx646 = cx646 + fx646 * t646[134], by646 = cy646 + fy646 * t646[134];
+    float u0l646 = -((t646[3] + t646[3]) * pitch646 - t646[132]) * t646[2] + step646 * t646[2];
+    for (int i646 = 0; i646 < 41; i646++) {
+        int cell646 = kLet646[i646];
+        int li646 = cell646 / 15;
+        int r646 = (cell646 - li646 * 15) / 3;
+        int c646 = cell646 - li646 * 15 - r646 * 3;
+        float pu646 = u0l646 + (float)li646 * pitch646 + (float)c646 * step646;
+        box610(bx646 + ex646 * pu646, by646 + ey646 * pu646, lCz646 + (float)(2 - r646) * step646, pix646, lDp646, pix646, gold646, yaw646, 0); // V100-Pixel Gold
+    }
+}
+// pokal646: grauer Steinsockel (2 Stufen + Platte) + Goldpokal (Fuss,
+// Schaft, Kelch unten/oben, Rand) als Index-Schleife ueber k646[82..105]
+// (Seite/Mitten-z je +3), 2 Henkel. Komplett opak box610.
+static void __attribute__((noinline)) pokal646Dress() {
+    float dx646 = k646[76] - viewEye[0], dy646 = k646[77] - viewEye[1];
+    if (dx646 * dx646 + dy646 * dy646 > k646[4]) return;
+    static const int kPokRGB646[8][3] = {{146, 144, 138}, {162, 160, 154}, {132, 130, 124}, {240, 192, 52},
+                                         {214, 168, 44}, {240, 192, 52}, {250, 206, 64}, {252, 214, 80}}; // Stein/Stein/Stein/GoldFuss/Dunkelgold/Gold/Hellgold/Rand
+    float cx646 = k646[76], cy646 = k646[77], yaw646 = k646[78];
+    for (int i646 = 0; i646 < 8; i646++) {
+        int b646 = 82 + i646 * 3;
+        box610(cx646, cy646, k646[b646 + 1], k646[b646], k646[b646], k646[b646 + 2], makeColor(kPokRGB646[i646][0], kPokRGB646[i646][1], kPokRGB646[i646][2]), yaw646, 0); // Sockel/Pokal-Stufe
+    }
+    float ex646 = cosf(yaw646), ey646 = sinf(yaw646);
+    float fx646 = -ey646, fy646 = ex646;
+    RGBA gold646 = makeColor(240, 192, 52);
+    for (int s646 = -1; s646 <= 1; s646 += 2) {
+        box646U(cx646, cy646, ex646, ey646, fx646, fy646, (float)s646 * k646[106], k646[0], k646[107], k646[108], k646[109], k646[110], gold646, yaw646, 0); // Henkel Gold
+    }
+}
+
 // 631-GLOW (unveraendert im GEQUAL-Pass): nur der weiche rote Feuerwehr-Bodenschimmer nachts,
 // strikt vor emitContactShadows578. Alle festen Props laeuft jetzt emit631Dressing oben.
 static void __attribute__((noinline)) emit631(qword_t **pq) {
@@ -51119,6 +51394,59 @@ static void __attribute__((noinline)) emit631(qword_t **pq) {
     if (blobA631 > 1) nightBlob590(pq, k631[42], k631[43], k631[46], k631[47], k631[47], k631[35], blobA631, 255, 110, 70, k631[49]);
     emitTest1(pq, 0, 0, 1);
 }
+
+// 646-FEuerwerk/Beacon (GEQUAL-Pass, strikt vor emitContactShadows578):
+// feuerwerk646 = 2 periodisch wechselnde Feuerwerks-Ringe hoch am
+// Nachthimmel (42/50 m), Farbenzyklus Gold/Cyan/Rot/Smaragd alle 6 s,
+// nur nachts (nightAmt>k646[140]) draussen (!playerInHall()) via tri632/
+// wetProj608; tags/drinnen exakt 0 Feuerwerks-Draws. Dazu das sanfte
+// gelbe Rundumlicht-Gluehen auf dem Staplerdach (nightBlob590): nachts
+// leise, waehrend der Hubanimation blinkend staerker.
+static void __attribute__((noinline)) fwBurst646(qword_t **pq, float cx, float cy, float cz, float off646, float af646, int cr, int cg, int cb) {
+    float per646 = k646[148];
+    float age646 = fmodf(gameClock + off646, per646);
+    float ph646 = age646 / per646;
+    float rad646 = k646[149] + age646 * k646[150];
+    int a646 = (int)(k646[151] * (k646[1] - ph646) * af646);
+    if (a646 < 1) return;
+    float step646 = k646[165], partR646 = k646[152];
+    for (int i646 = 0; i646 < 12; i646++) {
+        float ang646 = (float)i646 * step646;
+        float ca646 = cosf(ang646), sa646 = sinf(ang646);
+        float px646 = cx + ca646 * rad646, py646 = cy + sa646 * rad646;
+        tri632(pq, px646 + ca646 * partR646, py646 + sa646 * partR646, cz, px646, py646, cz + partR646, px646 - ca646 * partR646, py646 - sa646 * partR646, cz, a646, cr, cg, cb); // Ringpartikel-Dreieck (wetProj608)
+    }
+}
+static void __attribute__((noinline)) emit646(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    int night646 = nightAmt > k646[140];
+    if (!night646 && staplerAnimT646 <= 0.0f) return; // tags 0 Feuerwerk, nur Beacon beim Hub
+    float nf646 = k646[0];
+    if (night646) {
+        nf646 = (nightAmt - k646[140]) / k646[141];
+        if (nf646 > k646[1]) nf646 = k646[1];
+        if (nf646 < k646[0]) nf646 = k646[0];
+    }
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // GEQUAL gegen Szenen-Z, kein Z-Schreiben
+    if (night646) {
+        static const int kFwCol646[4][3] = {{255, 205, 80}, {80, 220, 255}, {255, 80, 90}, {90, 255, 170}}; // Gold/Cyan/Rot/Smaragd
+        int cyc646 = (int)(gameClock / k646[154]) % 4;
+        for (int i646 = 0; i646 < 2; i646++) {
+            int b646 = 142 + i646 * 3, cc646 = (cyc646 + i646) % 4;
+            fwBurst646(pq, k646[b646], k646[b646 + 1], k646[b646 + 2], (float)i646 * k646[155], nf646, kFwCol646[cc646][0], kFwCol646[cc646][1], kFwCol646[cc646][2]);
+        }
+    }
+    if (nf646 > k646[0] || staplerAnimT646 > 0.0f) {
+        float ex646 = cosf(k646[7]), ey646 = sinf(k646[7]);
+        float ba646 = k646[158] * nf646;
+        if (staplerAnimT646 > 0.0f) {
+            ba646 = k646[159] * (((int)(gameClock * k646[166])) & 1 ? k646[1] : k646[2]); // Blink-Paritaet
+        }
+        if (ba646 > k646[0]) nightBlob590(pq, k646[5] + ex646 * k646[67], k646[6] + ey646 * k646[67], k646[157], k646[156], k646[156], k646[7], (int)ba646, 255, 190, 60, k646[2]); // Rundumlicht-Gluehen (GEQUAL)
+    }
+    emitTest1(pq, 0, 0, 1);
+}
+
 static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     float nightF590 = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
     if (nightF590 > NL590(0)) nightF590 = NL590(0);
@@ -51917,6 +52245,9 @@ s_figTex548 = 0; // 548
             emitTotem628(); // 628 Tankstellen-Preismast totem628
     build638Dressing(); // 638 Packstation/Osthalt/Leitpfosten (opaker 3D-Pass)
             emit641Dressing(); // 641 Kuehlbox/Holzzaun/Bremsschwellen (opaker 3D-Pass)
+            stapler646Dress(); // 646 stapler646 opak (box610, Outdoor-Pass)
+            bogen646Dress(); // 646 bogen646 opak (box610, Outdoor-Pass)
+            pokal646Dress(); // 646 pokal646 opak (box610, Outdoor-Pass)
             emit640Dressing(); // 640 Wegweiser/Buecherzelle/Ladenlicht (opaker 3D-Pass)
     emit643Dressing(); // 643 fest643/tankeDeko643/gleis643 opak (box610, Outdoor-Pass)
     }
@@ -52225,6 +52556,7 @@ s_figTex548 = 0; // 548
     emitWashFoam627(&q); // 627 wash627 Schaum strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emit634(&q); // 634 schaukel/wippe/trinkstrahl GEQUAL strikt vor emitContactShadows578
     emitBusStop636Glow(&q); // 636 busStop636 Abendlicht vor Kontaktschatten (GEQUAL)
+    emit646(&q); // 646 feuerwerk646/Rundumlicht GEQUAL strikt vor emitContactShadows578
     emit638NightGlow(&q); // 638 Nacht-Glanzer vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitGully637(&q); // 637 gully637 + Kiosk-Nacht-Bodenschimmer vor Kontaktschatten (GEQUAL)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
