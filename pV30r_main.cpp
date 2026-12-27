@@ -4015,6 +4015,38 @@ static float k625[72] = {
     0.5f, 2.0f,             // 69,70 Hilfswerte Halb/Zwei (keine Float-Literale im Code)
     0.0f                    // 71 Reserve
 };
+// 635-TANKSTELLE/BLUMEN/WANTEDBAR: alle neuen Floats in einer .data-Tabelle
+// (GP-Fenster-Schonung wie 634). Tankstelle: Vordach Shop476-Pumpen (20,21.35),
+// Dach 4,68..5,26, Unterband 4,62..4,71, Saeulen (14,52/25,48, 21,63), Pumpen
+// x18/22. Blumenbeete 5x2 m (Validator: 0 Treffer gegen alle OSM-Strassen/
+// roads596/Gebaeude-OBBs/replizierte Baeume/Bestand): LAB-Zufahrt (-814,536),
+// Sparkassen-Rand (-23,10), Dorfplatz-Rand (-6,-40). Fahndungsbalken:
+// quietT/12s-Abklingen unter der Statuskapsel (y104+27).
+static volatile float k635[] __attribute__((section(".data"))) = {
+    0.0f, 1.0f,                      // 0 null, 1 eins
+    0.25f, 0.75f,                    // 2 Nacht-Schwelle, 3 Nacht-Normspanne
+    20.0f, 21.93f,                   // 4,5 Vordach-/Pool-Mitte x/y (Pumpenreihe 21,35 + Dachversatz 0,58)
+    0.06f, 4.0f, 1.5f, 1.0f,         // 6 Pool-z, 7/8 Pool-Halbmasse (635b kompakt), 9 Pool-Saumfeder
+    60.0f,                           // 10 Pool-Alpha max (635b dezent)
+    20.43f, 23.43f,                  // 11,12 Leuchtstreifen vorn/hinten y (Dachkanten)
+    4.50f, 5.5f, 0.09f, 0.08f,       // 13 Streifen-z, 14/15/16 Streifen-Halbmasse
+    210.0f,                          // 17 Streifen-/Anzeige-Alpha max
+    20.86f, 1.05f,                   // 18,19 Preisanzeige y/z Mitte (vor Mint-Flaeche 20,95/1,43)
+    0.30f, 0.04f, 0.16f,             // 20/21/22 Anzeige-Halbmasse
+    2.0f, 2200.0f,                   // 23 Pumpen-Xversatz, 24 Emit-Cullingradius^2
+    0.5f,                            // 25 Halb
+    -814.0f, 536.0f,                 // 26,27 Blumenbeet LAB-Zufahrt x/y
+    -23.0f, 10.0f,                   // 28,29 Blumenbeet Sparkassen-Rand x/y
+    -6.0f, -40.0f,                   // 30,31 Blumenbeet Dorfplatz-Rand x/y
+    2.5f, 1.0f,                      // 32,33 Beet-Halbmasse (5x2 m)
+    0.14f, 0.24f, 0.22f,             // 34 Erd-H, 35 Stein-H, 36 Stein-Breite
+    0.12f, 0.22f,                    // 37 Gruen-z0, 38 Gruen-H
+    0.16f, 0.30f, 0.20f,             // 39 Blueten-Groesse, 40 Blueten-z0, 41 Blueten-H
+    0.62f, 0.45f,                    // 42 Blueten-Schritt x, 43 Blueten-Reihenversatz y
+    12.0f, 255.0f,                   // 44 quietT-Abklingdauer s (=[]=12 im Code), 45 Farbskala
+    76.0f, 84.0f, 60.0f, 195.0f,     // 46/47 Blend g0/g1, 48/49 Blend b0/b1 (r = 45 - 45*wf)
+    0.04f                            // 50 Blueten-Groessenjitter
+};
 // ---- 631: Tempo-Anzeigetafel Regerstr. West + Feuerwehr-Vorplatz/Signalleuchte Hesepe + Parklinien Sparkasse/Markt ----
 // Alle neuen Floats in EINER .data-Tabelle k631 (GP-Fenster-Schonung wie 625/630), 0 neue .lit4-Werte,
 // 0 neue GS-Texturen. 631b: feste Props als CpuBoxen im opaken Tri-Pool-Pass (box610 wie 621),
@@ -21161,6 +21193,38 @@ static void __attribute__((noinline)) build628Dressing() {
     addCollisionBox(k628[113], k628[114], k628[121], k628[121]);
 }
 
+// 635-BAU blumen635: drei niedrige Blumenrabatten (flache Steineinfassung,
+// Erdstreifen, gruene Stauden, rote/gelbe/blaue Blueten) an LAB-Zufahrt,
+// Sparkassen-Rand und Dorfplatz-Rand. Statisch (CPU-Boxen wie 622/634);
+// Standorte im Validator 0 Treffer gegen alle OSM-Strassen/roads596/
+// Gebaeude-OBBs/replizierte Baeume/Hecken/Bestand (Altglas/Koffer/Baenke/Brunnen).
+static void build635(void) {
+    float hw635 = k635[32], hd635 = k635[33], sw635 = k635[36];
+    RGBA soil635 = makeColor(96, 74, 52);
+    RGBA stone635 = makeColor(150, 148, 140);
+    RGBA green635 = makeColor(70, 130, 60);
+    for (int b635 = 0; b635 < 3; b635++) {
+        float bcx635 = k635[26 + b635 * 2], bcy635 = k635[27 + b635 * 2];
+        addBoxTex(bcx635, bcy635, 0.0f, hw635 + hw635, hd635 + hd635, k635[34], soil635, TEX_GRASS, TEX_GRASS); // Erdstreifen
+        addBoxTex(bcx635, bcy635 + hd635, 0.0f, (hw635 + sw635) + (hw635 + sw635), sw635, k635[35], stone635, TEX_STONE, TEX_STONE); // Steineinfassung Nord
+        addBoxTex(bcx635, bcy635 - hd635, 0.0f, (hw635 + sw635) + (hw635 + sw635), sw635, k635[35], stone635, TEX_STONE, TEX_STONE); // Sued
+        addBoxTex(bcx635 - hw635, bcy635, 0.0f, sw635, hd635 + hd635, k635[35], stone635, TEX_STONE, TEX_STONE); // West
+        addBoxTex(bcx635 + hw635, bcy635, 0.0f, sw635, hd635 + hd635, k635[35], stone635, TEX_STONE, TEX_STONE); // Ost
+        addBoxTex(bcx635, bcy635, k635[37], (hw635 - sw635) + (hw635 - sw635), (hd635 - sw635) + (hd635 - sw635), k635[38], green635, TEX_HEDGE, TEX_HEDGE); // gruene Stauden
+        for (int j635 = 0; j635 < 2; j635++) {
+            for (int i635 = 0; i635 < 7; i635++) {
+                int pick635 = (i635 * 3 + j635 * 5 + b635 * 7) % 3;
+                RGBA flo635 = pick635 == 0 ? makeColor(214, 52, 52) : (pick635 == 1 ? makeColor(240, 196, 52) : makeColor(64, 110, 220));
+                float fs635 = k635[39] + ((i635 + j635 + b635) & 1 ? k635[50] : 0.0f);
+                float fx635 = bcx635 + (float)(i635 - 3) * k635[42];
+                float fy635 = bcy635 + (j635 ? k635[43] : -k635[43]);
+                addBoxTex(fx635, fy635, k635[40], fs635, fs635, k635[41], flo635, TEX_PLASTER, -1); // rote/gelbe/blaue Bluete
+            }
+        }
+        addCollisionBox(bcx635, bcy635, hw635 + hw635, hd635 + hd635);
+    }
+}
+
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -21727,6 +21791,7 @@ static void buildVillage() {
         addCollisionBox(lit623[91], -27.9f, lit623[27], lit623[47]);
     }
     buildMoebel622(); // 622: Baenke/Briefkaesten/Altglas Ortskern+LAB (statisch)
+    build635(); // 635 blumen635 Blumenrabatten LAB/Sparkasse/Dorfplatz (statisch)
     {   // R10-Welt: Suedring-Strasse (segmentiert) mit Verbindungswegen
         // von der Rueckgasse, Felder an den Ortsenden, Laternen/Baeume/
         // Autos/Haltestellen/Schilder an Haupt- und Ringstrassen und
@@ -46244,6 +46309,13 @@ static void drawHud(qword_t **q) {
                 if(h.hold>0) emitScreenQuad(q,track,kH512WantY+19,32*h.hold,4,255,85,58);
                 else if(quiet) emitScreenQuad(q,track,kH512WantY+19,8*notorietyQuietT,4,103,229,188);
                 else emitScreenQuad(q,track,kH512WantY+19,96,4,250,184,65);
+                { // 635 wantedBar635: schlanker blau-roter Abkling-Balken buendig unter der Statuskapsel (y104+27=131..134, 0 Ueberlappung: Kapsel endet 131, Dirty-Leiste beginnt 134). Laeuft nur im Sterne-Block = 0 Extra-Draws ohne Fahndung. Breite = Restzeit bis zum naechsten Sternabfall (quietT/12 s), Farbe blendet blau->rot.
+                    float wf635 = 1.0f - notorietyQuietT / k635[44];
+                    if (wf635 < 0.0f) wf635 = 0.0f; else if (wf635 > 1.0f) wf635 = 1.0f;
+                    emitScreenQuad(q, 395, kH512WantY + 27, 229, 3, 34, 44, 66);
+                    if (h.hold > 0) emitScreenQuad(q, 395, kH512WantY + 27, 229, 3, 255, 76, 60);
+                    else emitScreenQuad(q, 395, kH512WantY + 27, 229 * wf635, 3, (int)(k635[45] - k635[45] * wf635), (int)(k635[46] + k635[47] * wf635), (int)(k635[48] + k635[49] * wf635));
+                }
             } else {
                 char lpbuf480[32];
                 snprintf(lpbuf480, sizeof(lpbuf480), "LP %.0f", (double)playerHp);
@@ -48823,6 +48895,39 @@ static void __attribute__((noinline)) wimpel625(qword_t **pq, float vv[31][3], f
 }
 // 625-GESAMT: Schirme nur bei Regen (weatherBlend608-Gate) und ausserhalb von Halle/Gebaeuden,
 // Distanz-Culling ab viewEye; Baken/Wimpelkette immer ausserhalb der Halle (GEQUAL-Pass vor 578).
+// 635b-TANKE635OP: Leuchtstreifen + Preisanzeige-Felder als opake
+// box610-Flaechen im regulaeren Outdoor-Emit (normales Z-Test/-
+// Schreiben wie 621: Bus/Bulli/Gebaeude verdecken sie sauber - kein
+// Durchzeichnen wie im spaeten GEQUAL-Pass), nur nachts
+// (nightAmt > 0,25) und strikt !playerInHall().
+static void __attribute__((noinline)) tanke635Op() {
+    if (gameState != GS_PLAY || playerInHall() || nightAmt <= k635[2]) return;
+    float dx635 = k635[4] - viewEye[0], dy635 = k635[5] - viewEye[1];
+    if (dx635 * dx635 + dy635 * dy635 > k635[24]) return;
+    float nf635 = (nightAmt - k635[2]) / k635[3];
+    if (nf635 > 1.0f) nf635 = 1.0f;
+    RGBA strip635 = makeColor((int)(255 * nf635), (int)(238 * nf635), (int)(200 * nf635)); // warmweiss, Helligkeit = Nachtfaktor
+    RGBA disp635 = makeColor((int)(190 * nf635), (int)(255 * nf635), (int)(210 * nf635)); // gruen-weiss wie Anzeigeflaeche
+    box610(k635[4], k635[11], k635[13], k635[14] + k635[14], k635[15] + k635[15], k635[16] + k635[16], strip635, 0, 1); // Leuchtstreifen vorn (Dachkante)
+    box610(k635[4], k635[12], k635[13], k635[14] + k635[14], k635[15] + k635[15], k635[16] + k635[16], strip635, 0, 1); // Leuchtstreifen hinten
+    box610(k635[4] - k635[23], k635[18], k635[19], k635[20] + k635[20], k635[21] + k635[21], k635[22] + k635[22], disp635, 0, 1); // Preisanzeige Saeule West
+    box610(k635[4] + k635[23], k635[18], k635[19], k635[20] + k635[20], k635[21] + k635[21], k635[22] + k635[22], disp635, 0, 1); // Preisanzeige Saeule Ost
+}
+// 635-TANKE635-Pool: weicher, kompakter Lichtpool auf dem Vorhof
+// (nightBlob590, GEQUAL-Pass wie 625/624, kein Z-Schreiben), strikt
+// vor emitContactShadows578, nur nachts und strikt !playerInHall().
+// 635b: Pool deutlich verkleinert (hx 4,0 / hy 1,5 / Saum 1,0 /
+// Alpha <= 60), bleibt sauber unter dem Vordach auf dem Vorhof.
+static void __attribute__((noinline)) emit635(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || nightAmt <= k635[2] || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    float dx635 = k635[4] - viewEye[0], dy635 = k635[5] - viewEye[1];
+    if (dx635 * dx635 + dy635 * dy635 > k635[24]) return;
+    float nf635 = (nightAmt - k635[2]) / k635[3];
+    if (nf635 > 1.0f) nf635 = 1.0f;
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // 635 GEQUAL, kein Z-Schreiben
+    nightBlob590(pq, k635[4], k635[5], k635[6], k635[7], k635[8], 0.0f, (int)(k635[10] * nf635), 255, 214, 150, k635[9]); // kompakter Lichtpool auf dem Vorhof (vor 578, Saumfeder = keine harten Kanten)
+    emitTest1(pq, 0, 0, 1);
+}
 static void __attribute__((noinline)) emit625(qword_t **pq) {
     if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
     int raining625 = (weatherBlend608 > k625[0] && !insideEnterableBuilding(playerX, playerY, 0)) ? 1 : 0;
@@ -49753,6 +49858,7 @@ s_figTex548 = 0; // 548
         if(fabsf(viewEye[0]-k616[100])<k616[101] && fabsf(viewEye[1]+k616[3])<k616[101])crossing616();
         if(glowAmt>NL590(12)+k616[102]*NL590(31))nightSigns616();
     emitBahnhof621(); // 621 bahnhofRad621 Staender + Abfahrtstafel
+    tanke635Op(); // 635b tanke635op Leuchtstreifen/Preisanzeigen opak im Outdoor-Emit
             emitTotem628(); // 628 Tankstellen-Preismast totem628
     }
     unsigned int profBox1 = cpu_ticks();
@@ -50050,6 +50156,7 @@ s_figTex548 = 0; // 548
     emitFountain617(&q); // 617-DORFBRUNNEN
     emitTaxi620(&q); // 620 taxi620 Bodenringe strikt vor emitContactShadows578
     emit625(&q); // 625 schirm625/baustelle625/wimpel625
+    emit635(&q); // 635 tanke635 Vordach-Nachtlicht + Lichtpool strikt vor emitContactShadows578
     lampHalo626(&q); // 626: Laternen-Koronen + Bodenpools vor Kontakt-Schatten (GEQUAL, kein Z-Schreiben)
     emitShopGlow630(&q); // 630 shops630: warme Schaufenster vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitKoffer624(&q); // 624 koffer624
