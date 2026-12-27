@@ -4166,6 +4166,52 @@ static volatile float k634[] __attribute__((section(".data"))) = {
     0.18f, 0.24f, 0.56f, 0.0f      // 92 Zaun-Koll-Tiefe, 93 Sandkasten-Rahmen-W, 94 Korbrand-W, 95 Reserve
 };
 static float trinkCd634 = 0.0f; // 634: Trinkbrunnen-Cooldown s
+// 636-BAECKER/BUSHALTESTELLE/MOOD: alle neuen Floats in einer .data-Tabelle
+// (GP-Fenster-Schonung wie 635). Baeckerstand baecker636 auf freier
+// Dorfplatz-Suedecke (2,5/-38; Validator: >=2 m zu allen Strassen/
+// Gebaeuden/Dorfplatz-Objekten), Kauf 3 EUR/+20 LP/CD 25 s. busStop636 an
+// der 619b-Haltestelle (Regerstr. s=150): Wartebank + VOS-Fahrplantafel an
+// der Rueckwand, warmes Abendlicht ab nightAmt>0,25. mood636: 2-s-Zeile bei
+// Sonnenaufgang (6,5)/Abendrot (17,75)/Regenbeginn, nur draussen.
+static volatile float k636[] __attribute__((section(".data"))) = {
+    2.5f, -38.0f,                 // 0,1 Baeckerstand-Mitte x/y (Dorfplatz-Suedoecke)
+    4.84f, 3.0f, 20.0f, 100.0f,   // 2 Zone^2 (2,2 m), 3 Preis EUR, 4 Heilung LP, 5 LP-Max
+    25.0f, 2.5f,                  // 6 Kauf-Cooldown s, 7 Meldungsdauer s
+    2.6f, 1.7f, 0.08f,            // 8,9,10 Bodenplatte W/D/H
+    2.2f, 1.3f, 0.12f,            // 11,12,13 Korpus W/D, Wandstaerke
+    1.9f, 1.35f,                  // 14,15 Rueckwand-/Seitenwand-Hoehe
+    0.59f, 1.04f, 1.18f,          // 16,17,18 Versaetze Rueck-/Seitenwand (Mitte), Seitenwand-Tiefe
+    0.95f, -0.59f, -0.55f,        // 19,20,21 Thekenfront-Hoehe, Front-/Platten-Versatz (Nord -y)
+    2.4f, 0.4f, 0.08f,            // 22,23,24 Thekenplatte W/D/H
+    1.05f, 0.6f, 2.3f, 0.09f,     // 25..28 Pfosten Versatz x/y, Hoehe, Breite
+    2.3f, 0.14f, 2.9f, 2.1f,      // 29..32 Dach Stufe1 z0/H/W/D (rot-gelb gestuft)
+    0.58f, 2.3f, 1.55f,           // 33,34,35 Dach-Segmentbreite, Stufe2 W/D
+    1.7f, 0.9f,                   // 36,37 Dach Stufe3 (First) W/D
+    2.3f, 0.5f, 1.55f, 0.06f,     // 38..41 Schild W/H/z0/Staerke BAECKER (636-fix2)
+    -0.66f, -0.745f,              // 42,43 Schild-/Buchstaben-Versatz (636-fix2: Pixel 5,5cm vor Brett)
+    0.08f,                        // 44 Buchstaben-Pixelmass (636-fix2)
+    0.22f, 0.14f, 0.09f,          // 45,46,47 Broetchen W/D/H auf der Theke
+    2.02f, 0.18f,                 // 48,49 Warmlampe z0/W unter dem Dach
+    2.3f, 1.4f,                   // 50,51 Kollisionsbox W/D
+    -0.655f, 0.12f, 0.6f, 0.5f,   // 52,53,54,55 Frontstreifen Versatz/H, Broetchen-Schritt, Halb
+    150.0f, 3.7f,                 // 56,57 Haltestellen-s (619), Rueck-Versatz ab Spur
+    -2.75f, -0.55f, 0.48f,        // 58,59,60 Wartebank636 u/Versatz, Sitz-Mitten-z
+    1.7f, 0.45f, 0.08f,           // 61,62,63 Bank Laenge, Sitz-Tiefe/-Hoehe
+    -0.80f, 0.95f, 0.5f, 0.07f,   // 64..67 Lehnen-Versatz/-z/-Hoehe/-Staerke (buendig Rueckwand)
+    0.6f, 0.22f, 0.44f,           // 68,69,70 Bein Versatz/z-Mitte/Hoehe
+    0.4f, 0.08f,                  // 71,72 Bein Tiefe/Breite
+    -1.35f, -0.76f, 1.5f,         // 73,74,75 Fahrplan636 u/Versatz/z-Mitte (Rueckwand)
+    1.25f, 0.95f, 0.06f,          // 76,77,78 Tafel W/H/Staerke
+    -0.715f, 0.9f, 0.05f,         // 79,80,81 Textzeilen-Versatz/-Breite/-Hoehe
+    0.38f, 0.12f, 0.5f, 0.06f,    // 82..85 VOS-Kopf Versatz/H, Rahmen Versatz/H
+    0.25f,                        // 86 Nacht-Schwelle warmes Abendlicht
+    -2.0f, -0.3f, 0.03f,          // 87,88,89 Lichtinsel u/Versatz/z (Boden)
+    1.6f, 1.1f, 60.0f, 0.3f,      // 90..93 Lichtinsel Halbmassen/Alpha/Saum
+    4900.0f,                      // 94 Cullingradius^2 (70 m)
+    6.5f, 17.75f, 2.0f,           // 95,96,97 Morgen-/Abendrot-Schwelle, Mood-Dauer s
+    0.22f,                        // 98 Fahrplanzeilen-Schritt z
+    0.0f                          // 99 Reserve/Null
+};
 static int privHausStufe = 0;
 static int privAutoStufe = 0;
 static int privSchaden = 0;
@@ -21372,6 +21418,55 @@ static void build634(void) {
     addBoxTex(binX634, binY634, 0.0f, k634[68], k634[68], k634[67], makeColor(44, 84, 58), TEX_METAL, TEX_METAL);
     addCollisionBox(binX634, binY634, k634[68], k634[68]);
 }
+// 636-BAU baecker636: warmer Holz-Baeckerstand mit rot-gelbem Stufendach,
+// Theke, Broetchen und Schild BAECKER als 3D-Pixelboxen (statisch wie 622).
+// Mitte (2,5/-38) = freie Dorfplatz-Suedecke (Validator >=2 m zu allen
+// Strassen/Gebaeuden/Objekten inkl. 617b-Brunnen, 619b-Standuhr, 622, 624, 625).
+static void build636(void) {
+    float cx636 = k636[0], cy636 = k636[1];
+    RGBA wood636 = makeColor(150, 104, 58), woodD636 = makeColor(104, 68, 36);
+    RGBA woodL636 = makeColor(198, 148, 92), cream636 = makeColor(250, 238, 198);
+    RGBA red636 = makeColor(204, 44, 36), yel636 = makeColor(244, 190, 40);
+    addBoxTex(cx636, cy636, 0.0f, k636[8], k636[9], k636[10], woodD636, TEX_WOOD, TEX_WOOD); // Bodenplatte
+    addBoxTex(cx636, cy636 + k636[16], 0.0f, k636[11], k636[13], k636[14], wood636, TEX_WOOD, TEX_WOOD); // Rueckwand (Sued)
+    addBoxTex(cx636 - k636[17], cy636, 0.0f, k636[13], k636[18], k636[15], wood636, TEX_WOOD, TEX_WOOD); // Seitenwand West
+    addBoxTex(cx636 + k636[17], cy636, 0.0f, k636[13], k636[18], k636[15], wood636, TEX_WOOD, TEX_WOOD); // Seitenwand Ost
+    addBoxTex(cx636, cy636 + k636[20], 0.0f, k636[11], k636[13], k636[19], wood636, TEX_WOOD, TEX_WOOD); // Thekenfront (Nord)
+    addBox(cx636, cy636 + k636[52], k636[19] - k636[53], k636[11], k636[41], k636[53], yel636); // Frontstreifen gelb
+    addBoxTex(cx636, cy636 + k636[21], k636[19], k636[22], k636[23], k636[24], woodL636, TEX_WOOD, TEX_WOOD); // Thekenplatte
+    for (int r636 = -1; r636 <= 1; r636++)
+        addBoxTex(cx636 + (float)r636 * k636[54], cy636 + k636[21], k636[19] + k636[24], k636[45], k636[46], k636[47], makeColor(226, 178, 104), TEX_PLASTER, TEX_PLASTER); // Broetchen
+    for (int px636 = -1; px636 <= 1; px636 += 2) for (int py636 = -1; py636 <= 1; py636 += 2)
+        addBoxTex(cx636 + (float)px636 * k636[25], cy636 + (float)py636 * k636[26], 0.0f, k636[28], k636[28], k636[27], woodD636, TEX_WOOD, TEX_WOOD); // Pfosten
+    for (int s636 = 0; s636 < 5; s636++) { // Dach Stufe 1: rot/gelb im Wechsel
+        float rx636 = cx636 - k636[31] * k636[55] + k636[33] * k636[55] + (float)s636 * k636[33];
+        addBox(rx636, cy636, k636[29], k636[33], k636[32], k636[30], (s636 % 2) ? yel636 : red636); // 636-fix flache Farbe
+    }
+    for (int s636 = 0; s636 < 4; s636++) { // Dach Stufe 2: Farbumkehr
+        float rx636 = cx636 - k636[34] * k636[55] + k636[33] * k636[55] + (float)s636 * k636[33];
+        addBox(rx636, cy636, k636[29] + k636[30], k636[33], k636[35], k636[30], (s636 % 2) ? red636 : yel636); // 636-fix flache Farbe
+    }
+    for (int s636 = 0; s636 < 3; s636++) { // Dach Stufe 3: First
+        float rx636 = cx636 - k636[36] * k636[55] + k636[33] * k636[55] + (float)s636 * k636[33];
+        addBox(rx636, cy636, k636[29] + k636[30] + k636[30], k636[33], k636[37], k636[30], (s636 % 2) ? yel636 : red636); // 636-fix flache Farbe
+    }
+    addBox(cx636, cy636 + k636[42], k636[40], k636[38], k636[41], k636[39], cream636); // Schild (636-fix flache Farbe)
+    static const int k636Glyph[7] = {27630, 11245, 31143, 14627, 23861, 31143, 27565}; // BAECKER 3x5-Pixel (Bit14 Zeile0 links)
+    float px636 = k636[44];
+    float tot636 = (float)(7 * 4 - 1) * px636;
+    float lz0636 = k636[40] - px636 * k636[55] * (float)(5 - 1); // 636-fix3 Glyphenblock mittig aufs Schild (Unterkante Mitte-2px)
+    for (int c636 = 0; c636 < 7; c636++) {
+        int g636 = k636Glyph[c636];
+        for (int r636 = 0; r636 < 5; r636++) for (int c2636 = 0; c2636 < 3; c2636++) {
+            if (!((g636 >> (14 - r636 * 3 - c2636)) & 1)) continue;
+            float lx636 = cx636 - tot636 * k636[55] + ((float)(c636 * 4 + c2636) + k636[55]) * px636;
+            float lz636 = lz0636 + (float)(4 - r636) * px636;
+            addBox(lx636, cy636 + k636[43], lz636, px636, px636, px636, makeColor(84, 44, 20)); // BAECKER-Pixel (636-fix3 mittig, Tiefe=Mass)
+        }
+    }
+    addGlowBox(cx636, cy636, k636[48], k636[49], k636[49], k636[49], makeColor(255, 190, 90)); // Warmlampe
+    addCollisionBox(cx636, cy636, k636[50], k636[51]);
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -21939,6 +22034,7 @@ static void buildVillage() {
     }
     buildMoebel622(); // 622: Baenke/Briefkaesten/Altglas Ortskern+LAB (statisch)
     build634(); // 634 spielplatz634/picknick634/trink634 (statisch)
+    build636(); // 636 baecker636 (statisch)
     build635(); // 635 blumen635 Blumenrabatten LAB/Sparkasse/Dorfplatz (statisch)
     {   // R10-Welt: Suedring-Strasse (segmentiert) mit Verbindungswegen
         // von der Rueckgasse, Felder an den Ortsenden, Laternen/Baeume/
@@ -30697,6 +30793,91 @@ static void automaten617HintOverride(void) {
         strcpy(hintText, "X GETRAENK 5 EUR (+25 LP)");
     }
 }
+// 636-BAECKERSTAND baecker636: Broetchen-Kauf per KREUZ (X) zu Fuss in der
+// 2,2-m-Zone, strikt !playerInHall(); Hinweis nur bei LP<100 (617/624-Muster).
+static float broetCd636 = 0.0f; // 636: Broetchen-Cooldown s
+static int baecker636Zone(void) {
+    if (gameState != GS_PLAY || drivingBulli || playerInHall()) return 0;
+    float dx636 = playerX - k636[0], dy636 = playerY - k636[1];
+    return (dx636 * dx636 + dy636 * dy636 <= k636[2]) ? 1 : 0;
+}
+static void baecker636FrameHook(float dt, unsigned int pressed) {
+    if (broetCd636 > 0.0f) broetCd636 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return; // Shop-UI (499) besitzt das Pad, solange offen
+    if (!(pressed & sk::PADCROSS)) return;
+    if (!baecker636Zone()) return;
+    if (playerHp >= k636[5]) {
+        showMsg("BAECKERSTAND", "LP BEREITS VOLL", "", "", 255, 190, 120, k636[7], false);
+        audioTone(2);
+    } else if (geld < (int)k636[3]) {
+        showMsg("BAECKERSTAND", "ZU WENIG GELD", "BROETCHEN KOSTET 3 EUR", "", 255, 120, 110, k636[7], false);
+        audioTone(2);
+    } else if (broetCd636 > 0.0f) {
+        showMsg("BAECKERSTAND", "GERADE GEKAUFT", "KURZ WARTEN", "", 200, 220, 255, k636[7], false);
+        audioTone(2);
+    } else {
+        geld -= (int)k636[3];
+        playerHp += k636[4];
+        if (playerHp > k636[5]) playerHp = k636[5];
+        broetCd636 = k636[6];
+        char l636[44];
+        snprintf(l636, sizeof(l636), "LP %.0f - GELD: %d EUR", (double)playerHp, geld);
+        showMsg("FRISCHES BROETCHEN! +20 LP", "WARM UND KNUSPRIG", l636, "", 140, 255, 160, k636[7], false);
+        audioTone(1);
+        printf("[baecker636] hp=%.0f geld=%d x=%.2f y=%.2f\n", (double)playerHp, geld, (double)playerX, (double)playerY);
+        fflush(stdout);
+    }
+}
+static void baecker636HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (playerHp < k636[5] && baecker636Zone()) strcpy(hintText, "X: BROETCHEN (3 EUR, +20 LP)");
+}
+// 636-MOOD mood636: dezente 2-s-Tageszeit-/Wetterzeile ueber die bestehende
+// untere Info-Zeile (hintText) nur beim echten Phasenwechsel draussen
+// (Sonnenaufgang 6,5 h / Abendrot 17,75 h / Regenbeginn weatherState 0/1->2).
+// Kein neuer Draw: Normalbetrieb exakt 0 Extra-Draws (nur strcpy auf hintText,
+// Aufruf VOR den Interaktions-Ueberschreibungen 499/617/624/636).
+static float moodT636 = 0.0f;    // Restdauer s
+static float prevDay636 = 0.0f;  // dayClock im Vorframe
+static int prevWet636 = 0;       // weatherState im Vorframe
+static int moodInit636 = 0;      // Erstframe: Vorframe = Ist (kein Fehlalarm)
+static int moodKind636 = 0;      // 1 Morgen, 2 Abendrot, 3 Regen
+static int mood636MissionLike(const char *t) { // wie hud480MissionLike (480-HUD-Klassifikation)
+    static const char *kPre636[8] = {"STORY", "NAECHSTES ZIEL", "BESCHWERDE",
+        "HERMANN HAT SICH", "MUSIK+TANZ IN DER HALLE", "ROULETTE ",
+        "PFLICHT: KARTOFFELN", "ALLE STATIONEN OFFEN"};
+    for (int i636 = 0; i636 < 8; i636++) {
+        const char *p636 = kPre636[i636];
+        int ok636 = 1;
+        for (int j636 = 0; p636[j636]; j636++) {
+            if (t[j636] != p636[j636]) { ok636 = 0; break; }
+        }
+        if (ok636) return 1;
+    }
+    return 0;
+}
+static void mood636FrameHook(float dt) {
+    if (moodT636 > 0.0f) moodT636 -= dt;
+    if (!moodInit636) { moodInit636 = 1; prevDay636 = dayClock; prevWet636 = weatherState; return; }
+    if (gameState == GS_PLAY && !playerInHall()) { // nur draussen
+        if (prevDay636 < k636[95] && dayClock >= k636[95]) { moodKind636 = 1; moodT636 = k636[97]; }
+        if (prevDay636 < k636[96] && dayClock >= k636[96]) { moodKind636 = 2; moodT636 = k636[97]; }
+        if (prevWet636 != 2 && weatherState == 2 && !insideEnterableBuilding(playerX, playerY, 0)) { moodKind636 = 3; moodT636 = k636[97]; }
+    }
+    prevDay636 = dayClock;
+    prevWet636 = weatherState;
+}
+static void mood636HintOverride(void) {
+    if (moodT636 <= 0.0f || moodKind636 == 0) return; // Normalbetrieb: 0 Extra-Draws
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (!hintText[0] || mood636MissionLike(hintText)) return; // Missionszeile nie ueberschreiben
+    if (moodKind636 == 1) strcpy(hintText, "NEUER MORGEN IN HESEPE");
+    else if (moodKind636 == 2) strcpy(hintText, "ABENDROT IN HESEPE");
+    else strcpy(hintText, "REGEN ZIEHT AUF");
+}
 static const char *nb499ShopTitle(int typ) {
     if (typ == 0) return "GELDAUTOMAT - BANK";
     if (typ == 1) return "BAUMARKT";
@@ -31880,6 +32061,8 @@ static void updateGame(float dt, float elapsed) {
     trink634FrameHook(dt, pressed); // 634 trink634 Trinken +10 LP
     neben499FrameHook(dt, pressed); // 499-NEBENAKTIVITAETEN
     automaten617FrameHook(dt, pressed); // 617-AUTOMATEN
+    baecker636FrameHook(dt, pressed); // 636 baecker636
+    mood636FrameHook(dt); // 636 mood636
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
     for (int i = 0; i < 9; i++) { // Welt-Pickups nach 180 s sanft zurueck (Rasier 240 s)
@@ -34215,9 +34398,11 @@ static void updateGame(float dt, float elapsed) {
     }
     else strcpy(hintText, "ALLE STATIONEN OFFEN - WEITER SO");
     if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
+    mood636HintOverride(); // 636 mood636 (vor Interaktions-Hinweisen 499/617/624/636)
     neben499HintOverride(); // 499-NEBENAKTIVITAETEN
     automaten617HintOverride(); // 617-AUTOMATEN (nur in den 2,2-m-Zonen)
     rast624HintOverride(); // 624 rast624
+    baecker636HintOverride(); // 636 baecker636
     trink634HintOverride(); // 634 trink634 Hinweis X: TRINKEN (+10 LP)
 
     if(service614.mist>0) service614.mist-=dt;
@@ -48949,6 +49134,48 @@ static void __attribute__((noinline)) emitRainSplash618(qword_t **pq) {
         }
     }
 }
+// 636-BUSHALTESTELLE busStop636: saubere Holz-Wartebank636 direkt westlich
+// der 619b-Rueckwand (buendig in der Rueckwand-Linie) + weisse VOS-Fahrplan-
+// tafel636 buendig an der Rueckwand der 619b-Haltestelle (Regerstr. s=150).
+// 0 Fahrbahn-Ueberstand (Bank/Tafel >=5,5 m ab Mittellinie, s. Validator);
+// warmes Abendlicht nachts (nightAmt>0,25) per emitBusStop636Glow (GEQUAL).
+static void __attribute__((noinline)) busStop636(void) {
+    if (gameState != GS_PLAY || playerInHall()) return;
+    float lx636, ly636, lyaw636;
+    road596Pos596(k636[56], 1, lx636, ly636, lyaw636);
+    float fx636 = cosf(lyaw636), fy636 = sinf(lyaw636), rx636 = fy636, ry636 = -fx636; // rechts = Suedverge (wie 619)
+    float cx636 = lx636 + rx636 * k636[57], cy636 = ly636 + ry636 * k636[57];
+    float vdx636 = cx636 - viewEye[0], vdy636 = cy636 - viewEye[1];
+    if (vdx636 * vdx636 + vdy636 * vdy636 > k636[94]) return;
+    int night636 = (nightAmt > k636[86]) ? 1 : 0;
+    RGBA wood636 = makeColor(168, 124, 72), dark636 = makeColor(38, 42, 46);
+    #define SB636(u, v, z, w, d, h, c, g) box610(cx636 + fx636 * (u) - rx636 * (v), cy636 + fy636 * (u) - ry636 * (v), z, w, d, h, c, lyaw636, g)
+    SB636(k636[58], k636[59], k636[60], k636[61], k636[62], k636[63], wood636, 0); // Wartebank636 Sitz
+    SB636(k636[58], k636[64], k636[65], k636[61], k636[67], k636[66], wood636, 0); // Wartebank636 Lehne (buendig Rueckwand)
+    for (int sd636 = -1; sd636 <= 1; sd636 += 2)
+        SB636(k636[58] + (float)sd636 * k636[68], k636[59], k636[69], k636[72], k636[71], k636[70], dark636, 0); // Bankbeine
+    SB636(k636[73], k636[74], k636[75], k636[76], k636[78], k636[77], night636 ? makeColor(255, 226, 160) : makeColor(240, 242, 238), night636); // VOS-Fahrplan636 weiss/warm
+    SB636(k636[73], k636[79], k636[75] + k636[82], k636[76], k636[78], k636[83], makeColor(40, 140, 70), 0); // VOS-Kopfzeile gruen
+    for (int l636 = -1; l636 <= 1; l636++)
+        SB636(k636[73], k636[79], k636[75] + (float)l636 * k636[98], k636[80], k636[78], k636[81], makeColor(52, 58, 66), 0); // Fahrplanzeilen
+    SB636(k636[73], k636[79], k636[75] + k636[84], k636[76], k636[78], k636[85], dark636, 0); // Rahmen oben
+    SB636(k636[73], k636[79], k636[75] - k636[84], k636[76], k636[78], k636[85], dark636, 0); // Rahmen unten
+    #undef SB636
+}
+static void __attribute__((noinline)) emitBusStop636Glow(qword_t **pq) { // 636: warmes Abendlicht an Bank+Tafel, GEQUAL strikt vor emitContactShadows578
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    if (nightAmt <= k636[86]) return;
+    float lx636, ly636, lyaw636;
+    road596Pos596(k636[56], 1, lx636, ly636, lyaw636);
+    float fx636 = cosf(lyaw636), fy636 = sinf(lyaw636), rx636 = fy636, ry636 = -fx636;
+    float cx636 = lx636 + rx636 * k636[57] + fx636 * k636[87] - rx636 * k636[88];
+    float cy636 = ly636 + ry636 * k636[57] + fy636 * k636[87] - ry636 * k636[88];
+    float dx636 = cx636 - viewEye[0], dy636 = cy636 - viewEye[1];
+    if (dx636 * dx636 + dy636 * dy636 > k636[94]) return;
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // 636 GEQUAL (kein Z-Schreiben)
+    nightBlob590(pq, cx636, cy636, k636[89], k636[90], k636[91], lyaw636, (int)k636[92], 255, 196, 96, k636[93]);
+    emitTest1(pq, 0, 0, 1);
+}
 // 619: Bus-Lichtkegel + warme Fensterinsel am Boden. Vor emitContactShadows578
 // (GEQUAL-Test, kein Z-Schreiben wie 590/614: keine X-Ray-Flaechen).
 static void __attribute__((noinline)) emitBusNight619(qword_t **pq) {
@@ -50204,6 +50431,7 @@ s_figTex548 = 0; // 548
     emit610();
     emit631Dressing(); // 631b tempo631/feuerwehr631/parkLinien631 als CpuBoxen im Tri-Pool-Pass
     emitBusDekoUhr619(); // 619 Bus/Haltestelle/Fahnen/Uhren
+    busStop636(); // 636 busStop636 Fahrplan/Wartebank
     emitInfoKasten632(); // 632 infoKasten632 Dorfplatz-Schaukasten
     emit630(); // 630 Kirchturmuhr/Wetterhahn kirche630, Fussgaengerampel pedSignal630, Markise markise630
     emit627Deko(); // 627 Rampe/Waschanlage/Strassenschilder
@@ -50519,6 +50747,7 @@ s_figTex548 = 0; // 548
     emit631(&q); // 631b nur Feuerwehr-Bodenschimmer (GEQUAL) strikt vor emitContactShadows578
     emitWashFoam627(&q); // 627 wash627 Schaum strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emit634(&q); // 634 schaukel/wippe/trinkstrahl GEQUAL strikt vor emitContactShadows578
+    emitBusStop636Glow(&q); // 636 busStop636 Abendlicht vor Kontaktschatten (GEQUAL)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
