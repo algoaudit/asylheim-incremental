@@ -4015,6 +4015,86 @@ static float k625[72] = {
     0.5f, 2.0f,             // 69,70 Hilfswerte Halb/Zwei (keine Float-Literale im Code)
     0.0f                    // 71 Reserve
 };
+// ---- 631: Tempo-Anzeigetafel Regerstr. West + Feuerwehr-Vorplatz/Signalleuchte Hesepe + Parklinien Sparkasse/Markt ----
+// Alle neuen Floats in EINER .data-Tabelle k631 (GP-Fenster-Schonung wie 625/630), 0 neue .lit4-Werte,
+// 0 neue GS-Texturen. 631b: feste Props als CpuBoxen im opaken Tri-Pool-Pass (box610 wie 621),
+// nur der Feuerwehr-Bodenschimmer im GEQUAL-Pass strikt vor emitContactShadows578. Strikt !playerInHall().
+static volatile float k631[] __attribute__((section(".data"))) = {
+    3600.0f,                // 0 Tafel/FW-Cullingradius^2 ab viewEye (60 m)
+    3025.0f,                // 1 Fahrzeug-Erfassungsradius^2 um die Tafel (55 m)
+    -75.77f, -33.36f,       // 2,3 Tafelmast Regerstr. West (Station t=0,55, 4,8 m ab Fahrbahnmitte, frei von 625-Baken + 558c-Schild)
+    0.5337f,                // 4 Strassen-Yaw Regerstr. West (Segment -81,8/-42,5 nach -66,4/-33,4)
+    0.06f,                  // 5 Mast-Halbe
+    1.25f,                  // 6 Mast-Mitten-z
+    1.25f,                  // 7 Mast-Halbe z
+    2.35f,                  // 8 Schrank-Mitten-z
+    0.58f,                  // 9 Schrank-Halbe quer (n, zur Fahrbahn)
+    0.09f,                  // 10 Schrank-Halbe tief (u, laengs)
+    0.44f,                  // 11 Schrank-Halbe z
+    0.105f,                 // 12 Frontversatz (Schranktiefe + Ueberstand)
+    0.52f,                  // 13 Frontpanel-Halbe quer
+    0.38f,                  // 14 Frontpanel-Halbe z
+    0.10f,                  // 15 Ziffern-Mittenversatz ueber Schrankmitte
+    0.24f,                  // 16 Ziffernbreite
+    0.44f,                  // 17 Ziffernhoehe
+    0.055f,                 // 18 Segmentstaerke
+    -0.31f,                 // 19 Ziffern-Teilung (negativ: Front-Lesereihenfolge)
+    -0.26f,                 // 20 Balken-Mittenversatz unter Schrankmitte
+    0.045f,                 // 21 Balken-Halbe z
+    220.0f,                 // 22 Alpha GEQUAL-Pass (Tafel/FW)
+    50.0f,                  // 23 Gruen-Schwelle km/h
+    65.0f,                  // 24 Rot-Schwelle km/h (darueber Warnblinken)
+    1.6f,                   // 25 Blinkrate je s (Warnblinken)
+    0.5f,                   // 26 Blink-Tastgrad
+    3.6f,                   // 27 m/s -> km/h
+    0.15f,                  // 28 Mastfuss-Halbe
+    0.06f,                  // 29 Mastfuss-Mitten-z
+    0.31f,                  // 30 Ziffernstart Versatz quer (3 Stellen, Front links)
+    0.416f,                 // 31 Balkenstart Versatz quer (5 Bloecke, Front links)
+    -0.208f,                // 32 Balken-Teilung (negativ wie Ziffern)
+    0.09f,                  // 33 Balkenblock-Halbe quer
+    10.0f,                  // 34 Balken-Gruenschritt km/h je Block
+    -0.4454f,               // 35 Feuerwehr-Frame-Yaw (522d4: Ursprung 83,837/-284,102)
+    97.44f, -289.27f,       // 36,37 Standhydrant rot (Frame u=14,5 v=1,2, Vorplatz-Suedecke)
+    98.66f, -285.08f,        // 38,39 Absperrpoller 1 rot-weiss (u=13,8 v=5,5, vor Tor 1)
+    100.38f, -281.47f,       // 40,41 Absperrpoller 2 rot-weiss (u=13,8 v=9,5, vor Tor 2)
+    98.86f, -279.09f,        // 42,43 Signalleuchte ueber Hallentor 2 (u=11,4 v=11,0)
+    4.32f,                  // 44 Leuchten-Mitten-z (ueber Toroberkante)
+    0.25f,                  // 45 Nacht-Gate Signalleuchte (nightAmt > 0,25)
+    0.03f,                  // 46 Bodenschimmer-z (wie 625)
+    1.4f,                   // 47 Bodenschimmer-Radius
+    90.0f,                  // 48 Bodenschimmer-Alpha (x nightAmt)
+    0.4f,                   // 49 Bodenschimmer-Saumfeder
+    0.17f, 0.05f, 0.05f,    // 50..52 Hydrant Fuss Halbe, Mitten-z, Halbe z
+    0.11f, 0.33f, 0.28f,    // 53..55 Hydrant Koerper Halbe, Mitten-z, Halbe z
+    0.13f, 0.64f, 0.07f,    // 56..58 Hydrant Haube Halbe, Mitten-z, Halbe z
+    0.06f, 0.74f, 0.05f,    // 59..61 Hydrant Kappe Halbe, Mitten-z, Halbe z
+    0.135f, 0.42f,          // 62,63 Hydrant Stutzen Versatz n, Mitten-z
+    0.05f,                  // 64 Hydrant Stutzen Halbe
+    0.09f, 0.21f, 0.21f,    // 65..67 Poller Halbe, Mitten-z, Halbe z
+    0.096f,                 // 68 Poller-Band Halbe (ueber Pollerhaut)
+    0.32f, 0.14f, 0.045f,   // 69..71 Poller-Band Mitten-z 1/2, Halbe z
+    0.16f, 0.07f, 0.09f,    // 72..74 Leuchte Gehaeuse Halben u/n/z
+    0.17f,                  // 75 Linsen-Mittenversatz u (vor Gehaeusefront)
+    0.03f,                 // 76 Parkslab-Mitten-z (631b Tri-Pool, Band 0,025..0,035 ueber Asphalt)
+    0.06f,                  // 77 Parklinien-Halbbreite
+    -22.1156f, -5.5631f, 0.5125f, // 78..80 Sparkasse-Bucht Anker C (Reger-Projektion Bankfront) + Strassen-Yaw
+    7.0341f, 9.7316f, 0.3939f,    // 81..83 Markt-Bucht Anker C (Reger-Projektion Marktfront +1,5 m) + Strassen-Yaw
+    4.4f,                   // 84 Buchtenlaenge je Bucht entlang Strasse (3 je Platz)
+    -0.55f,                 // 85 Innerer Linien-Offset ab Fahrbahnmitte (Gebaeudeseite, negativ)
+    -2.35f,                 // 86 Aeusserer Linien-Offset ab Fahrbahnmitte (Asphaltkante, Halbbreite 2,75)
+    0.005f,                 // 87 Parkslab-Halbe z (Band 0,025..0,035)
+    2025.0f,                // 88 Parklinien-Cullingradius^2 (45 m)
+    0.5f,                   // 89 Halb (keine Float-Literale im Code)
+    0.02f,                  // 90 Linsen-Halbe u
+    0.055f,                 // 91 Linsen-Halbe n
+    0.06f,                  // 92 Linsen-Halbe z
+    0.14f,                  // 93 Segment-Frontversatz ab Mastmitte (-au, Abstand Frontpanel 9 mm)
+    1.5708f,                // 94 pi/2 (Segment-Yaw quer zur Strasse)
+    0.006f,                 // 95 Segment-Tiefe Halbe (duenne Ziffern-/Balkenboxen)
+    0.02f,                  // 96 Frontpanel-Tiefe Halbe (eingebettet in Schrankfront)
+    0.0f                    // 97 Reserve
+};
 static int privHausStufe = 0;
 static int privAutoStufe = 0;
 static int privSchaden = 0;
@@ -48801,6 +48881,159 @@ static void __attribute__((noinline)) emit625(qword_t **pq) {
     }
     emitTest1(pq, 0, 0, 1);
 }
+// 631b-DRESSING: feste 631-Props als CpuBoxen im opaken Tri-Pool-Pass (box610/worldBox616
+// -> emitCpuBox -> cpuTris, wie 621 bahnhofRad621), damit Spieler/Fahrzeuge/Props sie per
+// Szenen-Z sauber verdecken (kein X-Ray wie im spaeten GEQUAL-Pass 631). Nur der weiche
+// Feuerwehr-Bodenschimmer bleibt unten im GEQUAL-Pass vor emitContactShadows578 (emit631).
+static void __attribute__((noinline)) box631H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// 631b-TEMPO: Mast/Kasten/Frontpanel + 3D-Segmentziffern/Balken als duenne Boxen im Tri-Pool.
+// Anzeige wie 631: Tempo des nahen Spieler-Fahrzeugs <= 55 m (Bulli sonst naechster KI-Wagen),
+// gruen <= 50 km/h (5 Bloecke), Bernstein 50..65, rot blinkend > 65 km/h. Front = -au (West).
+static void __attribute__((noinline)) tempo631Dress() {
+    float dx631 = k631[2] - viewEye[0], dy631 = k631[3] - viewEye[1];
+    if (dx631 * dx631 + dy631 * dy631 > k631[0]) return;
+    float kmh631 = 0.0f; int have631 = 0;
+    float ax631 = bulliX - k631[2], ay631 = bulliY - k631[3];
+    if (drivingBulli && ax631 * ax631 + ay631 * ay631 <= k631[1]) { kmh631 = ahMpsToKmh(fabsf(bulliSpeed)); have631 = 1; }
+    if (!have631) {
+        float best631 = k631[1];
+        for (int i631 = 0; i631 < numTrafficCars; i631++) {
+            const TrafficCar &c631 = trafficCars[i631];
+            if (c631.stolen) continue;
+            float ddx631 = c631.x - k631[2], ddy631 = c631.y - k631[3];
+            float dd631 = ddx631 * ddx631 + ddy631 * ddy631;
+            if (dd631 <= best631) { best631 = dd631; kmh631 = ahMpsToKmh(fabsf(c631.speed)); have631 = 1; }
+        }
+    }
+    int rot631 = (have631 && kmh631 > k631[24]) ? 1 : 0;
+    int flash631 = 1;
+    if (rot631) { float ph631 = fmodf(gameClock * k631[25], 1.0f); flash631 = ph631 < k631[26] ? 1 : 0; }
+    float ca631 = cosf(k631[4]), sa631 = sinf(k631[4]);
+    float au631x = ca631, au631y = sa631;   // laengs Strasse (Ost)
+    float an631x = -sa631, an631y = ca631;  // quer zur Strasse
+    float yaw631 = k631[4];
+    box631H(k631[2], k631[3], k631[29], k631[28], k631[28], k631[29], 84, 88, 92, yaw631, 0);   // Mastfuss
+    box631H(k631[2], k631[3], k631[6], k631[5], k631[5], k631[7], 96, 100, 104, yaw631, 0);     // Mast
+    box631H(k631[2], k631[3], k631[8], k631[10], k631[9], k631[11], 44, 50, 46, yaw631, 0);     // Schrank
+    float fx631 = k631[2] - au631x * k631[12], fy631 = k631[3] - au631y * k631[12];
+    box631H(fx631, fy631, k631[8], k631[96], k631[13], k631[14], 16, 18, 20, yaw631, 0);        // Frontpanel
+    float sx631 = k631[2] - au631x * k631[93], sy631 = k631[3] - au631y * k631[93];             // Segmentebene
+    static const int segMask631[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F}; // Segmente a,b,c,d,e,f,g
+    int kmhInt631 = have631 ? (int)(kmh631 + k631[89]) : 0;
+    if (kmhInt631 > 999) kmhInt631 = 999;
+    int dig631[3];
+    dig631[0] = kmhInt631 / 100; dig631[1] = (kmhInt631 / 10) % 10; dig631[2] = kmhInt631 % 10;
+    int dr631 = rot631 ? (flash631 ? 255 : 96) : 255;
+    int dg631 = rot631 ? (flash631 ? 48 : 22) : 176;
+    int db631 = rot631 ? (flash631 ? 36 : 18) : 44;
+    for (int dp631 = 0; dp631 < 3; dp631++) {
+        if (!have631 || (dp631 == 0 && dig631[0] == 0)) continue;
+        int mask631 = segMask631[dig631[dp631]];
+        float dc631 = k631[30] + (float)dp631 * k631[19];
+        for (int sg631 = 0; sg631 < 7; sg631++) {
+            if (!((mask631 >> sg631) & 1)) continue;
+            float hw631 = k631[16] * k631[89], hh631 = k631[17] * k631[89], tt631 = k631[18];
+            float u0631 = 0.0f, v0631 = 0.0f, u1631 = 0.0f, v1631 = 0.0f;
+            if (sg631 == 0) { u0631 = -hw631; u1631 = hw631; v0631 = hh631 - tt631; v1631 = hh631; }
+            else if (sg631 == 1) { u0631 = hw631 - tt631; u1631 = hw631; v0631 = 0.0f; v1631 = hh631; }
+            else if (sg631 == 2) { u0631 = hw631 - tt631; u1631 = hw631; v0631 = -hh631; v1631 = 0.0f; }
+            else if (sg631 == 3) { u0631 = -hw631; u1631 = hw631; v0631 = -hh631; v1631 = -hh631 + tt631; }
+            else if (sg631 == 4) { u0631 = -hw631; u1631 = -hw631 + tt631; v0631 = -hh631; v1631 = 0.0f; }
+            else if (sg631 == 5) { u0631 = -hw631; u1631 = -hw631 + tt631; v0631 = 0.0f; v1631 = hh631; }
+            else { u0631 = -hw631; u1631 = hw631; v0631 = -tt631 * k631[89]; v1631 = tt631 * k631[89]; }
+            float offA631 = dc631 + (u0631 + u1631) * k631[89];
+            box631H(sx631 + an631x * offA631, sy631 + an631y * offA631,
+                    k631[8] + k631[15] + (v0631 + v1631) * k631[89],
+                    (u1631 - u0631) * k631[89], k631[95], (v1631 - v0631) * k631[89],
+                    dr631, dg631, db631, yaw631 + k631[94], 1);
+        }
+    }
+    for (int bk631 = 0; bk631 < 5; bk631++) {
+        int br631 = 34, bg631 = 36, bb631 = 38;
+        int glowB631 = 0;
+        if (have631) {
+            glowB631 = 1;
+            if (rot631) { br631 = flash631 ? 255 : 96; bg631 = flash631 ? 48 : 22; bb631 = flash631 ? 36 : 18; }
+            else if (kmh631 > k631[23]) { br631 = 255; bg631 = 176; bb631 = 44; }
+            else if (kmh631 >= (float)(bk631 + 1) * k631[34]) { br631 = 44; bg631 = 220; bb631 = 84; }
+        }
+        float offB631 = k631[31] + (float)bk631 * k631[32];
+        box631H(sx631 + an631x * offB631, sy631 + an631y * offB631, k631[8] + k631[20],
+                k631[33], k631[95], k631[21], br631, bg631, bb631, yaw631 + k631[94], glowB631);
+    }
+}
+// 631b-FEUERWEHR: roter Standhydrant + zwei rot-weisse Absperrpoller (Frame 522d4) und
+// Signalleuchte ueber Hallentor 2 als Boxen im Tri-Pool; Linse nachts warmrot leuchtend
+// (glow), tagsueber dunkel. Nur der Bodenschimmer bleibt im GEQUAL-Pass (emit631 unten).
+static void __attribute__((noinline)) feuerwehr631Dress() {
+    float dx631 = k631[42] - viewEye[0], dy631 = k631[43] - viewEye[1];
+    if (dx631 * dx631 + dy631 * dy631 > k631[0]) return;
+    float ca631 = cosf(k631[35]), sa631 = sinf(k631[35]);
+    float au631x = ca631, au631y = sa631;   // Frame-u (vor die Tore)
+    float av631x = -sa631, av631y = ca631;  // Frame-v (entlang Front)
+    float yaw631 = k631[35];
+    box631H(k631[36], k631[37], k631[51], k631[50], k631[50], k631[52], 84, 84, 88, yaw631, 0);    // Hydrant Fuss
+    box631H(k631[36], k631[37], k631[54], k631[53], k631[53], k631[55], 196, 42, 36, yaw631, 0);   // Hydrant Koerper
+    box631H(k631[36], k631[37], k631[57], k631[56], k631[56], k631[58], 196, 42, 36, yaw631, 0);   // Hydrant Haube
+    box631H(k631[36], k631[37], k631[60], k631[59], k631[59], k631[61], 84, 84, 88, yaw631, 0);    // Hydrant Kappe
+    box631H(k631[36] + av631x * k631[62], k631[37] + av631y * k631[62], k631[63], k631[64], k631[64], k631[64], 196, 42, 36, yaw631, 0); // Stutzen +
+    box631H(k631[36] - av631x * k631[62], k631[37] - av631y * k631[62], k631[63], k631[64], k631[64], k631[64], 196, 42, 36, yaw631, 0); // Stutzen -
+    for (int i631 = 0; i631 < 2; i631++) {
+        float px631 = k631[38 + 2 * i631], py631 = k631[39 + 2 * i631];
+        box631H(px631, py631, k631[66], k631[65], k631[65], k631[67], 232, 232, 228, yaw631, 0);   // Poller weiss
+        box631H(px631, py631, k631[69], k631[68], k631[68], k631[71], 196, 42, 36, yaw631, 0);     // Poller Band 1
+        box631H(px631, py631, k631[70], k631[68], k631[68], k631[71], 196, 42, 36, yaw631, 0);     // Poller Band 2
+    }
+    box631H(k631[42], k631[43], k631[44], k631[72], k631[73], k631[74], 40, 40, 44, yaw631, 0);    // Leuchtengehaeuse
+    float lx631 = k631[42] + au631x * k631[75], ly631 = k631[43] + au631y * k631[75];
+    if (nightAmt > k631[45]) box631H(lx631, ly631, k631[44], k631[90], k631[91], k631[92], 255, 104, 64, yaw631, 1); // Linse an (glow)
+    else box631H(lx631, ly631, k631[44], k631[90], k631[91], k631[92], 120, 52, 40, yaw631, 0);                          // Linse aus
+}
+// 631b-PARKLINIEN: weisse Buchten als flache Slabs (z 0,025..0,035) im Tri-Pool auf echtem
+// Reger-Asphalt entlang der Gebaeudeseite (Offsets -0,55..-2,35 m ab Fahrbahnmitte), je
+// 3 parallele Buchten vor Sparkasse und Markt; frei von Rasen, 615-Kegeln und Fahrbahnmitte.
+static void __attribute__((noinline)) parkLinien631Dress() {
+    float span631 = k631[84] + k631[84] + k631[84];        // 3 Buchten entlang Strasse
+    float midOff631 = (k631[85] + k631[86]) * k631[89];    // mittlere Offsetslinie
+    float widOff631 = (k631[85] - k631[86]) * k631[89];    // Halbe Querspanne der Bucht
+    for (int lot631 = 0; lot631 < 2; lot631++) {
+        float ax631 = lot631 ? k631[81] : k631[78], ay631 = lot631 ? k631[82] : k631[79];
+        float yaw631 = lot631 ? k631[83] : k631[80];
+        float dx631 = ax631 - viewEye[0], dy631 = ay631 - viewEye[1];
+        if (dx631 * dx631 + dy631 * dy631 > k631[88]) continue;
+        float ux631 = cosf(yaw631), uy631 = sinf(yaw631);
+        float nx631 = -uy631, ny631 = ux631;
+        box631H(ax631 + nx631 * k631[85], ay631 + ny631 * k631[85], k631[76], span631 * k631[89], k631[77], k631[87], 235, 235, 230, yaw631, 0); // innen
+        box631H(ax631 + nx631 * k631[86], ay631 + ny631 * k631[86], k631[76], span631 * k631[89], k631[77], k631[87], 235, 235, 230, yaw631, 0); // aussen
+        for (int en631 = 0; en631 < 4; en631++) {
+            float al631 = -span631 * k631[89] + (float)en631 * k631[84];
+            box631H(ax631 + ux631 * al631 + nx631 * midOff631, ay631 + uy631 * al631 + ny631 * midOff631,
+                    k631[76], k631[77], widOff631, k631[87], 235, 235, 230, yaw631, 0); // Ende/Teiler
+        }
+    }
+}
+// 631b-GESAMT Dressing: opaker Tri-Pool-Pass (Aufruf in renderFrame nach emit610, wie 621).
+static void __attribute__((noinline)) emit631Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    tempo631Dress();
+    feuerwehr631Dress();
+    parkLinien631Dress();
+}
+// 631-GLOW (unveraendert im GEQUAL-Pass): nur der weiche rote Feuerwehr-Bodenschimmer nachts,
+// strikt vor emitContactShadows578. Alle festen Props laeuft jetzt emit631Dressing oben.
+static void __attribute__((noinline)) emit631(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    if (nightAmt <= k631[45]) return;
+    float dx631 = k631[42] - viewEye[0], dy631 = k631[43] - viewEye[1];
+    if (dx631 * dx631 + dy631 * dy631 > k631[0]) return;
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // GEQUAL gegen Szenen-Z, kein Z-Schreiben (nur Lichtschimmer)
+    int blobA631 = (int)(nightAmt * k631[48]);
+    if (blobA631 > 1) nightBlob590(pq, k631[42], k631[43], k631[46], k631[47], k631[47], k631[35], blobA631, 255, 110, 70, k631[49]);
+    emitTest1(pq, 0, 0, 1);
+}
 static void __attribute__((noinline)) emitNight590(qword_t **pq) {
     float nightF590 = glowAmt <= NL590(12) ? NL590(40) : (glowAmt - NL590(12)) / NL590(31);
     if (nightF590 > NL590(0)) nightF590 = NL590(0);
@@ -49511,6 +49744,7 @@ s_figTex548 = 0; // 548
     }
 #endif
     emit610();
+    emit631Dressing(); // 631b tempo631/feuerwehr631/parkLinien631 als CpuBoxen im Tri-Pool-Pass
     emitBusDekoUhr619(); // 619 Bus/Haltestelle/Fahnen/Uhren
     emit630(); // 630 Kirchturmuhr/Wetterhahn kirche630, Fussgaengerampel pedSignal630, Markise markise630
     emit627Deko(); // 627 Rampe/Waschanlage/Strassenschilder
@@ -49819,6 +50053,7 @@ s_figTex548 = 0; // 548
     lampHalo626(&q); // 626: Laternen-Koronen + Bodenpools vor Kontakt-Schatten (GEQUAL, kein Z-Schreiben)
     emitShopGlow630(&q); // 630 shops630: warme Schaufenster vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitKoffer624(&q); // 624 koffer624
+    emit631(&q); // 631b nur Feuerwehr-Bodenschimmer (GEQUAL) strikt vor emitContactShadows578
     emitWashFoam627(&q); // 627 wash627 Schaum strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
