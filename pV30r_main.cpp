@@ -3410,7 +3410,7 @@ static float kLit598[70] = {0.0f, 0.1f, 0.01f, 10.0f, -1.0f, 1.0f, 6.0f, 18.0f, 
 static volatile float k654[16] __attribute__((section(".data"))) = {7.0f, 3.0f, 50.0f, 30.0f, 0.25f, 8.0f, 3.5f, 2.6f, 0.12f, 5.0f, 35.0f, 0.45f, 0.65f, 80.0f, 64.0f, 60.0f}; // 654: [0]Lenkdaempfung langsam [1]Lenkdaempfung schnell [2]50km/h-Schwelle [3]Lenk-Fade-Breite [4]Lenkabschwaechung Tempo [5]Kamera-Yaw langsam [6]Kamera-Yaw schnell [7]Kamera-Snap [8]Kamera-Hoehenfeder-Amplitude [9]Feder-Rate [10]Streif-dv-Schwelle [11]Streif-Istanteil [12]Streif-Tempoanteil [13]Textur-Nebelspanne [14]Mesh-Nebelspanne [15]Gruen-Nebelspanne
 struct NaviTarget587 { const char *name; float x, y; char letter; int r, g, b; };
 static NaviTarget587 kNaviTarget587[9] = { // 598: 596-Zentren (village_data) + LAB/Polizei/Bahnhof/Rplatz wie 592
-    {"LAB HESEPE", -824.0449f, 555.3558f, 'H', 40, 230, 230},
+    {"LAB HESEPE", kLab522Cx, kLab522Cy, 'H', 40, 230, 230}, // 652: OSM-Hallenmitte statt Spawn-Zufahrt (11,8 m SE), .lit4-frei
     {"TANKSTELLE", 20.0f, 25.4f, 'T', 255, 215, 60},
     {"SPARKASSE", -19.0f, -15.6f, 'S', 70, 120, 255},
     {"THOMAS PHILIPPS", -5.5f, -8.5f, 0, 255, 150, 40},
@@ -45222,13 +45222,38 @@ static void drawKofferInd633(qword_t **q) { // 633 kofferInd633: nur zu Fuss, <=
         fflush(stdout);
     }
 }
+// ===== 652 KARTE=MINIMAP=WELT (Single Source of Truth) =====
+// Alle drei Ebenen (Pause-Karte mapProj458, Live-Radar radarProjRaw, 3D-Welt
+// kVillageBuildings/buildVillage) lesen dieselben Weltmeter-Koordinaten.
+// k652 = die 10 Haupt-Wahrzeichen in Weltkoordinaten (1 Einheit = 1 m,
+// +X Ost, +Y Nord; Ursprung OSM-AEQT Hesepe 52.4430929/7.9624090, wie
+// gen_hesepe_real/world572p). Werte identisch zu kVillageBuildings
+// (bank/baumarkt/markt/tankstelle/kirche/schule/bahnhof/feuerwehr/platz)
+// bzw. kLab522Cx/Cy (LAB-OSM-Huelle 471400350). Reihenfolge [0..7] = T/S/B/D
+// fuer drawRadarPoi633 (ersetzt die k633-Duplikate [13..20]).
+// STRIKT GP-NEUTRAL: volatile .data, 0 neue .lit4, 0 neue GS-Texturen.
+static volatile float k652[32] __attribute__((section(".data"))) = {
+    20.0f, 25.4f,        // 0,1 TANKSTELLE (tankstelle typ3)
+    -19.0f, -15.6f,      // 2,3 SPARKASSE/BANK (bank typ0)
+    334.1f, -409.5f,     // 4,5 BAHNHOF HESEPE (bahnhof HES-03)
+    -5.0f, -21.5f,       // 6,7 DORFPLATZ (platz typ6 Brunnen)
+    87.1f, -271.0f,      // 8,9 FEUERWEHR (feuerwehr HES-05 Hauptstr. 7)
+    122.9f, -227.1f,     // 10,11 KIRCHE (kirche HES-01)
+    -832.3f, 563.5f,     // 12,13 LAB HESEPE (OSM 471400350 Mitte, kLab522Cx/Cy)
+    -5.5f, -8.5f,        // 14,15 THOMAS PHILIPPS (baumarkt typ1 Kernbuehne)
+    8.0f, -1.0f,         // 16,17 MARKT (markt typ2 Kernbuehne)
+    -20.8f, -276.8f,     // 18,19 SCHULE (schule HES-10 Hauptkoerper)
+    0.5f, 0.0f, 1.0f,    // 20 halb, 21 null, 22 eins (Fuss-Komponenten ohne .lit4)
+    1.2f, 6.0f, 6.0f, 5.0f, 0.62f, // 23 Footprint-Linienbreite px, 24 LAB-Punkt px, 25 Label-X, 26 Label-Y, 27 Label-Skala
+    11.0f, 9.0f, 5.5f, 5.5f, // 28,29 SCHULE wahre Masse (Builder 11x9; Tabelle 14,2x13,7 = AABB), 30,31 SPORTHEIM lokal 5,5x5,5 (Tabelle 7,7 = AABB)
+};
 static void drawRadarPoi633(qword_t **q) { // 633 radarPoi633: T orange, S blau, B cyan, D hellblau; strikt im Radar-Panel geclippt
     static const char *poiLetter633[4] = {"T", "S", "B", "D"};
     static const int poiRGB633[4][3] = {{255, 140, 0}, {70, 120, 255}, {0, 230, 230}, {120, 200, 255}};
     float clip633 = k633[21] * k633[21];
     float min633 = k633[22] * k633[22];
     for (int i633 = 0; i633 < 4; i633++) {
-        float wx633 = k633[13 + 2 * i633], wy633 = k633[14 + 2 * i633];
+        float wx633 = k652[2 * i633], wy633 = k652[2 * i633 + 1]; // 652: Single Source of Truth (vorher k633[13..20]-Duplikat)
         float sx633, sy633;
         radarProjRaw(wx633, wy633, &sx633, &sy633);
         if (sx633 < k633[27] || sx633 > k633[28] || sy633 < k633[29] || sy633 > k633[30]) continue; // Panel-Rechteck
@@ -45345,12 +45370,15 @@ static void drawRadar(qword_t **q) {
         if (bdx * bdx + bdy * bdy > k644[314]) continue; // 558d: >75 m keine Grundriss-Ueberdeckung der 44er-Karte
         {   // 558d: Gebaeude-Grundriss geclippt gefuellt (typ7 gedreht wie im Bau; Vorlage Parallel-Linie)
             float corn[4][2];
-            if (vb->typ == 7) {
+            float fw652 = vb->w, fd652 = vb->d; // 652e: wahre Grundmasse (Schule/Sportheim: Tabelle = AABB, hier lokal)
+            if (!strcmp(vb->id, "schule")) { fw652 = k652[28]; fd652 = k652[29]; }
+            else if (!strcmp(vb->id, "sportheim")) { fw652 = k652[30]; fd652 = k652[31]; }
+            if (vb->typ == 7 || vb->yaw != k652[21]) { // 652e: OBB auch fuer Kernbauten mit Yaw (vorher AABB, Eckenfehler bis 20,8 m)
                 float cs = cosf(vb->yaw), sn = sinf(vb->yaw);
                 const float ox4[4] = {-0.5f, 0.5f, 0.5f, -0.5f};
                 const float oy4[4] = {-0.5f, -0.5f, 0.5f, 0.5f}; // 599: Ecke 4 war -0,5 (Dreieck statt Rechteck, Zacken auf Minimap)
                 for (int k4 = 0; k4 < 4; k4++) {
-                    float lx4 = ox4[k4] * vb->w, ly4 = oy4[k4] * vb->d;
+                    float lx4 = ox4[k4] * fw652, ly4 = oy4[k4] * fd652; // 652e
                     corn[k4][0] = vb->x + lx4 * cs - ly4 * sn;
                     corn[k4][1] = vb->y + lx4 * sn + ly4 * cs;
                 }
@@ -45404,6 +45432,24 @@ static void drawRadar(qword_t **q) {
     }
 
     drawRadarPoi633(q); // 633 radarPoi633 T orange / S blau / B cyan / D hellblau
+    { // 652 radarPoi652: F Feuerwehr / K Kirche / P Thomas Philipps aus k652 (Single Source, gleiche Clip-Werte wie 633; skalar = 0 .sdata)
+        for (int i652 = 0; i652 < 3; i652++) {
+            float wx652 = i652 == 0 ? k652[8] : (i652 == 1 ? k652[10] : k652[14]);
+            float wy652 = i652 == 0 ? k652[9] : (i652 == 1 ? k652[11] : k652[15]);
+            float sx652, sy652;
+            radarProjRaw(wx652, wy652, &sx652, &sy652);
+            float dx652 = sx652 - kRadarCX, dy652 = sy652 - kRadarCY;
+            float d2652 = dx652 * dx652 + dy652 * dy652;
+            if (d2652 > k633[21] * k633[21] || d2652 < k633[22] * k633[22]) continue; // 34-px-Kreis, nie unter dem Spieler-Pfeil
+            char ltr652[2]; ltr652[0] = i652 == 0 ? 'F' : (i652 == 1 ? 'K' : 'P'); ltr652[1] = 0; // 652d/e: Stack-Puffer, kein neues Literal
+            int r652 = i652 == 2 ? 255 : (i652 == 0 ? 255 : 245);
+            int g652 = i652 == 2 ? 150 : (i652 == 0 ? 90 : 245);
+            int b652 = i652 == 2 ? 40 : (i652 == 0 ? 70 : 245);
+            radarDot(q, wx652, wy652, k633[26], r652, g652, b652);
+            drawUiTextSh(q, sx652 + k633[23], sy652 - k633[24], ltr652, r652, g652, b652, k633[25]);
+        }
+    }
+
     if (taxi620Mode != 0) { float ttx620, tty620; taxi620Target(&ttx620, &tty620); if (taxi620Mode == 1) radarDot(q, ttx620, tty620, kTaxi620[43], 40, 220, 255); else radarDot(q, ttx620, tty620, kTaxi620[43], 255, 190, 36); } // 620 taxi620 Minimap-Marker
     if (rouletteActive && rouletteSpot >= 0) { // pulsierender Roulette-Punkt
         float pulse = k644[95] + k644[95] * sinf(modalAnimT * k644[316]);
@@ -45643,6 +45689,66 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
             }
         }
     }
+    // ---- 652: Gebaeude-Footprints + LAB-Umriss/Punkt in der Pause-Karte ----
+    // Gleiche Tabelle (kVillageBuildings) und gleiche Grundriss-Formeln wie
+    // drawRadar (typ7 gedreht, sonst achsparallele AABB aus w/d) und wie der
+    // 3D-Bau (buildVillageBuilding) -> Karte == Minimap == 3D-Welt.
+    if (!navi587mode && pauseMapZoom >= 1) {
+        for (int i652 = 0; i652 < kNumVillageBuildings; i652++) {
+            const VillageBuilding *vb652 = &kVillageBuildings[i652];
+            float fw652 = vb652->w, fd652 = vb652->d; // 652e: wahre Grundmasse wie im Radar
+            if (!strcmp(vb652->id, "schule")) { fw652 = k652[28]; fd652 = k652[29]; }
+            else if (!strcmp(vb652->id, "sportheim")) { fw652 = k652[30]; fd652 = k652[31]; }
+            float hw652 = fw652 * k652[20], hd652 = fd652 * k652[20];
+            if (vb652->x < vx0 - hw652 - hd652 || vb652->x > vx1 + hw652 + hd652 ||
+                vb652->y < vy0 - hw652 - hd652 || vb652->y > vy1 + hw652 + hd652) continue;
+            float cs652 = vb652->yaw != k652[21] ? cosf(vb652->yaw) : k652[22]; // 652e: gedreht wie Radar/3D
+            float sn652 = vb652->yaw != k652[21] ? sinf(vb652->yaw) : k652[21];
+            float corn652[4][2];
+            corn652[0][0] = vb652->x - hw652 * cs652 + hd652 * sn652;
+            corn652[0][1] = vb652->y - hw652 * sn652 - hd652 * cs652;
+            corn652[1][0] = vb652->x + hw652 * cs652 + hd652 * sn652;
+            corn652[1][1] = vb652->y + hw652 * sn652 - hd652 * cs652;
+            corn652[2][0] = vb652->x + hw652 * cs652 - hd652 * sn652;
+            corn652[2][1] = vb652->y + hw652 * sn652 + hd652 * cs652;
+            corn652[3][0] = vb652->x - hw652 * cs652 - hd652 * sn652;
+            corn652[3][1] = vb652->y - hw652 * sn652 + hd652 * cs652;
+            for (int e652 = 0; e652 < 4; e652++) {
+                int f652 = (e652 + 1) & 3;
+                float ax652, ay652, bx652, by652;
+                mapProj458(corn652[e652][0], corn652[e652][1], cx, cy, scale, x0, y0, &ax652, &ay652);
+                mapProj458(corn652[f652][0], corn652[f652][1], cx, cy, scale, x0, y0, &bx652, &by652);
+                mapLine458(q, ax652, ay652, bx652, by652, k652[23], 96, 102, 116, x0, y0, x1, y1);
+            }
+        }
+        { // LAB-Hallen-Umriss wie im Radar (lab522World, k644-Masse) + LAB-Punkt aus k652
+            float hSWx, hSWy, hSE652x, hSE652y, hNWx, hNWy, hNEx, hNEy;
+            lab522World(-k644[313], -k644[7], hSWx, hSWy);
+            lab522World(k644[313], -k644[7], hSE652x, hSE652y);
+            lab522World(-k644[313], k644[7], hNWx, hNWy);
+            lab522World(k644[313], k644[7], hNEx, hNEy);
+            float ax652, ay652, bx652, by652;
+            mapProj458(hSWx, hSWy, cx, cy, scale, x0, y0, &ax652, &ay652);
+            mapProj458(hSE652x, hSE652y, cx, cy, scale, x0, y0, &bx652, &by652);
+            mapLine458(q, ax652, ay652, bx652, by652, k652[23], 168, 176, 188, x0, y0, x1, y1);
+            mapProj458(hNWx, hNWy, cx, cy, scale, x0, y0, &ax652, &ay652);
+            mapProj458(hNEx, hNEy, cx, cy, scale, x0, y0, &bx652, &by652);
+            mapLine458(q, ax652, ay652, bx652, by652, k652[23], 168, 176, 188, x0, y0, x1, y1);
+            mapProj458(hSWx, hSWy, cx, cy, scale, x0, y0, &ax652, &ay652);
+            mapProj458(hNWx, hNWy, cx, cy, scale, x0, y0, &bx652, &by652);
+            mapLine458(q, ax652, ay652, bx652, by652, k652[23], 168, 176, 188, x0, y0, x1, y1);
+            mapProj458(hSE652x, hSE652y, cx, cy, scale, x0, y0, &ax652, &ay652);
+            mapProj458(hNEx, hNEy, cx, cy, scale, x0, y0, &bx652, &by652);
+            mapLine458(q, ax652, ay652, bx652, by652, k652[23], 168, 176, 188, x0, y0, x1, y1);
+            float sx652, sy652;
+            mapProj458(k652[12], k652[13], cx, cy, scale, x0, y0, &sx652, &sy652);
+            if (sx652 >= x0 && sx652 <= x1 && sy652 >= y0 && sy652 <= y1) {
+                mapDot458(q, sx652, sy652, k652[24], 40, 230, 230);
+                if (pauseMapLabels)
+                    drawUiText(q, sx652 + k652[25], sy652 - k652[26], kNaviTarget587[0].name, 40, 230, 230, k652[27]); // 652: Bestandname, kein neues Literal
+            }
+        }
+    }
     // WORLD477 replaces the former fictional road loop.
     // Plotrand ueber den Strassen
     emitScreenQuadA(q, x0, y0, plotW, 1.0f, 150, 160, 175, 200);
@@ -45663,6 +45769,7 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
         else if (strcmp(vb->id, "kirche") == 0) nm = "Kirche";
         else if (strcmp(vb->id, "schule") == 0) nm = "Schule";
         else if (strcmp(vb->id, "bahnhof") == 0) nm = "Bahnhof";
+        else if (strcmp(vb->id, "feuerwehr") == 0) nm = "FEUERWEHR"; // 652 (Bestandliteral, 0 neue Strings)
         else if (strcmp(vb->id, "haus1") == 0) nm = "Heim";
         if (!nm) continue;
         float sx, sy;
