@@ -984,6 +984,14 @@ static float k615[226] = {0.03f, 2.0f, 0.5f, 0.32f, 65.0f, 0.4f, 0.4f, 10.56f, 0
 static volatile float k626[33] = {0.25f, 0.75f, 70.0f, 4900.0f, 2.0f, 1.8f, 4.2f, 48.0f, 0.92f, 0.92f,
                                    1.25f, 0.7f, 2.2f, 95.0f, 2.5f, 0.05f, 46.0f, 24.0f, 1.44f, 0.785398f, 1.2f,
                                    214.0f, 238.0f, 262.0f, 93.0f, 8.0f, 6.0f, 2.0f, 18.0f, 0.0f, -30.5f, -47.1f, -14.5f};
+// 660: Regerstrassen-/Sparkassen-Front-Aufraeumung (Parkwagen/Kuebel/Kisten/Ueberhaenge, GP-neutral .data).
+// 0/1 Baumarkt-Dachplatte (typ1) Einzug W/D gegen PAK-Wandversatz, 2 Hochbeet-Reihe dy (Wagen B2 Heck frei),
+// 3/4 Parkwagen (-38,-9) Versatz (Ecke von Reger-Fahrbahn runter), 5/6 Holzkiste1 (Shed1) weg von 631b-Bucht,
+// 7..10 P29-Geister-Versteck-AABB Altort (Fahrrad-Unterstand/Torhaus-Daecher schweben ueber Regerstr.), 11 Reserve,
+// 12/13 Baumarkt-Pergola-Platte (Shop476 front kind1) v/Tiefe buendig an Frontwand, 14..17 GfxBus-LAB-Hausschen-AABB,
+// 18/19 HE3D-Gartenbeet-Versatz dx/dy (660b: Beete von Reger-Fahrspur auf West-Hof), 20..23 Beet-AABB x/y.
+static volatile float k660[24] __attribute__((section(".data"))) = {1.8f, 1.8f, -0.6f, -1.8f, -0.9f, -3.5f, -4.9f, -27.0f, 17.0f, -27.0f, 20.0f, 0.0f,
+                                                                 1.25f, 3.14f, 10.0f, 15.0f, -21.0f, -15.0f, -1.5f, 7.0f, -20.0f, -18.8f, -4.6f, 2.6f};
 static struct Prop615 {
     float hx, hy, hyaw, vx, vy, vz, pitch, roll, pitchV, rollV;
     unsigned char state; // 0 ruhig, 1 Flug, 2 liegt
@@ -13776,8 +13784,8 @@ struct Shop476 {
             part(0,-.26f,2.79f,width,.18f,3.8f,silver,TEX_METAL);
             for(int j=-2;j<=2;j++) if(j)
                 part(j*width*.235f,-.4f,0,.43f,.43f,6.65f,makeColor(154,75,53),TEX_BRICK);
-            part(0,-1.55f,6.52f,width+.4f,3.55f,.19f,dark,TEX_METAL);
-            for(int j=-2;j<=2;j++) part(j*width*.22f,-1.67f,6.32f,.13f,3.26f,.2f,silver);
+            part(0,-1.55f+k660[12],6.52f,width+.4f,3.55f-k660[13],.19f,dark,TEX_METAL); // 660: schwebende Pergola-Platte -> buendige Dachkante
+            for(int j=-2;j<=2;j++) part(j*width*.22f,-1.67f+k660[12],6.32f,.13f,3.26f-k660[13],.2f,silver); // 660
             panel(SIGN_BAUMARKT,0,-.51f,4.52f,full?7.6f:5.95f);
         } else if(kind==0) {
             part(0,-.64f,2.76f,width,1.39f,.21f,dark);
@@ -14719,7 +14727,9 @@ static void buildVillageBuilding(const VillageBuilding *b) {
                           kTp586C[i586][3]==1?TEX_METAL:(kTp586C[i586][3]==2?TEX_STONE:-1),
                           kTp586C[i586][4]!=0);
         }
-        addBoxTex(x,y,wh,w+lit623[67],d+lit623[67],lit623[68],makeColor(54,63,69),TEX_METAL,-1);
+        float slW660 = w + lit623[67] - (b->typ == 1 ? k660[0] : 0.0f); // 660: Baumarkt-Platte buendig (PAK-Wand versetzt)
+        float slD660 = d + lit623[67] - (b->typ == 1 ? k660[1] : 0.0f); // 660
+        addBoxTex(x,y,wh,slW660,slD660,lit623[68],makeColor(54,63,69),TEX_METAL,-1);
         if(b->typ==0) addBox(x,y,wh+lit623[68],w-lit623[38],d-lit623[38],lit623[69],makeColor(89,91,92));
     } else {
     // Gestuftes Satteldach auf den Waenden (drei Platten + First) mit
@@ -15004,6 +15014,7 @@ struct PortBusAdapter : public GfxBusShelterHost {
     virtual int addBox(float cx, float cy, float cz, float yaw,
                        float hx, float hy, float hz,
                        int r, int g, int b, int glow) {
+        if (cx > k660[14] && cx < k660[15] && cy > k660[16] && cy < k660[17]) return -1; // 660: LAB-Hausschen-Dach schwebt im Altort aus
         float ax0[3], ax1[3], ax2[3];
         float cen[3];
         int ci;
@@ -15044,6 +15055,7 @@ static int portHe3dAddBox(void *ctx, float cx, float cy, float cz,
     float wx584 = cx, wy584 = cy;
     int ci;
     (void)ctx;
+    if (cx >= k660[20] && cx <= k660[21] && cy >= k660[22] && cy <= k660[23]) { cx += k660[18]; cy += k660[19]; wx584 = cx; wy584 = cy; } // 660b: HE3D-Gartenbeete (West-Hof) von der Reger-Fahrspur weg
     if (portLabRoof584(cx, cy, cz, &wx584, &wy584)) {
         ax0[0] = kLab522C; ax0[1] = kLab522S;
         ax1[0] = -kLab522S; ax1[1] = kLab522C;
@@ -15065,6 +15077,7 @@ static int portHe3dUpdateBox(void *ctx, int idx,
     (void)ctx;
     if (idx < 0 || idx >= numCpuBoxes) return 0;
     box = &cpuBoxes[idx];
+    if (cx >= k660[20] && cx <= k660[21] && cy >= k660[22] && cy <= k660[23]) { cx += k660[18]; cy += k660[19]; } // 660c: HE3D-Gartenbeete echt versetzen (he3dBuild parkt addBox bei 0,0,-50, Sichtposition kommt per updateBox)
     { float wx584 = cx, wy584 = cy;
       if (portLabRoof584(cx, cy, cz, &wx584, &wy584)) {
           box->ax0[0] = kLab522C; box->ax0[1] = kLab522S; box->ax0[2] = 0.0f;
@@ -15449,6 +15462,7 @@ static void p19BootHook() {
 static int p29HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int glow) {
+    if (cx > k660[7] && cx < k660[8] && cy > k660[9] && cy < k660[10]) return -1; // 660: P29-Geister (Bike-Dach/Torhaus) im Altort aus
     float cen[3];
     float ax0[3] = {1.0f, 0.0f, 0.0f};
     float ax1[3] = {0.0f, 1.0f, 0.0f};
@@ -22888,7 +22902,7 @@ static void buildVillage() {
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, lit623[45], lit623[45]);
         }
-        makeCar(-38.0f, -9.0f, makeColor(170, 80, 70)); // 596: Nordverge (pV30r ohne Yaw) // 596: Regerstrasse-Nordverge (pV30r ohne Yaw)
+        makeCar(-38.0f + k660[3], -9.0f + k660[4], makeColor(170, 80, 70)); // 660: Wagenecke frei von Reger-Fahrbahn // 596: Nordverge (pV30r ohne Yaw) // 596: Regerstrasse-Nordverge (pV30r ohne Yaw)
         makeCar(40.0f, -15.7f, makeColor(90, 120, 170));
         makeCar(48.0f, -lit623[95], makeColor(120, 160, 110));
     }
@@ -22918,8 +22932,8 @@ static void buildVillage() {
         // Hochbeete (Erde + Gruenreihe, begehbar, ohne Kollision).
         static const float bedX2[6] = {-22.0f, -14.0f, -6.0f, 6.0f, 14.0f, 22.0f};
         for (int bi3 = 0; bi3 < 6; bi3++) {
-            addBox(bedX2[bi3], -16.9f, -lit623[3], 3.0f, lit623[47], lit623[4], makeColor(110, 88, 60));
-            addBox(bedX2[bi3], -16.9f, lit623[5], lit623[75], lit623[39], lit623[5],
+            addBox(bedX2[bi3], -16.9f + k660[2], -lit623[3], 3.0f, lit623[47], lit623[4], makeColor(110, 88, 60)); // 660: Querparker B2-Heck frei
+            addBox(bedX2[bi3], -16.9f + k660[2], lit623[5], lit623[75], lit623[39], lit623[5], // 660
                    (bi3 % 2 == 0) ? makeColor(96, 140, 80) : makeColor(150, 120, 70));
         }
         // Schuppen Mittelstreifen (4). 586/W7.17: die 2 Hofgassen-
@@ -22928,7 +22942,7 @@ static void buildVillage() {
         static const float shedXY2[4][2] = {{-28.5f, -15.9f}, {-10.5f, -15.9f}, // 596: erster Schuppen westlich der neuen Bank
                                             {10.5f, -15.9f}, {25.5f, -15.9f}};
         for (int si3 = 0; si3 < 4; si3++) {
-            float sx2 = shedXY2[si3][0], sy2 = shedXY2[si3][1];
+            float sx2 = shedXY2[si3][0] + (si3 == 1 ? k660[5] : 0.0f), sy2 = shedXY2[si3][1] + (si3 == 1 ? k660[6] : 0.0f); // 660: Kiste1 von 631b-Bucht weg
             addBoxTex(sx2, sy2, 0.0f, lit623[10], lit623[43], 1.5f, makeColor(140, 112, 76), -1, TEX_WOOD);
             addBox(sx2, sy2, 1.5f, lit623[62], 2.0f, lit623[5], makeColor(96, 80, 64));
             addCollisionBox(sx2, sy2, lit623[28], lit623[76]);
