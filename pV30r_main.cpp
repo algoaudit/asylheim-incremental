@@ -444,9 +444,9 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "pV45_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
 #include "play469_stempel.h" // STEMPEL-P0 HOOK: Story-Geruest (Zustand + Daten, keine Gameplay-Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
-static float intro479=0, left479=0, limit479=240;
-static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
-static bool retry479=false, marked479=false;
+static float intro479 __attribute__((section(".bss")))=0, left479 __attribute__((section(".bss")))=0, limit479 __attribute__((section(".data")))=240;
+static int route479 __attribute__((section(".bss")))=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
+static bool retry479 __attribute__((section(".bss")))=false, marked479 __attribute__((section(".bss")))=false;
 static void story479Restore();
 static void dorf394ResetVolatile(void); // 394-DORFMISSION: Definition beim Adapter unten
 // ---- 499-NEBENAKTIVITAETEN: Geld-/Fortschritt + 4 Nebenaktivitaeten ----
@@ -463,31 +463,31 @@ static void dorf394ResetVolatile(void); // 394-DORFMISSION: Definition beim Adap
 #define NB499_COLLECT_COUNT 30
 #define NB499_RACE_CP_COUNT 9
 #define NB499_DELIVER_DESTS 8
-static unsigned int nb499Mask = 0u;      // Sammelobjekte Bit 0..29
-static int nb499Deliveries = 0;          // abgeschlossene Lieferungen
-static int nb499BestStreak = 0;          // beste Lieferfolge am Stueck
-static int nb499RaceBestCs = 0;          // beste Rennzeit 1/100 s, 0 = keine
-static int nb499Earned = 0;              // 499-Einnahmen (gutgeschrieben)
-static int nb499WerkLv = 0;              // Werkzeugstufe 0..3 (Baumarkt)
-static int nb499KleidLv = 0;             // Kleidungsstufe 0..3 (Markt)
-static int nb499Buys = 0;                // Ladenkaeufe + ATM-Auszahlungen
-static int nb499AtmOut = 0;              // ausgezahlte ATM-Summe
+static unsigned int nb499Mask  __attribute__((section(".bss")))= 0u;      // Sammelobjekte Bit 0..29
+static int nb499Deliveries  __attribute__((section(".bss")))= 0;          // abgeschlossene Lieferungen
+static int nb499BestStreak  __attribute__((section(".bss")))= 0;          // beste Lieferfolge am Stueck
+static int nb499RaceBestCs  __attribute__((section(".bss")))= 0;          // beste Rennzeit 1/100 s, 0 = keine
+static int nb499Earned  __attribute__((section(".bss")))= 0;              // 499-Einnahmen (gutgeschrieben)
+static int nb499WerkLv  __attribute__((section(".bss")))= 0;              // Werkzeugstufe 0..3 (Baumarkt)
+static int nb499KleidLv  __attribute__((section(".bss")))= 0;             // Kleidungsstufe 0..3 (Markt)
+static int nb499Buys  __attribute__((section(".bss")))= 0;                // Ladenkaeufe + ATM-Auszahlungen
+static int nb499AtmOut  __attribute__((section(".bss")))= 0;              // ausgezahlte ATM-Summe
 // Fluechtiger Zustand (nie im Checkpoint):
-static int nb499ShopOpen = 0;            // 0 zu, sonst Laden-Typ+1 (Bank=ATM)
-static int nb499ShopSel = 0;             // Auswahlzeile im Laden
-static int nb499DeliverActive = 0;
-static int nb499DeliverDest = -1;        // Index in kNb499DestX/Y
-static float nb499DeliverLeft = 0.0f;
-static int nb499Streak = 0;              // laufende Lieferfolge
-static int nb499RaceActive = 0;
-static int nb499RaceCp = 0;              // naechster Checkpoint 0..8
-static float nb499RaceT = 0.0f;          // Rennzeit s
+static int nb499ShopOpen  __attribute__((section(".bss")))= 0;            // 0 zu, sonst Laden-Typ+1 (Bank=ATM)
+static int nb499ShopSel  __attribute__((section(".bss")))= 0;             // Auswahlzeile im Laden
+static int nb499DeliverActive  __attribute__((section(".bss")))= 0;
+static int nb499DeliverDest  __attribute__((section(".data")))= -1;        // Index in kNb499DestX/Y
+static float nb499DeliverLeft  __attribute__((section(".bss")))= 0.0f;
+static int nb499Streak  __attribute__((section(".bss")))= 0;              // laufende Lieferfolge
+static int nb499RaceActive  __attribute__((section(".bss")))= 0;
+static int nb499RaceCp  __attribute__((section(".bss")))= 0;              // naechster Checkpoint 0..8
+static float nb499RaceT  __attribute__((section(".bss")))= 0.0f;          // Rennzeit s
 static int nb499CollectCpu[NB499_COLLECT_COUNT];
 static int nb499CollectCpuCount[NB499_COLLECT_COUNT]; // 514b: Teile je Marker (Flasche)
 static int nb499DestCpu[NB499_DELIVER_DESTS];
 static int nb499RaceCpu[NB499_RACE_CP_COUNT];
 static int nb499RaceCpuCount[NB499_RACE_CP_COUNT]; // 622: Teile je Rennpfosten (Fuss/Pfosten/Kappe)
-static int nb499MarkBuilt = 0;
+static int nb499MarkBuilt  __attribute__((section(".bss")))= 0;
 // Lieferziele: Standpunkte der 396-Alltagstabelle (strassenseitig).
 static const char *kNb499DestName[NB499_DELIVER_DESTS] = {
     "BANK", "BAUMARKT", "MARKT", "TANK", "SCHULE", "KIRCHE", "BAHNHOF", "PLATZ"};
@@ -501,7 +501,7 @@ static const float kNb499RaceX[NB499_RACE_CP_COUNT] = {
 static const float kNb499RaceY[NB499_RACE_CP_COUNT] = {
     -185.0f, -407.09f, -580.97f, -562.76f, -395.0f, -308.24f, -236.91f, -156.15f, -53.8f}; // 536a: s.o.
 static const float kNb499RaceStartX = -52.0f, kNb499RaceStartY = -53.8f; // 536a: Rueckgassen-Westende statt Suedring (-122,-68)
-static float kNb499DeliverStartX = 0.0f, kNb499DeliverStartY = 0.0f; // LAB522 (LAB-b C08): lokal (-3.5,-15.5), Init nach lab522World (s. Lab522EarlyInit)
+static float kNb499DeliverStartX  __attribute__((section(".bss")))= 0.0f, kNb499DeliverStartY  __attribute__((section(".bss")))= 0.0f; // LAB522 (LAB-b C08): lokal (-3.5,-15.5), Init nach lab522World (s. Lab522EarlyInit)
 // 30 Sammelobjekte: Gehwege Nord/Sued, Torweg, Platz, Kirchenweg, Bahnhof.
 static const float kNb499CollectX[NB499_COLLECT_COUNT] = {
     -72.0f, -64.0f, -58.0f, -45.0f, -32.0f, -19.0f, -6.0f, 7.0f, 20.0f, 33.0f, 46.0f, 59.0f, 68.0f,
@@ -523,11 +523,11 @@ static void neben499Marker(float x, float y, int vis);
 
 static int dorf394LeylaPresent(void); // 407-LEBEN: Leyla-Gate (Definition beim Adapter unten)
 static GtaHesepeDiscovery ahpHdState; // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungs-Stand (Maske im Checkpoint)
-static int ahpRadioMode = 0;
-static volatile int pakRadioMode = 0; // R15: Disc-Sender 0..3 fuer Audio-Faden // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Sender 0..3 (R1 im Bulli)
-static bool ahpPhotoOn = false; // GTA-ACTIVE-HUD-PHOTO HOOK: Fotomodus nur ueber R3 lang halten (554: portiert aus v51fix3b, Quelle d6d81543, getrennt vom Kamerawechsel)
-static int ahpLastDeliveries = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Adapter fuer AUFTRAGS-SERIE X3
-static int ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Lieferungen in Folge (Adapter)
+static int ahpRadioMode  __attribute__((section(".bss")))= 0;
+static volatile int pakRadioMode  __attribute__((section(".bss")))= 0; // R15: Disc-Sender 0..3 fuer Audio-Faden // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Sender 0..3 (R1 im Bulli)
+static bool ahpPhotoOn  __attribute__((section(".bss")))= false; // GTA-ACTIVE-HUD-PHOTO HOOK: Fotomodus nur ueber R3 lang halten (554: portiert aus v51fix3b, Quelle d6d81543, getrennt vom Kamerawechsel)
+static int ahpLastDeliveries  __attribute__((section(".bss")))= 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Adapter fuer AUFTRAGS-SERIE X3
+static int ahpDeliveryStreak  __attribute__((section(".bss")))= 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Lieferungen in Folge (Adapter)
 static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definition vor updateGame)
 // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Bahnuebergang & Kirchturm-Uhr (16 dyn. Boxen)
 #include "gta_ps2_gfx_crossing_clock.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK
@@ -647,7 +647,7 @@ static void killResident(int idx); // Leiche/Verbluten (Definition unten)
 static void parkStolenAtBulli(); // Fahrzeugdiebstahl-Aufraeumen (Definition unten)
 static void resetCars489();
 static void ck393ResetPoliceCar393(); // 393-CHECKPOINT: Polizeiauto heim (Definition unten)
-static int stolenCarIdx = -1;    // fremdes Auto in Spielerhand (-1 = keins)
+static int stolenCarIdx  __attribute__((section(".data")))= -1;    // fremdes Auto in Spielerhand (-1 = keins)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
 static void boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK fwd (Definition vor cpuBoxVisible)
 static void addGeld(int amt);
@@ -711,13 +711,13 @@ static Camera *camera = nil;
 // Abschnittswechsel an Ort und Stelle ueberschrieben.
 #define PAK_BOX_WIN_START (MAX_CPU_BOXES - 12288) // R16 Fenster vergroessert
 #define PAK_MESH_WIN_START (MAX_CPU_MESHES - 1024)
-static int atomicOverflow = 0, meshOverflow = 0, boxOverflow = 0, wallOverflow = 0;
+static int atomicOverflow  __attribute__((section(".bss")))= 0, meshOverflow  __attribute__((section(".bss")))= 0, boxOverflow  __attribute__((section(".bss")))= 0, wallOverflow  __attribute__((section(".bss")))= 0;
 static Atomic *allAtomics[MAX_ATOMICS];
-static int numAtomics = 0;
+static int numAtomics  __attribute__((section(".bss")))= 0;
 static void registerAtomic(Atomic *atomic) {
     if (numAtomics < MAX_ATOMICS) { allAtomics[numAtomics++] = atomic; return; }
     atomicOverflow++;
-    static bool atomicsWarned = false;
+    static bool atomicsWarned  __attribute__((section(".bss")))= false;
     if (!atomicsWarned) { atomicsWarned = true; printf("WARN allAtomics voll (%d) verworfen=%d\n", MAX_ATOMICS, atomicOverflow); fflush(stdout); }
 }
 
@@ -794,11 +794,11 @@ static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
 #endif
 }; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
-static int numCpuBoxes = 0;
-static int lastCpuBoxIdx = -1;
-static int playerCpuStart = -1;
-static int playerCpuCount = 0;
-static int markerCpuIdx = -1;
+static int numCpuBoxes  __attribute__((section(".bss")))= 0;
+static int lastCpuBoxIdx  __attribute__((section(".data")))= -1;
+static int playerCpuStart  __attribute__((section(".data")))= -1;
+static int playerCpuCount  __attribute__((section(".bss")))= 0;
+static int markerCpuIdx  __attribute__((section(".data")))= -1;
 
 // ---- echte 3D-Meshes (meshes_embedded.h) + lesbare Schilder ----
 // Instanzen statt Klotz-Boxen: Transform/Verdeckung je Bild in
@@ -820,7 +820,7 @@ struct CpuMeshInst {
     mutable uint8 drawn609; // bisheriges Padding, nur im aktuellen Nahpass
 };
 static CpuMeshInst cpuMeshes[MAX_CPU_MESHES] __attribute__((aligned(64)));
-static int numCpuMeshes = 0;
+static int numCpuMeshes  __attribute__((section(".bss")))= 0;
 static void emitCpuBox(const CpuBox *b); // 357-HAUSBELEG Vorabdeklaration
 // 357-HAUSBELEG: Haus-ID-Nachweis + typ7-Dach-Suppression.
 // s_boxHouse/s_meshHouse: Slot -> Index in kVillageBuildings (-1 = keins).
@@ -828,14 +828,14 @@ static void emitCpuBox(const CpuBox *b); // 357-HAUSBELEG Vorabdeklaration
 // (PAK-Firstkasten trifft das Zentrum exakt, s. pakStreamSection).
 static short s_boxHouse[MAX_CPU_BOXES];
 static short s_meshHouse[MAX_CPU_MESHES];
-static bool s_hausTablesInit357 = false;
-static int s_curHouse357 = -1;
-static int shopRows476[2]={-2,-2};
+static bool s_hausTablesInit357  __attribute__((section(".bss")))= false;
+static int s_curHouse357  __attribute__((section(".data")))= -1;
+static int shopRows476[2] __attribute__((section(".data")))={-2,-2};
 static bool shopRow476(int i) {return i==shopRows476[0] || i==shopRows476[1];}
 
 struct Typ7Slab357 { int bIdx; int wallIdx; int slabIdx; float x, y, w, d, yaw; };
 static Typ7Slab357 s_typ7Slabs357[2048];
-static int s_numTyp7Slabs357 = 0;
+static int s_numTyp7Slabs357  __attribute__((section(".bss")))= 0;
 #if defined(ASYLHEIM_QA_FAHRT)
 static unsigned char s_hausBeleg372[2048]; // 372-BELEG: Bits je (Gebaeude, Quelle) bis 6 Quellen
 #endif
@@ -847,7 +847,7 @@ static int wallTex412(int r, int g, int b) {
     return (lum412 < 178.0f && (r - g) >= 22) ? TEX_BRICK : TEX_PLASTER;
 }
 static int s_pakHiddenSlabs357[512];
-static int s_numPakHiddenSlabs357 = 0;
+static int s_numPakHiddenSlabs357  __attribute__((section(".bss")))= 0;
 static void hausBelegInitTables357(void) {
     if (s_hausTablesInit357) return;
     s_hausTablesInit357 = true;
@@ -881,15 +881,15 @@ static void hausBelegNote357(int bIdx, const char *src, float x, float y) { // 3
     (void)bIdx; (void)src; (void)x; (void)y;
 #endif // 372-BELEG
 }
-static int playerMeshIdx = -1;
+static int playerMeshIdx  __attribute__((section(".data")))= -1;
 #ifdef ASYLHEIM_FIG550
 static float s_fig550Hand[3]; // 550: Spieler-Handanker (Welt) fuer 526a/c
-static bool s_fig550HandOk = false;
+static bool s_fig550HandOk  __attribute__((section(".bss")))= false;
 static float s_fig550ForeP[3]; // 594d: Spieler-Unterarmrichtung (Ellbogen->Hand, Vorframe)
-static bool s_fig550ForeOk = false;
+static bool s_fig550ForeOk  __attribute__((section(".bss")))= false;
 #endif
-static int pistolMesh526 = -1, pistolEgo526 = -1; // 526a: CC0-M1911 (Quaternius Ultimate Guns, CC0 1.0, MESH_PISTOL526) in der Hand
-static int knifeMesh526 = -1, knifeEgo526 = -1; // 526c: CC0-Messer (Quaternius Knife, CC0 1.0, MESH_KNIFE526) in der Hand
+static int pistolMesh526  __attribute__((section(".data")))= -1, pistolEgo526  __attribute__((section(".data")))= -1; // 526a: CC0-M1911 (Quaternius Ultimate Guns, CC0 1.0, MESH_PISTOL526) in der Hand
+static int knifeMesh526  __attribute__((section(".data")))= -1, knifeEgo526  __attribute__((section(".data")))= -1; // 526c: CC0-Messer (Quaternius Knife, CC0 1.0, MESH_KNIFE526) in der Hand
 static void posePistol526(); // 526a: 3rd-Person-Pistole an die FK-Spielerhand, Definition unten
 static void poseKnife526(); // 526c: 3rd-Person-Messer an die FK-Spielerhand, Definition unten
 // 481-FIGUR: one independent pose per character, including street and village walkers.
@@ -904,8 +904,8 @@ static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz); // 5
 static bool fig550ForeNpc557(int meshIdx, float &dx, float &dy, float &dz); // 560 557d: Unterarm-Richtung Ellbogen->Hand (Welt)
 #endif
 static Actor481 actors481[96];
-static int actorCount481;
-static float poseDt481;
+static int actorCount481 __attribute__((section(".bss")));
+static float poseDt481 __attribute__((section(".bss")));
 static Actor481 *actor481(int idx) {
     if (idx < 0 || idx >= numCpuMeshes) return 0;
     int slot = cpuMeshes[idx].actor481;
@@ -951,19 +951,19 @@ static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
         if (a->phase >= 6.2831853f) a->phase -= 6.2831853f;
     }
 }
-static float gaitRun388 = 0.0f; // 388-GANG: 0 = gehen, 1 = laufen (aus sprinting, nur Emit-Verformung)
-static float gaitPoseSwing388 = 0.0f; // 388-GANG: poseFigure-swing des Spielers (Kanal-Arme ohne walkPhase)
-static int bulliMeshIdx = -1;
-static int privAutoMeshIdx = -1;
-static bool privCarCollisionAdded = false;
+static float gaitRun388  __attribute__((section(".bss")))= 0.0f; // 388-GANG: 0 = gehen, 1 = laufen (aus sprinting, nur Emit-Verformung)
+static float gaitPoseSwing388  __attribute__((section(".bss")))= 0.0f; // 388-GANG: poseFigure-swing des Spielers (Kanal-Arme ohne walkPhase)
+static int bulliMeshIdx  __attribute__((section(".data")))= -1;
+static int privAutoMeshIdx  __attribute__((section(".data")))= -1;
+static bool privCarCollisionAdded  __attribute__((section(".bss")))= false;
 // Bau-Versatz (nur waehrend des Baus aktiv, sonst 0).
 // Muss vor addMeshInst stehen (gilt dort und bei addBoxP).
-static float gBuildOffX = 0.0f, gBuildOffY = 0.0f;
+static float gBuildOffX  __attribute__((section(".bss")))= 0.0f, gBuildOffY  __attribute__((section(".bss")))= 0.0f;
 static void tree349Relocate(float *px, float *py); // 349-FAHRBAHN
 static void tree383PakFix(int sec, int ord, float *px, float *py); // 383-PAKBAUM
 static void tree383PakColAppend(float x, float y); // 383-PAKBAUM
 static void t383PakReset383(void); // 383-PAKBAUM
-static int hydrant614[2]={-1,-1};
+static int hydrant614[2] __attribute__((section(".data")))={-1,-1};
 // 615: Dynamischer Himmel, umfahrbare Strassenrand-Props, Fahrersignale.
 // Alle neuen Float-Konstanten stehen in k615 (.data) statt als .lit4-Eintraege (GP-Grenze Stock -G8).
 // Indizes: 0 Bodenoffset, 1 Blink-Hz, 2 Blink-Duty, 3 Lenk-Schwelle, 4 Warnblink-Schaden,
@@ -994,13 +994,13 @@ static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float maxDist) {
     if (numCpuMeshes >= PAK_MESH_WIN_START) { // R15: Fenster fuer Disc-Meshes freihalten
         meshOverflow++;
-        static bool meshWinWarned = false;
+        static bool meshWinWarned  __attribute__((section(".bss")))= false;
         if (!meshWinWarned) { meshWinWarned = true; printf("WARN cpuMeshes Fenster-Grenze (%d)\n", PAK_MESH_WIN_START); fflush(stdout); }
         return -1;
     }
     if (numCpuMeshes >= MAX_CPU_MESHES) {
         meshOverflow++;
-        static bool meshWarned = false;
+        static bool meshWarned  __attribute__((section(".bss")))= false;
         if (!meshWarned) { meshWarned = true; printf("WARN cpuMeshes voll (%d) verworfen=%d\n", MAX_CPU_MESHES, meshOverflow); fflush(stdout); }
         return -1;
     }
@@ -1024,7 +1024,7 @@ struct SignQuad {
     float x, y, z, w, h, yaw;
 };
 static SignQuad signQuads[80];
-static int numSignQuads = 0;
+static int numSignQuads  __attribute__((section(".bss")))= 0;
 static void addSignQuad(int slot, float x, float y, float z,
                         float w, float h, float yaw) {
     if (numSignQuads >= 80 || slot < 0 || slot >= SIGN_COUNT) return;
@@ -1040,7 +1040,7 @@ struct Orts558Quad {
     float x, y, z, w, h, yaw;
 };
 static Orts558Quad orts558Quads[16];
-static int numOrts558Quads = 0;
+static int numOrts558Quads  __attribute__((section(".bss")))= 0;
 static void addOrts558Quad(int slot, float x, float y, float z,
                            float w, float h, float yaw) {
     if (numOrts558Quads >= 16 || slot < 0 || slot >= ORTS558_COUNT) return;
@@ -1056,13 +1056,13 @@ static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
                         float czoff, RGBA col) {
     if (numCpuBoxes >= PAK_BOX_WIN_START) { // R15: Fenster fuer Disc-Boxen freihalten
         boxOverflow++;
-        static bool boxesWinWarned = false;
+        static bool boxesWinWarned  __attribute__((section(".bss")))= false;
         if (!boxesWinWarned) { boxesWinWarned = true; printf("WARN cpuBoxes Fenster-Grenze (%d)\n", PAK_BOX_WIN_START); fflush(stdout); }
         return -1;
     }
     if (numCpuBoxes >= MAX_CPU_BOXES) {
         boxOverflow++;
-        static bool boxesWarned = false;
+        static bool boxesWarned  __attribute__((section(".bss")))= false;
         if (!boxesWarned) { boxesWarned = true; printf("WARN cpuBoxes voll (%d) verworfen=%d\n", MAX_CPU_BOXES, boxOverflow); fflush(stdout); }
         return -1;
     }
@@ -1224,7 +1224,7 @@ static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA
 // block movement except at the door gaps.
 struct WallCol { float minX, maxX, minY, maxY; int secSt; int sec; };
 static WallCol wallCols[MAX_WALL_COLS]; // Kernwaende + OSM-Hauskollisionen
-static int numWallCols = 0;
+static int numWallCols  __attribute__((section(".bss")))= 0;
 // 504-AKTEURE Block A0: Wandgitter + LOS-Cache (Deklarationen frueh, damit
 // resolveWalls392 bei Zeile ~5280 und addWallCol bei ~886 sie schon sehen).
 // Das Gitter ist eine reine Beschleunigung: Kandidaten sind immer eine
@@ -1250,31 +1250,31 @@ enum { P504WBUCKETS = 4096, P504WMAXENT = 32768, P504WCAND = 256, P504LOSBUDGET 
 static int p504WHead[P504WBUCKETS];
 static int p504WEntWall[P504WMAXENT];
 static int p504WEntNext[P504WMAXENT];
-static int p504WEntN504;
+static int p504WEntN504 __attribute__((section(".bss")));
 static int p504WSeen[MAX_WALL_COLS];
-static int p504WSeenStamp504;
-static int p504WallVer504;      // zaehlt addWallCol + PAK-Commit
-static int p504BuiltVer504 = -1;
-static int p504BuiltCount504 = -1;
-static int p504BuiltBase504 = -2;
-static int p504WGridOk504;
-static int p504Frame504;
-static int p504LosUsed504;
+static int p504WSeenStamp504 __attribute__((section(".bss")));
+static int p504WallVer504 __attribute__((section(".bss")));      // zaehlt addWallCol + PAK-Commit
+static int p504BuiltVer504  __attribute__((section(".data")))= -1;
+static int p504BuiltCount504  __attribute__((section(".data")))= -1;
+static int p504BuiltBase504  __attribute__((section(".data")))= -2;
+static int p504WGridOk504 __attribute__((section(".bss")));
+static int p504Frame504 __attribute__((section(".bss")));
+static int p504LosUsed504 __attribute__((section(".bss")));
 // Zaehler fuer QA-Ausgaben (nur gelesen, nie im Spiel angezeigt).
-static int p504StatLosHit504, p504StatLosMiss504, p504StatLosDefer504;
-static int p504StatLosExact504, p504StatCand504, p504StatRebuild504;
-static int p504StatNpcSkip504, p504StatPoseSkip504, p504StatWallFallback504;
+static int p504StatLosHit504 __attribute__((section(".bss"))), p504StatLosMiss504 __attribute__((section(".bss"))), p504StatLosDefer504 __attribute__((section(".bss")));
+static int p504StatLosExact504 __attribute__((section(".bss"))), p504StatCand504 __attribute__((section(".bss"))), p504StatRebuild504 __attribute__((section(".bss")));
+static int p504StatNpcSkip504 __attribute__((section(".bss"))), p504StatPoseSkip504 __attribute__((section(".bss"))), p504StatWallFallback504 __attribute__((section(".bss")));
 struct LosCache504 {
     float x0, y0, x1, y1;
     int ver, frame, kind, ok, valid, rr;
 };
 static LosCache504 p504LosCache504[64];
-static int p504LosCacheNext504;
+static int p504LosCacheNext504 __attribute__((section(".bss")));
 static void p504WallInvalidate504() { p504WallVer504++; }
-static int gPakWallBase383 = -1; // 383-PAKBAUM: erstes PAK-Baum-Fenster in wallCols
-static bool gPakWallLoad383 = false; // 383-PAKBAUM: pakStreamSection laeuft
+static int gPakWallBase383  __attribute__((section(".data")))= -1; // 383-PAKBAUM: erstes PAK-Baum-Fenster in wallCols
+static bool gPakWallLoad383  __attribute__((section(".bss")))= false; // 383-PAKBAUM: pakStreamSection laeuft
 static int addWallCol(float x, float y, float w, float d) {
-    static bool wallWarned = false;
+    static bool wallWarned  __attribute__((section(".bss")))= false;
     int slot383;
     if (numWallCols >= MAX_WALL_COLS) {
         wallOverflow++;
@@ -1377,8 +1377,8 @@ static void register568Parked595(int mesh, int wall, float yaw, const int lights
 
 // Player figure atomics, skipped when rendering (invisible in FP).
 static Atomic *playerAtomics[16];
-static int numPlayerAtomics = 0;
-static bool buildingPlayer = false;
+static int numPlayerAtomics  __attribute__((section(".bss")))= 0;
+static bool buildingPlayer  __attribute__((section(".bss")))= false;
 
 struct Figure {
     Frame *legL;
@@ -1675,7 +1675,7 @@ static void LookAt(Frame *frame, V3d pos, V3d target) {
 
 struct Obstacle { float x, y, r; };
 static Obstacle obstacles[80];
-static int numObstacles = 0;
+static int numObstacles  __attribute__((section(".bss")))= 0;
 static void addObstacle(float x, float y, float r) {
     if (numObstacles < 80) {
         obstacles[numObstacles].x = x;
@@ -1743,12 +1743,12 @@ static short s_meshSecX398[PAK_MESH_WIN_START]; // 398-MESHGRID: Boot-Sektion je
 static short s_meshSecY398[PAK_MESH_WIN_START]; // 398-MESHGRID: Boot-Sektion je Slot (Aufbau-Vorfilter ohne Division)
 #define MESH_GRID_MIN398 128 // 398-MESHGRID: ab so vielen Statik-Items im 5x5-Fenster lohnt der Vorcull (Harness-Gate)
 static short s_meshSecCount398[SEC_COLS * SEC_ROWS]; // 398-MESHGRID: eintragsfahige Statik-Slots je Abschnitt (Boot-Zaehlung)
-static bool s_meshGridUse398 = false; // 398-MESHGRID: Gate, je Aufbau aus den Sektionszaehlungen entschieden
-static int s_meshGridBootN398 = 0; // 398-MESHGRID: numCpuMeshes beim Weltbau-Ende (spaetere Slots = dynamisch)
+static bool s_meshGridUse398  __attribute__((section(".bss")))= false; // 398-MESHGRID: Gate, je Aufbau aus den Sektionszaehlungen entschieden
+static int s_meshGridBootN398  __attribute__((section(".bss")))= 0; // 398-MESHGRID: numCpuMeshes beim Weltbau-Ende (spaetere Slots = dynamisch)
 static void meshGridBuild398(int psx, int psy); // 398-MESHGRID: Impl nach cpuMeshVisibleEx (meshEffMaxDist)
 static void meshGridBoot398(void); // 398-MESHGRID: Boot-Zahl fixieren + Erstaufbau
 static bool meshGridVisible398(int e); // 398-MESHGRID: Impl nach cpuMeshVisibleEx
-static int s_lastSecX = -999, s_lastSecY = -999;
+static int s_lastSecX  __attribute__((section(".data")))= -999, s_lastSecY  __attribute__((section(".data")))= -999;
 static int secStateForSec(int sec, float x, float y, int psx, int psy) {
     int dx = secOfX(sec) - psx; if (dx < 0) dx = -dx;
     int dy = secOfY(sec) - psy; if (dy < 0) dy = -dy;
@@ -1770,15 +1770,15 @@ static int secStateFor(float x, float y, int psx, int psy) {
 // (Positions-Indizes statischer Bauten bleiben unveraendert).
 // Fehlt die Datei (ELF-Modus ohne Disc), bleibt die statische Welt
 // allein aktiv - Spiel laeuft unveraendert weiter.
-static bool gPakGeoTried = false, gPakGeoOk = false;
-static bool gPakProbeOk473 = false; // V22 R1-H05: PAK-Probe in buildVillage (init473 oeffnet spaeter erneut)
-static unsigned int gPakOpenTry545 = 0; // 545: WORLD477-Oeffnungsversuche (Log-Zaehler je Versuch)
-static unsigned int gPakAudioFirstTick545 = 0; // 545: Tick des ersten Audio-Disc-Topups (0 = noch keins)
-static int gPakGeoRetries545 = 0; // 545: spaetere Lage-Versuche nach Fehlstart (hoechstens 5)
-static unsigned int gPakGeoNextTry545 = 0; // 545: Tick des naechsten Lage-Versuchs
+static bool gPakGeoTried  __attribute__((section(".bss")))= false, gPakGeoOk  __attribute__((section(".bss")))= false;
+static bool gPakProbeOk473  __attribute__((section(".bss")))= false; // V22 R1-H05: PAK-Probe in buildVillage (init473 oeffnet spaeter erneut)
+static unsigned int gPakOpenTry545  __attribute__((section(".bss")))= 0; // 545: WORLD477-Oeffnungsversuche (Log-Zaehler je Versuch)
+static unsigned int gPakAudioFirstTick545  __attribute__((section(".bss")))= 0; // 545: Tick des ersten Audio-Disc-Topups (0 = noch keins)
+static int gPakGeoRetries545  __attribute__((section(".bss")))= 0; // 545: spaetere Lage-Versuche nach Fehlstart (hoechstens 5)
+static unsigned int gPakGeoNextTry545  __attribute__((section(".bss")))= 0; // 545: Tick des naechsten Lage-Versuchs
 static int gPakBoxHi = PAK_BOX_WIN_START, gPakMeshHi = PAK_MESH_WIN_START;
-static unsigned int gPakTrackCount = 0, gPakAudioDirOff = 0;
-static int s_pakCodec397 = 0; // 397-CODEC: 1 = PAK mit HPC1-Bloecken, 0 = altes Roh-HSPK
+static unsigned int gPakTrackCount  __attribute__((section(".bss")))= 0, gPakAudioDirOff  __attribute__((section(".bss")))= 0;
+static int s_pakCodec397  __attribute__((section(".bss")))= 0; // 397-CODEC: 1 = PAK mit HPC1-Bloecken, 0 = altes Roh-HSPK
 static HpcmDec s_pakDec397R; // 397-CODEC: Radio-Decoderzustand (fest, kein Heap)
 static HpcmDec s_pakDec397A; // 397-CODEC: Ambiente-Decoderzustand
 // 377-STREAM: feste Plaetze statt Oeffnen/Lesen je Sektion (kein Heap-Wachstum).
@@ -1796,13 +1796,13 @@ struct PakSlice408 { int sec; int bOff; int bCnt; int mOff; int mCnt; int st; in
 static CpuBox s_pakStageBox408[PAK408_WIN_BOXES] __attribute__((aligned(64))); // 408-STREAM: Staging bis zum konsistenten Wechsel
 static CpuMeshInst s_pakStageMesh408[PAK408_WIN_MESHES] __attribute__((aligned(64))); // 408-STREAM
 static PakSlice408 s_pakLive408[9]; // 408-STREAM: committete Slices (Offsets ab Fensterstart)
-static int s_pakLiveOk408 = 0; // 408-STREAM: 1 = Live-Tabelle gueltig
+static int s_pakLiveOk408  __attribute__((section(".bss")))= 0; // 408-STREAM: 1 = Live-Tabelle gueltig
 static PakSlice408 s_pakStage408[9]; // 408-STREAM: Episoden-Tabelle (kanonisch), Offsets ab Staging
-static int s_pakTgtX408 = -9999, s_pakTgtY408 = -9999; // 408-STREAM: Ziel der laufenden Episode
-static bool s_pakActive408 = false; // 408-STREAM: Episode laeuft (Fenster noch alt)
+static int s_pakTgtX408  __attribute__((section(".data")))= -9999, s_pakTgtY408  __attribute__((section(".data")))= -9999; // 408-STREAM: Ziel der laufenden Episode
+static bool s_pakActive408  __attribute__((section(".bss")))= false; // 408-STREAM: Episode laeuft (Fenster noch alt)
 // 482: one link per existing object, no duplicate geometry or per-window cap.
 // Separate heads keep live colliders intact until the graphics commit.
-static int dressFirst482, dressEnd482;
+static int dressFirst482 __attribute__((section(".bss"))), dressEnd482 __attribute__((section(".bss")));
 static unsigned char oriented482[MAX_WALL_COLS];
 // d4Wall482: Deklaration steht vor appendCpuBox (522d4-A4)
 // labWall482: Deklaration steht bei appendCpuBox (LABH-Zweig, V48)
@@ -1860,10 +1860,10 @@ static void index482(int bank,int boxes,int meshes) {
     }
 
 }
-static int s_pakStageB408 = 0, s_pakStageM408 = 0; // 408-STREAM: Staging-Anhangzeiger
-static unsigned int s_pakTicks408 = 0; // 408-STREAM: aktive Ladezeit der Episode (Summe der Schritte)
-static int s_pakSteps408 = 0, s_pakDiscSecs408 = 0, s_pakLiveCopies408 = 0; // 408-STREAM: Zaehler je Episode
-static unsigned int s_pakRdTicks408 = 0; // 556: Zeit in fread je Episode
+static int s_pakStageB408  __attribute__((section(".bss")))= 0, s_pakStageM408  __attribute__((section(".bss")))= 0; // 408-STREAM: Staging-Anhangzeiger
+static unsigned int s_pakTicks408  __attribute__((section(".bss")))= 0; // 408-STREAM: aktive Ladezeit der Episode (Summe der Schritte)
+static int s_pakSteps408  __attribute__((section(".bss")))= 0, s_pakDiscSecs408  __attribute__((section(".bss")))= 0, s_pakLiveCopies408  __attribute__((section(".bss")))= 0; // 408-STREAM: Zaehler je Episode
+static unsigned int s_pakRdTicks408  __attribute__((section(".bss")))= 0; // 556: Zeit in fread je Episode
 static void pakWait545(unsigned int ms) { // 545: kurze Wartezeit zwischen Oeffnungsversuchen, CPU dabei abgeben
     unsigned int t0 = cpu_ticks();
     unsigned int span = ms * 294912u; // 294912 Ticks je ms (wie die ms-Angaben im pak-Log)
@@ -1971,20 +1971,20 @@ static void warmCore469(FILE *f, int cx, int cy) {
 }
 // Single producer on EE. Only the main thread publishes a complete window.
 static short nextHouseB473[PAK408_WIN_BOXES], nextHouseM473[PAK408_WIN_MESHES];
-static int nextHidden473[512], nHidden473;
+static int nextHidden473[512], nHidden473 __attribute__((section(".bss")));
 static PakSecBox381 nextBox473[PAK_SEC_E381];
 static PakSecMesh381 nextMesh473[PAK_SEC_E381];
 static signed char nextBE473[PAK408_WIN_BOXES], nextME473[PAK408_WIN_MESHES];
-static int wake473=-1;
-static volatile int state473; // 0 idle, 1 running, 2 yielded, 3 ready, 4 discarded
-static volatile unsigned wkY473; // 556 Ortung: kumulative Worker-Abgaben (budget473)
-static volatile bool wakeWant473; // 556b: Worker-Wake erst im 528d-Spin statt im Hauptpfad
-static unsigned f3w473, f3r473, rnW473, rnR473; // 556 Ortung: fld3/Renders nach Worker-Zustand
-static unsigned latDisp473, latN473, latMax473; static unsigned long long latTicks473; // 556: Dispatch->Publish-Latenz
-static volatile bool cancel473;
-static bool sync473, bad473;
-static volatile unsigned gen473; // V22 R1-H04: Worker-Generationszaehler
-static unsigned slice473;
+static int wake473 __attribute__((section(".data")))=-1;
+static volatile int state473 __attribute__((section(".bss"))); // 0 idle, 1 running, 2 yielded, 3 ready, 4 discarded
+static volatile unsigned wkY473 __attribute__((section(".bss"))); // 556 Ortung: kumulative Worker-Abgaben (budget473)
+static volatile bool wakeWant473 __attribute__((section(".bss"))); // 556b: Worker-Wake erst im 528d-Spin statt im Hauptpfad
+static unsigned f3w473 __attribute__((section(".bss"))), f3r473 __attribute__((section(".bss"))), rnW473 __attribute__((section(".bss"))), rnR473 __attribute__((section(".bss"))); // 556 Ortung: fld3/Renders nach Worker-Zustand
+static unsigned latDisp473 __attribute__((section(".bss"))), latN473 __attribute__((section(".bss"))), latMax473; static unsigned long long latTicks473; // 556: Dispatch->Publish-Latenz
+static volatile bool cancel473 __attribute__((section(".bss")));
+static bool sync473 __attribute__((section(".bss"))), bad473 __attribute__((section(".bss")));
+static volatile unsigned gen473 __attribute__((section(".bss"))); // V22 R1-H04: Worker-Generationszaehler
+static unsigned slice473 __attribute__((section(".bss")));
 static void fence473() { __asm__ volatile ("sync" ::: "memory"); }
 static void budget473() {
     if (sync473 || cancel473 || cpu_ticks()-slice473 < 176947u) return; // 0.60 ms at 294.912 MHz
@@ -2121,6 +2121,54 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
     sl->mCnt = s_pakStageM408 - sl->mOff;
 }
 
+// 644-GP-POOL: Float-Werte kalter Funktionen (outlets476/buildPickup508/initTrafficWalkers/
+// prepare473/loadCheckpoint/initLeben494/buildSchule522d3/buildSport522d3/neben499BuildMarkers/
+// drawRadar/drawMainMenu) bitgleich hier gebuendelt (.data) statt je Funktion im .lit4-Pool.
+static volatile float k644[343] __attribute__((section(".data"))) = {
+    83.837f, 284.102f, .4454f, 8.7f, 21.4f, 17.4f, 7.3f, 8.2f,
+    22.58f, 14.8f, 12.42f, 7.26f, 21.85f, 17.85f, .38f, 15.2f,
+    12.8f, .39f, 3.65f, 21.65f, 7.55f, 100.188f, 505.503f, 1.438f,
+    7.8f, 31.5f, 71.1f, .35f, 56.2f, 10.1f, 51.25f, 36.7f,
+    8.5f, 6.68f, 2.85f, .06f, 3.86f, 6.71f, .29f, .22f,
+    17.3f, 2.05f, 17.6f, 4.35f, 9.6f, 10.6f, 127.7f, 1046.81f,
+    0.0f, 6.74f, 26.64f, 13.48f, 4.31f, 27.1f, 13.92f, .31f,
+    3.9f, 11.3f, 1.55f, 16.6f, .027f, .12f, 5.9f, .024f,
+    6.9f, 5.5f, 1.9f, 3.85f, 4.45f, 9.8f, 7.7f, .36f,
+    19.02f, 5.2f, 11.4f, .42f, 129.3f, 1035.0f, 22.42f, 0.18f,
+    0.30f, 0.20f, 0.05f, 0.41f, 0.10f, 0.52f, 0.24f, 0.44f,
+    0.56f, 0.28f, 0.13f, 0.17f, 0.02f, 0.26f, 0.25f, 0.50f,
+    0.08f, 0.07f, 0.34f, 0.04f, 0.54f, 0.32f, 0.15f, 0.21f,
+    0.14f, 0.11f, 0.45f, 0.045f, 0.105f, 0.16f, 0.01f, 0.4f,
+    180.0f, 5.6f, 90.0f, 5.0f, 60.0f, 5.3f, 140.0f, 5.8f,
+    0.7f, 2.25f, 0.925f, 1.05f, 0.80f, 0.27f, 1.10f, 0.84f,
+    1.0f, 100.0f, 0.09f, 24.0f, 29.15f, 2.0f, 1.3f, 22.0f,
+    8.0f, 34.95f, 1.2f, 14.0f, 1.35f, 3.14159265f, 1.71f, .94f,
+    3.0f, 1.001f, 0.998f, 20.0f, 1.75f, 0.55f, 10.0f, 1.92f,
+    0.66f, 0.65f, 2.4f, 7.5f, 0.75f, 1.65f, 26.0f, 3.40f,
+    46.0f, 224.0f, 0.9f, 1000.0f, 210.0f, 99.0f, 1.37f, 0.03f,
+    15.0f, 0.6f, 1.0e9f, 4.95f, 8.6f, 4.85f, 1.18f, 300.0f,
+    25.0f, 4.0f, 45.0f, 3600.0f, 13.5f, 6.0f, 6.5f, 70.0f,
+    110.0f, 200.0f, 10.5f, 7.13f, 4.5f, 2.6f, 30.0f, 160.0f,
+    0.035f, 2.5f, 18.0f, 16.5f, 21.0f, 21.8f, 52.5f, 53.2f,
+    46.8f, 50.0f, 55.8f, 12.0f, 0.62832f, 20.8f, 276.8f, 11.0f,
+    9.0f, 1.8f, 1.15f, 1.25f, 0.33f, 1.7f, 1.6f, 0.82f,
+    0.58f, 0.95f, 0.85f, 1.45f, 1.4f, 0.78f, 0.72f, 1.5f,
+    3.95f, 3.2f, 4.30f, 2.3f, 1.57080f, 14.9f, 6.6f, 1.69f,
+    6.28f, 0.19f, 6.09f, 32.1f, 275.7f, 36.0f, 7.0f, 16.1f,
+    269.6f, 266.0f, 4.6f, 273.6f, 24.8f, 288.3f, 62.0f, 24.6f,
+    295.0f, 63.7f, 34.1f, 8.8f, 7.68f, 6.2f, 279.7f, 154.4f,
+    19.0f, 4.8f, 3.71f, 11.2f, 297.7f, 17.2f, 2.8f, 2.58f,
+    40.0f, 317.9f, 26.1f, 30.1f, 13.2f, 6.63f, 34.2f, 304.0f,
+    26.7f, 4.2f, 292.8f, 28.0f, 43.5f, 280.0f, 0.287f, 28.2f,
+    2.2f, 24.1f, 282.2f, 0.297f, 12.6f, 75.5f, 181.1f, 0.588f,
+    61.4f, 43.1f, 29.0f, 3.66f, 2.44f, 2.72f, 7.44f, 39.9f,
+    149.3f, 54.6f, 2.53f, 35.7f, 154.8f, 35.3f, 3.56f, 1.12f,
+    0.48f, 16.0f, 340.0f, 92.0f, 86.0f, 343.0f, 85.0f, 79.0f,
+    37.0f, 14.2f, 5625.0f, 43.0f, 9.424778f, 42.0f, 34.0f, 3.05f,
+    15.5f, .88f, 80.0f, 44.0f, 480.0f, 344.0f, 440.0f, 320.0f,
+    48.0f, 78.0f, 116.0f, 68.0f, 118.0f, 56.0f, 64.0f, 196.0f,
+    13.0f, 58.0f, 120.0f, 150.0f, 31.0f, 72.0f, 52.0f,
+};
 static void prepare473(int psx,int psy) {
     slice473=cpu_ticks(); bad473=false;
     s_pakStageB408=s_pakStageM408=nHidden473=0;
@@ -2164,15 +2212,15 @@ static void prepare473(int psx,int psy) {
         for (int i = 0; i < boxSlot; i++) {
             if ((i & 7)==0) { budget473(); if (cancel473) return; }
             CpuBox *pb = &s_pakStageBox408[i];
-            if (pb->hy != 0.13f || pb->hz != 0.09f) continue;
+            if (pb->hy != k644[90] || pb->hz != k644[130]) continue;
             for (int s = 0; s < s_numTyp7Slabs357; s++) {
                 if ((s & 255)==0) budget473();
                 Typ7Slab357 *t7 = &s_typ7Slabs357[s];
                 if (t7->slabIdx < 0) continue;
                 if (pb->cen[0] != t7->x || pb->cen[1] != t7->y) continue;
                 CpuBox *sb = &cpuBoxes[t7->slabIdx];
-                if (fabsf(pb->ax0[0] - sb->ax0[0]) > 0.01f ||
-                    fabsf(pb->ax0[1] - sb->ax0[1]) > 0.01f) continue;
+                if (fabsf(pb->ax0[0] - sb->ax0[0]) > k644[110] ||
+                    fabsf(pb->ax0[1] - sb->ax0[1]) > k644[110]) continue;
                 if (!shopRow476(t7->bIdx) && nHidden473 < 512)
                     nextHidden473[nHidden473++] = t7->slabIdx; // 357-HAUSBELEG
                 if (nRidge357 < 512) ridgeSlab357[nRidge357++] = s; // 357-HAUSBELEG
@@ -2184,22 +2232,22 @@ static void prepare473(int psx,int psy) {
             Typ7Slab357 *t7 = &s_typ7Slabs357[ridgeSlab357[r]];
             ridgeCos357[r] = cosf(t7->yaw);
             ridgeSin357[r] = sinf(t7->yaw);
-            float hw357 = t7->w * 0.5f + 3.0f, hd357 = t7->d * 0.5f + 3.0f;
-            ridgeLim357[r] = (hw357 * hw357 + hd357 * hd357) * 1.001f + 0.01f; // 377-STREAM: Ring + Rundungsmarge
+            float hw357 = t7->w * k644[95] + k644[144], hd357 = t7->d * k644[95] + k644[144];
+            ridgeLim357[r] = (hw357 * hw357 + hd357 * hd357) * k644[145] + k644[110]; // 377-STREAM: Ring + Rundungsmarge
         }
         for (int i = 0; i < boxSlot; i++) { // 357-HAUSBELEG
             if ((i & 7)==0) { budget473(); if (cancel473) return; }
             if (nextHouseB473[i] >= 0) continue;
-            float best357 = 3.0f; int bestB357 = -1;
+            float best357 = k644[144]; int bestB357 = -1;
             for (int r = 0; r < nRidge357; r++) {
                 Typ7Slab357 *t7 = &s_typ7Slabs357[ridgeSlab357[r]];
                 float dx = s_pakStageBox408[i].cen[0] - t7->x, dy = s_pakStageBox408[i].cen[1] - t7->y;
                 if (dx * dx + dy * dy > ridgeLim357[r]) continue; // 377-STREAM: ausserhalb 3-m-Ring
                 float cy7 = ridgeCos357[r], sy7 = ridgeSin357[r]; // 377-STREAM
-                float l0 = fabsf(dx * cy7 + dy * sy7) - t7->w * 0.5f;
-                float l1 = fabsf(-dx * sy7 + dy * cy7) - t7->d * 0.5f;
+                float l0 = fabsf(dx * cy7 + dy * sy7) - t7->w * k644[95];
+                float l1 = fabsf(-dx * sy7 + dy * cy7) - t7->d * k644[95];
                 float out7 = l0 > l1 ? l0 : l1;
-                if (out7 < 0.0f) out7 = 0.0f;
+                if (out7 < k644[48]) out7 = k644[48];
                 if (out7 < best357) { best357 = out7; bestB357 = t7->bIdx; }
             }
             if (bestB357 >= 0) nextHouseB473[i] = (short)bestB357; // 357-HAUSBELEG
@@ -2207,16 +2255,16 @@ static void prepare473(int psx,int psy) {
         for (int i = 0; i < meshSlot; i++) { // 357-HAUSBELEG
             if ((i & 7)==0) { budget473(); if (cancel473) return; }
             if (nextHouseM473[i] >= 0) continue;
-            float best357 = 3.0f; int bestB357 = -1;
+            float best357 = k644[144]; int bestB357 = -1;
             for (int r = 0; r < nRidge357; r++) {
                 Typ7Slab357 *t7 = &s_typ7Slabs357[ridgeSlab357[r]];
                 float dx = s_pakStageMesh408[i].x - t7->x, dy = s_pakStageMesh408[i].y - t7->y;
                 if (dx * dx + dy * dy > ridgeLim357[r]) continue; // 377-STREAM: ausserhalb 3-m-Ring
                 float cy7 = ridgeCos357[r], sy7 = ridgeSin357[r]; // 377-STREAM
-                float l0 = fabsf(dx * cy7 + dy * sy7) - t7->w * 0.5f;
-                float l1 = fabsf(-dx * sy7 + dy * cy7) - t7->d * 0.5f;
+                float l0 = fabsf(dx * cy7 + dy * sy7) - t7->w * k644[95];
+                float l1 = fabsf(-dx * sy7 + dy * cy7) - t7->d * k644[95];
                 float out7 = l0 > l1 ? l0 : l1;
-                if (out7 < 0.0f) out7 = 0.0f;
+                if (out7 < k644[48]) out7 = k644[48];
                 if (out7 < best357) { best357 = out7; bestB357 = t7->bIdx; }
             }
             if (bestB357 >= 0) nextHouseM473[i] = (short)bestB357; // 357-HAUSBELEG
@@ -2229,9 +2277,9 @@ static void prepare473(int psx,int psy) {
             pb->pattern = 0;
             pb->texSide = -1; // 424-HAEUSER: PAK-ts aller Giebel = -1 (echte HSPK, 424-Test B3)
             pb->rad = sqrtf(pb->hx * pb->hx + pb->hy * pb->hy + pb->hz * pb->hz); // 424-HAEUSER: Lader-Radius bitgenau neu (kein -= Drift)
-        } else if (!pb->glow && pb->hy == 0.13f && pb->hz == 0.09f) { // 424-HAEUSER: Firstkasten
+        } else if (!pb->glow && pb->hy == k644[90] && pb->hz == k644[130]) { // 424-HAEUSER: Firstkasten
             pb->texTop = -1; pb->texSide = -1; // 424-HAEUSER: PAK-tt/ts aller Firste = -1 (424-Test B3)
-        } else if (!pb->glow && pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f) { // 424-HAEUSER: Dachplatte
+        } else if (!pb->glow && pb->hz == k644[97] && pb->pattern == 4 && fabsf(pb->ax2[2]) < k644[146]) { // 424-HAEUSER: Dachplatte
             pb->texTop = -1; // 424-HAEUSER: PAK-tt aller Platten = -1 (424-Test B3)
         }
     } // 424-HAEUSER Ende 412-Reset (412-E3 markiert frisch aus dem Endfenster)
@@ -2245,7 +2293,7 @@ static void prepare473(int psx,int psy) {
         for (int i = 0; i < boxSlot; i++) {
             if ((i & 7)==0) { budget473(); if (cancel473) return; }
             CpuBox *pb = &s_pakStageBox408[i];
-            if (pb->hy != 0.13f || pb->hz != 0.09f || pb->glow) continue;
+            if (pb->hy != k644[90] || pb->hz != k644[130] || pb->glow) continue;
             pb->texTop = TEX_ROOF;
             pb->texSide = TEX_ROOF;
             if (nRg412 < 512) rgIdx412[nRg412++] = i;
@@ -2254,29 +2302,29 @@ static void prepare473(int psx,int psy) {
             if ((i & 7)==0) { budget473(); if (cancel473) return; }
             CpuBox *pb = &s_pakStageBox408[i];
             if (pb->glow) continue; // 412: Fenster bleiben unveraendert (402)
-            bool slab412 = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
-            bool gab412 = (pb->hx == 0.09f && pb->pattern == 0 && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
+            bool slab412 = (pb->hz == k644[97] && pb->pattern == 4 && fabsf(pb->ax2[2]) < k644[146]);
+            bool gab412 = (pb->hx == k644[130] && pb->pattern == 0 && fabsf(pb->ax2[2] - k644[128]) < k644[110]);
             if (!slab412 && !gab412) continue;
             int best412 = -1;
-            float bestSc412 = 0.0f;
+            float bestSc412 = k644[48];
             for (int r = 0; r < nRg412; r++) {
                 CpuBox *rb = &s_pakStageBox408[rgIdx412[r]];
                 float dx412 = pb->cen[0] - rb->cen[0], dy412 = pb->cen[1] - rb->cen[1];
-                float rr412 = rb->hx + 20.0f;
+                float rr412 = rb->hx + k644[147];
                 if (dx412 * dx412 + dy412 * dy412 > rr412 * rr412) continue;
                 float o0 = dx412 * rb->ax0[0] + dy412 * rb->ax0[1];
                 float o1 = dx412 * rb->ax1[0] + dy412 * rb->ax1[1];
-                float rz412 = rb->cen[2] - 0.04f;
+                float rz412 = rb->cen[2] - k644[99];
                 if (slab412) {
-                    if (fabsf(o0) > 0.06f || fabsf(o1) > 20.0f) continue;
-                    if (pb->cen[2] < rz412 - 1.75f || pb->cen[2] > rz412 - 0.55f) continue;
-                    float sc = fabsf(o0) * 10.0f + fabsf(o1);
+                    if (fabsf(o0) > k644[35] || fabsf(o1) > k644[147]) continue;
+                    if (pb->cen[2] < rz412 - k644[148] || pb->cen[2] > rz412 - k644[149]) continue;
+                    float sc = fabsf(o0) * k644[150] + fabsf(o1);
                     if (best412 < 0 || sc < bestSc412) { best412 = r; bestSc412 = sc; }
                 } else {
-                    if (fabsf(o1) > 0.06f) continue;
-                    if (fabsf(fabsf(o0) - (rb->hx - 0.40f)) > 0.08f) continue;
-                    if (pb->cen[2] < rz412 - 1.92f || pb->cen[2] > rz412 - 0.66f) continue;
-                    float sc = fabsf(fabsf(o0) - (rb->hx - 0.40f));
+                    if (fabsf(o1) > k644[35]) continue;
+                    if (fabsf(fabsf(o0) - (rb->hx - k644[111])) > k644[96]) continue;
+                    if (pb->cen[2] < rz412 - k644[151] || pb->cen[2] > rz412 - k644[152]) continue;
+                    float sc = fabsf(fabsf(o0) - (rb->hx - k644[111]));
                     if (best412 < 0 || sc < bestSc412) { best412 = r; bestSc412 = sc; }
                 }
             }
@@ -2288,7 +2336,7 @@ static void prepare473(int psx,int psy) {
             } else {
                 pb->pattern = 8; // 412-GIEBEL: Dreiecksprisma in emitGable412 statt Rechteckbox
                 pb->texSide = wallTex412((int)pb->col.red * 10 / 7, (int)pb->col.green * 10 / 7, (int)pb->col.blue * 10 / 7);
-                pb->rad += 0.65f;
+                pb->rad += k644[153];
                 rgHit412[best412] = 1; // 522e
                 if (i < 8192) slabRg412[i] = (short)best412; // 522e
             }
@@ -2302,11 +2350,11 @@ static void prepare473(int psx,int psy) {
             for (int i = 0; i < boxSlot; i++) {
                 if ((i & 15)==0) { budget473(); if (cancel473) return; }
                 CpuBox *pb = &s_pakStageBox408[i];
-                if (pb->glow || pb->hz < 1.2f) continue; // 522e: nur Wandsegmente (keine Schornsteine)
-                if (pb->hx < 1.2f && pb->hy < 1.2f) continue; // 522e
-                bool slx = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
-                bool gbx = (pb->hx == 0.09f && (pb->pattern == 0 || pb->pattern == 8) && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
-                bool rgx = (pb->hy == 0.13f && pb->hz == 0.09f);
+                if (pb->glow || pb->hz < k644[138]) continue; // 522e: nur Wandsegmente (keine Schornsteine)
+                if (pb->hx < k644[138] && pb->hy < k644[138]) continue; // 522e
+                bool slx = (pb->hz == k644[97] && pb->pattern == 4 && fabsf(pb->ax2[2]) < k644[146]);
+                bool gbx = (pb->hx == k644[130] && (pb->pattern == 0 || pb->pattern == 8) && fabsf(pb->ax2[2] - k644[128]) < k644[110]);
+                bool rgx = (pb->hy == k644[90] && pb->hz == k644[130]);
                 if (slx || gbx || rgx) continue;
                 if (nWall412 < 4096) wallIdx412[nWall412++] = (short)i;
             }
@@ -2319,24 +2367,24 @@ static void prepare473(int psx,int psy) {
                 }
                 bool hasWall = false;
                 int houseRg522e = nextHouseB473[rgIdx412[r]]; // 522e: 357-Hausbeleg des Firsts
-                float pxC522e = kWorldMinX + (psx + 0.5f) * SEC_SIZE; // 522e: Spieler-Sektionsmitte (prepare473-Parameter)
-                float pyC522e = kWorldMinY + (psy + 0.5f) * SEC_SIZE;
+                float pxC522e = kWorldMinX + (psx + k644[95]) * SEC_SIZE; // 522e: Spieler-Sektionsmitte (prepare473-Parameter)
+                float pyC522e = kWorldMinY + (psy + k644[95]) * SEC_SIZE;
                 for (int wi = 0; wi < nWall412; wi++) {
                     CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
                     if (houseRg522e >= 0 && nextHouseB473[wallIdx412[wi]] != houseRg522e) continue; // 522e: nur Waende dieses Hauses
                     float dx = wb->cen[0]-rg->cen[0], dy = wb->cen[1]-rg->cen[1], dz = wb->cen[2]-rg->cen[2];
-                    if (dz > -0.8f || dz < -14.0f) continue;
-                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < slabZref - 2.4f) continue; // 522e: Wand muss die Traufe erreichen
+                    if (dz > -k644[124] || dz < -k644[139]) continue;
+                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < slabZref - k644[154]) continue; // 522e: Wand muss die Traufe erreichen
                     float along = dx*rg->ax0[0] + dy*rg->ax0[1];
                     float across = dx*rg->ax1[0] + dy*rg->ax1[1];
-                    if (fabsf(along) > rg->hx + 2.0f || fabsf(across) > 7.5f) continue;
+                    if (fabsf(along) > rg->hx + k644[133] || fabsf(across) > k644[155]) continue;
                     float dxp = wb->cen[0]-pxC522e, dyp = wb->cen[1]-pyC522e; // 522e: wird die Wand am Spieler ueberhaupt gezeichnet? (Distanz-Cull wie cpuBoxVisible)
                     float dWall = sqrtf(dxp*dxp + dyp*dyp);
                     float maxD522e;
-                    if (wb->rad < 0.75f) maxD522e = 14.0f; // 522e q2 wie cpuBoxVisible
-                    else if (wb->rad < 1.65f) maxD522e = 26.0f; // 522e
-                    else if (wb->rad < 3.40f) maxD522e = 46.0f; // 522e
-                    else maxD522e = 224.0f;
+                    if (wb->rad < k644[156]) maxD522e = k644[139]; // 522e q2 wie cpuBoxVisible
+                    else if (wb->rad < k644[157]) maxD522e = k644[158]; // 522e
+                    else if (wb->rad < k644[159]) maxD522e = k644[160]; // 522e
+                    else maxD522e = k644[161];
                     if (dWall - wb->rad > maxD522e) continue;
                     hasWall = true; break;
                 }
@@ -2345,7 +2393,7 @@ static void prepare473(int psx,int psy) {
                         if ((hi & 255)==0) { budget473(); if (cancel473) return; }
                         const CpuBox *hb = &cpuBoxes[hi];
                         if (hb->pattern != 9 || hb->hidden || s_boxHouse[hi] != houseRg522e) continue;
-                        if (hb->cen[2] + hb->hz >= slabZref - 2.4f) hasWall = true;
+                        if (hb->cen[2] + hb->hz >= slabZref - k644[154]) hasWall = true;
                         break;
                     }
                 }
@@ -2355,11 +2403,11 @@ static void prepare473(int psx,int psy) {
                         const CpuBox *hb = &cpuBoxes[hi];
                         if (hb->pattern != 9 || hb->hidden) continue;
                         float dx = hb->cen[0]-rg->cen[0], dy = hb->cen[1]-rg->cen[1], dz = hb->cen[2]-rg->cen[2];
-                        if (dz > -0.8f || dz < -14.0f) continue;
-                        if (hb->cen[2] + hb->hz < slabZref - 2.4f) continue;
+                        if (dz > -k644[124] || dz < -k644[139]) continue;
+                        if (hb->cen[2] + hb->hz < slabZref - k644[154]) continue;
                         float along = dx*rg->ax0[0] + dy*rg->ax0[1];
                         float across = dx*rg->ax1[0] + dy*rg->ax1[1];
-                        if (fabsf(along) <= rg->hx + 2.0f && fabsf(across) <= 7.5f) { hasWall = true; break; }
+                        if (fabsf(along) <= rg->hx + k644[133] && fabsf(across) <= k644[155]) { hasWall = true; break; }
                     }
                 }
                 if (!hasWall) {
@@ -2375,29 +2423,29 @@ static void prepare473(int psx,int psy) {
         // keine Hand-Wandbox dieses Hauses bis zur Traufe -> Platte
         // ausblenden (schwebt sonst ueber der fremden Wand).
         {
-            float pxC522f = kWorldMinX + (psx + 0.5f) * SEC_SIZE;
-            float pyC522f = kWorldMinY + (psy + 0.5f) * SEC_SIZE;
+            float pxC522f = kWorldMinX + (psx + k644[95]) * SEC_SIZE;
+            float pyC522f = kWorldMinY + (psy + k644[95]) * SEC_SIZE;
             for (int i = 0; i < boxSlot; i++) {
                 if ((i & 15)==0) { budget473(); if (cancel473) return; }
                 CpuBox *pb = &s_pakStageBox408[i];
                 if (pb->glow || pb->hidden) continue;
-                bool slx = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
+                bool slx = (pb->hz == k644[97] && pb->pattern == 4 && fabsf(pb->ax2[2]) < k644[146]);
                 if (!slx) continue;
                 int houseH = nextHouseB473[i];
                 if (houseH < 0) continue; // kein 357-Haus: Bestand
-                float eaveZ = pb->cen[2] - pb->hy * fabsf(pb->ax1[2]) - 0.1f;
+                float eaveZ = pb->cen[2] - pb->hy * fabsf(pb->ax1[2]) - k644[84];
                 bool sup = false;
                 for (int wi = 0; wi < nWall412; wi++) {
                     if (nextHouseB473[wallIdx412[wi]] != houseH) continue;
                     CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
-                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < eaveZ - 0.9f) continue;
+                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < eaveZ - k644[162]) continue;
                     float dxp = wb->cen[0]-pxC522f, dyp = wb->cen[1]-pyC522f;
                     float dWall = sqrtf(dxp*dxp + dyp*dyp);
                     float maxD522f;
-                    if (wb->rad < 0.75f) maxD522f = 14.0f;
-                    else if (wb->rad < 1.65f) maxD522f = 26.0f;
-                    else if (wb->rad < 3.40f) maxD522f = 46.0f;
-                    else maxD522f = 224.0f;
+                    if (wb->rad < k644[156]) maxD522f = k644[139];
+                    else if (wb->rad < k644[157]) maxD522f = k644[158];
+                    else if (wb->rad < k644[159]) maxD522f = k644[160];
+                    else maxD522f = k644[161];
                     if (dWall - wb->rad > maxD522f) continue;
                     sup = true; break;
                 }
@@ -2405,7 +2453,7 @@ static void prepare473(int psx,int psy) {
                     for (int hi = 0; hi < PAK_BOX_WIN_START; hi++) {
                         const CpuBox *hb = &cpuBoxes[hi];
                         if (hb->pattern != 9 || hb->hidden || s_boxHouse[hi] != houseH) continue;
-                        if (hb->cen[2] + hb->hz >= eaveZ - 0.9f) sup = true;
+                        if (hb->cen[2] + hb->hz >= eaveZ - k644[162]) sup = true;
                         break;
                     }
                 }
@@ -2419,8 +2467,8 @@ static void prepare473(int psx,int psy) {
             if ((i & 7)==0) { budget473(); if (cancel473) return; }
             CpuBox *pb = &s_pakStageBox408[i];
             if (pb->glow) continue;
-            bool slab412x = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
-            bool gab412x = (pb->hx == 0.09f && pb->pattern == 0 && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
+            bool slab412x = (pb->hz == k644[97] && pb->pattern == 4 && fabsf(pb->ax2[2]) < k644[146]);
+            bool gab412x = (pb->hx == k644[130] && pb->pattern == 0 && fabsf(pb->ax2[2] - k644[128]) < k644[110]);
             if (slab412x && pb->texTop != TEX_ROOF) pb->hidden = 1; // kein Partner: Fragment
             else if (gab412x) pb->hidden = 1; // kein Partner (Gematchte haben Pattern 8)
         }
@@ -2818,9 +2866,9 @@ static void init473(int psx,int psy) {
     if (tid<0 || StartThread(tid,nil)<0) { DeleteSema(wake473); wake473=-1; }
 }
 static bool stream473(bool force,int x,int y) {
-    static float px,py;
-    static bool initialized;
-    static unsigned badTick473; static int badTx473=9999, badTy473=9999; // V22 R1-H05
+    static float px __attribute__((section(".bss"))),py __attribute__((section(".bss")));
+    static bool initialized __attribute__((section(".bss")));
+    static unsigned badTick473; static int badTx473=9999, badTy473 __attribute__((section(".data")))=9999; // V22 R1-H05
     float dx=playerX-px,dy=playerY-py; px=playerX; py=playerY;
     if (!initialized) { init473(x,y); initialized=true; }
     if (!gPakGeoOk && gPakGeoTried && gPakGeoRetries545 < 5 && (state473 == 0 || state473 == 3) && (int)(cpu_ticks() - gPakGeoNextTry545) >= 0) { // 545: Lage-Versuch alle ~2 s, hoechstens 5x, am init473-Punkt statt im Renderpfad
@@ -2904,15 +2952,15 @@ static void updateSections(bool force) {
 // Bunny-Hop-Kette (sofortiges Re-Springen bei Landung mit gehaltenem
 // KREUZ gibt kurz Tempo ueber die Kette). Protagonisten-LP und
 // Notoriety (GTA-Sterne) stehen hier, damit Kamera/Pose sie sehen.
-static float playerJumpZ = 0.0f;
-static float playerJumpVel = 0.0f;
-static bool playerGrounded = true;
-static float playerJumpBufferT = 0.0f;
-static float playerBunnyBoostT = 0.0f;
-static int playerBunnyChain = 0;
-static float playerHp = 100.0f; // 0..100, Verband/Regeneration heilt
-static float playerLastHurtAt = -99.0f;
-static int notorietyStars = 0; // 490: 0..6
+static float playerJumpZ  __attribute__((section(".bss")))= 0.0f;
+static float playerJumpVel  __attribute__((section(".bss")))= 0.0f;
+static bool playerGrounded  __attribute__((section(".data")))= true;
+static float playerJumpBufferT  __attribute__((section(".bss")))= 0.0f;
+static float playerBunnyBoostT  __attribute__((section(".bss")))= 0.0f;
+static int playerBunnyChain  __attribute__((section(".bss")))= 0;
+static float playerHp  __attribute__((section(".data")))= 100.0f; // 0..100, Verband/Regeneration heilt
+static float playerLastHurtAt  __attribute__((section(".data")))= -99.0f;
+static int notorietyStars  __attribute__((section(".bss")))= 0; // 490: 0..6
 #define WANTED490 1
 enum Crime490 { W490_THEFT, W490_POLICE_CAR, W490_ASSAULT, W490_OFFICER, W490_SHOT, W490_BLAST };
 static void wanted490Event(Crime490 crime,float x,float y);
@@ -2931,9 +2979,9 @@ struct Hunt490 {
 static Hunt490 hunt490;
 static void reset490();
 static const CpuMeshInst *dispatchMesh490;
-static float notorietyQuietT = 0.0f;
+static float notorietyQuietT  __attribute__((section(".bss")))= 0.0f;
 static float playerYaw = kLab522SpawnYaw;
-static float viewPitch = -0.03f; // Blickhoehe (vor computeCameraPos deklariert)
+static float viewPitch  __attribute__((section(".data")))= -0.03f; // Blickhoehe (vor computeCameraPos deklariert)
 // Yaw in [-PI, +PI] halten: langes Drehen zaehlt nicht endlos hoch
 // (sinf/cosf und Checkpoint-Werte bleiben klein und stabil).
 static float wrapYaw(float yaw) {
@@ -2972,8 +3020,8 @@ struct PhysDoor {
     int col;            // WallCol-Index des Blatts (dynamisch)
 };
 static PhysDoor doors[16];
-static int numDoors = 0;
-static int doorHintIdx = -1; // naechste Tuer im Nahbereich (Hinweiszeile)
+static int numDoors  __attribute__((section(".bss")))= 0;
+static int doorHintIdx  __attribute__((section(".data")))= -1; // naechste Tuer im Nahbereich (Hinweiszeile)
 static void poseDoor(int i) {
     PhysDoor *d = &doors[i];
     float ca = cosf(d->angle), sa = sinf(d->angle);
@@ -3112,10 +3160,10 @@ static bool insideEnterableBuilding(float x, float y, int *outBi) {
 // der Spieler laeuft durch dieselbe Tuer hinein und wieder heraus,
 // das Personal steht die ganze Zeit an der Theke im selben Raum.
 // Heim-Halle/Synagoge laufen ueber dasselbe System. Kulissen bleiben zu.
-static float actionAnimT = 0.0f;    // Hand-Animation nach Kauf/Aufheben/Aktion
-static float doorAnimT560 = 0.0f;    // 560: Tuer-Overlay Restzeit (Start = FIG560_DOOR_SEC)
-static float fig560ActT560 = 0.0f;   // 560: Aufheben/Kaufen-Overlay Fortschritt (0 = aus)
-static float fig560PrevAct560 = 0.0f; // 560: actionAnimT-Vorframe (Startkante)
+static float actionAnimT  __attribute__((section(".bss")))= 0.0f;    // Hand-Animation nach Kauf/Aufheben/Aktion
+static float doorAnimT560  __attribute__((section(".bss")))= 0.0f;    // 560: Tuer-Overlay Restzeit (Start = FIG560_DOOR_SEC)
+static float fig560ActT560  __attribute__((section(".bss")))= 0.0f;   // 560: Aufheben/Kaufen-Overlay Fortschritt (0 = aus)
+static float fig560PrevAct560  __attribute__((section(".bss")))= 0.0f; // 560: actionAnimT-Vorframe (Startkante)
 static float npcPunchT571[28]; // 571: NPC-Gegenschlag-Fortschritt fuer FIG550-Punch-Overlay (Restzeit, 0 = aus)
 
 // ---- NPCs, weapon rules, checkpoint, messages (PS2 rules layer) --
@@ -3188,15 +3236,15 @@ static const int kMaxNpcs = 28;
 static Npc npcs[28];
 typedef char h518g2NpcCount518[(kMaxNpcs == 28) ? 1 : -1]; // 518g2: feat_518g2.h-State (28) an kMaxNpcs binden
 #define USE_SHAPES488 1
-static int numNpcs = 0;
+static int numNpcs  __attribute__((section(".bss")))= 0;
 struct Reaction488 { float vx,vy,stagger,flee,fall; };
 static Reaction488 reactions488[kMaxNpcs];
 struct Spark488 { float x,y,t; };
 static Spark488 impact488[5];
-static float burn488[2]={-1,-1},pumpX488[2],pumpY488[2],hurt488,cool488;
-static int pumpWall488[2]={-1,-1},pumpFirst488[2],pumpEnd488[2];
+static float burn488[2] __attribute__((section(".data")))={-1,-1},pumpX488[2] __attribute__((section(".bss"))),pumpY488[2] __attribute__((section(".bss"))),hurt488 __attribute__((section(".bss"))),cool488 __attribute__((section(".bss")));
+static int pumpWall488[2] __attribute__((section(".data")))={-1,-1},pumpFirst488[2] __attribute__((section(".bss"))),pumpEnd488[2] __attribute__((section(".bss")));
 static RGBA paint488[2][7]; // V22 R3-H7: Stuetze mitfassen
-static bool shotgun488,spade488;
+static bool shotgun488 __attribute__((section(".bss"))),spade488 __attribute__((section(".bss")));
 static bool clear488(float,float,float,float,int=-1);
 static bool p504LosExact504(float,float,float,float); // 526b Fwd (Definition unten, unbudgetiert exakt)
 static void react488(int,float,float,float);
@@ -3215,12 +3263,12 @@ static void fx500Impact(float,float,bool);
 static void fx500Tick(float);
 static void fx611BirdsTick(void); // 611 Vogel-Orbit (Def. bei emitSkid611)
 
-static int playerWeaponCpu = -1;
-static int playerWeaponCpuB = -1, playerWeaponCpuC = -1; // R12 Weltwaffe: Lauf/Spitze + Griff
-static bool playerHasWeapon = false;
+static int playerWeaponCpu  __attribute__((section(".data")))= -1;
+static int playerWeaponCpuB  __attribute__((section(".data")))= -1, playerWeaponCpuC  __attribute__((section(".data")))= -1; // R12 Weltwaffe: Lauf/Spitze + Griff
+static bool playerHasWeapon  __attribute__((section(".bss")))= false;
 // Magazine state: 6 rounds, TRIANGLE or an empty R2 press reloads.
 static const int kMagSize = 6;
-static int playerAmmo = 0;
+static int playerAmmo  __attribute__((section(".bss")))= 0;
 // 8-Slot-Arsenal (COMBAT-EXPANSION, Parity Web): 0 Faust (immer,
 // Boxkette), 1 Messer und 2 Schlaeger (Baumarkt), 3 Pistole (wie
 // bisher beim Beamten gesichert), 4 Knoblauch (Kueche, Stink-Hieb),
@@ -3230,19 +3278,19 @@ static int playerAmmo = 0;
 static const char *kWeaponName[CBT_SLOT_COUNT] = {
     "FAUST", "MESSER", "SCHLAEGER", "PISTOLE",
     "KNOBLAUCH", "SCHLAGRING", "BRECHEISEN", "ELEKTROSCHOCKER", "TENNISBALL"};
-static bool hasMesser = false;
-static bool hasSchlaeger = false;
-static bool hasSchlagring = false;   // COMBAT-EXPANSION: Waffen-Willi
-static bool hasBrecheisen = false;
-static bool hasElektro = false;
-static int cbtElektroCharge = 100;   // 0..100, Schock kostet 25
-static bool hasGarlic = false;       // Slot 4 (Definition hier, COMBAT-EXPANSION)
-static bool hasTennisBall = false;   // Slot 8: je ein Ball aufgehoben/gekauft
-static int tennisBallCount = 0;      // TENNISBALL: Baelle in der Hand/ im Vorrat (0..12)
-static float tennisThrowT = -1.0f;   // TENNISBALL: -1 ruhig, sonst Wurfzeit (Aushol/Release/Nachlauf)
+static bool hasMesser  __attribute__((section(".bss")))= false;
+static bool hasSchlaeger  __attribute__((section(".bss")))= false;
+static bool hasSchlagring  __attribute__((section(".bss")))= false;   // COMBAT-EXPANSION: Waffen-Willi
+static bool hasBrecheisen  __attribute__((section(".bss")))= false;
+static bool hasElektro  __attribute__((section(".bss")))= false;
+static int cbtElektroCharge  __attribute__((section(".data")))= 100;   // 0..100, Schock kostet 25
+static bool hasGarlic  __attribute__((section(".bss")))= false;       // Slot 4 (Definition hier, COMBAT-EXPANSION)
+static bool hasTennisBall  __attribute__((section(".bss")))= false;   // Slot 8: je ein Ball aufgehoben/gekauft
+static int tennisBallCount  __attribute__((section(".bss")))= 0;      // TENNISBALL: Baelle in der Hand/ im Vorrat (0..12)
+static float tennisThrowT  __attribute__((section(".data")))= -1.0f;   // TENNISBALL: -1 ruhig, sonst Wurfzeit (Aushol/Release/Nachlauf)
 static TennisProj tennisProj;        // TENNISBALL: fliegender/ liegender Ball (ein Projektil)
-static int tennisHeldMesh = -1;      // Mesh-Instanz Ball in der Hand
-static int tennisProjMesh = -1;      // Mesh-Instanz fliegender Ball
+static int tennisHeldMesh  __attribute__((section(".data")))= -1;      // Mesh-Instanz Ball in der Hand
+static int tennisProjMesh  __attribute__((section(".data")))= -1;      // Mesh-Instanz fliegender Ball
 static int tennisGroundMesh[3] = {-1, -1, -1}; // Mesh-Instanzen Boden-Baelle
 static float tennisGroundX[3] = {1.8f, 5.4f, 1.4f};
 static float tennisGroundY[3] = {-5.6f, -34.2f, -35.0f};
@@ -3258,45 +3306,45 @@ struct TennisGroundInit {
     }
 };
 static TennisGroundInit tennisGroundInitInstance;
-static bool tennisGroundTaken[3] = {false, false, false};
+static bool tennisGroundTaken[3] __attribute__((section(".bss"))) = {false, false, false};
 static float tennisGroundRespawnT[3] = {0.0f, 0.0f, 0.0f};
-static float tennisHeldRoll = 0.0f;  // Naht-Rotation des gehaltenen Balls
-static bool tennisLabLayout = true;    // TENNISBALL: LAB-Welt aktiv (Default wie LAB522; loadCheckpoint setzt es)
+static float tennisHeldRoll  __attribute__((section(".bss")))= 0.0f;  // Naht-Rotation des gehaltenen Balls
+static bool tennisLabLayout  __attribute__((section(".data")))= true;    // TENNISBALL: LAB-Welt aktiv (Default wie LAB522; loadCheckpoint setzt es)
 // TENNISBALL-SFX-Arten (eigene Logik; gespielt auf Bestands-Kinds, s. tennisSfxPlay)
 static const int TENNIS_SFX_THROW = 0, TENNIS_SFX_BODY = 1, TENNIS_SFX_HEAD = 2, TENNIS_SFX_BOUNCE = 3;
-static int equippedSlot = 0;
-static int cfgPreisMesser = 25;
-static int cfgPreisSchlaeger = 40;
-static int baumarktWaffSel = 0;   // 0 = Messer, 1 = Schlaeger (D-Pad horizontal am Baumarkt)
-static float weaponSwingT = 0.0f;
-static float weaponSwingCd = 0.0f;
+static int equippedSlot  __attribute__((section(".bss")))= 0;
+static int cfgPreisMesser  __attribute__((section(".data")))= 25;
+static int cfgPreisSchlaeger  __attribute__((section(".data")))= 40;
+static int baumarktWaffSel  __attribute__((section(".bss")))= 0;   // 0 = Messer, 1 = Schlaeger (D-Pad horizontal am Baumarkt)
+static float weaponSwingT  __attribute__((section(".bss")))= 0.0f;
+static float weaponSwingCd  __attribute__((section(".bss")))= 0.0f;
 // 526b: ausstehender Nahkampf-Schwung (Treffer erst in der Schwungmitte);
 // vor cbtResetLive deklariert, damit Laden den Pending-Timer loescht (H1).
-static float meleePendT526 = 0.0f;
-static int meleePendSlot526 = 0, meleePendKind526 = 0, meleePendQual526 = 1;
-static float vmAimBlend = 0.0f;
-static float vmRecoilT = 0.0f;
-static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
+static float meleePendT526  __attribute__((section(".bss")))= 0.0f;
+static int meleePendSlot526  __attribute__((section(".bss")))= 0, meleePendKind526  __attribute__((section(".bss")))= 0, meleePendQual526  __attribute__((section(".data")))= 1;
+static float vmAimBlend  __attribute__((section(".bss")))= 0.0f;
+static float vmRecoilT  __attribute__((section(".bss")))= 0.0f;
+static float vmMuzzleT  __attribute__((section(".bss")))= 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
 static int vmCpu[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // R16: 16 Slots (vorher griff Slot 12 daneben)
 // COMBAT-EXPANSION Live-Zustand (Box/Messer/Shop, nicht im Sprint-
 // Ausdauer-Flag `stamina` oben vermischt; Reset in cbtResetLive).
-static float cbtStamina = 100.0f;    // Box-Ausdauer 0..100
-static int cbtComboIdx = 0;          // Kette: Jab/Cross/Haken/Uppercut
-static float cbtGapT = 99.0f;        // Zeit seit letztem Schwung (Timing)
-static float cbtComboT = 99.0f;
-static float cbtCounterT = 0.0f;     // Konter-Fenster nach Parieren
-static float cbtDodgeT = 0.0f;       // Ausweichen: kurze Untreffbarkeit
-static bool cbtGuardHeld = false;    // L2 im Kampf = Guard/Block
-static float cbtGuardEdgeT = 99.0f;  // Zeit seit Guard-Druecken (Parierfenster)
-static bool cbtBoutActive = false;   // Hinterhof-Boxkampf / Messerduell
-static int cbtBoutNpc = -1;
-static int cbtBoutMode = 0;          // 0 Boxen, 1 Messer
-static float cbtNpcActT = 0.0f;
-static int cbtNpcSeed = 1;
-static int cbtPlayerBleedStacks = 0; // Spieler-Blutung im Messerduell
-static float cbtPlayerBleedT = 0.0f;
-static int cbtBoxWins = 0, cbtBoxLosses = 0, cbtBuys = 0;
-static bool williShopOpen = false;   // Waffen-Willi-Laden (kein Pause-Panel)
+static float cbtStamina  __attribute__((section(".data")))= 100.0f;    // Box-Ausdauer 0..100
+static int cbtComboIdx  __attribute__((section(".bss")))= 0;          // Kette: Jab/Cross/Haken/Uppercut
+static float cbtGapT  __attribute__((section(".data")))= 99.0f;        // Zeit seit letztem Schwung (Timing)
+static float cbtComboT  __attribute__((section(".data")))= 99.0f;
+static float cbtCounterT  __attribute__((section(".bss")))= 0.0f;     // Konter-Fenster nach Parieren
+static float cbtDodgeT  __attribute__((section(".bss")))= 0.0f;       // Ausweichen: kurze Untreffbarkeit
+static bool cbtGuardHeld  __attribute__((section(".bss")))= false;    // L2 im Kampf = Guard/Block
+static float cbtGuardEdgeT  __attribute__((section(".data")))= 99.0f;  // Zeit seit Guard-Druecken (Parierfenster)
+static bool cbtBoutActive  __attribute__((section(".bss")))= false;   // Hinterhof-Boxkampf / Messerduell
+static int cbtBoutNpc  __attribute__((section(".data")))= -1;
+static int cbtBoutMode  __attribute__((section(".bss")))= 0;          // 0 Boxen, 1 Messer
+static float cbtNpcActT  __attribute__((section(".bss")))= 0.0f;
+static int cbtNpcSeed  __attribute__((section(".data")))= 1;
+static int cbtPlayerBleedStacks  __attribute__((section(".bss")))= 0; // Spieler-Blutung im Messerduell
+static float cbtPlayerBleedT  __attribute__((section(".bss")))= 0.0f;
+static int cbtBoxWins  __attribute__((section(".bss")))= 0, cbtBoxLosses  __attribute__((section(".bss")))= 0, cbtBuys  __attribute__((section(".bss")))= 0;
+static bool williShopOpen  __attribute__((section(".bss")))= false;   // Waffen-Willi-Laden (kein Pause-Panel)
 static int williSel = CBT_KNIFE;
 static bool weaponOwnedSlot(int slot) {
     if (slot == CBT_FIST) return true;
@@ -3349,12 +3397,12 @@ static const char *kInvDesc[INV_COUNT] = {
     "TRINKEN: PEGEL +18", "TRINKEN: PEGEL +45",
     "SCHACHTEL OEFFNEN / KIPPE RAUCHEN", "WERKZEUG: QUADRAT HALTEN = RITZEN"};
 static int invCount[INV_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static float invCoffeeT = 0.0f;   // Restzeit des Kaffee-Sprint-Boosts
-static int pauseTab = 0;          // 0 = Status, 1 = Inventar, 2 = Karte (458)
-static int pauseMapZoom = 0;      // 458-KARTE: 0=Gesamt, 1..3 Zoom
-static float pauseMapCX = 0.0f, pauseMapCY = 0.0f; // 458: View-Mitte (Welt)
-static bool pauseMapInit = false; // 458: Mitte einmal auf Spieler setzen
-static bool pauseMapLabels = true; // 458: POI-Namen in der Karte (Viereck)
+static float invCoffeeT  __attribute__((section(".bss")))= 0.0f;   // Restzeit des Kaffee-Sprint-Boosts
+static int pauseTab  __attribute__((section(".bss")))= 0;          // 0 = Status, 1 = Inventar, 2 = Karte (458)
+static int pauseMapZoom  __attribute__((section(".bss")))= 0;      // 458-KARTE: 0=Gesamt, 1..3 Zoom
+static float pauseMapCX  __attribute__((section(".bss")))= 0.0f, pauseMapCY  __attribute__((section(".bss")))= 0.0f; // 458: View-Mitte (Welt)
+static bool pauseMapInit  __attribute__((section(".bss")))= false; // 458: Mitte einmal auf Spieler setzen
+static bool pauseMapLabels  __attribute__((section(".data")))= true; // 458: POI-Namen in der Karte (Viereck)
 // ---- 598 NAVI (587-Port auf 596-Hesepe): Ziele/Graph auf echter Regerstrasse ----
 // Nicht-const .data (GP/lit4-Grenze Stock -G8 wie 592h); Knoten dm (short), Kanten uchar.
 // Graph: LAB/W-Trunk (587, gegen streets477 geprueft) -> Regerstrasse roads596 (+Shop-Snaps) -> E-Trunk/Bahnhof.
@@ -3395,19 +3443,19 @@ static const unsigned char kNaviEdge587[55][2] = {
     {35, 41}, {41, 42}, {42, 43}, {43, 44}, {44, 45}, {45, 46}, {46, 47}, {47, 48},
     {48, 49}, {49, 50}, {50, 51}, {51, 52}, {52, 53}, {53, 54}, {54, 55}
 };
-static bool naviOn587 = false;
-static int naviIdx587 = -1;
-static int naviSel587 = 1;
+static bool naviOn587  __attribute__((section(".bss")))= false;
+static int naviIdx587  __attribute__((section(".data")))= -1;
+static int naviSel587  __attribute__((section(".data")))= 1;
 static short naviRouteX587[72], naviRouteY587[72]; // Welt-Polyline Start..Ziel in dm
-static int naviRouteN587 = 0;
-static float naviRoadM587 = 0.0f;
-static float naviFromX587 = 0.0f, naviFromY587 = 0.0f;
+static int naviRouteN587  __attribute__((section(".bss")))= 0;
+static float naviRoadM587  __attribute__((section(".bss")))= 0.0f;
+static float naviFromX587  __attribute__((section(".bss")))= 0.0f, naviFromY587  __attribute__((section(".bss")))= 0.0f;
 static float naviDist587[64];
 static signed char naviPrev587[64];
 static unsigned char naviDone587[64];
 static const float kPauseMapViewW458[4] = {19456.0f, 1200.0f, 600.0f, 250.0f}; // [[458-KARTE-VIEW]]
 static const float kPauseMapPlotW458 = 267.0f, kPauseMapPlotH458 = 240.0f; // [[458-KARTE-PLOT]]          // 0 = Status/Missionen, 1 = Inventar
-static int invSel = 0;            // Auswahl im Inventar-Tab (0..8)
+static int invSel  __attribute__((section(".bss")))= 0;            // Auswahl im Inventar-Tab (0..8)
 struct InvPickup {
     float x, y;
     int item;
@@ -3427,32 +3475,32 @@ static InvPickup invPickups[9] = {
     { -34.0f, -28.40f, INV_AKTENORDNER,  -1, false, 0.0f},
     { -820.7693f, 569.0145f, INV_RASIER, -1, false, 0.0f}, // LAB522 (LAB-b C13): lokal (12,2.5) -> LAB-Frame
 };
-static bool reloading = false;
-static float reloadTimer = 0.0f;
-static bool aiming = false;
-static int aimTargetIdx = -1;
-static int disarmTargetIdx = -1;
-static float disarmProgress = 0.0f;   // 0..1 while SQUARE is held
-static float disarmNotice = 0.0f;     // seconds the officer needs to notice
-static float disarmDelay = 2.8f;
+static bool reloading  __attribute__((section(".bss")))= false;
+static float reloadTimer  __attribute__((section(".bss")))= 0.0f;
+static bool aiming  __attribute__((section(".bss")))= false;
+static int aimTargetIdx  __attribute__((section(".data")))= -1;
+static int disarmTargetIdx  __attribute__((section(".data")))= -1;
+static float disarmProgress  __attribute__((section(".bss")))= 0.0f;   // 0..1 while SQUARE is held
+static float disarmNotice  __attribute__((section(".bss")))= 0.0f;     // seconds the officer needs to notice
+static float disarmDelay  __attribute__((section(".data")))= 2.8f;
 static uint32 prevButtons = 0;
 
 static int wasteCpu[6];
 static float wasteX[6], wasteY[6];
-static bool wasteActive[6];
-static int wasteCount = 0;
+static bool wasteActive[6] __attribute__((section(".bss")));
+static int wasteCount  __attribute__((section(".bss")))= 0;
 // Chunk C3: Kot-Notstand: WC verstopft, braune Haufen im Flur (eigener Pool,
 // getrennt vom Muell der Muellabfuhr; wasteActive bleibt unangetastet).
 static const int kKotMax = 6;
 static int kotCpu[6];
 static float kotX[6], kotY[6], kotAge[6];
-static bool kotPileOn[6];
-static bool kotActive = false;
-static float kotNextIn = 90.0f;    // 70..110 s bis zum naechsten Notstand
-static float kotSpawnT = 0.0f;     // Sekunden bis zum naechsten Haufen
-static float kotEmergencyT = 0.0f; // Sekunden im laufenden Notstand
-static bool kotComplaintDone = false;
-static int kotCount = 0;
+static bool kotPileOn[6] __attribute__((section(".bss")));
+static bool kotActive  __attribute__((section(".bss")))= false;
+static float kotNextIn  __attribute__((section(".data")))= 90.0f;    // 70..110 s bis zum naechsten Notstand
+static float kotSpawnT  __attribute__((section(".bss")))= 0.0f;     // Sekunden bis zum naechsten Haufen
+static float kotEmergencyT  __attribute__((section(".bss")))= 0.0f; // Sekunden im laufenden Notstand
+static bool kotComplaintDone  __attribute__((section(".bss")))= false;
+static int kotCount  __attribute__((section(".bss")))= 0;
 static float kotRandRange(float lo, float hi) {
     return lo + (hi - lo) * ((float)(rand() % 1000) / 1000.0f);
 }
@@ -3463,11 +3511,11 @@ static void kotRecount() {
 // Chunk C1: Sprengwesten-Event (Kamikaze): genau ein aktiver Bewohner mit
 // 25-s-Countdown, QUADRAT-Entschaerfung aus der Naehe (50 %).
 // Flag, NPC-Index und Timer stehen im Checkpoint (siehe unten).
-static bool westeActive = false;
-static int westeNpc = -1;
-static float weste_countdown = 0.0f;
-static float weste_nextIn = 210.0f;   // Sekunden bis zum naechsten Versuch
-static int westeCpu = -1;             // rote Westen-Weltbox (lazy, blinkt)
+static bool westeActive  __attribute__((section(".bss")))= false;
+static int westeNpc  __attribute__((section(".data")))= -1;
+static float weste_countdown  __attribute__((section(".bss")))= 0.0f;
+static float weste_nextIn  __attribute__((section(".data")))= 210.0f;   // Sekunden bis zum naechsten Versuch
+static int westeCpu  __attribute__((section(".data")))= -1;             // rote Westen-Weltbox (lazy, blinkt)
 static float westeNextDelay() { return 180.0f + (float)(rand() % 61); }
 
 // Blut: flacher Decal-Pool (kein Extra-Mesh) und der Muellabfuhr-Ruf.
@@ -3475,37 +3523,37 @@ static const int kBloodPool = 12;
 static int bloodCpu[12];
 static float bloodX[12], bloodY[12], bloodR[12], bloodAge[12];
 static bool bloodActive[12];
-static int bloodNext = 0;
-static int corpseCallNpc = -1;
-static float corpseCallT = 0.0f;
+static int bloodNext  __attribute__((section(".bss")))= 0;
+static int corpseCallNpc  __attribute__((section(".data")))= -1;
+static float corpseCallT  __attribute__((section(".bss")))= 0.0f;
 static const int kMuellFee = 10;     // Sperrmuell-Gebuehr je Asylant
 static const int kStaatsBusse = 25;  // Busse fuer Schuss auf Staatsbuerger
-static bool staatsBusseOffen = false; // wird nach dem Checkpoint-Reload gebucht
-static int festnahmeBusseOffen393 = 0; // 393-CHECKPOINT: EUR, wird nach dem Reload gebucht
+static bool staatsBusseOffen  __attribute__((section(".bss")))= false; // wird nach dem Checkpoint-Reload gebucht
+static int festnahmeBusseOffen393  __attribute__((section(".bss")))= 0; // 393-CHECKPOINT: EUR, wird nach dem Reload gebucht
 
 enum GameState { GS_PLAY = 0, GS_FAIL = 1, GS_MENU = 2 };
 static int gameState = GS_PLAY;
-static float failTimer = 0.0f;
+static float failTimer  __attribute__((section(".bss")))= 0.0f;
 enum Outcome482 { LOAD482, KO482, ARREST482, ABORT482 };
 static Outcome482 outcome482=LOAD482;
-static float custody482=0, custodyTouch482=0, disarmCooldown=0; // 543 W3.3a: custodyTouch482 = Beruehrungs-Festnahme bei Bewegung (1 s)
-static volatile unsigned audioEpoch482=0;
-static volatile int audioCut482=0;
+static float custody482 __attribute__((section(".bss")))=0, custodyTouch482 __attribute__((section(".bss")))=0, disarmCooldown __attribute__((section(".bss")))=0; // 543 W3.3a: custodyTouch482 = Beruehrungs-Festnahme bei Bewegung (1 s)
+static volatile unsigned audioEpoch482 __attribute__((section(".bss")))=0;
+static volatile int audioCut482 __attribute__((section(".bss")))=0;
 static void resetAudio482();
 static void resetVillage482();
 static void bulliSyncMesh();
 
 // CheckpointState folgt unten nach der Penalty-Definition (voller Stand).
-static bool checkpointInside = false;
+static bool checkpointInside  __attribute__((section(".bss")))= false;
 
 static char msgLines[5][44];
-static int msgCount = 0;
-static int msgR = 255, msgG = 255, msgB = 255;
-static float msgTtl = 0.0f;
-static bool msgModal = false;         // must be confirmed with CROSS
-static bool msgPulse = false;         // pulsierende Anzeige ohne Modal-Sperre (Steuerwarnung)
+static int msgCount  __attribute__((section(".bss")))= 0;
+static int msgR  __attribute__((section(".data")))= 255, msgG  __attribute__((section(".data")))= 255, msgB  __attribute__((section(".data")))= 255;
+static float msgTtl  __attribute__((section(".bss")))= 0.0f;
+static bool msgModal  __attribute__((section(".bss")))= false;         // must be confirmed with CROSS
+static bool msgPulse  __attribute__((section(".bss")))= false;         // pulsierende Anzeige ohne Modal-Sperre (Steuerwarnung)
 static int modalKind = MODAL_NONE;
-static float modalAnimT = 0.0f;         // Pulsphase der Wartemarkierung (laeuft auch im Dialog)
+static float modalAnimT  __attribute__((section(".bss")))= 0.0f;         // Pulsphase der Wartemarkierung (laeuft auch im Dialog)
 static char hintText[56];
 
 // ---- Tageskreis (Zwischenfassung): 6 Stationen per Kreuz-Knopf ----
@@ -3513,9 +3561,9 @@ static char hintText[56];
 // Reinigung (Werkstatt) und Beratung. Jede Station einmal pro
 // Runde erledigen; alle sechs geben 15 EUR Bonus und eine neue
 // Runde startet. Stationen stehen bei den Zonen aus scene.json.
-static bool tagesDone[6];
-static int tagesCount = 0;
-static int nearStation = -1;   // von updateGame je Bildfolge gesetzt
+static bool tagesDone[6] __attribute__((section(".bss")));
+static int tagesCount  __attribute__((section(".bss")))= 0;
+static int nearStation  __attribute__((section(".data")))= -1;   // von updateGame je Bildfolge gesetzt
 static const char *kTagesName[6] = {"AUFNAHME", "SCHLAFEN", "ESSEN",
                                   "DUSCHEN", "REINIGUNG", "BERATUNG"};
 // LAB522 (LAB-b C02/C16): Stationspunkte lokal -> LAB-Frame (Weltwerte).
@@ -3532,28 +3580,28 @@ static Lab522TagesInit lab522TagesInitInstance;
 // ---- weekly tax audit state (slow-start economy) -----------------
 // Werte sind Variablen: die Lua-Schicht (CFG in SCRIPTS.LUA) darf sie
 // beim Start ueberschreiben; die Regeln bleiben in C++ (siehe unten).
-static float kWeekSeconds = 480.0f;   // one game week (CFG: steuer_woche_sek)
-static float cfgDaySeconds = 1800.0f; // voller 24h-Tag: 60 Echtsekunden je Spielstunde (CFG: tag_dauer_sek)
-static float cfgGoalSeconds = 360.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
+static float kWeekSeconds  __attribute__((section(".data")))= 480.0f;   // one game week (CFG: steuer_woche_sek)
+static float cfgDaySeconds  __attribute__((section(".data")))= 1800.0f; // voller 24h-Tag: 60 Echtsekunden je Spielstunde (CFG: tag_dauer_sek)
+static float cfgGoalSeconds  __attribute__((section(".data")))= 360.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
 static float cfgWalkTempo = k527JogTempo;    // 527: Joggen bei Vollausschlag (CFG: lauf_tempo); Gehen 1,5 m/s bei halbem Ausschlag
 static float cfgSprintTempo = k527SprintTempo; // 527: Sprinten 6,0 m/s (CFG: sprint_tempo; ein Lua-Wert wuerde weiter ueberschreiben)
-static float cfgKopfwippen = 1.0f; // 527b: Kopfwippen an=1/aus=0 (CFG: kopfwippen; Standard an, Amplitude wie 527)
-static int kCaregiverHireCost = 30;
-static int kAssignCost = 5;           // papers wage per assignment
-static int cfgIncomePerResident = 2;  // slow-start income every 10 s
-static int cfgComplaintAnswerCost = 10;
-static int cfgComplaintPayCost = 18;
-static int cfgComplaintAnzeigeCost = 30;
+static float cfgKopfwippen  __attribute__((section(".data")))= 1.0f; // 527b: Kopfwippen an=1/aus=0 (CFG: kopfwippen; Standard an, Amplitude wie 527)
+static int kCaregiverHireCost  __attribute__((section(".data")))= 30;
+static int kAssignCost  __attribute__((section(".data")))= 5;           // papers wage per assignment
+static int cfgIncomePerResident  __attribute__((section(".data")))= 2;  // slow-start income every 10 s
+static int cfgComplaintAnswerCost  __attribute__((section(".data")))= 10;
+static int cfgComplaintPayCost  __attribute__((section(".data")))= 18;
+static int cfgComplaintAnzeigeCost  __attribute__((section(".data")))= 30;
 // Bankkredit wie in der Web-Version: Betreuer wird eingestellt, die
 // fehlende Differenz steht als Strafe (KREDIT) offen - nur bis zum
 // Limit; darueber gilt weiter die alte Ablehnung.
-static bool cfgBankCreditEnabled = true;
-static int cfgBankCreditLimit = 30;
+static bool cfgBankCreditEnabled  __attribute__((section(".data")))= true;
+static int cfgBankCreditLimit  __attribute__((section(".data")))= 30;
 static const int kMaxCaregivers = 3;
-static float weekTimeLeft = 480.0f;
-static int weekNumber = 1;
-static int geld = 60;                       // slow start, like the web game
-static int ruf = 70;                        // reputation 0..100
+static float weekTimeLeft  __attribute__((section(".data")))= 480.0f;
+static int weekNumber  __attribute__((section(".data")))= 1;
+static int geld  __attribute__((section(".data")))= 60;                       // slow start, like the web game
+static int ruf  __attribute__((section(".data")))= 70;                        // reputation 0..100
 // ---- Resident Need Pyramid + Essence-App + Tanz-Side-Event -------
 // Sieben Beduerfnisse je Bewohnergruppe (0..100): Ruhe, Essen, Schlaf,
 // Sauberkeit, Privatsphaere, Musik, Anerkennung. Sie sinken langsam und
@@ -3572,20 +3620,20 @@ static const char *kNeedName[7] = {"RUHE", "ESSEN", "SCHLAF", "SAUBER",
 static float needsNow[7] = {72.0f, 76.0f, 72.0f, 70.0f, 68.0f, 58.0f, 66.0f};
 static const float kNeedDecay[7] = {0.045f, 0.050f, 0.040f, 0.055f,
                                     0.030f, 0.035f, 0.025f};
-static float essenceBonusPt = 0.0f;   // Event-Beitrag zur Bewertung (-0.9..+0.6)
-static bool tanzActive = false;       // Tanz-Side-Event laeuft
-static int essenceResolved = 0, essenceIgnored = 0;
-static int tanzResolved = 0, tanzIgnored = 0;
-static float quietUntilClock = -1.0f; // Ruhezeiten (Spielsekunden, gameClock)
-static float musicUntilClock = -1.0f; // Musikzeiten (Spielsekunden, gameClock)
-static float cfgTanzIntervall = 270.0f;  // Lua CFG: tanz_event_intervall
-static int cfgTanzGeld = 12;             // Lua CFG: tanz_belohnung_geld
-static int cfgTanzRuf = 3;               // Lua CFG: tanz_belohnung_ruf
-static float cfgEssenceBonusAb = 4.2f;   // Lua CFG: essence_bonus_ab
-static float cfgEssenceStrafeUnter = 2.5f; // Lua CFG: essence_strafe_unter
+static float essenceBonusPt  __attribute__((section(".bss")))= 0.0f;   // Event-Beitrag zur Bewertung (-0.9..+0.6)
+static bool tanzActive  __attribute__((section(".bss")))= false;       // Tanz-Side-Event laeuft
+static int essenceResolved  __attribute__((section(".bss")))= 0, essenceIgnored  __attribute__((section(".bss")))= 0;
+static int tanzResolved  __attribute__((section(".bss")))= 0, tanzIgnored  __attribute__((section(".bss")))= 0;
+static float quietUntilClock  __attribute__((section(".data")))= -1.0f; // Ruhezeiten (Spielsekunden, gameClock)
+static float musicUntilClock  __attribute__((section(".data")))= -1.0f; // Musikzeiten (Spielsekunden, gameClock)
+static float cfgTanzIntervall  __attribute__((section(".data")))= 270.0f;  // Lua CFG: tanz_event_intervall
+static int cfgTanzGeld  __attribute__((section(".data")))= 12;             // Lua CFG: tanz_belohnung_geld
+static int cfgTanzRuf  __attribute__((section(".data")))= 3;               // Lua CFG: tanz_belohnung_ruf
+static float cfgEssenceBonusAb  __attribute__((section(".data")))= 4.2f;   // Lua CFG: essence_bonus_ab
+static float cfgEssenceStrafeUnter  __attribute__((section(".data")))= 2.5f; // Lua CFG: essence_strafe_unter
 struct EssenceReview { int stars10; int timeSec; char text[44]; };
 static EssenceReview essenceReviews[4];
-static int essenceReviewCount = 0;
+static int essenceReviewCount  __attribute__((section(".bss")))= 0;
 // Reine Bewertungsformel (auch fuer den Selbsttest): Schnitt der
 // Pyramide (0..4) + Event-Beitrag + Sauberkeits-Korrektur + kleiner
 // Ruf-Beitrag, geklemmt auf 1.0..5.0 Sterne.
@@ -3611,26 +3659,26 @@ static void needBoost(int idx, float amt) {
     if (needsNow[idx] < 0.0f) needsNow[idx] = 0.0f;
     if (needsNow[idx] > 100.0f) needsNow[idx] = 100.0f;
 }
-static float incomeTimer = 0.0f;
-static bool mustHireCaregiver = false;      // audit obligation after fines
-static bool taxWarned = false;              // 15s warning shown this week
-static int taxOfficerIdx = -1;
-static bool taxOfficerIn = false;           // officer walks in / stays
-static float taxOfficerLeaveIn = 0.0f;
-static int paperChannelNpc = -1;            // player does papers (bound)
+static float incomeTimer  __attribute__((section(".bss")))= 0.0f;
+static bool mustHireCaregiver  __attribute__((section(".bss")))= false;      // audit obligation after fines
+static bool taxWarned  __attribute__((section(".bss")))= false;              // 15s warning shown this week
+static int taxOfficerIdx  __attribute__((section(".data")))= -1;
+static bool taxOfficerIn  __attribute__((section(".bss")))= false;           // officer walks in / stays
+static float taxOfficerLeaveIn  __attribute__((section(".bss")))= 0.0f;
+static int paperChannelNpc  __attribute__((section(".data")))= -1;            // player does papers (bound)
 struct Penalty { char name[12]; int amount; };
 static const int kMaxPenalties = 24;
 static Penalty penalties[24];
-static int penaltyCount = 0;
+static int penaltyCount  __attribute__((section(".bss")))= 0;
 struct Complaint { int resIdx; bool anzeige; };
 static Complaint complaints[6];
-static int complaintCount = 0;
-static float lastComplaintAt = -1000.0f; // Ruheabstand: max. 1 neue Beschwerde je 30 s
-static int taxDlgFine = 0, taxDlgRuf = 0, taxDlgOffen = 0, taxDlgFehler = 0;
+static int complaintCount  __attribute__((section(".bss")))= 0;
+static float lastComplaintAt  __attribute__((section(".data")))= -1000.0f; // Ruheabstand: max. 1 neue Beschwerde je 30 s
+static int taxDlgFine  __attribute__((section(".bss")))= 0, taxDlgRuf  __attribute__((section(".bss")))= 0, taxDlgOffen  __attribute__((section(".bss")))= 0, taxDlgFehler  __attribute__((section(".bss")))= 0;
 // ---- Gameplay-Ausbau: Uhr, Upgrades, Missionen, Zielanzeige -----
-static float gameClock = 0.0f;              // Spielsekunden (fuer 60s-Regel)
-static int s_boxAllocFail519 = 0;
-static float s_boxAllocFailPrint519 = -1.0f;
+static float gameClock  __attribute__((section(".bss")))= 0.0f;              // Spielsekunden (fuer 60s-Regel)
+static int s_boxAllocFail519  __attribute__((section(".bss")))= 0;
+static float s_boxAllocFailPrint519  __attribute__((section(".data")))= -1.0f;
 static void boxAllocFail519Bump() { // 519c (N4): Zaehler, Ausgabe hoechstens 1x pro Spielsekunde
     s_boxAllocFail519++;
     if (s_boxAllocFail519 == 1 || gameClock - s_boxAllocFailPrint519 >= 1.0f) {
@@ -3649,8 +3697,8 @@ static void boxAllocFail519Bump() { // 519c (N4): Zaehler, Ausgabe hoechstens 1x
 // (Radar-Goldblip) - 479 zeichnet dafuer keine eigenen Panels.
 static char hud480ObjText[64] = "";
 static char hud480ObjKey[64] = "";
-static float hud480ObjUntil = -1.0f;
-static float hud480ObjSetAt = -1.0f;
+static float hud480ObjUntil  __attribute__((section(".data")))= -1.0f;
+static float hud480ObjSetAt  __attribute__((section(".data")))= -1.0f;
 static void hud480Objective(const char *text, const char *key, float ttlSec) {
     if (!text) text = "";
     if (!key) key = text;
@@ -3675,21 +3723,21 @@ static void hud486Marker(int slot, float x, float y, bool visible) {
     Hud486Point &p=hud486Points[slot];
     p.x=x; p.y=y; p.on=visible;
 }
-static bool firstPaperDone = false;         // erste erledigte Papierarbeit
-static bool msgSticky = false;              // Beschwerde-Banner (nicht-modal, bleibt)
+static bool firstPaperDone  __attribute__((section(".bss")))= false;         // erste erledigte Papierarbeit
+static bool msgSticky  __attribute__((section(".bss")))= false;              // Beschwerde-Banner (nicht-modal, bleibt)
 // 544: Beschwerde-Banner verfaellt nach 30 s (W3.2a2); weicher
 // Ueberfall-/394-Dialog (W3.2b, Muster g518bcTaxSoft).
-static float complaintBannerSince544 = -1.0f;
-static int complaintDeadRes544 = -1;
-static bool complaintDeadAnz544 = false;
-static int g544SoftDlg = 0;
-static float g544SoftHp544 = -1.0f;
+static float complaintBannerSince544  __attribute__((section(".data")))= -1.0f;
+static int complaintDeadRes544  __attribute__((section(".data")))= -1;
+static bool complaintDeadAnz544  __attribute__((section(".bss")))= false;
+static int g544SoftDlg  __attribute__((section(".bss")))= 0;
+static float g544SoftHp544  __attribute__((section(".data")))= -1.0f;
 static char pendLines[4][44];               // eine wartende Meldung hinter Modal/Banner
-static int pendCount = 0, pendR = 255, pendG = 255, pendB = 255;
-static float pendTtl = 3.0f;
-static int upBettenLv = 0, upTempoLv = 0, upBotLv = 0, upQualLv = 0; // je 0..3
-static int upgSel = 0;                      // gewaehltes Upgrade (Werkbank/DREIECK)
-static float upgArmT = 0.0f;                // KREUZ kauft, solange dies laeuft
+static int pendCount  __attribute__((section(".bss")))= 0, pendR  __attribute__((section(".data")))= 255, pendG  __attribute__((section(".data")))= 255, pendB  __attribute__((section(".data")))= 255;
+static float pendTtl  __attribute__((section(".data")))= 3.0f;
+static int upBettenLv  __attribute__((section(".bss")))= 0, upTempoLv  __attribute__((section(".bss")))= 0, upBotLv  __attribute__((section(".bss")))= 0, upQualLv  __attribute__((section(".bss")))= 0; // je 0..3
+static int upgSel  __attribute__((section(".bss")))= 0;                      // gewaehltes Upgrade (Werkbank/DREIECK)
+static float upgArmT  __attribute__((section(".bss")))= 0.0f;                // KREUZ kauft, solange dies laeuft
 static int upgCost[4] = {45, 55, 80, 65};   // Betten, Tempo, Bot, Qualitaet
 
 // ---- Personal + Heim-Meilensteine (Incremental-Kern) --------------
@@ -3704,19 +3752,19 @@ static int staffCostBase[4] = {120, 140, 180, 220}; // EUR je Stufe (CFG)
 static int cfgStaffRate[4][3] = {{6, 12, 20}, {5, 10, 18}, {0, 0, 0}, {12, 25, 45}};
 static float cfgKuecheSek[3] = {20.0f, 14.0f, 10.0f};      // Essen-Automatik
 static float cfgPutzCleanSek[3] = {30.0f, 25.0f, 20.0f};   // Muell-Automatik
-static float cfgPutzRufSek = 45.0f;                        // +1 Ruf je Takt
+static float cfgPutzRufSek  __attribute__((section(".data")))= 45.0f;                        // +1 Ruf je Takt
 static float cfgSachSek[3] = {45.0f, 30.0f, 20.0f};        // Papiere-Automatik
-static int cfgSicherheitProzent = 40;                      // Zeitbonus bei Lv 3
-static int cfgMsGeld1 = 100, cfgMsGeld4 = 500;
-static int cfgMsGeld7 = 1500, cfgMsGeld9 = 3000;
-static int cfgMsRuf = 85;
-static int cfgMsBonusProzent = 5;                          // je Meilenstein
-static unsigned int milestoneMask = 0;                     // 10 Bits, dauerhaft
-static int incrEarned = 0, incrStations = 0, incrDeliveries = 0, incrTaxWeeks = 0;
-static float staffPassiveAcc = 0.0f;
-static float staffKuecheT = 0.0f, staffPutzCleanT = 0.0f;
-static float staffPutzRufT = 0.0f, staffSachT = 0.0f;
-static int pauseStaffSel = 0;                              // Pause: DREIECK-Wahl
+static int cfgSicherheitProzent  __attribute__((section(".data")))= 40;                      // Zeitbonus bei Lv 3
+static int cfgMsGeld1  __attribute__((section(".data")))= 100, cfgMsGeld4  __attribute__((section(".data")))= 500;
+static int cfgMsGeld7  __attribute__((section(".data")))= 1500, cfgMsGeld9  __attribute__((section(".data")))= 3000;
+static int cfgMsRuf  __attribute__((section(".data")))= 85;
+static int cfgMsBonusProzent  __attribute__((section(".data")))= 5;                          // je Meilenstein
+static unsigned int milestoneMask  __attribute__((section(".bss")))= 0;                     // 10 Bits, dauerhaft
+static int incrEarned  __attribute__((section(".bss")))= 0, incrStations  __attribute__((section(".bss")))= 0, incrDeliveries  __attribute__((section(".bss")))= 0, incrTaxWeeks  __attribute__((section(".bss")))= 0;
+static float staffPassiveAcc  __attribute__((section(".bss")))= 0.0f;
+static float staffKuecheT  __attribute__((section(".bss")))= 0.0f, staffPutzCleanT  __attribute__((section(".bss")))= 0.0f;
+static float staffPutzRufT  __attribute__((section(".bss")))= 0.0f, staffSachT  __attribute__((section(".bss")))= 0.0f;
+static int pauseStaffSel  __attribute__((section(".bss")))= 0;                              // Pause: DREIECK-Wahl
 static const char *kStaffName[4] = {"KUECHENHILFE", "PUTZKRAFT",
                                     "SICHERHEITSKRAFT", "SACHBEARBEITER"};
 static const char *kStaffInfo[4] = {"TOPPT ESSEN AUF + EUR/MIN",
@@ -3775,9 +3823,9 @@ static float robberyFactorForLv(int lv) {
     if (lv > 3) lv = 3;
     return 1.0f - 0.12f * (float)lv;
 }
-static float botTimer = 0.0f;               // Auto-Helfer-Takt
+static float botTimer  __attribute__((section(".bss")))= 0.0f;               // Auto-Helfer-Takt
 static int missionDone[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static int missionCount = 0;
+static int missionCount  __attribute__((section(".bss")))= 0;
 static const char *kMissionTitel[10] = {"TAGESKREIS", "BETREUER", "DORF-LIEFERUNG",
                                       "STEUERWOCHE", "UPGRADE", "SYNAGOGE SICHER",
                                       "KREDIT TILGEN", "BETTEN-AUSBAU",
@@ -3799,11 +3847,11 @@ static const char *kStoryZiel[6] = {"ERSTE STATION PER KREUZ",
                                    "ERSTES UPGRADE AN WERKBANK KAUFEN",
                                    "EINDRINGLINGE OHNE GEWALT VERTREIBEN",
                                    "STEUERPRUEFUNG PER KREUZ BESTAETIGEN"};
-static int storyChapter = 0;          // 0..5 aktiv, 6 = Story fertig
-static bool storyStationDone = false; // erste Station (bleibt nach Tageskreis-Runde)
+static int storyChapter  __attribute__((section(".bss")))= 0;          // 0..5 aktiv, 6 = Story fertig
+static bool storyStationDone  __attribute__((section(".bss")))= false; // erste Station (bleibt nach Tageskreis-Runde)
 // Rangsystem: Punkte aus Gesamtumsatz + Missionen + Ruf.
-static int totalEarned = 0;    // alle Gutschriften seit Spielstart
-static int shownRank = 0;      // gefeierter Rang (Banner nur beim Aufstieg)
+static int totalEarned  __attribute__((section(".bss")))= 0;    // alle Gutschriften seit Spielstart
+static int shownRank  __attribute__((section(".bss")))= 0;      // gefeierter Rang (Banner nur beim Aufstieg)
 static const char *kRankName[5] = {"PRAKTIKANT", "VERWALTER", "HEIMLEITER",
                                   "DORF-PATRON", "HESEPE-LEGENDE"};
 static int rankScore() { return totalEarned + missionCount * 60 + ruf * 3; }
@@ -3815,18 +3863,18 @@ static int rankIndex() {
     if (s >= 250) return 1;
     return 0;
 }
-static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
-static int menuPage = 0;           // Hauptmenue-Seite (GS_MENU)
-static int menuSel = 0;            // Hauptlisten-Auswahl
-static int menuOptSel = 0;         // Optionen-Auswahl
-static bool thirdPerson = true;    // Kamera: 0 = 1st-Person, 1 = Schulter (GTA-Standard)
-static float stamina = 1.0f;       // Sprint-Ausdauer 0..1
+static bool pauseOpen  __attribute__((section(".bss")))= false;     // Pause-/Uebersichts-Panel (START)
+static int menuPage  __attribute__((section(".bss")))= 0;           // Hauptmenue-Seite (GS_MENU)
+static int menuSel  __attribute__((section(".bss")))= 0;            // Hauptlisten-Auswahl
+static int menuOptSel  __attribute__((section(".bss")))= 0;         // Optionen-Auswahl
+static bool thirdPerson  __attribute__((section(".data")))= true;    // Kamera: 0 = 1st-Person, 1 = Schulter (GTA-Standard)
+static float stamina  __attribute__((section(".data")))= 1.0f;       // Sprint-Ausdauer 0..1
 // ---- Privates Vermoegen (Haus/Auto Hesepe, Raub, Entzug, Seminar) --
 // privHausStufe 0=kein Haus 1=Bungalow 2=Einfamilienhaus 3=Villa.
 // privAutoStufe 0=keins 1=Gebrauchtwagen 2=Limousine 3=Luxus-Wagen.
 // Wohlstand = Hauswert + Autowert - Raubschaden (privSchaden).
 // stressStatus 0=gesund 1=Raucher 2=Alkoholiker 3=psych. Belastung.
-static float dayClock = 10.5f;            // Spielstunde 0..24 (Definition frueh, Sky nutzt sie spaet)
+static float dayClock  __attribute__((section(".data")))= 10.5f;            // Spielstunde 0..24 (Definition frueh, Sky nutzt sie spaet)
 // 624-KOFFER/DRIFT/RAST: alle neuen Floats in einer .data-Tabelle (GP-Fenster-Schonung wie 617).
 static float k624[64] = {
     -817.881f, 552.804f,   // 0,1 Koffer 0 LAB-Vorhof-Ecke (lab522World u=2.0 v=-11.5, vor der SE-Fassade)
@@ -3877,11 +3925,11 @@ static float k624[64] = {
     0.08f,                 // 59 Goldschimmer-Fringe (nightBlob590)
     0.0f, 0.0f, 0.0f, 0.0f // 60..63 Reserve
 };
-static unsigned short foundMask624 = 0; // 624: Bitmaske gefundener Koffer (0 Heap)
-static float rastCd624 = 0.0f;          // 624: Rast-Cooldown s
-static float driftT624 = 0.0f;          // 624: laufende saubere Drift-Zeit s
-static float driftCd624 = 0.0f;         // 624: Drift-Bonus-Cooldown s
-static float driftPrevDmg624 = 0.0f;    // 624: Schaden-Vorframe (Anstieg = Crash, Drift verworfen)
+static unsigned short foundMask624  __attribute__((section(".bss")))= 0; // 624: Bitmaske gefundener Koffer (0 Heap)
+static float rastCd624  __attribute__((section(".bss")))= 0.0f;          // 624: Rast-Cooldown s
+static float driftT624  __attribute__((section(".bss")))= 0.0f;          // 624: laufende saubere Drift-Zeit s
+static float driftCd624  __attribute__((section(".bss")))= 0.0f;         // 624: Drift-Bonus-Cooldown s
+static float driftPrevDmg624  __attribute__((section(".bss")))= 0.0f;    // 624: Schaden-Vorframe (Anstieg = Crash, Drift verworfen)
 // 622: P0-4 Welt-Politur. Alle neuen Floats in einer .data-Tabelle (GP/lit4-Schonung).
 static float k622[] = {
     48.0f, 27.0f, 13.0f, 52.0f, 74.0f,              // 0 Halo-Radius,1 Mittel-Radius,2 Kern-Radius (px),3 Halo-Alpha max,4 Mittel-Alpha max (emitSky-Mond)
@@ -4165,7 +4213,7 @@ static volatile float k634[] __attribute__((section(".data"))) = {
     0.16f, 0.1f, 0.06f, 2.0f,      // 88 Aufsatz-W, 89 Aufsatz-H, 90 Strahl-Radius, 91 Zwei
     0.18f, 0.24f, 0.56f, 0.0f      // 92 Zaun-Koll-Tiefe, 93 Sandkasten-Rahmen-W, 94 Korbrand-W, 95 Reserve
 };
-static float trinkCd634 = 0.0f; // 634: Trinkbrunnen-Cooldown s
+static float trinkCd634  __attribute__((section(".bss")))= 0.0f; // 634: Trinkbrunnen-Cooldown s
 // 636-BAECKER/BUSHALTESTELLE/MOOD: alle neuen Floats in einer .data-Tabelle
 // (GP-Fenster-Schonung wie 635). Baeckerstand baecker636 auf freier
 // Dorfplatz-Suedecke (2,5/-38; Validator: >=2 m zu allen Strassen/
@@ -4254,84 +4302,84 @@ static volatile float k641[58] __attribute__((section(".data"))) = {
     0.025f, 0.02f,            // 55,56 Schwelle Mitten-z/Halbe z (Band 0,005..0,045, Hoehe 0,04)
     0.0f                      // 57 Reserve
 };
-static int privHausStufe = 0;
-static int privAutoStufe = 0;
-static int privSchaden = 0;
-static int stressStatus = 0;
-static float entzugTimer = 0.0f;          // s bis zum Entzug (nur Status 1/2)
-static float entzugToastT = 0.0f;
+static int privHausStufe  __attribute__((section(".bss")))= 0;
+static int privAutoStufe  __attribute__((section(".bss")))= 0;
+static int privSchaden  __attribute__((section(".bss")))= 0;
+static int stressStatus  __attribute__((section(".bss")))= 0;
+static float entzugTimer  __attribute__((section(".bss")))= 0.0f;          // s bis zum Entzug (nur Status 1/2)
+static float entzugToastT  __attribute__((section(".bss")))= 0.0f;
 // ---- Substanz (Chunk 1): Pegel/Rauchen, reine Regeln gta_substance.h ----
 static SubState subSt;
-static int subChanKind = -1; // 1 Bier 2 Wodka 3 Kippe 4 Kotzen (Adapter-Kanal)
-static float subChanProg = 0.0f, subChanDur = 0.0f, subDrinkCdT = 0.0f, subCoughT = 0.0f;
-static int subVomitPending = 0, subNahSel = 0, subTankSel = 0; // Nah: 0 Schachtel 1 Bier 2 Verband / Tank: 0 Bier 1 Wodka
+static int subChanKind  __attribute__((section(".data")))= -1; // 1 Bier 2 Wodka 3 Kippe 4 Kotzen (Adapter-Kanal)
+static float subChanProg  __attribute__((section(".bss")))= 0.0f, subChanDur  __attribute__((section(".bss")))= 0.0f, subDrinkCdT  __attribute__((section(".bss")))= 0.0f, subCoughT  __attribute__((section(".bss")))= 0.0f;
+static int subVomitPending  __attribute__((section(".bss")))= 0, subNahSel  __attribute__((section(".bss")))= 0, subTankSel  __attribute__((section(".bss")))= 0; // Nah: 0 Schachtel 1 Bier 2 Verband / Tank: 0 Bier 1 Wodka
 static int subStageNow() { return subStageForPeg(subSt.alkPeg); }
 static float subCoughFactor() { return subCoughT > 0.0f ? 0.0f : 1.0f; } // Husten: 1 s Kanalpause ohne Fortschrittsverlust
 // ---- Rasierer-Hand (Chunk 2, Teil 2A): reine Regeln gta_razor.h,
 // Adapter hier (Kanal, Pose, HP, Toasts). Save-Felder razor* am Ende
 // von CheckpointState; Andockpunkte fuer Geister: cuts + Session.
 static RazorState razorSt;
-static int razorChanActive = 0;
-static float razorChanProg = 0.0f;
-static int razorHoldMode = 1;      // 1 = QUADRAT halten, 0 = Inventar-Start
-static int razorSfxStage = 0;      // 0 aus, 1 Annaehern gespielt, 2 Zug gespielt
-static int razorDropDone = 0;      // Blutstropfen dieser Kanal-Fahrt schon da
-static float razorPulseT = 0.0f;   // Vignetten-Puls nach dem Schnitt (s)
+static int razorChanActive  __attribute__((section(".bss")))= 0;
+static float razorChanProg  __attribute__((section(".bss")))= 0.0f;
+static int razorHoldMode  __attribute__((section(".data")))= 1;      // 1 = QUADRAT halten, 0 = Inventar-Start
+static int razorSfxStage  __attribute__((section(".bss")))= 0;      // 0 aus, 1 Annaehern gespielt, 2 Zug gespielt
+static int razorDropDone  __attribute__((section(".bss")))= 0;      // Blutstropfen dieser Kanal-Fahrt schon da
+static float razorPulseT  __attribute__((section(".bss")))= 0.0f;   // Vignetten-Puls nach dem Schnitt (s)
 static int razorTpCpu[4] = {-1, -1, -1, -1}; // TP: linker Arm, rechte Hand, Klinge, rote Linie
 static bool razorHasItem() { return invCount[INV_RASIER] > 0; }
 static int razorBlockedNow(); // Definition beim Razor-Adapter (unter updateSubstanceTick)
 static void ghostResetTransient(void); // GHOST: Laden setzt Geister zurueck (Definition beim Ghost-Adapter)
 static float subAimCosThr() { float f = subAimConeFactor(subStageNow()) * razorAimFactor(&razorSt); float thr = 0.990f + (1.0f - f) * 0.018f; return thr > 0.999f ? 0.999f : thr; } // Substanz x Razor: Basis 0,990, Stufe>=2 allein 0,9936
-static bool seminarActive = false;
-static int seminarCheckins = 0;
-static int seminarLastDay = 0;
-static int dayNumber = 1;
-static int raubDoneDay = 0;
-static bool raubPending = false;
-static int seminarChannel = -1;           // laufender Seminar-Kanal (-1 aus)
-static float seminarProg = 0.0f;
-static float homeCd = 0.0f;               // Ruhepause zwischen Zuhause-Aktionen
-static int homeSel = 0;                   // gewaehlte Zuhause-Option im Menue
-static float prevDayClock = 10.5f;
+static bool seminarActive  __attribute__((section(".bss")))= false;
+static int seminarCheckins  __attribute__((section(".bss")))= 0;
+static int seminarLastDay  __attribute__((section(".bss")))= 0;
+static int dayNumber  __attribute__((section(".data")))= 1;
+static int raubDoneDay  __attribute__((section(".bss")))= 0;
+static bool raubPending  __attribute__((section(".bss")))= false;
+static int seminarChannel  __attribute__((section(".data")))= -1;           // laufender Seminar-Kanal (-1 aus)
+static float seminarProg  __attribute__((section(".bss")))= 0.0f;
+static float homeCd  __attribute__((section(".bss")))= 0.0f;               // Ruhepause zwischen Zuhause-Aktionen
+static int homeSel  __attribute__((section(".bss")))= 0;                   // gewaehlte Zuhause-Option im Menue
+static float prevDayClock  __attribute__((section(".data")))= 10.5f;
 static const float kPrivHausX = -30.0f, kPrivHausY = -39.5f;   // haus1 (village_data.h)
 static const float kPrivHausDoorX = -30.0f, kPrivHausDoorY = -36.2f;
 static const float kPrivAutoX = -36.2f, kPrivAutoY = -39.5f;  // freies Lot westlich haus1
 static int cfgHausPreis[4] = {0, 350, 900, 2200};
 static int cfgAutoPreis[4] = {0, 250, 750, 1800};
-static float cfgRaubBasis = 1.0f, cfgRaubSkala = 1200.0f, cfgRaubMax = 65.0f;
-static int cfgFolgePct = 70;
-static int cfgRaubVerhandeln = 55, cfgRaubAbwehrBasis = 45, cfgRaubAbwehrStamina = 30;
-static int cfgRaubFlucht = 65, cfgRaubTeilPct = 10, cfgRaubDiebstahlPct = 25, cfgRaubSchadenPct = 20;
-static int cfgSeminarKosten = 1500, cfgSeminarTage = 3, cfgGutachtenPct = 60;
-static float cfgEntzugSek = 180.0f;
-static int cfgZigKosten = 5, cfgAlkKosten = 3; // alkohol_kosten bleibt Bier-Alias
-static int cfgBierKosten = 3, cfgWodkaKosten = 12;
-static int cfgRasierKosten = 15;
-static int cfgHausSchlafRuf = 2, cfgHausEssenRuf = 1, cfgHausDuscheRuf = 1;
-static bool sprinting = false;
+static float cfgRaubBasis  __attribute__((section(".data")))= 1.0f, cfgRaubSkala  __attribute__((section(".data")))= 1200.0f, cfgRaubMax  __attribute__((section(".data")))= 65.0f;
+static int cfgFolgePct  __attribute__((section(".data")))= 70;
+static int cfgRaubVerhandeln  __attribute__((section(".data")))= 55, cfgRaubAbwehrBasis  __attribute__((section(".data")))= 45, cfgRaubAbwehrStamina  __attribute__((section(".data")))= 30;
+static int cfgRaubFlucht  __attribute__((section(".data")))= 65, cfgRaubTeilPct  __attribute__((section(".data")))= 10, cfgRaubDiebstahlPct  __attribute__((section(".data")))= 25, cfgRaubSchadenPct  __attribute__((section(".data")))= 20;
+static int cfgSeminarKosten  __attribute__((section(".data")))= 1500, cfgSeminarTage  __attribute__((section(".data")))= 3, cfgGutachtenPct  __attribute__((section(".data")))= 60;
+static float cfgEntzugSek  __attribute__((section(".data")))= 180.0f;
+static int cfgZigKosten  __attribute__((section(".data")))= 5, cfgAlkKosten  __attribute__((section(".data")))= 3; // alkohol_kosten bleibt Bier-Alias
+static int cfgBierKosten  __attribute__((section(".data")))= 3, cfgWodkaKosten  __attribute__((section(".data")))= 12;
+static int cfgRasierKosten  __attribute__((section(".data")))= 15;
+static int cfgHausSchlafRuf  __attribute__((section(".data")))= 2, cfgHausEssenRuf  __attribute__((section(".data")))= 1, cfgHausDuscheRuf  __attribute__((section(".data")))= 1;
+static bool sprinting  __attribute__((section(".bss")))= false;
 static const char *kTagesCode[6] __attribute__((unused)) = {"ANM", "BET", "KUE", "DUS", "REI", "BER"};
-static float tgtX = -8.0f, tgtY = -4.5f;    // aktuelles HUD-/Marker-Ziel
+static float tgtX  __attribute__((section(".data")))= -8.0f, tgtY  __attribute__((section(".data")))= -4.5f;    // aktuelles HUD-/Marker-Ziel
 static char tgtName[16] = "ANMELDUNG";
-static int tgtDist = 0, tgtDir = 0;         // Meter + Kompass 0=N 1=O 2=S 3=W
-static int goalKind = 0;                    // 0 aus, 1 Station, 2 Beschwerde, 3 Synagoge, 4 Papier, 5 Tanz
-static int goalIdx = -1;                    // Stations- bzw. NPC-Index des gepinnten Ziels
-static float goalTimeLeft = 180.0f;         // Restzeit des Ziels (pausiert waehrend eines Kanals)
-static int gainShown = 0;                   // "+X EUR"-Rueckmeldung im GELD-Feld
-static float gainTtl = 0.0f;
-static int tagesChannel = -1;               // laufender Stations-Kanal (-1 aus)
-static float tagesProg = 0.0f;              // 0..1
-static bool onboardMoved = false, onboardPapers = false, onboardVillage = false;
-static float synEventTimer = 0.0f;          // 90-s-Limit des Synagogen-Events
+static int tgtDist  __attribute__((section(".bss")))= 0, tgtDir  __attribute__((section(".bss")))= 0;         // Meter + Kompass 0=N 1=O 2=S 3=W
+static int goalKind  __attribute__((section(".bss")))= 0;                    // 0 aus, 1 Station, 2 Beschwerde, 3 Synagoge, 4 Papier, 5 Tanz
+static int goalIdx  __attribute__((section(".data")))= -1;                    // Stations- bzw. NPC-Index des gepinnten Ziels
+static float goalTimeLeft  __attribute__((section(".data")))= 180.0f;         // Restzeit des Ziels (pausiert waehrend eines Kanals)
+static int gainShown  __attribute__((section(".bss")))= 0;                   // "+X EUR"-Rueckmeldung im GELD-Feld
+static float gainTtl  __attribute__((section(".bss")))= 0.0f;
+static int tagesChannel  __attribute__((section(".data")))= -1;               // laufender Stations-Kanal (-1 aus)
+static float tagesProg  __attribute__((section(".bss")))= 0.0f;              // 0..1
+static bool onboardMoved  __attribute__((section(".bss")))= false, onboardPapers  __attribute__((section(".bss")))= false, onboardVillage  __attribute__((section(".bss")))= false;
+static float synEventTimer  __attribute__((section(".bss")))= 0.0f;          // 90-s-Limit des Synagogen-Events
 // ---- Wetterzyklus (KLAR/BEWOELKT/REGEN, nur Licht + HUD-Regen) ----
 // Wechsel alle cfgWetterWechselSek (CFG wetter_wechsel_sek, Standard
 // 240 s); die Lichtfaktoren laufen weich auf das Ziel zu (updateWeather
 // weiter unten). Regen: 32 leichte 2D-Striche im HUD, nur draussen.
-static float cfgWetterWechselSek = 240.0f;
-static int weatherState = 0;              // 0 KLAR 1 BEWOELKT 2 REGEN
-static float weatherTimer = 0.0f;
-static float weatherDim = 1.0f;           // Tageslicht-Faktor (geglattet)
-static float weatherCool = 0.0f;          // Kaelte/Entsaettigung 0..1
-static float weatherGlowZusatz = 0.0f;    // Extra-Leuchten (Laternen/Fenster)
+static float cfgWetterWechselSek  __attribute__((section(".data")))= 240.0f;
+static int weatherState  __attribute__((section(".bss")))= 0;              // 0 KLAR 1 BEWOELKT 2 REGEN
+static float weatherTimer  __attribute__((section(".bss")))= 0.0f;
+static float weatherDim  __attribute__((section(".data")))= 1.0f;           // Tageslicht-Faktor (geglattet)
+static float weatherCool  __attribute__((section(".bss")))= 0.0f;          // Kaelte/Entsaettigung 0..1
+static float weatherGlowZusatz  __attribute__((section(".bss")))= 0.0f;    // Extra-Leuchten (Laternen/Fenster)
 static const char *kWeatherName[3] = {"KLAR", "BEWOELKT", "REGEN"};
 static const char *kWeatherBadge[3] = {"Klar", "Bewölkt", "Regen"}; // 608
 static const float kRegen608[56] = { // 608 .data-Tabelle: alle neuen Konstanten
@@ -4342,8 +4390,8 @@ static const float kRegen608[56] = { // 608 .data-Tabelle: alle neuen Konstanten
     1.0f, 0.0f, 25.0f, 18.0f, 5.0f, 0.35f, 0.6f, 0.4f,        // 32 BlendRegen, 33 BlendKlar, 34 NassFade, 35 RegenAus, 36 RegenEin, 37 Drift, 38 AlphaVarA, 39 AlphaVarB
     0.45f, 0.03f, 70.0f, 0.0f, 0.34f, 0.38f, 0.25f, 0.10f,
     8.0f, 0.78539816f, 1.15f, 0.70f, 0.10f, 0.05f, 0.0f, 0.0f};  // 48 FanSeg, 49 FanWinkel, 50 LateralMax, 51 ScaleMin, 52 ScaleStep, 53 Altregen-Grenze, 54-55 frei (608b)   // 40 UntenAlpha, 41 BlendTor, 42 ProjFern, 43 frei, 44 WarmR, 45 WarmB, 46 AlphaVarC, 47 NahFade
-static float weatherBlend608 = 0.0f; // 608: 1 = voller Regen (updateWeather, weich)
-static float rainTime608 = 0.0f;     // 608: Fallphase in s (updateWeather)
+static float weatherBlend608  __attribute__((section(".bss")))= 0.0f; // 608: 1 = voller Regen (updateWeather, weich)
+static float rainTime608  __attribute__((section(".bss")))= 0.0f;     // 608: Fallphase in s (updateWeather)
 // ---- 618: Regen-Gischt, Ortsbereichs-Banner, Markt-Deko (Basis V90) ----
 // Alle neuen Float-Konstanten in k618 (.data, Stock -G8); keine neuen
 // GS-Texturen, keine neuen lit4-Eintraege (GP-Fenster wie 613/614).
@@ -4427,10 +4475,10 @@ static bool zoneOuter618(int z618, float px, float py) { // Hysterese-Aussenradi
     float dx = px - cx, dy = py - cy, rad = rr + hh;
     return dx * dx + dy * dy <= rad * rad;
 }
-static int zone618 = -1;
-static bool zoneInit618 = false;
-static int bannerZone618 = -1;
-static float bannerT618 = 0.0f, bannerCd618 = 0.0f;
+static int zone618  __attribute__((section(".data")))= -1;
+static bool zoneInit618  __attribute__((section(".bss")))= false;
+static int bannerZone618  __attribute__((section(".data")))= -1;
+static float bannerT618  __attribute__((section(".bss")))= 0.0f, bannerCd618  __attribute__((section(".bss")))= 0.0f;
 static void zoneBanner618Tick(float dt) { // nur echter Zonenwechsel loest das Banner aus
     if (bannerT618 > 0.0f) bannerT618 -= dt;
     if (bannerCd618 > 0.0f) bannerCd618 -= dt;
@@ -4446,12 +4494,12 @@ static void zoneBanner618Tick(float dt) { // nur echter Zonenwechsel loest das B
 static int weatherNextFor(int s) { return (s + 1) % 3; }
 static int clampBulliLv(int v) { return v < 0 ? 0 : (v > 3 ? 3 : v); }
 // ---- Fahrbarer Heim-Bulli (MESH_CAR_VAN, Incremental-Lieferwagen) ----
-static float bulliX = kLab522BulliX, bulliY = kLab522BulliY, bulliYaw = kLab522BulliYaw, bulliSpeed = 0.0f; // LAB522 E01
-static float bulliTank = 75.0f;
-static float bulliCrashDmg = 0.0f; // RONNIE58-558f Crash-Schaden 0..100 (Vorlage V58-Paket)
-static float bulliCrashCd = 0.0f; // RONNIE58-558f Crash-Sperre (s)
-static float bulliDmgOwn = 0.0f; // 558g Schaden des echten Bulli (Fremdautos fuehren eigenen Schaden in TrafficCar.crashDmg)
-static int bulliFireCpu[2] = {-1, -1}; // RONNIE58-558f Feuer/Rauch-Boxen am Bulli
+static float bulliX = kLab522BulliX, bulliY = kLab522BulliY, bulliYaw = kLab522BulliYaw, bulliSpeed  __attribute__((section(".bss")))= 0.0f; // LAB522 E01
+static float bulliTank  __attribute__((section(".data")))= 75.0f;
+static float bulliCrashDmg  __attribute__((section(".bss")))= 0.0f; // RONNIE58-558f Crash-Schaden 0..100 (Vorlage V58-Paket)
+static float bulliCrashCd  __attribute__((section(".bss")))= 0.0f; // RONNIE58-558f Crash-Sperre (s)
+static float bulliDmgOwn  __attribute__((section(".bss")))= 0.0f; // 558g Schaden des echten Bulli (Fremdautos fuehren eigenen Schaden in TrafficCar.crashDmg)
+static int bulliFireCpu[2] __attribute__((section(".data"))) = {-1, -1}; // RONNIE58-558f Feuer/Rauch-Boxen am Bulli
 // ---- 561b Crash-Schaden realistisch (ersetzt 558f linear ab Tempo): Schaden
 // aus Delta-v (Soll-Ist-Weg), Energie ~ dv^2, je Fahrzeugart (Masse) und
 // Gegner (Wand/Baum 1,0 / Auto anteilig / Figur 0,12). Zentrale Tabelle:
@@ -4464,16 +4512,16 @@ static const float kCrash561Dv[8] = {0.0f, 20.0f, 30.0f, 50.0f, 80.0f, 110.0f, 1
 static const float kCrash561Dmg[8] = {0.0f, 4.0f, 12.0f, 34.0f, 70.0f, 88.0f, 97.0f, 118.0f}; // Schaden je Anker (150 -> Total-Cap 100)
 static const float kCrash561Hp[8] = {0.0f, 0.0f, 2.0f, 7.0f, 17.0f, 28.0f, 42.0f, 62.0f}; // Fahrer-HP je Anker (ohne Gurt; Tod erst >~190 oder durch Explosion)
 static const float kCrash561Mass[8] = {1.00f, 0.80f, 1.30f, 1.05f, 1.05f, 1.30f, 1.05f, 0.85f}; // 0 Limo 1 Klein 2 Trans 3 Polizei 4 Kombi 5 BW 6 Bulli 7 Mint
-static float bulliCrashPull561 = 0.0f; // 561b Lenkzug-Richtung -1..1 (aus schwerem Treffer, bleibt bis Reparatur)
-static float bulliCrashFuse561 = 0.0f; // 561b Zuendzeit Totalschaden -> Explosion (s, 0 = aus)
-static int bulliCrashWreck561 = 0;     // 561b 1 = ausgebrannt (nach Explosion)
-static short bulliCrashWreckT561 = 0;  // 561b Rest-Flammenzeit des Wracks (s)
-static float bulliCrashOwnPull561 = 0.0f, bulliCrashOwnFuse561 = 0.0f; // 561b Swap wie bulliDmgOwn
-static int bulliCrashOwnWreck561 = 0;
-static float bulliBurnAcc588 = 0.0f; // 588 Brand-Takt 0,5 s im brennenden Totalschaden-Wagen (KO bei 0 LP wenn man bleibt)
-static bool enteringBulli588 = false; static float entryBulliT588 = 0.0f, entryBulliSX588 = 0.0f, entryBulliSY588 = 0.0f, entryBulliYaw588 = 0.0f; // 588 Bulli-Einstieg-Anim (Herantreten+Einsetzen 0,45 s)
-static int bulliCargo = 3;
-static bool drivingBulli = false;
+static float bulliCrashPull561  __attribute__((section(".bss")))= 0.0f; // 561b Lenkzug-Richtung -1..1 (aus schwerem Treffer, bleibt bis Reparatur)
+static float bulliCrashFuse561  __attribute__((section(".bss")))= 0.0f; // 561b Zuendzeit Totalschaden -> Explosion (s, 0 = aus)
+static int bulliCrashWreck561  __attribute__((section(".bss")))= 0;     // 561b 1 = ausgebrannt (nach Explosion)
+static short bulliCrashWreckT561  __attribute__((section(".bss")))= 0;  // 561b Rest-Flammenzeit des Wracks (s)
+static float bulliCrashOwnPull561  __attribute__((section(".bss")))= 0.0f, bulliCrashOwnFuse561  __attribute__((section(".bss")))= 0.0f; // 561b Swap wie bulliDmgOwn
+static int bulliCrashOwnWreck561  __attribute__((section(".bss")))= 0;
+static float bulliBurnAcc588  __attribute__((section(".bss")))= 0.0f; // 588 Brand-Takt 0,5 s im brennenden Totalschaden-Wagen (KO bei 0 LP wenn man bleibt)
+static bool enteringBulli588 = false; static float entryBulliT588 = 0.0f, entryBulliSX588  __attribute__((section(".bss")))= 0.0f, entryBulliSY588  __attribute__((section(".bss")))= 0.0f, entryBulliYaw588  __attribute__((section(".bss")))= 0.0f; // 588 Bulli-Einstieg-Anim (Herantreten+Einsetzen 0,45 s)
+static int bulliCargo  __attribute__((section(".data")))= 3;
+static bool drivingBulli  __attribute__((section(".bss")))= false;
 // ---- 587 NAVI-KERN: Dijkstra auf dem kleinen Graphen (61 Knoten) ----
 // Laeuft nur beim Zielsetzen und nach >25 m Fahrt (nie je Bild im Leerlauf:
 // Tick kostet ohne Ziel einen Bool-Test). Laufzeit je Suche ~4k Ops.
@@ -4608,18 +4656,18 @@ static void navi587Tick(void) { // je Bild (GS_PLAY): Ankunft <18 m + Neubau nac
 // gefahren wird mit denselben Bulli-Variablen (Mesh zeigt dann das
 // fremde Auto), beim Aussteigen steht das Auto hier und der Bulli
 // kommt an seiner alten Stelle zurueck.
-static float savedBulliX = 0.0f, savedBulliY = 0.0f, savedBulliYaw = 0.0f;
-static float savedBulliTank = 0.0f;
-static float bulliSteer = 0.0f, bulliLook = 0.0f, bulliHornCd = 0.0f;
-static int bulliToggleGuard = 0;
+static float savedBulliX  __attribute__((section(".bss")))= 0.0f, savedBulliY  __attribute__((section(".bss")))= 0.0f, savedBulliYaw  __attribute__((section(".bss")))= 0.0f;
+static float savedBulliTank  __attribute__((section(".bss")))= 0.0f;
+static float bulliSteer  __attribute__((section(".bss")))= 0.0f, bulliLook  __attribute__((section(".bss")))= 0.0f, bulliHornCd  __attribute__((section(".bss")))= 0.0f;
+static int bulliToggleGuard  __attribute__((section(".bss")))= 0;
 static int bulliLightCpu[4] = {-1, -1, -1, -1};
 // ---- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3) -------
 // Kofferraum: Basis 3/5/7/10 Kisten plus Heim-Upgrades, Deckel 10.
 // Grosser Tank: Fuelle 100/130/170/220 und Verbrauch x1/0.75/0.55/0.40.
 // Motor-Turbo: 165 km/h Basis x1/1.18/1.35/1.52, Gas x1/1.15/1.30/1.45 (558b/RONNIE58-V58-Paket).
-static int bulliCargoLv = 0, bulliTankLv = 0, bulliMotorLv = 0;
-static int bulliSel = 0;                  // Tankstellen-Wahl (DREIECK)
-static float bulliArmT = 0.0f;            // KREUZ kauft Umbau, solange dies laeuft
+static int bulliCargoLv  __attribute__((section(".bss")))= 0, bulliTankLv  __attribute__((section(".bss")))= 0, bulliMotorLv  __attribute__((section(".bss")))= 0;
+static int bulliSel  __attribute__((section(".bss")))= 0;                  // Tankstellen-Wahl (DREIECK)
+static float bulliArmT  __attribute__((section(".bss")))= 0.0f;            // KREUZ kauft Umbau, solange dies laeuft
 static int cfgBulliCargoCost[3] = {90, 180, 320};
 static int cfgBulliTankCost[3] = {75, 150, 280};
 static int cfgBulliMotorCost[3] = {110, 220, 380};
@@ -4770,11 +4818,11 @@ static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
 // flag fuer "Weiter" und die Tonauswahl (Audio-Faden liest sie).
 static CheckpointState initialCheckpoint;
-static bool initialCheckpointReady = false;
-static bool menuSessionStarted = false;
-static volatile int optVolMusic = 100;
-static volatile int optVolSfx = 100;
-static volatile int optVoiceOn = 1;
+static bool initialCheckpointReady  __attribute__((section(".bss")))= false;
+static bool menuSessionStarted  __attribute__((section(".bss")))= false;
+static volatile int optVolMusic  __attribute__((section(".data")))= 100;
+static volatile int optVolSfx  __attribute__((section(".data")))= 100;
+static volatile int optVoiceOn  __attribute__((section(".data")))= 1;
 enum { OPT_MAGIC = 0x4D454E55 }; // "MENU"
 
 static const char *npcLabel(int kind) {
@@ -4810,9 +4858,9 @@ static ShotResult evaluateShot(int targetKind) {
 // Der 3D-Aim-Kegel (aimConeCos) bleibt die Fairness-Basis: nur
 // echte Luftschuesse zaehlen, Himmelsschusse ueber Bodenpersonen
 // treffen niemanden und sind damit Luftschuesse.
-static int safeShotStreak = 0;
-static float safeShotT = 0.0f;      // Restfenster der Luftschuss-Serie (s)
-static int airStarGiven = 0;        // der eine Stern dieser Serie schon vergeben
+static int safeShotStreak  __attribute__((section(".bss")))= 0;
+static float safeShotT  __attribute__((section(".bss")))= 0.0f;      // Restfenster der Luftschuss-Serie (s)
+static int airStarGiven  __attribute__((section(".bss")))= 0;        // der eine Stern dieser Serie schon vergeben
 static int airShotNotoriety(int streak) {
     return streak >= 4 ? 1 : 0;
 }
@@ -5127,7 +5175,7 @@ static int taxRufDeltaFor(int paperStatus) { // Chunk 3 (P1-4): -5/-10 statt -3/
     if (paperStatus == PAPER_FAULTY) return -5;
     return -10;
 }
-static float playerDirtyTimer = 0.0f; // Roulette-Beschmutzung (Restsekunden, 0 = sauber)
+static float playerDirtyTimer  __attribute__((section(".bss")))= 0.0f; // Roulette-Beschmutzung (Restsekunden, 0 = sauber)
 static float paperWorkRate(bool byCaregiver) {
     float base = byCaregiver ? 18.0f : 35.0f; // 543 W3.2d: Spieler-Papiere 35/s statt 25/s (100er in ~2,9 s); Betreuer unveraendert
     // Tempo-Upgrade wirkt mit; beschmutzt arbeitet der Spieler langsamer.
@@ -5209,11 +5257,11 @@ static const char *stressNameFuer(int status) {
 // when all are gone: +30 EUR, +3 RUF. Shooting an intruder fails at
 // once via evaluateShot (protected person), checkpoint reload resets
 // the event; items stay with the player.
-static bool hasBroom = false;
+static bool hasBroom  __attribute__((section(".bss")))= false;
     // hasGarlic: Definition bei den Waffen-Globals oben (Slot 4).
-static int broomPickupCpu = -1, garlicPickupCpu = -1;
-static int broomHeldCpu = -1, garlicHeldCpu = -1, synLampCpu = -1;
-static bool repellingNow = false;
+static int broomPickupCpu  __attribute__((section(".data")))= -1, garlicPickupCpu  __attribute__((section(".data")))= -1;
+static int broomHeldCpu  __attribute__((section(".data")))= -1, garlicHeldCpu  __attribute__((section(".data")))= -1, synLampCpu  __attribute__((section(".data")))= -1;
+static bool repellingNow  __attribute__((section(".bss")))= false;
 enum SynState { SYN_OFF = 0, SYN_ENTER = 1, SYN_IN = 2, SYN_FLEE = 3 };
 struct SynIntruder {
     int npcIdx;
@@ -5223,44 +5271,44 @@ struct SynIntruder {
     float tx, ty;       // current walk target
 };
 static SynIntruder synIntruders[3];
-static bool synActive = false;
-static float synNextIn = 150.0f; // erster Alarm ruhig spaet (CFG: synagoge_wiederholung)
-static float synCallCooldown = 0.0f;
-static int synCalls = 0;
-static int kSynRewardGeld = 30;
-static int kSynRewardRuf = 3;
-static int kSynCallCost = 5;
-static float cfgSynRepeatDelay = 360.0f; // Sekunden bis zum naechsten Alarm (ruhig)
+static bool synActive  __attribute__((section(".bss")))= false;
+static float synNextIn  __attribute__((section(".data")))= 150.0f; // erster Alarm ruhig spaet (CFG: synagoge_wiederholung)
+static float synCallCooldown  __attribute__((section(".bss")))= 0.0f;
+static int synCalls  __attribute__((section(".bss")))= 0;
+static int kSynRewardGeld  __attribute__((section(".data")))= 30;
+static int kSynRewardRuf  __attribute__((section(".data")))= 3;
+static int kSynCallCost  __attribute__((section(".data")))= 5;
+static float cfgSynRepeatDelay  __attribute__((section(".data")))= 360.0f; // Sekunden bis zum naechsten Alarm (ruhig)
 // ---- Group #6: Herr Eisencode Staatsbesuch (5-min-Countdown) ------
 // Chance 50 je Ausloesung, spaetestens nach zwei
 // Ausloesungen ohne Besuch). Innerhalb der Frist ohne Gewalt
 // vertreiben (Besen/Knoblauch), sonst Codebeutel-Strafe (siehe unten).
-static int cfgEisencodeChance = 50;
-static float cfgEisencodeSek = 300.0f;
-static int cfgEisencodeBonusGeld = 35;
-static int cfgEisencodeBonusRuf = 6;
-static int cfgEisencodeStrafeGeld = 30;
-static int cfgEisencodeStrafeRuf = 10;
-static int synTriggerCount = 0;
-static int triggersSinceVip = 0;
-static bool eisencodeActive = false;
-static float eisencodeTimer = 0.0f;
+static int cfgEisencodeChance  __attribute__((section(".data")))= 50;
+static float cfgEisencodeSek  __attribute__((section(".data")))= 300.0f;
+static int cfgEisencodeBonusGeld  __attribute__((section(".data")))= 35;
+static int cfgEisencodeBonusRuf  __attribute__((section(".data")))= 6;
+static int cfgEisencodeStrafeGeld  __attribute__((section(".data")))= 30;
+static int cfgEisencodeStrafeRuf  __attribute__((section(".data")))= 10;
+static int synTriggerCount  __attribute__((section(".bss")))= 0;
+static int triggersSinceVip  __attribute__((section(".bss")))= 0;
+static bool eisencodeActive  __attribute__((section(".bss")))= false;
+static float eisencodeTimer  __attribute__((section(".bss")))= 0.0f;
 // Codebeutel-Comic nach Fristablauf (4,5 s, drei Phasen, kein Lockup:
 // die Welt laeuft weiter, nur der Spieler wird kurz gebunden).
-static bool comicActive = false;
-static float comicTimer = 0.0f;
-static int comicPhase = 0;
-static bool comicPenaltyDone = false;
+static bool comicActive  __attribute__((section(".bss")))= false;
+static float comicTimer  __attribute__((section(".bss")))= 0.0f;
+static int comicPhase  __attribute__((section(".bss")))= 0;
+static bool comicPenaltyDone  __attribute__((section(".bss")))= false;
 // ---- Group #5: Landkreis-Schal-Pflicht (Side-Event) ----------------
 // Ausgeloest bei der Steuerpruefung, wenn Ruf unter der Schwelle liegt
 // oder der Tageskreis bei weniger als 3/6 steht. 22-38 Kartoffeln an
 // der Kueche schaelen, Lohn: 3 Cent. Das Spielgeld ist ganzzahlig in
 // EUR, daher wird der Cent-Betrag nur humorvoll angezeigt (0,03 EUR).
-static int cfgPotatoMin = 22;
-static int cfgPotatoMax = 38;
-static float cfgPotatoSek = 3.0f; // 543 W3.2d: Kartoffel-Basis 3,0 s statt 4,5 s je Kartoffel (Lua-Builtin/-Skript mitgezogen)
-static int cfgPotatoLohnCent = 3;
-static int cfgPotatoRufSchwelle = 55;
+static int cfgPotatoMin  __attribute__((section(".data")))= 22;
+static int cfgPotatoMax  __attribute__((section(".data")))= 38;
+static float cfgPotatoSek  __attribute__((section(".data")))= 3.0f; // 543 W3.2d: Kartoffel-Basis 3,0 s statt 4,5 s je Kartoffel (Lua-Builtin/-Skript mitgezogen)
+static int cfgPotatoLohnCent  __attribute__((section(".data")))= 3;
+static int cfgPotatoRufSchwelle  __attribute__((section(".data")))= 55;
 static int cfgPeelerCost[5] = {45, 95, 190, 360, 650};
 static const char *kPeelerName[5] = {"SCHALMESSER", "SPARSCHALER",
                                     "KURBEL-SCHALER", "HALBAUTOMAT",
@@ -5269,20 +5317,20 @@ static const char *kPeelerInfo[5] = {"-12% SCHALZEIT", "-22% SCHALZEIT",
                                     "-35% SCHALZEIT",
                                     "AUTO: 1 JE 6S IN HALLE",
                                     "ERLEDIGT DIE PFLICHT SOFORT"};
-static int peelerLv = 0;              // 0=Haende .. 5=Vollautomat
-static float peelerArmT = 0.0f;       // KREUZ kauft, solange dies laeuft
-static bool potatoActive = false;
-static bool pendingPotato = false;
-static int potatoTotal = 0, potatoPeeled = 0;
-static float potatoProg = 0.0f;       // 0..1 an der aktuellen Kartoffel
-static float potatoAutoT = 0.0f;      // Halbautomat-Takt (Lv 4)
-static bool potatoChannel = false;
-static bool potatoHeld = false;
+static int peelerLv  __attribute__((section(".bss")))= 0;              // 0=Haende .. 5=Vollautomat
+static float peelerArmT  __attribute__((section(".bss")))= 0.0f;       // KREUZ kauft, solange dies laeuft
+static bool potatoActive  __attribute__((section(".bss")))= false;
+static bool pendingPotato  __attribute__((section(".bss")))= false;
+static int potatoTotal  __attribute__((section(".bss")))= 0, potatoPeeled  __attribute__((section(".bss")))= 0;
+static float potatoProg  __attribute__((section(".bss")))= 0.0f;       // 0..1 an der aktuellen Kartoffel
+static float potatoAutoT  __attribute__((section(".bss")))= 0.0f;      // Halbautomat-Takt (Lv 4)
+static bool potatoChannel  __attribute__((section(".bss")))= false;
+static bool potatoHeld  __attribute__((section(".bss")))= false;
 // Telefon-Side-Event: Bewohner an der Anmeldung ruft an (Zustand hier
 // frueh, damit die Lua-CFG-Anwendung die Zeiten setzen kann).
-static float phoneNextAt = 60.0f;   // erster Anruf (Spielsekunden elapsed)
-static float phoneRepeatS = 300.0f; // Lua CFG telefon_wiederholung (ruhig)
-static int phoneCalls = 0;
+static float phoneNextAt  __attribute__((section(".data")))= 60.0f;   // erster Anruf (Spielsekunden elapsed)
+static float phoneRepeatS  __attribute__((section(".data")))= 300.0f; // Lua CFG telefon_wiederholung (ruhig)
+static int phoneCalls  __attribute__((section(".bss")))= 0;
 
 // ---- illegales Roulette-Side-Event (Halle) --------------------------------
 // Alle 150 s (erster Tisch fruehestens nach 90 s, nie ueber Modal oder
@@ -5294,16 +5342,16 @@ static int phoneCalls = 0;
 // Schwelle kommt es zur unbewaffneten Abwehr (5 s schnell tippen, keine
 // Waffe). Verliert man die Abwehr, wird man beraubt und beschmutzt
 // (langsamer arbeiten bis Duschen). Alle Werte aus der Lua-CFG.
-static float cfgRouletteInterval = 210.0f;   // Lua: roulette_intervall_sek
-static float cfgRouletteFirstAt = 120.0f;     // Lua: roulette_erster_sek
-static float cfgRouletteZeitSek = 120.0f;    // Lua: roulette_zeit_sek (Tisch steht)
-static int cfgRouletteMeldeStrafe = 25;      // Lua: roulette_melde_strafe (EUR)
-static int cfgRouletteMeldeRuf = -8;         // Lua: roulette_melde_ruf
-static int cfgRouletteAggrSchwelle = 60;     // Lua: roulette_aggr_schwelle
-static int cfgRouletteRaubProzent = 35;      // Lua: roulette_raub_prozent
-static float cfgRouletteDirtySek = 20.0f;    // Lua: roulette_beschmutzt_sek (Chunk 3: Tap-Verlust 20 s statt 45 s)
-static int cfgRouletteAbwehrTaps = 12;       // Lua: roulette_abwehr_taps (in 5 s)
-static int cfgRouletteBeschwerdeChance = 30; // Lua: roulette_beschwerde_chance (%)
+static float cfgRouletteInterval  __attribute__((section(".data")))= 210.0f;   // Lua: roulette_intervall_sek
+static float cfgRouletteFirstAt  __attribute__((section(".data")))= 120.0f;     // Lua: roulette_erster_sek
+static float cfgRouletteZeitSek  __attribute__((section(".data")))= 120.0f;    // Lua: roulette_zeit_sek (Tisch steht)
+static int cfgRouletteMeldeStrafe  __attribute__((section(".data")))= 25;      // Lua: roulette_melde_strafe (EUR)
+static int cfgRouletteMeldeRuf  __attribute__((section(".data")))= -8;         // Lua: roulette_melde_ruf
+static int cfgRouletteAggrSchwelle  __attribute__((section(".data")))= 60;     // Lua: roulette_aggr_schwelle
+static int cfgRouletteRaubProzent  __attribute__((section(".data")))= 35;      // Lua: roulette_raub_prozent
+static float cfgRouletteDirtySek  __attribute__((section(".data")))= 20.0f;    // Lua: roulette_beschmutzt_sek (Chunk 3: Tap-Verlust 20 s statt 45 s)
+static int cfgRouletteAbwehrTaps  __attribute__((section(".data")))= 12;       // Lua: roulette_abwehr_taps (in 5 s)
+static int cfgRouletteBeschwerdeChance  __attribute__((section(".data")))= 30; // Lua: roulette_beschwerde_chance (%)
 static int rouletteStakes[3] = {5, 10, 20};  // Lua: roulette_einsatz1/2/3
 // LAB522 (LAB-b C15): Kasino-Spots lokal -> LAB-Frame (Weltwerte).
 static const float kRouletteLocalX[3] = {8.5f, -8.5f, 10.0f};
@@ -5330,16 +5378,16 @@ struct Lab522RoulettePropInit {
 static Lab522RoulettePropInit lab522RoulettePropInitInstance;
 enum RouletteBet { ROUL_RED = 0, ROUL_BLACK = 1, ROUL_ZERO = 2 };
 static const char *kRouletteBetName[3] = {"ROT", "SCHWARZ", "NULL"};
-static bool rouletteActive = false;
-static int rouletteSpot = -1;
-static float rouletteNextIn = 90.0f;
-static float rouletteActiveT = 0.0f;
-static int rouletteAggr = 0;                 // Bewohner-Aggression 0..100
+static bool rouletteActive  __attribute__((section(".bss")))= false;
+static int rouletteSpot  __attribute__((section(".data")))= -1;
+static float rouletteNextIn  __attribute__((section(".data")))= 90.0f;
+static float rouletteActiveT  __attribute__((section(".bss")))= 0.0f;
+static int rouletteAggr  __attribute__((section(".bss")))= 0;                 // Bewohner-Aggression 0..100
 static int rouletteBet = ROUL_RED;
-static int rouletteStakeIdx = 1;
-static bool rouletteScuffleActive = false;   // Abwehr-Verteidigung laeuft
-static float rouletteScuffleT = 0.0f;        // Restsekunden der Abwehr (5 s)
-static int rouletteScuffleTaps = 0;
+static int rouletteStakeIdx  __attribute__((section(".data")))= 1;
+static bool rouletteScuffleActive  __attribute__((section(".bss")))= false;   // Abwehr-Verteidigung laeuft
+static float rouletteScuffleT  __attribute__((section(".bss")))= 0.0f;        // Restsekunden der Abwehr (5 s)
+static int rouletteScuffleTaps  __attribute__((section(".bss")))= 0;
 static const float kRouletteScuffleSek = 5.0f;
 static int roulettePropCpu[6] = {-1, -1, -1, -1, -1, -1}; // je Spot Tisch+Rad
 // Europaeische Farben: 0 gruen, 1 rot (18), 2 schwarz (18).
@@ -5384,7 +5432,7 @@ static int rouletteRobberyAmount(int geldNow, int percent) {
 // 120 s Fenster. Reine Zaehler-Funktion ueber einen Zeit-Ring.
 static float roulBigWinT[8] = {-1.0e9f, -1.0e9f, -1.0e9f, -1.0e9f,
                               -1.0e9f, -1.0e9f, -1.0e9f, -1.0e9f};
-static int roulBigWinHead = 0;
+static int roulBigWinHead  __attribute__((section(".bss")))= 0;
 static int rouletteBigWinCount(float now) {
     int n = 0;
     for (int i = 0; i < 8; i++)
@@ -5944,16 +5992,16 @@ static void updateNeeds(float dt) {
 // Anerkennung plus kleinen Geld-/Ruf-Bonus; Ignorieren (90 s) gibt eine
 // Beschwerde und eine schlechte Essence-Bewertung. Gewalt gegen die
 // Taenzer wird nie belohnt: sie sind Bewohner (evaluateShot = Waste).
-static float kTanzX = 0.0f, kTanzY = 0.0f; // LAB522 (LAB-b C16): Hallenmittelpunkt lokal (0,0) = HC
+static float kTanzX  __attribute__((section(".bss")))= 0.0f, kTanzY  __attribute__((section(".bss")))= 0.0f; // LAB522 (LAB-b C16): Hallenmittelpunkt lokal (0,0) = HC
 struct Lab522TanzInit {
     Lab522TanzInit() { lab522World(0.0f, 0.0f, kTanzX, kTanzY); }
 };
 static Lab522TanzInit lab522TanzInitInstance;
-static int tanzStep = 0;              // 0,1,2 offen; danach geloest
-static float tanzTimer = 0.0f;        // 90-s-Limit wie Synagoge
-static float tanzNextIn = 210.0f;     // erster Tanz nach Intervall
+static int tanzStep  __attribute__((section(".bss")))= 0;              // 0,1,2 offen; danach geloest
+static float tanzTimer  __attribute__((section(".bss")))= 0.0f;        // 90-s-Limit wie Synagoge
+static float tanzNextIn  __attribute__((section(".data")))= 210.0f;     // erster Tanz nach Intervall
 static int tanzDancerIdx[4];
-static int tanzDancerCount = 0;
+static int tanzDancerCount  __attribute__((section(".bss")))= 0;
 enum TanzBtn { TANZ_BTN_CROSS = 1, TANZ_BTN_CIRCLE = 2 };
 static int danceRequiredButton(int step) {
     return step == 1 ? TANZ_BTN_CIRCLE : TANZ_BTN_CROSS;
@@ -6191,8 +6239,8 @@ static bool spendMoney(int cost, const char *penName) {
 static const char *mobPendTitle = 0;
 static const char *mobPendL2 = 0;
 static const char *mobPendL3 = 0;
-static float mobShowerCalmT = 0.0f;
-static float mobWaveT = 0.0f;
+static float mobShowerCalmT  __attribute__((section(".bss")))= 0.0f;
+static float mobWaveT  __attribute__((section(".bss")))= 0.0f;
 static void saveCheckpoint();
 static void loadCheckpoint();
 static void mobFillArrays(float *xs, float *ys, int *el) {
@@ -6567,8 +6615,8 @@ static int bedCharBox[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 static int bedFlameBox[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 static int bedSmokeBox[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 static float bedAggroT[28];
-static float bedAggroMsgT = 0.0f;
-static int fireDrinkDay = 0; // Chunk 3: Feuerwehr-Alkohol-Bark hoechstens einmal je Spieltag
+static float bedAggroMsgT  __attribute__((section(".bss")))= 0.0f;
+static int fireDrinkDay  __attribute__((section(".bss")))= 0; // Chunk 3: Feuerwehr-Alkohol-Bark hoechstens einmal je Spieltag
 static void bedFireDrinkBark(void) {
     if (fireDrinkDay == dayNumber) return;
     if (!(subSt.alkPeg > 0.0f || subSt.smokeT > 0.0f)) return;
@@ -6877,7 +6925,7 @@ static void storyCheck() {
         storyChapter++;
     }
     if (storyChapter >= 6) {
-        static bool storyFinaleShown = false;
+        static bool storyFinaleShown  __attribute__((section(".bss")))= false;
         if (!storyFinaleShown) {
             storyFinaleShown = true;
             printf("story complete chapters=6 freeplay=rank_legend\n");
@@ -6901,9 +6949,9 @@ static float gambleDenBaseDy[GAMBLE_DEN_TOTAL_BOXES];
 static float gambleDenBaseDz[GAMBLE_DEN_TOTAL_BOXES];
 static float gambleDenBaseYaw[GAMBLE_DEN_TOTAL_BOXES];
 static GambleDenAnim gambleDenAnim;
-static float gambleDenOx = 0.0f, gambleDenOy = 0.0f;
-static int gambleDenBuilt = 0;
-static int gambleDenVisibleNow = 0;
+static float gambleDenOx  __attribute__((section(".bss")))= 0.0f, gambleDenOy  __attribute__((section(".bss")))= 0.0f;
+static int gambleDenBuilt  __attribute__((section(".bss")))= 0;
+static int gambleDenVisibleNow  __attribute__((section(".bss")))= 0;
 static void gambleDenAxes(float yaw, float ax0[3], float ax1[3], float ax2[3]) {
     float cs = cosf(yaw);
     float sn = sinf(yaw);
@@ -7602,15 +7650,15 @@ static void checkRankUp() {
 // Kaufen an der Theke/Zapfsäule (KREUZ), reden mit der Person
 // (KREUZ), liefern im Heim (VIERECK an Werkbank/Kueche/Parkauto).
 // Preise und Belohnungen kommen aus der Lua-CFG (scripts.lua).
-static int stockReinigung = 0, stockEssen = 0, stockWerkzeug = 0, stockSprit = 0;
-static bool questBankDone = false, questBaumarktDone = false;
-static bool questMarktDone = false, questTankDone = false;
+static int stockReinigung  __attribute__((section(".bss")))= 0, stockEssen  __attribute__((section(".bss")))= 0, stockWerkzeug  __attribute__((section(".bss")))= 0, stockSprit  __attribute__((section(".bss")))= 0;
+static bool questBankDone  __attribute__((section(".bss")))= false, questBaumarktDone  __attribute__((section(".bss")))= false;
+static bool questMarktDone  __attribute__((section(".bss")))= false, questTankDone  __attribute__((section(".bss")))= false;
 static int villageTalkIdx[4] = {0, 0, 0, 0};
-static int cfgBankKredit = 50, cfgBankKreditStrafe = 60;
-static int cfgBaumarktReinigung = 15, cfgBaumarktWerkzeug = 22;
-static int cfgMarktEssen = 12, cfgTankSprit = 18;
-static int cfgDeliverReinigung = 20, cfgDeliverWerkzeug = 28;
-static int cfgDeliverKueche = 16, cfgDeliverFahrzeug = 24;
+static int cfgBankKredit  __attribute__((section(".data")))= 50, cfgBankKreditStrafe  __attribute__((section(".data")))= 60;
+static int cfgBaumarktReinigung  __attribute__((section(".data")))= 15, cfgBaumarktWerkzeug  __attribute__((section(".data")))= 22;
+static int cfgMarktEssen  __attribute__((section(".data")))= 12, cfgTankSprit  __attribute__((section(".data")))= 18;
+static int cfgDeliverReinigung  __attribute__((section(".data")))= 20, cfgDeliverWerkzeug  __attribute__((section(".data")))= 28;
+static int cfgDeliverKueche  __attribute__((section(".data")))= 16, cfgDeliverFahrzeug  __attribute__((section(".data")))= 24;
 static const char *kVillageName[4] = {"BANKFILIALE", "BAUMARKT",
                                      "NAHVERSORGER", "TANKSTELLE"};
 static const char *kVillageLines[4][3] = {
@@ -7623,7 +7671,7 @@ static const char *kVillageLines[4][3] = {
     {"SPRIT FUER DAS HEIM-AUTO", "AN DER ZAPFSAEULE TANKEN",
      "PARKPLATZ WEST: BETANKEN"},
 };
-static int cfgMarktVerband = 20; // Verbandskasten im Nahversorger (fuer RAZOR-Blutung)
+static int cfgMarktVerband  __attribute__((section(".data")))= 20; // Verbandskasten im Nahversorger (fuer RAZOR-Blutung)
 static int villagePriceFor(int typ, int sub) {
     if (typ == 1) return sub == 0 ? cfgBaumarktReinigung : cfgBaumarktWerkzeug;
     if (typ == 2) return sub == 1 ? cfgMarktVerband : cfgMarktEssen;
@@ -9517,7 +9565,7 @@ static void updateSeminarChannel(float dt, int circlePressed) {
         return;
     }
     seminarProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.0f; // 543 W3.2d: Seminar 1,0 s statt 1,6 s; SUBSTANCE: Husten pausiert kurz
-    static float seminarTickT = 0.0f;
+    static float seminarTickT  __attribute__((section(".bss")))= 0.0f;
     seminarTickT -= dt;
     if (seminarTickT <= 0.0f) { seminarTickT = 0.3f; audioTone(0); }
     if (seminarProg >= 1.0f) {
@@ -10164,7 +10212,7 @@ static void updateTaxSystems(float dt) {
         if (r->paperStatus == PAPER_DONE) paperChannelNpc = -1;
         else {
             r->paperProg += dt * paperWorkRate(false) * withdrawalFactor() * subCoughFactor(); // SUBSTANCE: Husten pausiert kurz
-            static float paperTickT = 0.0f; // Papier-Tick, nur fuer den Spieler-Kanal
+            static float paperTickT  __attribute__((section(".bss")))= 0.0f; // Papier-Tick, nur fuer den Spieler-Kanal
             paperTickT -= dt;
             if (paperTickT <= 0.0f) { paperTickT = 0.28f; audioTone(0); }
             if (r->paperProg >= 100.0f) {
@@ -10472,15 +10520,15 @@ static void updateKotEvent(float dt) {
 // ein aktiver Fall, erst ab 2 eingezogenen Bewohnern. Sprengweste
 // (Chunk C1) hat Vorrang: aktiver Synagogen-Einsatz blockiert den
 // Start (optionale Kopplung ueber synActive, kein C1-Code noetig).
-static int demenzIdx = -1;
-static bool demenzAktiv = false;
-static float demenzLeft = 0.0f;     // Restsekunden im 20-s-Fenster
-static float demenzNext = 45.0f;    // Sekunden bis zum naechsten Fall
-static float demenzStandT = 0.0f;   // Restzeit Stehen/Rufen (Phase 2)
-static float demenzShoutT = 0.0f;   // Takt fuer die Rufe in Phase 2
-static int demenzFailStreak = 0;    // Chunk 3 (P1-7): Fehlschlaege ohne Hilfe in Folge (Erfolg loescht)
-static int demenzKotDelayDone = 0;  // Chunk 3: Kot-Verkoettung (Haufen zeigen) je Fall einmal
-static float demenzTx = 0.0f, demenzTy = 0.0f;
+static int demenzIdx  __attribute__((section(".data")))= -1;
+static bool demenzAktiv  __attribute__((section(".bss")))= false;
+static float demenzLeft  __attribute__((section(".bss")))= 0.0f;     // Restsekunden im 20-s-Fenster
+static float demenzNext  __attribute__((section(".data")))= 45.0f;    // Sekunden bis zum naechsten Fall
+static float demenzStandT  __attribute__((section(".bss")))= 0.0f;   // Restzeit Stehen/Rufen (Phase 2)
+static float demenzShoutT  __attribute__((section(".bss")))= 0.0f;   // Takt fuer die Rufe in Phase 2
+static int demenzFailStreak  __attribute__((section(".bss")))= 0;    // Chunk 3 (P1-7): Fehlschlaege ohne Hilfe in Folge (Erfolg loescht)
+static int demenzKotDelayDone  __attribute__((section(".bss")))= 0;  // Chunk 3: Kot-Verkoettung (Haufen zeigen) je Fall einmal
+static float demenzTx  __attribute__((section(".bss")))= 0.0f, demenzTy  __attribute__((section(".bss")))= 0.0f;
 static const float kDemenzX[6] = {-8.0f, -2.6f, 8.5f, -8.0f, 0.0f, -11.5f};
 static const float kDemenzY[6] = {-3.1f, -2.6f, -4.5f, 4.6f, 0.0f, 4.6f};
 static void demenzPickWrongStation() {
@@ -11045,16 +11093,16 @@ static void updateSecStates408(int psx, int psy) { // 408-STREAM: secSt/Kollisio
 static void trafficReset482(); // 482-RESET Vorab-Deklaration (Def. unten)
 static void loadCheckpoint() {
     gStempel = checkpoint.stempel; stempelNormalizeState(&gStempel); // STEMPEL-P0
-    for (int di2 = 0; di2 < numDoors; di2++) { doors[di2].angle = 0.0f; doors[di2].openSign = 0.0f; doors[di2].side = 0; doors[di2].wasOpen = false; poseDoor(di2); } // 482-RESET: Tuerblaetter zu
+    for (int di2 = 0; di2 < numDoors; di2++) { doors[di2].angle = k644[48]; doors[di2].openSign = k644[48]; doors[di2].side = 0; doors[di2].wasOpen = false; poseDoor(di2); } // 482-RESET: Tuerblaetter zu
     const bool current482=checkpoint.version482==482;
     const bool altLayoutLab522 = checkpoint.heimLayoutLab != 1;
     tennisLabLayout = altLayoutLab522; // TENNISBALL: Layout fuer Hallen-Klemmung merken // LAB522 J02
     if(outcome482!=ARREST482) festnahmeBusseOffen393=0;
     outcome482=LOAD482; custody482=custodyTouch482=failTimer=0; // 543 W3.3a
-    msgSticky=msgModal=pauseOpen=false; modalKind=MODAL_NONE; pendCount=complaintCount=0; complaintBannerSince544=-1.0f; complaintDeadRes544=-1; complaintDeadAnz544=false; g544SoftDlg=0; // 544 W1: Banner-Uhr/Dead-Marker/Softdialog beim Laden zuruecksetzen
+    msgSticky=msgModal=pauseOpen=false; modalKind=MODAL_NONE; pendCount=complaintCount=0; complaintBannerSince544=-k644[128]; complaintDeadRes544=-1; complaintDeadAnz544=false; g544SoftDlg=0; // 544 W1: Banner-Uhr/Dead-Marker/Softdialog beim Laden zuruecksetzen
     pauseTab=0; pauseMapInit=false; nearStation=-1; hintText[0]=0; navi587Clear(); // 598: Navi-Ziel beim Laden verwerfen
     gameClock=current482?checkpoint.gameClock482:0;
-    taxOfficerIn=false; taxOfficerLeaveIn=0; lastComplaintAt=-1000.0f;
+    taxOfficerIn=false; taxOfficerLeaveIn=0; lastComplaintAt=-k644[163];
     mustHireCaregiver=current482 && checkpoint.hire482; firstPaperDone=current482 && checkpoint.paper482;
     incomeTimer=current482?checkpoint.income482:0;
     botTimer=current482?checkpoint.bot482:0;
@@ -11070,21 +11118,21 @@ static void loadCheckpoint() {
     onboardMoved=current482 && checkpoint.intro482[0]; onboardPapers=current482 && checkpoint.intro482[1];
     onboardVillage=current482 && checkpoint.intro482[2];
     ahpPhotoOn=false; upgArmT=bulliArmT=0; pendingPotato=false;
-    quietUntilClock=musicUntilClock=-1; tanzStep=0; tanzNextIn=210.0f;
-    enteringBulli588 = false; bulliBurnAcc588 = 0.0f;
+    quietUntilClock=musicUntilClock=-1; tanzStep=0; tanzNextIn=k644[164];
+    enteringBulli588 = false; bulliBurnAcc588 = k644[48];
     bulliHornCd=0; bulliToggleGuard=0; disarmCooldown=tagesProg=0;
     if (altLayoutLab522) { playerX = kLab522SpawnX; playerY = kLab522SpawnY; playerYaw = kLab522SpawnYaw; } // LAB522 J02
     else { playerX = checkpoint.x; playerY = checkpoint.y; playerYaw = wrapYaw(checkpoint.yaw); }
     g518Cam.init = 0; // 518a-r2 A3/B5: naechster Sync resynct die freie Kamera aufs geladene Yaw (auch bei kurzem Laden)
-    playerJumpZ = 0.0f; playerJumpVel = 0.0f; playerGrounded = true;
-    playerJumpBufferT = 0.0f; playerBunnyBoostT = 0.0f; playerBunnyChain = 0;
-    playerHp = 100.0f; playerLastHurtAt = -99.0f;
-    reset490(); notorietyStars = 0; notorietyQuietT = 0.0f; // Festnahme/Krankenhaus: sauberer Start
+    playerJumpZ = k644[48]; playerJumpVel = k644[48]; playerGrounded = true;
+    playerJumpBufferT = k644[48]; playerBunnyBoostT = k644[48]; playerBunnyChain = 0;
+    playerHp = k644[129]; playerLastHurtAt = -k644[165];
+    reset490(); notorietyStars = 0; notorietyQuietT = k644[48]; // Festnahme/Krankenhaus: sauberer Start
     parkStolenAtBulli(); // release active vehicle before restoring checkpoint traffic
     playerHasWeapon = checkpoint.hasWeapon;
     playerAmmo = checkpoint.ammo;
     reloading = false;
-    reloadTimer = 0.0f;
+    reloadTimer = k644[48];
     for (int i = 0; i < numNpcs; i++) {
         if(current482) npcs[i]=checkpoint.people482[i];
         else if(initialCheckpointReady) npcs[i]=initialCheckpoint.people482[i];
@@ -11095,26 +11143,26 @@ static void loadCheckpoint() {
             npcs[i].startleX = dflt522.homeX; npcs[i].startleY = dflt522.homeY;
         }
         npcs[i].armed = checkpoint.armed[i];
-        npcs[i].alert = 0.0f;
+        npcs[i].alert = k644[48];
         npcs[i].startled = false;
         npcs[i].dead = checkpoint.npcDead[i];
         npcs[i].taken = npcs[i].dead && checkpoint.npcTaken[i];
-        npcs[i].hp = checkpoint.npcHp[i] > 0.0f ? checkpoint.npcHp[i] : 100.0f;
-        if (npcs[i].dead) npcs[i].hp = 0.0f;
-        npcs[i].bleedT = 0.0f;
-        npcs[i].bleedAcc = 0.0f;
+        npcs[i].hp = checkpoint.npcHp[i] > k644[48] ? checkpoint.npcHp[i] : k644[129];
+        if (npcs[i].dead) npcs[i].hp = k644[48];
+        npcs[i].bleedT = k644[48];
+        npcs[i].bleedAcc = k644[48];
         npcs[i].bleedStacks = 0; // COMBAT-EXPANSION: kein Blut-Stapel nach Laden
-        npcs[i].stunT = 0.0f;
-        npcs[i].tennisImpactT = 0.0f; npcs[i].tennisImpactDur = 0.0f;
+        npcs[i].stunT = k644[48];
+        npcs[i].tennisImpactT = k644[48]; npcs[i].tennisImpactDur = k644[48];
         npcs[i].tennisImpactHead = 0;
-        npcs[i].boxGuardT = 0.0f;
-        npcs[i].boxStam = 100.0f;
-        npcs[i].atkCd = 0.0f; npcs[i].shootCd = 0.0f; // 482-RESET: kein Sofort-Angriff nach dem Laden
+        npcs[i].boxGuardT = k644[48];
+        npcs[i].boxStam = k644[129];
+        npcs[i].atkCd = k644[48]; npcs[i].shootCd = k644[48]; // 482-RESET: kein Sofort-Angriff nach dem Laden
         if (!npcs[i].dead) { // 482-RESET: Tagesablauf neu ab Heimat (Leichen bleiben liegen)
             npcs[i].curX = npcs[i].homeX; npcs[i].curY = npcs[i].homeY;
             npcs[i].yaw = npcs[i].homeYaw;
             npcs[i].startleX = npcs[i].homeX; npcs[i].startleY = npcs[i].homeY;
-            npcs[i].phase = (float)i * 1.37f; npcs[i].walkAcc = 0.0f;
+            npcs[i].phase = (float)i * k644[166]; npcs[i].walkAcc = k644[48];
         }
         ck393ResetPursuer393(npcs[i].kind, npcs[i].dead ? 1 : 0,
                              npcs[i].homeX, npcs[i].homeY, npcs[i].homeYaw,
@@ -11128,13 +11176,13 @@ static void loadCheckpoint() {
     wasteCount = 0;
     for (int i = 0; i < kBloodPool; i++) bloodActive[i] = false;
     corpseCallNpc = -1;
-    corpseCallT = 0.0f;
+    corpseCallT = k644[48];
     paperChannelNpc = -1;   // tax state (papers, fines) survives checkpoints
-    tanzActive = false; tanzTimer = 0.0f; // 482-RESET: Tanz-Event ruhig (Taenzer an Heimat, s. NPC-Loop)
-    msgTtl = 0.0f; // 482-RESET: keine Alt-Meldung ueber dem Neustart
-    viewPitch = -0.03f; // 482-RESET: Blickhoehe neutral
+    tanzActive = false; tanzTimer = k644[48]; // 482-RESET: Tanz-Event ruhig (Taenzer an Heimat, s. NPC-Loop)
+    msgTtl = k644[48]; // 482-RESET: keine Alt-Meldung ueber dem Neustart
+    viewPitch = -k644[167]; // 482-RESET: Blickhoehe neutral
     h527Reset(&g527); // 527-RESET: Lauf-Tempo, Blickraten und FOV neutral
-    stamina = 1.0f; // 482-RESET: Sprint-Ausdauer voll
+    stamina = k644[128]; // 482-RESET: Sprint-Ausdauer voll
     if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
         cpuMeshes[playerMeshIdx].hidden = 0; // 482-RESET: Figur sichtbar (auch wenn im Bulli gespeichert)
     tagesChannel = -1;
@@ -11142,8 +11190,8 @@ static void loadCheckpoint() {
     ruf = checkpoint.ruf;
     weekNumber = checkpoint.weekNumber;
     weekTimeLeft = checkpoint.weekTimeLeft;
-    if (weekTimeLeft <= 0.0f) weekTimeLeft = kWeekSeconds; // 518bc-r2 A3: abgerechnete Woche nicht doppelt buchen (Buesse stecken schon im Checkpoint)
-    taxWarned = weekTimeLeft <= 15.0f;
+    if (weekTimeLeft <= k644[48]) weekTimeLeft = kWeekSeconds; // 518bc-r2 A3: abgerechnete Woche nicht doppelt buchen (Buesse stecken schon im Checkpoint)
+    taxWarned = weekTimeLeft <= k644[168];
     upBettenLv = checkpoint.upLv[0]; upTempoLv = checkpoint.upLv[1];
     upBotLv = checkpoint.upLv[2]; upQualLv = checkpoint.upLv[3];
     for (int i = 0; i < 6; i++)
@@ -11186,11 +11234,11 @@ static void loadCheckpoint() {
     bulliTankLv = clampBulliLv(checkpoint.bulliTankLv);
     bulliMotorLv = clampBulliLv(checkpoint.bulliMotorLv);
     if (bulliTank > bulliTankMax()) bulliTank = bulliTankMax();
-    if (bulliTank < 0.0f) bulliTank = 0.0f;
+    if (bulliTank < k644[48]) bulliTank = k644[48];
     if (bulliCargo > bulliMaxLoad()) bulliCargo = bulliMaxLoad();
     if (bulliCargo < 0) bulliCargo = 0;
-    bulliCrashDmg = 0.0f; bulliCrashPull561 = 0.0f; bulliCrashFuse561 = 0.0f; bulliCrashWreck561 = 0; bulliCrashWreckT561 = 0; // 561b Neustart sauber (Wrack weg)
-    bulliCrashOwnPull561 = 0.0f; bulliCrashOwnFuse561 = 0.0f; bulliCrashOwnWreck561 = 0; // 561b
+    bulliCrashDmg = k644[48]; bulliCrashPull561 = k644[48]; bulliCrashFuse561 = k644[48]; bulliCrashWreck561 = 0; bulliCrashWreckT561 = 0; // 561b Neustart sauber (Wrack weg)
+    bulliCrashOwnPull561 = k644[48]; bulliCrashOwnFuse561 = k644[48]; bulliCrashOwnWreck561 = 0; // 561b
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) { CpuMeshInst &bm561 = cpuMeshes[bulliMeshIdx]; bm561.tr = 128; bm561.tg = 128; bm561.tb = 128; } // 561b Bulli-Lack neu
     { float sx393 = playerX, sy393 = playerY;
       ck393SeparateFromBulli(playerX, playerY, bulliX, bulliY, bulliYaw,
@@ -11200,7 +11248,7 @@ static void loadCheckpoint() {
     for(int k=0;k<3;k++) hud486Marker(k,0,0,false);
     goalKind = checkpoint.goalKind;
     goalIdx = checkpoint.goalIdx;
-    goalTimeLeft = checkpoint.goalTimeLeft > 0.0f
+    goalTimeLeft = checkpoint.goalTimeLeft > k644[48]
         ? checkpoint.goalTimeLeft : cfgGoalSeconds;
     peelerLv = checkpoint.peelerLv;
     if (peelerLv < 0) peelerLv = 0;
@@ -11236,14 +11284,14 @@ static void loadCheckpoint() {
     milestoneMask = checkpoint.milestoneMask & 0x7FFu; // 394-DORFMISSION: Bit 10 = Dorfmission fertig (Zaehler nutzt nur Bits 0..9)
     dorf394ResetVolatile(); // 394-DORFMISSION: fluechtigen Stand beim Laden zuruecksetzen
     retry479=false; story479Restore();
-    if (altLayoutLab522) { route479 = 0; left479 = 0.0f; dorf394Init(&dorf394State); } // LAB522 J02
+    if (altLayoutLab522) { route479 = 0; left479 = k644[48]; dorf394Init(&dorf394State); } // LAB522 J02
     incrEarned = checkpoint.incrEarned < 0 ? 0 : checkpoint.incrEarned;
     incrStations = checkpoint.incrStations < 0 ? 0 : checkpoint.incrStations;
     incrDeliveries = checkpoint.incrDeliveries < 0 ? 0 : checkpoint.incrDeliveries;
     incrTaxWeeks = checkpoint.incrTaxWeeks < 0 ? 0 : checkpoint.incrTaxWeeks;
-    staffPassiveAcc = 0.0f;
-    staffKuecheT = 0.0f; staffPutzCleanT = 0.0f;
-    staffPutzRufT = 0.0f; staffSachT = 0.0f;
+    staffPassiveAcc = k644[48];
+    staffKuecheT = k644[48]; staffPutzCleanT = k644[48];
+    staffPutzRufT = k644[48]; staffSachT = k644[48];
     storyChapter = checkpoint.storyChapter;
     if (storyChapter < 0) storyChapter = 0;
     if (storyChapter > 6) storyChapter = 6;
@@ -11261,7 +11309,7 @@ static void loadCheckpoint() {
     if (stressStatus < 0) stressStatus = 0;
     if (stressStatus > 3) stressStatus = 3;
     entzugTimer = checkpoint.entzugTimer;
-    if (entzugTimer < 0.0f) entzugTimer = 0.0f;
+    if (entzugTimer < k644[48]) entzugTimer = k644[48];
     seminarActive = checkpoint.seminarActive;
     seminarCheckins = checkpoint.seminarCheckins;
     if (seminarCheckins < 0) seminarCheckins = 0;
@@ -11274,17 +11322,17 @@ static void loadCheckpoint() {
     if (!raubDoneDay) raubDoneDay = dayNumber;
     raubPending = false;      // kein Ueberfall direkt nach dem Laden
     seminarChannel = -1;
-    seminarProg = 0.0f;
-    homeCd = 0.0f;
-    entzugToastT = 0.0f;
+    seminarProg = k644[48];
+    homeCd = k644[48];
+    entzugToastT = k644[48];
     syncPrivAutoMesh();
     for (int i = 0; i < 7; i++) {
         float v = checkpoint.needs[i];
-        needsNow[i] = v < 0.0f ? 0.0f : (v > 100.0f ? 100.0f : v);
+        needsNow[i] = v < k644[48] ? k644[48] : (v > k644[129] ? k644[129] : v);
     }
     essenceBonusPt = checkpoint.essenceBonusPt;
-    if (essenceBonusPt < -0.9f) essenceBonusPt = -0.9f;
-    if (essenceBonusPt > 0.6f) essenceBonusPt = 0.6f;
+    if (essenceBonusPt < -k644[162]) essenceBonusPt = -k644[162];
+    if (essenceBonusPt > k644[169]) essenceBonusPt = k644[169];
     essenceResolved = checkpoint.essenceResolved;
     essenceIgnored = checkpoint.essenceIgnored;
     tanzResolved = checkpoint.tanzResolved;
@@ -11327,10 +11375,10 @@ static void loadCheckpoint() {
         if (!hasTennisBall) tennisBallCount = 0;
         for (int gi = 0; gi < 3; gi++) {
             tennisGroundTaken[gi] = (checkpoint.tennisGroundMask & (1u << gi)) != 0;
-            tennisGroundRespawnT[gi] = tennisGroundTaken[gi] ? 180.0f : 0.0f;
+            tennisGroundRespawnT[gi] = tennisGroundTaken[gi] ? k644[112] : k644[48];
         }
         memset(&tennisProj, 0, sizeof(tennisProj));
-        tennisThrowT = -1.0f;
+        tennisThrowT = -k644[128];
         if (checkpoint.tennisRestActive) {
             tennisProj.x = checkpoint.tennisRestX;
             tennisProj.y = checkpoint.tennisRestY;
@@ -11348,14 +11396,14 @@ static void loadCheckpoint() {
     subSt.smokeT = checkpoint.subSmokeT;
     subSt.chain = checkpoint.subChain;
     subSt.hangoverT = checkpoint.subHangoverT;
-    subSt.nauseaT = 0.0f; subSt.fatigueT = 0.0f; subSt.coughAcc = 0.0f;
-    subSt.vomitAcc = 0.0f; subSt.blackoutAcc = 0.0f; subSt.blackoutDone = 0;
-    subSt.chainT = subSt.chain > 0 ? kSubChainSek : 0.0f;
+    subSt.nauseaT = k644[48]; subSt.fatigueT = k644[48]; subSt.coughAcc = k644[48];
+    subSt.vomitAcc = k644[48]; subSt.blackoutAcc = k644[48]; subSt.blackoutDone = 0;
+    subSt.chainT = subSt.chain > 0 ? kSubChainSek : k644[48];
     subSt.maxStage = subStageForPeg(subSt.alkPeg);
     subSt.lastStage = subSt.maxStage;
     subClampState(&subSt);
-    subChanKind = -1; subChanProg = 0.0f; subChanDur = 0.0f;
-    subDrinkCdT = 0.0f; subCoughT = 0.0f; subVomitPending = 0;
+    subChanKind = -1; subChanProg = k644[48]; subChanDur = k644[48];
+    subDrinkCdT = k644[48]; subCoughT = k644[48]; subVomitPending = 0;
     // RAZOR: angehaengte Felder laden, Altstand -> 0, Session-Ring
     // aus der gespeicherten Session-Zahl neu fuellen (Zeitstempel
     // rueckdatiert, Narben-Zaehler bleibt aus dem Save).
@@ -11365,26 +11413,26 @@ static void loadCheckpoint() {
     razorSt.bleedStacks = checkpoint.razorBleedStacks;
     razorSt.tremor = checkpoint.razorTremor;
     razorSt.bloodDirty = checkpoint.razorBlood;
-    razorSt.now = 0.0f; razorSt.cdT = 0.0f;
+    razorSt.now = k644[48]; razorSt.cdT = k644[48];
     razorSt.cutN = 0; razorSt.cutHead = 0;
-    razorSt.tremorNoted = razorSt.tremor > 0.5f ? 1 : 0;
+    razorSt.tremorNoted = razorSt.tremor > k644[95] ? 1 : 0;
     razorSt.doctorNoted = razorSt.cuts >= 8 ? 1 : 0;
     for (int ri = 0; ri < kRazorRingSize; ri++) {
-        razorSt.cutAt[ri] = -1.0e9f; razorSt.cutScarred[ri] = 0;
+        razorSt.cutAt[ri] = -k644[170]; razorSt.cutScarred[ri] = 0;
     }
     {
         int rn = checkpoint.razorSession;
         if (rn < 0) rn = 0;
         if (rn > kRazorRingSize) rn = kRazorRingSize;
         for (int ri = 0; ri < rn; ri++) {
-            razorSt.cutAt[razorSt.cutHead] = -1.0f * (float)(rn - ri);
+            razorSt.cutAt[razorSt.cutHead] = -k644[128] * (float)(rn - ri);
             razorSt.cutHead = (razorSt.cutHead + 1) % kRazorRingSize;
             razorSt.cutN++;
         }
     }
     razorClampState(&razorSt);
-    razorChanActive = 0; razorChanProg = 0.0f; razorSfxStage = 0;
-    razorDropDone = 0; razorPulseT = 0.0f;
+    razorChanActive = 0; razorChanProg = k644[48]; razorSfxStage = 0;
+    razorDropDone = 0; razorPulseT = k644[48];
     cbtResetLive(); // kein Phantom-Kampf/Shop nach dem Laden
     memset(reactions488,0,sizeof(reactions488));
     memset(impact488,0,sizeof(impact488));
@@ -11396,10 +11444,10 @@ static void loadCheckpoint() {
             cpuBoxes[j].col=paint488[p][j-pumpFirst488[p]];
     }
     if (!weaponOwnedSlot(equippedSlot)) equippedSlot = 0;
-    weaponSwingT = 0.0f; weaponSwingCd = 0.0f;
-    vmAimBlend = 0.0f; vmRecoilT = 0.0f;
+    weaponSwingT = k644[48]; weaponSwingCd = k644[48];
+    vmAimBlend = k644[48]; vmRecoilT = k644[48];
     drivingBulli = false;
-    bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
+    bulliSpeed = k644[48]; bulliSteer = k644[48]; bulliLook = k644[48];
     h518g2Reset518(); // 518g2
     h518g1Reset518(); // 518g1
     resetCars489();
@@ -11412,11 +11460,11 @@ static void loadCheckpoint() {
     if (hasBroom) hideCpuBox(broomPickupCpu);
     if (hasGarlic) hideCpuBox(garlicPickupCpu);
     if (!hasBroom && broomPickupCpu >= 0 && broomPickupCpu < numCpuBoxes) { // 482-RESET: Pick-up zurueck an den Bauplatz
-        cpuBoxes[broomPickupCpu].cen[0] = -0.4f; cpuBoxes[broomPickupCpu].cen[1] = 4.95f; cpuBoxes[broomPickupCpu].cen[2] = 0.75f;
+        cpuBoxes[broomPickupCpu].cen[0] = -k644[111]; cpuBoxes[broomPickupCpu].cen[1] = k644[171]; cpuBoxes[broomPickupCpu].cen[2] = k644[156];
         cpuBoxes[broomPickupCpu].hidden = 0;
     }
     if (!hasGarlic && garlicPickupCpu >= 0 && garlicPickupCpu < numCpuBoxes) { // 482-RESET
-        cpuBoxes[garlicPickupCpu].cen[0] = 8.6f; cpuBoxes[garlicPickupCpu].cen[1] = 4.85f; cpuBoxes[garlicPickupCpu].cen[2] = 1.18f;
+        cpuBoxes[garlicPickupCpu].cen[0] = k644[172]; cpuBoxes[garlicPickupCpu].cen[1] = k644[173]; cpuBoxes[garlicPickupCpu].cen[2] = k644[174];
         cpuBoxes[garlicPickupCpu].hidden = 0;
     }
     for (int i = 0; i < INV_COUNT; i++) {
@@ -11424,8 +11472,8 @@ static void loadCheckpoint() {
         invCount[i] = c < 0 ? 0 : (c > 99 ? 99 : c);
     }
     invCoffeeT = checkpoint.invCoffeeT;
-    if (invCoffeeT < 0.0f) invCoffeeT = 0.0f;
-    if (invCoffeeT > 15.0f) invCoffeeT = 15.0f;
+    if (invCoffeeT < k644[48]) invCoffeeT = k644[48];
+    if (invCoffeeT > k644[168]) invCoffeeT = k644[168];
     invSyncTools();
     for (int i = 0; i < 8; i++) {
         invPickups[i].taken = checkpoint.invTaken[i];
@@ -11435,50 +11483,50 @@ static void loadCheckpoint() {
             if (!invPickups[i].taken) { // hideCpuBox hatte cen nach (0,-20,-20) gerueckt
                 cpuBoxes[invPickups[i].cpu].cen[0] = invPickups[i].x;
                 cpuBoxes[invPickups[i].cpu].cen[1] = invPickups[i].y;
-                cpuBoxes[invPickups[i].cpu].cen[2] = 0.27f;
+                cpuBoxes[invPickups[i].cpu].cen[2] = k644[125];
             }
         }
     }
     // 529: invTaken/respawn482 bleiben [8] im Checkpoint; WC-Rasiermesser (Index 8)
     // nach Laden sichtbar (508-Teile synchron, cen wie nach hideCpuBox zurueck).
     invPickups[8].taken = false;
-    invPickups[8].respawnT = 0.0f;
+    invPickups[8].respawnT = k644[48];
     if (invPickups[8].cpu >= 0 && invPickups[8].cpu < numCpuBoxes) {
         for (int pk508 = 0; pk508 < invPickupParts508[8] && invPickups[8].cpu + pk508 < numCpuBoxes; pk508++)
             cpuBoxes[invPickups[8].cpu + pk508].hidden = 0;
         cpuBoxes[invPickups[8].cpu].cen[0] = invPickups[8].x;
         cpuBoxes[invPickups[8].cpu].cen[1] = invPickups[8].y;
-        cpuBoxes[invPickups[8].cpu].cen[2] = 0.27f;
+        cpuBoxes[invPickups[8].cpu].cen[2] = k644[125];
     }
     westeActive = checkpoint.westeActive;
     westeNpc = checkpoint.westeNpc;
     weste_countdown = checkpoint.weste_countdown;
     weste_nextIn = checkpoint.weste_nextIn;
-    if (weste_nextIn < 5.0f || weste_nextIn > 300.0f) weste_nextIn = 210.0f;
+    if (weste_nextIn < k644[115] || weste_nextIn > k644[175]) weste_nextIn = k644[164];
     for (int i = 0; i < numNpcs; i++) npcs[i].weste = false;
     if (westeActive && (westeNpc < 0 || westeNpc >= numNpcs
         || npcs[westeNpc].kind != NPC_RESIDENT || !npcs[westeNpc].joined
         || npcs[westeNpc].dead)) {
-        westeActive = false; westeNpc = -1; weste_countdown = 0.0f;
-        weste_nextIn = 210.0f;
+        westeActive = false; westeNpc = -1; weste_countdown = k644[48];
+        weste_nextIn = k644[164];
     }
     if (westeActive) {
         npcs[westeNpc].weste = true;
-        if (weste_countdown < 0.0f || weste_countdown > 25.0f)
-            weste_countdown = 25.0f;
+        if (weste_countdown < k644[48] || weste_countdown > k644[176])
+            weste_countdown = k644[176];
     } else {
-        westeNpc = -1; weste_countdown = 0.0f;
+        westeNpc = -1; weste_countdown = k644[48];
     }
     if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
     // Chunk C2: Demenz-Stand zurueckholen oder sauber auf ruhig stellen.
     demenzIdx = checkpoint.demenzIdx;
-    demenzAktiv = checkpoint.demenzPhase > 0 && checkpoint.demenzLeft > 0.0f;
+    demenzAktiv = checkpoint.demenzPhase > 0 && checkpoint.demenzLeft > k644[48];
     demenzLeft = checkpoint.demenzLeft;
     demenzNext = checkpoint.demenzNext;
     demenzTx = checkpoint.demenzTx;
     demenzTy = checkpoint.demenzTy;
-    demenzStandT = (demenzAktiv && checkpoint.demenzPhase == 2) ? 4.0f : 0.0f;
-    demenzShoutT = 0.0f;
+    demenzStandT = (demenzAktiv && checkpoint.demenzPhase == 2) ? k644[177] : k644[48];
+    demenzShoutT = k644[48];
     for (int i = 0; i < numNpcs; i++) { npcs[i].demenz = false; npcs[i].demenzPhase = 0; }
     if (demenzIdx < 0 || demenzIdx >= numNpcs || demenzAktiv) {
         demenzIdx = residentIdxByName("HERMANN");
@@ -11492,20 +11540,20 @@ static void loadCheckpoint() {
             demenzAktiv = false; h->demenz = false; h->demenzPhase = 0;
         }
     } else demenzAktiv = false;
-    if (!demenzAktiv && demenzNext <= 0.0f) demenzNext = 45.0f;
-    if (demenzLeft < 0.0f) demenzLeft = 0.0f;
+    if (!demenzAktiv && demenzNext <= k644[48]) demenzNext = k644[178];
+    if (demenzLeft < k644[48]) demenzLeft = k644[48];
     for (int i = 0; i < 6; i++) {
         kotPileOn[i] = checkpoint.kotPileOn[i];
         kotX[i] = checkpoint.kotX[i];
         kotY[i] = checkpoint.kotY[i];
         kotAge[i] = checkpoint.kotAge[i];
-        if (kotAge[i] < 0.0f) kotAge[i] = 0.0f;
-        if (kotAge[i] > 3600.0f) kotAge[i] = 3600.0f;
+        if (kotAge[i] < k644[48]) kotAge[i] = k644[48];
+        if (kotAge[i] > k644[179]) kotAge[i] = k644[179];
         { // LAB522 (LAB-b C09): Klemme im LAB-Frame (u +-13.5, v -6..6.5) statt Altort-Achsen
             float ku522, kv522;
             lab522Local(kotX[i], kotY[i], ku522, kv522);
-            float cu522 = ku522 < -13.5f ? -13.5f : (ku522 > 13.5f ? 13.5f : ku522);
-            float cv522 = kv522 < -6.0f ? -6.0f : (kv522 > 6.5f ? 6.5f : kv522);
+            float cu522 = ku522 < -k644[180] ? -k644[180] : (ku522 > k644[180] ? k644[180] : ku522);
+            float cv522 = kv522 < -k644[181] ? -k644[181] : (kv522 > k644[182] ? k644[182] : kv522);
             if (cu522 != ku522 || cv522 != kv522) lab522World(cu522, cv522, kotX[i], kotY[i]);
         }
     }
@@ -11513,21 +11561,21 @@ static void loadCheckpoint() {
     kotRecount();
     if (!kotActive && kotCount > 0) kotActive = true;
     kotNextIn = checkpoint.kotNextIn;
-    if (!kotActive && !(kotNextIn > 0.0f)) kotNextIn = kotRandRange(70.0f, 110.0f);
-    if (kotNextIn < 0.0f) kotNextIn = 0.0f;
-    if (kotNextIn > 200.0f) kotNextIn = 200.0f;
+    if (!kotActive && !(kotNextIn > k644[48])) kotNextIn = kotRandRange(k644[183], k644[184]);
+    if (kotNextIn < k644[48]) kotNextIn = k644[48];
+    if (kotNextIn > k644[185]) kotNextIn = k644[185];
     kotSpawnT = checkpoint.kotSpawnT;
-    if (kotActive && kotCount == 0) { kotActive = false; kotNextIn = kotRandRange(70.0f, 110.0f); }
-    if (kotSpawnT < 0.0f) kotSpawnT = 0.0f;
-    kotEmergencyT = checkpoint.kotEmergencyT < 0.0f ? 0.0f : checkpoint.kotEmergencyT;
+    if (kotActive && kotCount == 0) { kotActive = false; kotNextIn = kotRandRange(k644[183], k644[184]); }
+    if (kotSpawnT < k644[48]) kotSpawnT = k644[48];
+    kotEmergencyT = checkpoint.kotEmergencyT < k644[48] ? k644[48] : checkpoint.kotEmergencyT;
     kotComplaintDone = checkpoint.kotComplaintDone;
-    if (altLayoutLab522) { for (int i = 0; i < 6; i++) kotPileOn[i] = false; kotActive = false; kotNextIn = kotRandRange(70.0f, 110.0f); kotRecount(); } // LAB522 J02
+    if (altLayoutLab522) { for (int i = 0; i < 6; i++) kotPileOn[i] = false; kotActive = false; kotNextIn = kotRandRange(k644[183], k644[184]); kotRecount(); } // LAB522 J02
     hdInit(&ahpHdState); // GTA-ACTIVE-HUD-PHOTO HOOK: Neustart/Init (Banner/Uhr ruhig)
     hdSetMask(&ahpHdState, checkpoint.hdMask); // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungen laden
     trSetMask(checkpoint.trTrophyMask); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen laden (Queue bleibt Sitzung)
     bedArsonUnpack(checkpoint.bedPack, &bedS); // Feature d-beds: Betten-Brand laden (ohne Phantomfeuer)
-    for (int bi2 = 0; bi2 < 28; bi2++) bedAggroT[bi2] = 0.0f; // Zeugen-Jagd endet am Checkpoint
-    bedAggroMsgT = 0.0f;
+    for (int bi2 = 0; bi2 < 28; bi2++) bedAggroT[bi2] = k644[48]; // Zeugen-Jagd endet am Checkpoint
+    bedAggroMsgT = k644[48];
     ahpRadioMode = 0; pakRadioMode = 0; rebReset(); // GTA-ACTIVE-HUD-PHOTO HOOK: Radio-Banner ruhig nach Laden
     ahpLastDeliveries = incrDeliveries; ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK
     synResetEvent();        // synagogue event restarts calmly; items stay
@@ -11535,21 +11583,21 @@ static void loadCheckpoint() {
     mobUnpack(&checkpoint.mobSave, &gMobState); // GTA-MOB: Meute aus dem Checkpoint
     { float mxs[MOB_MAX_NPCS], mys[MOB_MAX_NPCS]; int mel[MOB_MAX_NPCS];
       mobFillArrays(mxs, mys, mel); mobSanitize(&gMobState, mel); }
-    mobPendTitle = 0; mobPendL2 = 0; mobPendL3 = 0; mobWaveT = 0.0f;
-    disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
+    mobPendTitle = 0; mobPendL2 = 0; mobPendL3 = 0; mobWaveT = k644[48];
+    disarmTargetIdx = -1; disarmProgress = k644[48]; disarmNotice = k644[48];
     trafficReset482(); // 482-RESET: Verkehr + Fussgaenger an den Spawn (Def. unten)
-    dayClock=current482 && checkpoint.dayClock482>=0 && checkpoint.dayClock482<24?checkpoint.dayClock482:10.5f;
+    dayClock=current482 && checkpoint.dayClock482>=0 && checkpoint.dayClock482<24?checkpoint.dayClock482:k644[186];
     prevDayClock=dayClock;
     resetVillage482(); resetAudio482(); bulliSyncMesh();
     if(s_lastSecX!=-999) {
-        updateDoors(0.0f); // refresh closed door bounds before the first movement tick
+        updateDoors(k644[48]); // refresh closed door bounds before the first movement tick
         if(s_pakActive408 || secSX(playerX)!=s_lastSecX || secSY(playerY)!=s_lastSecY) updateSections(true);
         else updateSecStates408(secSX(playerX),secSY(playerY));
-        slide482(&playerX,&playerY,0.38f,playerX,playerY);
-        float deskX482, deskY482; lab522World(-7.13f, -4.5f, deskX482, deskY482); // LAB522/600 (LAB-b C16): Anmelde-Schreibtisch lokal (-7.13,-4.5)
+        slide482(&playerX,&playerY,k644[14],playerX,playerY);
+        float deskX482, deskY482; lab522World(-k644[187], -k644[188], deskX482, deskY482); // LAB522/600 (LAB-b C16): Anmelde-Schreibtisch lokal (-7.13,-4.5)
         float cx482=playerX-deskX482,cy482=playerY-deskY482;
-        checkpointInside=cx482*cx482+cy482*cy482<2.6f*2.6f;
-        poseFigure(&playerFig,playerX,playerY,playerYaw,0.0f);
+        checkpointInside=cx482*cx482+cy482*cy482<k644[189]*k644[189];
+        poseFigure(&playerFig,playerX,playerY,playerYaw,k644[48]);
     }
     neben499Restore(); // 499-NEBENAKTIVITAETEN: Stand laden, Fahrt fluechtig weg
     printf("checkpoint loaded x=%.2f y=%.2f weapon=%d\n",
@@ -11674,8 +11722,8 @@ static void hideFigureBoxes(const Figure *fig, int weaponCpu, int indicatorCpu,
     hideCpuBox(weaponCpuC);
     hideCpuBox(indicatorCpu);
 }
-static float walkPhase = 0.0f;
-static float swingAmp = 0.0f;
+static float walkPhase  __attribute__((section(".bss")))= 0.0f;
+static float swingAmp  __attribute__((section(".bss")))= 0.0f;
 // First person view pitch (playerYaw doubles as view yaw). The
 // right stick Y axis tilts the view (up = look up); the clamp stops
 // the view from flipping up. Positive pitch looks up.
@@ -11695,8 +11743,8 @@ static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*d
     if (a > 1.0f) a = 1.0f; // 423-FAHRGEFUEHL
     return a; // 423-FAHRGEFUEHL
 } // 423-FAHRGEFUEHL
-static bool camOcclHide554c = false; // 554c: Blendsegment Auge->Figur (Innenraum) aktiv
-static float camOcclAx554c, camOcclAy554c, camOcclBx554c, camOcclBy554c; // Segmentenden (2D)
+static bool camOcclHide554c  __attribute__((section(".bss")))= false; // 554c: Blendsegment Auge->Figur (Innenraum) aktiv
+static float camOcclAx554c __attribute__((section(".bss"))), camOcclAy554c __attribute__((section(".bss"))), camOcclBx554c __attribute__((section(".bss"))), camOcclBy554c __attribute__((section(".bss"))); // Segmentenden (2D)
 static void camClear592(float eye[3], const float tgt[3]); // 598 (592 P0-1, Definition nach lb494St)
 static void computeCameraPos(float eye[3], float tgt[3]) {
     camOcclHide554c = false; // 554c: je Aufruf zuruecksetzen
@@ -11783,10 +11831,10 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
             }
         }
         {   // 509: Einziehen sofort, Ausfahren weich (exp. Daempfung)
-            static float camDist509 = -1.0f;
-            static float camLat509 = 0.0f;
-            static float camClock509 = -1.0f;
-            static float camLastX509 = 0.0f, camLastY509 = 0.0f;
+            static float camDist509  __attribute__((section(".data")))= -1.0f;
+            static float camLat509  __attribute__((section(".bss")))= 0.0f;
+            static float camClock509  __attribute__((section(".data")))= -1.0f;
+            static float camLastX509  __attribute__((section(".bss")))= 0.0f, camLastY509  __attribute__((section(".bss")))= 0.0f;
             float dtCam = 0.0f;
             if (camClock509 >= 0.0f) dtCam = gameClock - camClock509;
             if (dtCam < 0.0f) dtCam = 0.0f;
@@ -12330,10 +12378,10 @@ static void addSignTextRun(float cx, float cy, float cz, float pix,
     }
 }
 
-static int parkedCarCount = 0;
+static int parkedCarCount  __attribute__((section(".bss")))= 0;
 struct Park489 { int mesh, wall, kind, lights[4]; float yaw; int part[10]; }; // 574a: Folge-Instanzen // 559: part = NearB-Instanz
 static Park489 park489[48];
-static int parkCount489;
+static int parkCount489 __attribute__((section(".bss")));
 static bool movable489(int mesh) {
     for(int i=0;i<parkCount489;i++) if(park489[i].mesh==mesh) return true;
     return false;
@@ -12366,18 +12414,18 @@ static const int kDoorPark509Mesh[8][2] = {{122, 123}, {133, 134}, {162, 163}, {
 static const float kDoorMount509[8][2] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}; // 568 dummy
 static const float kDoorTwist509[8][2] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}; // 568 dummy
 static bool car509Palette(int kind) { return kind == 0 || kind == 1 || kind == 2 || kind == 4; }
-static float brake509Light = 0.0f;
-static float steer509Vis = 0.0f;
+static float brake509Light  __attribute__((section(".bss")))= 0.0f;
+static float steer509Vis  __attribute__((section(".bss")))= 0.0f;
 static int bulliWheel509[4] = {-1, -1, -1, -1};
-static int bulliDoor509[2] = {-1, -1};
+static int bulliDoor509[2] __attribute__((section(".data"))) = {-1, -1};
 static int bulliPartIdx[10]; // 574a: Bulli-Folge-Segment-Instanzen
-static int bulliBlink509[2] = {-1, -1};
+static int bulliBlink509[2] __attribute__((section(".data"))) = {-1, -1};
 static int privWheel509[4] = {-1, -1, -1, -1};
-static int privDoor509[2] = {-1, -1};
-static float bulliSpin509 = 0.0f;
-static float bulliDoorAng509[2] = {0.0f, 0.0f};
-static float bulliDoorTgt509[2] = {0.0f, 0.0f};
-static float bulliDoorT509 = 0.0f;
+static int privDoor509[2] __attribute__((section(".data"))) = {-1, -1};
+static float bulliSpin509  __attribute__((section(".bss")))= 0.0f;
+static float bulliDoorAng509[2] __attribute__((section(".bss"))) = {0.0f, 0.0f};
+static float bulliDoorTgt509[2] __attribute__((section(".bss"))) = {0.0f, 0.0f};
+static float bulliDoorT509  __attribute__((section(".bss")))= 0.0f;
 static bool blinkPhase509() { float ph = gameClock * 1.6f; return (ph - floorf(ph)) < 0.55f; }
 static void car509Inst(int idx, float x, float y, float z, float yaw, float pitch, float scl, bool vis) {
     if (idx < 0 || idx >= numCpuMeshes) return;
@@ -12564,8 +12612,8 @@ static void addShellWindowV(float wallX, float cy, float side, float winW, float
 // Wand innerhalb des Fussabdrucks - die Frontmitte ist die naechste Fassade.
 // Name "St. Martinus" wird nicht gezeigt (unbelegt; LoD2-Name ist
 // "Christus Kirche (ev.)", OSM way 485670643 ohne Kirchenname).
-static float s_kircheCos522d2 = 1.0f, s_kircheSin522d2 = 0.0f;
-static float s_kircheX522d2 = 0.0f, s_kircheY522d2 = 0.0f;
+static float s_kircheCos522d2  __attribute__((section(".data")))= 1.0f, s_kircheSin522d2  __attribute__((section(".bss")))= 0.0f;
+static float s_kircheX522d2  __attribute__((section(".bss")))= 0.0f, s_kircheY522d2  __attribute__((section(".bss")))= 0.0f;
 static void kircheWelt522d2(float u, float v, float *wx, float *wy) {
     *wx = s_kircheX522d2 + u * s_kircheCos522d2 - v * s_kircheSin522d2;
     *wy = s_kircheY522d2 + u * s_kircheSin522d2 + v * s_kircheCos522d2;
@@ -13201,38 +13249,39 @@ struct Shop476 {
 static void outlets476() {
     // Measured wings instead of a bounding rectangle across the forecourt.
     RGBA brick=makeColor(170,105,82), metal=makeColor(161,170,177), ink=makeColor(42,53,60);
-    Shop476 bank(83.837f,-284.102f,-.4454f); // V22 R3-H3: Nord-Sued-Strasse lief durch Bankfluegel (2 Records, 5,5 m Ueberlappung, OBB vermessen); 19 m west verlegt, danach 0 Strassen-/Haus-Ueberschneidungen
-    bank.part(0,8.7f,0,21.4f,17.4f,7.3f,brick,TEX_BRICK,false,true);
-    bank.part(-8.2f,22.58f,0,14.8f,12.42f,7.26f,brick,TEX_BRICK,false,true);
-    bank.part(0,8.7f,7.3f,21.85f,17.85f,.38f,ink);
-    bank.part(-8.2f,22.58f,7.26f,15.2f,12.8f,.39f,ink);
+    Shop476 bank(k644[0],-k644[1],-k644[2]); // V22 R3-H3: Nord-Sued-Strasse lief durch Bankfluegel (2 Records, 5,5 m Ueberlappung, OBB vermessen); 19 m west verlegt, danach 0 Strassen-/Haus-Ueberschneidungen
+    bank.part(0,k644[3],0,k644[4],k644[5],k644[6],brick,TEX_BRICK,false,true);
+    bank.part(-k644[7],k644[8],0,k644[9],k644[10],k644[11],brick,TEX_BRICK,false,true);
+    bank.part(0,k644[3],k644[6],k644[12],k644[13],k644[14],ink);
+    bank.part(-k644[7],k644[8],k644[11],k644[15],k644[16],k644[17],ink);
     bank.front(0,16,true);
-    bank.apron(0,-3.65f,21.65f,7.55f,TEX_STONE);
-    Shop476 tp(100.188f,505.503f,-1.438f);
+    bank.apron(0,-k644[18],k644[19],k644[20],TEX_STONE);
+    Shop476 tp(k644[21],k644[22],-k644[23]);
     const float wings[][4]={{0,2.15f,17.3f,4.3f},{2.55f,11.15f,50.4f,13.7f},
         {-7.8f,31.5f,71.1f,27.f},{-.35f,46.f,56.2f,2.f},{-10.1f,51.25f,36.7f,8.5f}};
     for(int j=0;j<5;j++) {
         const float *r=wings[j];
-        tp.part(r[0],r[1],0,r[2],r[3],6.68f,brick,TEX_BRICK,false,true);
-        tp.part(r[0],r[1],2.85f,r[2]+.06f,r[3]+.06f,3.86f,metal,TEX_METAL);
-        tp.part(r[0],r[1],6.71f,r[2]+.29f,r[3]+.29f,.22f,ink);
+        tp.part(r[0],r[1],0,r[2],r[3],k644[33],brick,TEX_BRICK,false,true);
+        tp.part(r[0],r[1],k644[34],r[2]+k644[35],r[3]+k644[35],k644[36],metal,TEX_METAL);
+        tp.part(r[0],r[1],k644[37],r[2]+k644[38],r[3]+k644[38],k644[39],ink);
     }
-    tp.front(1,17.3f,true);
-    tp.apron(0,-2.05f,17.6f,4.35f,TEX_STONE);
-    tp.apron(-1,-9.6f,37.f,10.6f,TEX_ASPHALT);
-    Shop476 lex(127.7f,1046.81f,0.0f);
-    lex.part(0,6.74f,0,26.64f,13.48f,4.31f,metal,TEX_METAL,false,true);
-    lex.part(0,6.74f,4.31f,27.1f,13.92f,.31f,ink);
-    lex.front(3,26.64f,true);
-    lex.apron(3.9f,-11.3f,36.f,23.f,TEX_ASPHALT);
+    tp.front(1,k644[40],true);
+    tp.apron(0,-k644[41],k644[42],k644[43],TEX_STONE);
+    tp.apron(-1,-k644[44],37.f,k644[45],TEX_ASPHALT);
+    Shop476 lex(k644[46],k644[47],k644[48]);
+    lex.part(0,k644[49],0,k644[50],k644[51],k644[52],metal,TEX_METAL,false,true);
+    lex.part(0,k644[49],k644[52],k644[53],k644[54],k644[55],ink);
+    lex.front(3,k644[50],true);
+    lex.apron(k644[56],-k644[57],36.f,23.f,TEX_ASPHALT);
     for(int lane=-1;lane<=1;lane+=2) {
-        lex.part(1.55f+lane*6.f,-16.6f,-.027f,.12f,5.9f,.024f,makeColor(224,222,201));
-        lex.part(1.55f+lane*6.f,-6.9f,-.027f,.12f,5.5f,.024f,makeColor(224,222,201));
+        lex.part(k644[58]+lane*6.f,-k644[59],-k644[60],k644[61],k644[62],k644[63],makeColor(224,222,201));
+        lex.part(k644[58]+lane*6.f,-k644[64],-k644[60],k644[61],k644[65],k644[63],makeColor(224,222,201));
     }
-    lex.part(1.9f,-3.85f,4.45f,9.8f,7.7f,.36f,ink);
-    lex.part(19.02f,5.2f,4.45f,11.4f,10,.42f,ink);
-    for(int i=0;i<2;i++) lex.part(24.f,1.f+8*i,0,.35f,.35f,4.45f,metal,-1,false,true);
-    Shop476(129.3f,1035.0f,0.0f).pumps(22.42f,8.2f,true);
+    lex.part(k644[66],-k644[67],k644[68],k644[69],k644[70],k644[71],ink);
+    lex.part(k644[72],k644[73],k644[68],k644[74],10,k644[75],ink);
+    for(int i=0;i<2;i++) lex.part(24.f,1.f+8*i,0,k644[27],k644[27],k644[68],metal,-1,false,true);
+    Shop476 tmp644shop(k644[76],k644[77],k644[48]); // 644: benanntes Temporar (Temporar-Syntax mit k644[...] loest GCC-3.2-Vexing-Parse-Fehler aus; pumps() const, identisch)
+    tmp644shop.pumps(k644[78],k644[7],true);
 }
 
 // 493: local metres, +Y faces north. No dependency on streamed roof boxes.
@@ -13308,14 +13357,14 @@ static void block522d3(float cx, float cy, float angDeg, float L, float B,
 static void buildSchule522d3(const VillageBuilding *b) {
     // Stock -G8: keep building dimensions outside the GP literal pool.
     static volatile float lit88[] __attribute__((section(".data"))) = {
-        0.62832f, 20.8f, 276.8f, 11.0f, 9.0f, 5.0f, 1.8f, 0.35f, 0.06f, 0.08f,
-        0.5f, 2.50f, 0.24f, 0.28f, 0.22f, 1.15f, 1.25f, 0.1f, 0.10f, 0.25f,
-        0.33f, 1.7f, 0.55f, 0.34f, 1.6f, 0.32f, 0.82f, 0.3f, 0.58f, 0.12f,
-        0.6f, 0.2f, 0.8f, 0.18f, 0.03f, 0.4f, 0.95f, 2.85f, 0.85f, 5.2f,
-        1.45f, 1.4f, 0.78f, 1.9f, 0.9f, 2.0f, 3.4f, 1.35f, 0.65f, 0.72f,
-        1.2f, 0.45f, 1.5f, 0.38f, 30.0f, 0.30f, 3.95f, 3.2f, 0.7f, 0.40f,
+        0.62832f, 20.8f, 276.8f, 11.0f, 9.0f, 5.0f, 1.8f, .35f, .06f, 0.08f,
+        0.50f, 2.5f, 0.24f, 0.28f, .22f, 1.15f, 1.25f, 0.10f, 0.10f, 0.25f,
+        0.33f, 1.7f, 0.55f, 0.34f, 1.6f, 0.32f, 0.82f, 0.30f, 0.58f, .12f,
+        0.6f, 0.20f, 0.80f, 0.18f, 0.03f, 0.4f, 0.95f, 2.85f, 0.85f, 5.2f,
+        1.45f, 1.4f, 0.78f, 1.9f, 0.9f, 2.0f, 3.40f, 1.35f, 0.65f, 0.72f,
+        1.2f, 0.45f, 1.5f, .38f, 30.0f, 0.30f, 3.95f, 3.2f, 0.7f, 0.4f,
         4.30f, 2.3f, 1.57080f, 14.9f, 6.6f, 1.69f, 6.28f, 0.04f, 0.19f, 6.09f,
-        5.90f, 32.1f, 275.7f, 36.0f, 7.0f, 8.0f, 16.1f, 269.6f, 266.0f, 25.0f,
+        5.9f, 32.1f, 275.7f, 36.0f, 7.0f, 8.0f, 16.1f, 269.6f, 266.0f, 25.0f,
         4.6f, 273.6f, 24.8f, 288.3f, 62.0f, 24.6f, 295.0f, 63.7f, 34.1f, 8.8f,
         7.68f, 6.2f, 279.7f, 154.4f, 19.0f, 4.8f, 3.71f, 11.2f, 297.7f, 17.2f,
         2.8f, 2.58f, 40.0f, 317.9f, 26.1f, 30.1f, 13.2f, 6.63f, 34.2f, 304.0f,
@@ -13345,12 +13394,12 @@ static void buildSchule522d3(const VillageBuilding *b) {
     f.box(W * lit88[10], 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Ostgiebel
     f.wallCol(W * lit88[10], 0, wt, D);
     // Fenster: Tuerwand zwei, Rueckseite zwei, Giebel je eins (warm).
-    f.box(-W * lit88[13], -D * lit88[10] - lit88[14], 1.0f, lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(W * lit88[13], -D * lit88[10] - lit88[14], 1.0f, lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(-W * lit88[14], D * lit88[10] + lit88[14], 1.0f, lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(W * lit88[12], D * lit88[10] + lit88[14], 1.0f, lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(-W * lit88[10] - lit88[14], 0, 1.0f, lit88[9], lit88[15], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
-    f.box(W * lit88[10] + lit88[14], 0, 1.0f, lit88[9], lit88[15], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * lit88[13], -D * lit88[10] - lit88[14], k644[128], lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * lit88[13], -D * lit88[10] - lit88[14], k644[128], lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * lit88[14], D * lit88[10] + lit88[14], k644[128], lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * lit88[12], D * lit88[10] + lit88[14], k644[128], lit88[15], lit88[9], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * lit88[10] - lit88[14], 0, k644[128], lit88[9], lit88[15], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * lit88[10] + lit88[14], 0, k644[128], lit88[9], lit88[15], lit88[16], makeColor(255, 196, 105), -1, -1, 0, 1);
     // Decke, Leuchten, gestuftes Dach (wie buildEnterableShell).
     f.box(0, 0, wallH - lit88[9], W - lit88[17], D - lit88[17], lit88[18], makeColor(206, 198, 180), -1, -1, 0, 0);
     f.box(-W * lit88[19], 0, wallH - lit88[20], lit88[21], lit88[22], lit88[18], makeColor(255, 214, 140), -1, -1, 0, 1);
@@ -13365,7 +13414,7 @@ static void buildSchule522d3(const VillageBuilding *b) {
     f.box(0, D * lit88[10] + lit88[29], wallH, W - lit88[32], lit88[27], rT1 + lit88[33], wallB, -1, TEX_PLASTER, 7, 0);
     // Eingang SE (Hofseite): Stufen, Vordach, physische Tuer (gedreht).
     f.box(0, -D * lit88[10] - lit88[22], -lit88[34], gap + lit88[35], lit88[36], lit88[18], makeColor(150, 146, 136), -1, -1, 0, 0);
-    f.box(0, -D * lit88[10] - lit88[22], lit88[37], gap + lit88[32], 1.0f, lit88[9], roofB, TEX_ROOF, -1, 0, 0);
+    f.box(0, -D * lit88[10] - lit88[22], lit88[37], gap + lit88[32], k644[128], lit88[9], roofB, TEX_ROOF, -1, 0, 0);
     float hx, hy; f.pt(-gap * lit88[10], -D * lit88[10], hx, hy);
     registerDoor(b->id, hx, hy, f.c, f.s, -f.s, f.c, gap, lit88[11], 0,
                  makeColor(52, 72, 86), makeColor(255, 196, 105));
@@ -13384,18 +13433,18 @@ static void buildSchule522d3(const VillageBuilding *b) {
         }
     }
     float px2, py2; f.pt(-W * lit88[53], D * lit88[10] - lit88[44], px2, py2);
-    addMeshInst(MESH_POT, px2, py2, 0.0f, ANG, lit88[45], lit88[45], lit88[24], 133, 138, 128, lit88[54]);
+    addMeshInst(MESH_POT, px2, py2, k644[48], ANG, lit88[45], lit88[45], lit88[24], 133, 138, 128, lit88[54]);
     // Schulschild an der Tuerwand + gedrehte Texttafel (Slot 22).
     f.box(0, -D * lit88[10] - lit88[55], lit88[56], lit88[57], lit88[29], lit88[58], makeColor(238, 240, 236), -1, -1, 0, 0);
     float sx2, sy2; f.pt(0, -D * lit88[10] - lit88[59], sx2, sy2);
     addSignQuad(22, sx2, sy2, lit88[60], lit88[61], lit88[10], ANG - lit88[62]);
     // Fahnenmast im Hof (wie alt, gedreht mitgefuehrt).
-    float fx2, fy2; f.pt(1.0f, -lit88[63], fx2, fy2);
-    f.box(1.0f, -lit88[63], 0, lit88[18], lit88[18], lit88[64], makeColor(150, 154, 158), -1, -1, 0, 0);
+    float fx2, fy2; f.pt(k644[128], -lit88[63], fx2, fy2);
+    f.box(k644[128], -lit88[63], 0, lit88[18], lit88[18], lit88[64], makeColor(150, 154, 158), -1, -1, 0, 0);
     f.box(lit88[65], -lit88[63], lit88[66], lit88[16], lit88[67], lit88[68], makeColor(30, 30, 32), -1, -1, 0, 0);
     f.box(lit88[65], -lit88[63], lit88[69], lit88[16], lit88[67], lit88[68], makeColor(200, 40, 36), -1, -1, 0, 0);
     f.box(lit88[65], -lit88[63], lit88[70], lit88[16], lit88[67], lit88[68], makeColor(230, 190, 60), -1, -1, 0, 0);
-    f.colAt(1.0f, -lit88[63], lit88[27], lit88[27]);
+    f.colAt(k644[128], -lit88[63], lit88[27], lit88[27]);
     (void)fx2; (void)fy2;
     // Kulissen aus den LoD2-Teilbauten (14OpO-Rest + F0h/EBH/13Zlh/EZw/EIA).
     RGBA wallK = makeColor(b->wr * 92 / 100, b->wg * 92 / 100, b->wb * 92 / 100);
@@ -13421,22 +13470,22 @@ static void buildSchule522d3(const VillageBuilding *b) {
 }
 static void buildSport522d3(const VillageBuilding *b) {
     // Spielfeld HES-12: 61,4x43,1 m @-33,7 Grad, Mitte (-75,5,-181,1).
-    Frame522d3 fp(-75.5f, -181.1f, -0.588f);
-    fp.box(0, 0, 0.30f, 61.4f, 43.1f, 0.10f, makeColor(72, 150, 62), -1, -1, 0, 0); // 522d3fix2: sattes Gruen ohne Textur-Multiplikation, Oberkante 0,40 m
+    Frame522d3 fp(-k644[285], -k644[286], -k644[287]);
+    fp.box(0, 0, k644[80], k644[288], k644[289], k644[84], makeColor(72, 150, 62), -1, -1, 0, 0); // 522d3fix2: sattes Gruen ohne Textur-Multiplikation, Oberkante 0,40 m
     RGBA wht = makeColor(240, 240, 238);
-    fp.box(0, 0, 0.40f, 0.3f, 43.1f, 0.02f, wht, -1, -1, 0, 0); // Mittellinie
-    fp.box(0, 0, 0.40f, 0.6f, 0.6f, 0.02f, wht, -1, -1, 0, 0); // Mittelpunkt
+    fp.box(0, 0, k644[111], k644[80], k644[289], k644[92], wht, -1, -1, 0, 0); // Mittellinie
+    fp.box(0, 0, k644[111], k644[169], k644[169], k644[92], wht, -1, -1, 0, 0); // Mittelpunkt
     for (int s = -1; s <= 1; s += 2) { // Tore (7,32 x 2,44 m)
-        float uu = (float)s * 29.0f;
-        fp.box(uu, -3.66f, 0.40f, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
-        fp.box(uu, 3.66f, 0.40f, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
-        fp.box(uu, 0, 2.72f, 0.12f, 7.44f, 0.12f, wht, -1, -1, 0, 0);
+        float uu = (float)s * k644[290];
+        fp.box(uu, -k644[291], k644[111], k644[61], k644[61], k644[292], wht, -1, -1, 0, 0);
+        fp.box(uu, k644[291], k644[111], k644[61], k644[61], k644[292], wht, -1, -1, 0, 0);
+        fp.box(uu, 0, k644[293], k644[61], k644[294], k644[61], wht, -1, -1, 0, 0);
     }
     // Sportheim-Gebaeude: naechste LoD2 an HES-11 (ESM 5,1 m vor der
     // Polygonkante, EWg 8,0 m) als Kulissen am Spielfeldrand NE.
     RGBA wallS = makeColor(b->wr * 90 / 100, b->wg * 90 / 100, b->wb * 90 / 100);
-    block522d3(-39.9f, -149.3f, -54.6f, 5.5f, 5.5f, 2.53f, wallS, makeColor(120, 110, 100), TEX_PLASTER);
-    block522d3(-35.7f, -154.8f, 35.3f, 6.0f, 4.0f, 3.56f, wallS, makeColor(150, 80, 64), TEX_PLASTER);
+    block522d3(-k644[295], -k644[296], -k644[297], k644[65], k644[65], k644[298], wallS, makeColor(120, 110, 100), TEX_PLASTER);
+    block522d3(-k644[299], -k644[300], k644[301], k644[181], k644[177], k644[302], wallS, makeColor(150, 80, 64), TEX_PLASTER);
 }
 
 
@@ -13900,7 +13949,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     if (b->typ == 4) { // Wohnhaus-Kulisse: echtes 3D-Haus (A/B im Wechsel)
         if (!strcmp(b->id, "feuerwehr")) { buildFeuerwehr522d4(b); return; } // 522d4: Tore/Schild am KSK-Haus HES-05
         if (!strcmp(b->id, "sportheim")) { buildSport522d3(b); return; } // 522d3: Spielfeld HES-12 + Sportheim
-        static int houseIdx = 0;
+        static int houseIdx  __attribute__((section(".bss")))= 0;
         int hmPar566f = houseIdx++; int hm = (s_curHouse357 % 3 == 0) ? MESH_HOUSE_C_HD : ((hmPar566f % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD); // 566f: Kit-Walmdach (seed%3==0) Typ C, sonst V68-Paritaet
         float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 7.5f : lit623[42];
         float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[43] : lit623[8];
@@ -14462,7 +14511,7 @@ struct PortBulliAdapter : public BulliUpHost {
 };
 static BulliUpState g_portBulliState;
 static PortBulliAdapter g_portBulliHost;
-static int g_portBulliReady = 0;
+static int g_portBulliReady  __attribute__((section(".bss")))= 0;
 // ---- GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Dorfcharme/Uebergang/Innenraum (Adapter) ----
 // Port-Paket B (wt-145) auf der aktiven Linie 3dc39e2: 44 statische
 // Dorfcharme-Boxen (vc) + 46 statische Hallen-Innenraum-Boxen (hall,
@@ -14495,7 +14544,7 @@ static int vcHostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static VcState g_vcState;
 static VcHost g_vcHost;
-static int g_vcEnabled = 0;
+static int g_vcEnabled  __attribute__((section(".bss")))= 0;
 static void vcBootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -14559,7 +14608,7 @@ static int p31HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P31State g_p31State;
 static P31Host g_p31Host;
-static int g_p31Enabled = 0;
+static int g_p31Enabled  __attribute__((section(".bss")))= 0;
 static void p31BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -14587,9 +14636,9 @@ static void p31BootHook() {
            g_p31State.builtBoxes, numCpuBoxes, before);
     fflush(stdout);
 }
-static int s_ccAddN522d2 = 0; // 522d2: Box-Zaehler ccBootReserve (Reihenfolge 0..15 fix)
+static int s_ccAddN522d2  __attribute__((section(".bss")))= 0; // 522d2: Box-Zaehler ccBootReserve (Reihenfolge 0..15 fix)
 static int s_ccClock522d2[6]; // CPU-Indices Kirchturm-Uhr (Boxen 10-15)
-static int s_ccClockN522d2 = 0;
+static int s_ccClockN522d2  __attribute__((section(".bss")))= 0;
 static int ccHostAddBox(void *ctx, float cx, float cy, float cz,
                         float hx, float hy, float hz,
                         int r, int g, int b, int glow) {
@@ -14640,7 +14689,7 @@ static int ccHostUpdateBox(void *ctx, int idx,
 }
 static CcState g_ccState;
 static CcHost g_ccHost;
-static int g_ccEnabled = 0;
+static int g_ccEnabled  __attribute__((section(".bss")))= 0;
 static void ccBootHook() {
     int before = numCpuBoxes;
     int dynStart = (playerCpuStart >= 0)
@@ -14720,7 +14769,7 @@ static int p19HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P19State g_p19State;
 static P19Host g_p19Host;
-static int g_p19Enabled = 0;
+static int g_p19Enabled  __attribute__((section(".bss")))= 0;
 static void p19BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -14784,7 +14833,7 @@ static int p29HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P29State g_p29State;
 static P29Host g_p29Host;
-static int g_p29Enabled = 0;
+static int g_p29Enabled  __attribute__((section(".bss")))= 0;
 static void p29BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -14849,7 +14898,7 @@ static int p30HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P30State g_p30State;
 static P30Host g_p30Host;
-static int g_p30Enabled = 0;
+static int g_p30Enabled  __attribute__((section(".bss")))= 0;
 static void p30BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -14915,7 +14964,7 @@ static int p33HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P33State g_p33State;
 static P33Host g_p33Host;
-static int g_p33Enabled = 0;
+static int g_p33Enabled  __attribute__((section(".bss")))= 0;
 static void p33BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -14987,7 +15036,7 @@ static int p34HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P34State g_p34State;
 static P34Host g_p34Host;
-static int g_p34Enabled = 0;
+static int g_p34Enabled  __attribute__((section(".bss")))= 0;
 static void p34BootHook() {
     printf("522d4: Bahnhof-Altstand p34 AUS (Neubau HES-03 im Builder)\n"); fflush(stdout); return; // 522d4
     int before = numCpuBoxes;
@@ -15054,7 +15103,7 @@ static int gp35HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static Gp35State g_gp35State;
 static Gp35Host g_gp35Host;
-static int g_gp35Enabled = 0;
+static int g_gp35Enabled  __attribute__((section(".bss")))= 0;
 static void gp35BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15121,7 +15170,7 @@ static int p36HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P36State g_p36State;
 static P36Host g_p36Host;
-static int g_p36Enabled = 0;
+static int g_p36Enabled  __attribute__((section(".bss")))= 0;
 static void p36BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15187,7 +15236,7 @@ static int p37HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P37State g_p37State;
 static P37Host g_p37Host;
-static int g_p37Enabled = 0;
+static int g_p37Enabled  __attribute__((section(".bss")))= 0;
 static void p37BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15256,7 +15305,7 @@ static int p38HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P38State g_p38State;
 static P38Host g_p38Host;
-static int g_p38Enabled = 0;
+static int g_p38Enabled  __attribute__((section(".bss")))= 0;
 static void p38BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15323,7 +15372,7 @@ static int p39HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P39State g_p39State;
 static P39Host g_p39Host;
-static int g_p39Enabled = 0;
+static int g_p39Enabled  __attribute__((section(".bss")))= 0;
 static void p39BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15414,7 +15463,7 @@ static int p40HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P40State g_p40State;
 static P40Host g_p40Host;
-static int g_p40Enabled = 0;
+static int g_p40Enabled  __attribute__((section(".bss")))= 0;
 static void p40BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15482,7 +15531,7 @@ static int p41HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P41State g_p41State;
 static P41Host g_p41Host;
-static int g_p41Enabled = 0;
+static int g_p41Enabled  __attribute__((section(".bss")))= 0;
 static void p41BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15550,7 +15599,7 @@ static int gp43HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static Gp43State g_gp43State;
 static Gp43Host g_gp43Host;
-static int g_gp43Enabled = 0;
+static int g_gp43Enabled  __attribute__((section(".bss")))= 0;
 static void gp43BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15616,7 +15665,7 @@ static int gp44HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static Gp44State g_gp44State;
 static Gp44Host g_gp44Host;
-static int g_gp44Enabled = 0;
+static int g_gp44Enabled  __attribute__((section(".bss")))= 0;
 static void gp44BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15688,7 +15737,7 @@ static int bh56HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P56State g_bh56State;
 static P56Host g_bh56Host;
-static int g_bh56Enabled = 0;
+static int g_bh56Enabled  __attribute__((section(".bss")))= 0;
 static void bh56BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15757,7 +15806,7 @@ static int rm45HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static Rm45State g_rm45State;
 static Rm45Host g_rm45Host;
-static int g_rm45Enabled = 0;
+static int g_rm45Enabled  __attribute__((section(".bss")))= 0;
 static void rm45BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15825,7 +15874,7 @@ static int gp46HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static Gp46State g_gp46State;
 static Gp46Host g_gp46Host;
-static int g_gp46Enabled = 0;
+static int g_gp46Enabled  __attribute__((section(".bss")))= 0;
 static void gp46BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15895,7 +15944,7 @@ static int p52HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P52State g_p52State;
 static P52Host g_p52Host;
-static int g_p52Enabled = 0;
+static int g_p52Enabled  __attribute__((section(".bss")))= 0;
 static void p52BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -15963,7 +16012,7 @@ static int p47HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P47State g_p47State;
 static P47Host g_p47Host;
-static int g_p47Enabled = 0;
+static int g_p47Enabled  __attribute__((section(".bss")))= 0;
 static void p47BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16031,7 +16080,7 @@ static int p49HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P49State g_p49State;
 static P49Host g_p49Host;
-static int g_p49Enabled = 0;
+static int g_p49Enabled  __attribute__((section(".bss")))= 0;
 static void p49BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16099,7 +16148,7 @@ static int p51HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P51State g_p51State;
 static P51Host g_p51Host;
-static int g_p51Enabled = 0;
+static int g_p51Enabled  __attribute__((section(".bss")))= 0;
 static void p51BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16167,7 +16216,7 @@ static int p50HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P50State g_p50State;
 static P50Host g_p50Host;
-static int g_p50Enabled = 0;
+static int g_p50Enabled  __attribute__((section(".bss")))= 0;
 static void p50BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16235,7 +16284,7 @@ static int p54HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P54State g_p54State;
 static P54Host g_p54Host;
-static int g_p54Enabled = 0;
+static int g_p54Enabled  __attribute__((section(".bss")))= 0;
 static void p54BootHook() {
     printf("522d4: Bahnsteig-Altstand p54 AUS (Neubau HES-04 im Builder)\n"); fflush(stdout); return; // 522d4
     int before = numCpuBoxes;
@@ -16307,7 +16356,7 @@ static int p53HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P53State g_p53State;
 static P53Host g_p53Host;
-static int g_p53Enabled = 0;
+static int g_p53Enabled  __attribute__((section(".bss")))= 0;
 static void p53BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16377,7 +16426,7 @@ static int p55HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P55State g_p55State;
 static P55Host g_p55Host;
-static int g_p55Enabled = 0;
+static int g_p55Enabled  __attribute__((section(".bss")))= 0;
 static void p55BootHook() {
     // 522d3/D7: P55-Szenerie (Bude/Tennis/Fitness, absolute Koordinaten
     // x 42..96 am Alt-Sportheim um 83,-25) ist mit dem Sportheim-Umzug
@@ -16454,7 +16503,7 @@ static int p57HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P57State g_p57State;
 static P57Host g_p57Host;
-static int g_p57Enabled = 0;
+static int g_p57Enabled  __attribute__((section(".bss")))= 0;
 static void p57BootHook() {
     // 522d2 (Auflage A2): Die P57-Anlage (Friedhofstor/Glockenturm/
     // Wasserstelle, Zentrum (76,-60)) steht am Altstand (40,-49,5) und
@@ -16532,7 +16581,7 @@ static int p58HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P58State g_p58State;
 static P58Host g_p58Host;
-static int g_p58Enabled = 0;
+static int g_p58Enabled  __attribute__((section(".bss")))= 0;
 static void p58BootHook() {
     printf("522d4: Feuerwehr-Uebungshof p58 AUS (Altstand; HES-05 Tore im Builder)\n"); fflush(stdout); return; // 522d4
     int before = numCpuBoxes;
@@ -16625,7 +16674,7 @@ static int p59HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P59State g_p59State;
 static P59Host g_p59Host;
-static int g_p59Enabled = 0;
+static int g_p59Enabled  __attribute__((section(".bss")))= 0;
 static void p59BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16695,7 +16744,7 @@ static int gp60HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static Gp60State g_gp60State;
 static Gp60Host g_gp60Host;
-static int g_gp60Enabled = 0;
+static int g_gp60Enabled  __attribute__((section(".bss")))= 0;
 static void gp60BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16766,7 +16815,7 @@ static int p61HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P61State g_p61State;
 static P61Host g_p61Host;
-static int g_p61Enabled = 0;
+static int g_p61Enabled  __attribute__((section(".bss")))= 0;
 static void p61BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16837,7 +16886,7 @@ static int p62HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P62State g_p62State;
 static P62Host g_p62Host;
-static int g_p62Enabled = 0;
+static int g_p62Enabled  __attribute__((section(".bss")))= 0;
 static void p62BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16927,7 +16976,7 @@ static int p70HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P70State g_p70State;
 static P70Host g_p70Host;
-static int g_p70Enabled = 0;
+static int g_p70Enabled  __attribute__((section(".bss")))= 0;
 static void p70BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -16999,7 +17048,7 @@ static int p69HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P69State g_p69State;
 static P69Host g_p69Host;
-static int g_p69Enabled = 0;
+static int g_p69Enabled  __attribute__((section(".bss")))= 0;
 static void p69BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17071,7 +17120,7 @@ static int p68HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P68State g_p68State;
 static P68Host g_p68Host;
-static int g_p68Enabled = 0;
+static int g_p68Enabled  __attribute__((section(".bss")))= 0;
 static void p68BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17144,7 +17193,7 @@ static int p72HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P72State g_p72State;
 static P72Host g_p72Host;
-static int g_p72Enabled = 0;
+static int g_p72Enabled  __attribute__((section(".bss")))= 0;
 static void p72BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17218,7 +17267,7 @@ static int p73HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P73State g_p73State;
 static P73Host g_p73Host;
-static int g_p73Enabled = 0;
+static int g_p73Enabled  __attribute__((section(".bss")))= 0;
 static void p73BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17290,7 +17339,7 @@ static int p75HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P75State g_p75State;
 static P75Host g_p75Host;
-static int g_p75Enabled = 0;
+static int g_p75Enabled  __attribute__((section(".bss")))= 0;
 static void p75BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17368,7 +17417,7 @@ static int p71HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P71State g_p71State;
 static P71Host g_p71Host;
-static int g_p71Enabled = 0;
+static int g_p71Enabled  __attribute__((section(".bss")))= 0;
 static void p71BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17442,7 +17491,7 @@ static int p74HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P74State g_p74State;
 static P74Host g_p74Host;
-static int g_p74Enabled = 0;
+static int g_p74Enabled  __attribute__((section(".bss")))= 0;
 static void p74BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17516,7 +17565,7 @@ static int p76HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P76State g_p76State;
 static P76Host g_p76Host;
-static int g_p76Enabled = 0;
+static int g_p76Enabled  __attribute__((section(".bss")))= 0;
 static void p76BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17590,7 +17639,7 @@ static int p77HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P77State g_p77State;
 static P77Host g_p77Host;
-static int g_p77Enabled = 0;
+static int g_p77Enabled  __attribute__((section(".bss")))= 0;
 static void p77BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17668,7 +17717,7 @@ static int p78HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P78State g_p78State;
 static P78Host g_p78Host;
-static int g_p78Enabled = 0;
+static int g_p78Enabled  __attribute__((section(".bss")))= 0;
 static void p78BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17745,7 +17794,7 @@ static int p79HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P79State g_p79State;
 static P79Host g_p79Host;
-static int g_p79Enabled = 0;
+static int g_p79Enabled  __attribute__((section(".bss")))= 0;
 static void p79BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17823,7 +17872,7 @@ static int p80HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P80State g_p80State;
 static P80Host g_p80Host;
-static int g_p80Enabled = 0;
+static int g_p80Enabled  __attribute__((section(".bss")))= 0;
 static void p80BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17895,7 +17944,7 @@ static int p67HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P67State g_p67State;
 static P67Host g_p67Host;
-static int g_p67Enabled = 0;
+static int g_p67Enabled  __attribute__((section(".bss")))= 0;
 static void p67BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -17965,7 +18014,7 @@ static int p64HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P64State g_p64State;
 static P64Host g_p64Host;
-static int g_p64Enabled = 0;
+static int g_p64Enabled  __attribute__((section(".bss")))= 0;
 static void p64BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -18034,7 +18083,7 @@ static int p65HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P65State g_p65State;
 static P65Host g_p65Host;
-static int g_p65Enabled = 0;
+static int g_p65Enabled  __attribute__((section(".bss")))= 0;
 static void p65BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -18107,7 +18156,7 @@ static int p66HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P66State g_p66State;
 static P66Host g_p66Host;
-static int g_p66Enabled = 0;
+static int g_p66Enabled  __attribute__((section(".bss")))= 0;
 static void p66BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -18178,7 +18227,7 @@ static int p63HostAddBox(void *ctx, float cx, float cy, float cz,
 }
 static P63State g_p63State;
 static P63Host g_p63Host;
-static int g_p63Enabled = 0;
+static int g_p63Enabled  __attribute__((section(".bss")))= 0;
 static void p63BootHook() {
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
@@ -18418,7 +18467,7 @@ static volatile float k628[161] = {
 };
 static float t349X[1024];
 static float t349Y[1024];
-static int t349N = 0;
+static int t349N  __attribute__((section(".bss")))= 0;
 static int tree349Free(float x, float y) {
     int i;
     if (x < kWorldMinX + 1.0f || x > kWorldMaxX - 1.0f ||
@@ -21251,54 +21300,54 @@ static void buildOsmWorld() {
 static void buildPickup508(int slot, int item, float px, float py) {
     int first = -1;
     if (item == INV_KAFFEE) {
-        addBoxTex(px, py, 0.06f, 0.18f, 0.18f, 0.30f, makeColor(198, 148, 104), TEX_METAL, TEX_METAL);
+        addBoxTex(px, py, k644[35], k644[79], k644[79], k644[80], makeColor(198, 148, 104), TEX_METAL, TEX_METAL);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px, py, 0.36f, 0.20f, 0.20f, 0.05f, makeColor(225, 205, 185), TEX_METAL, TEX_METAL);
-        addBoxTex(px, py, 0.41f, 0.12f, 0.12f, 0.10f, makeColor(245, 242, 235), TEX_PLASTER, TEX_PLASTER);
+        addBoxTex(px, py, k644[71], k644[81], k644[81], k644[82], makeColor(225, 205, 185), TEX_METAL, TEX_METAL);
+        addBoxTex(px, py, k644[83], k644[61], k644[61], k644[84], makeColor(245, 242, 235), TEX_PLASTER, TEX_PLASTER);
     } else if (item == INV_VERBAND) {
-        addBoxTex(px, py, 0.06f, 0.52f, 0.24f, 0.38f, makeColor(248, 248, 244), TEX_PLASTER, TEX_PLASTER);
+        addBoxTex(px, py, k644[35], k644[85], k644[86], k644[14], makeColor(248, 248, 244), TEX_PLASTER, TEX_PLASTER);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px, py, 0.44f, 0.56f, 0.28f, 0.06f, makeColor(238, 238, 232), TEX_PLASTER, TEX_PLASTER);
-        addBox(px, py + 0.13f, 0.17f, 0.10f, 0.02f, 0.26f, makeColor(205, 40, 36));
-        addBox(px, py + 0.13f, 0.25f, 0.26f, 0.02f, 0.10f, makeColor(205, 40, 36));
+        addBoxTex(px, py, k644[87], k644[88], k644[89], k644[35], makeColor(238, 238, 232), TEX_PLASTER, TEX_PLASTER);
+        addBox(px, py + k644[90], k644[91], k644[84], k644[92], k644[93], makeColor(205, 40, 36));
+        addBox(px, py + k644[90], k644[94], k644[93], k644[92], k644[84], makeColor(205, 40, 36));
     } else if (item == INV_BENZIN) {
-        addBoxTex(px, py, 0.06f, 0.36f, 0.20f, 0.44f, makeColor(218, 72, 56), TEX_METAL, TEX_METAL);
+        addBoxTex(px, py, k644[35], k644[71], k644[81], k644[87], makeColor(218, 72, 56), TEX_METAL, TEX_METAL);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px, py, 0.50f, 0.20f, 0.08f, 0.08f, makeColor(70, 60, 55), TEX_METAL, TEX_METAL);
-        addBoxTex(px + 0.12f, py, 0.50f, 0.10f, 0.10f, 0.07f, makeColor(90, 85, 80), TEX_METAL, TEX_METAL);
+        addBoxTex(px, py, k644[95], k644[81], k644[96], k644[96], makeColor(70, 60, 55), TEX_METAL, TEX_METAL);
+        addBoxTex(px + k644[61], py, k644[95], k644[84], k644[84], k644[97], makeColor(90, 85, 80), TEX_METAL, TEX_METAL);
     } else if (item == INV_PUTZ) {
-        addBoxTex(px, py, 0.06f, 0.34f, 0.34f, 0.30f, makeColor(158, 174, 188), TEX_METAL, TEX_METAL);
+        addBoxTex(px, py, k644[35], k644[98], k644[98], k644[80], makeColor(158, 174, 188), TEX_METAL, TEX_METAL);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px, py, 0.36f, 0.38f, 0.38f, 0.05f, makeColor(185, 195, 205), TEX_METAL, TEX_METAL);
-        addBox(px, py, 0.44f, 0.36f, 0.04f, 0.04f, makeColor(80, 82, 86));
+        addBoxTex(px, py, k644[71], k644[14], k644[14], k644[82], makeColor(185, 195, 205), TEX_METAL, TEX_METAL);
+        addBox(px, py, k644[87], k644[71], k644[99], k644[99], makeColor(80, 82, 86));
     } else if (item == INV_WERKZEUGSET) {
-        addBoxTex(px, py, 0.06f, 0.52f, 0.24f, 0.30f, makeColor(88, 94, 106), TEX_METAL, TEX_METAL);
+        addBoxTex(px, py, k644[35], k644[85], k644[86], k644[80], makeColor(88, 94, 106), TEX_METAL, TEX_METAL);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px, py, 0.36f, 0.54f, 0.26f, 0.06f, makeColor(158, 164, 175), TEX_METAL, TEX_METAL);
-        addBox(px, py, 0.42f, 0.22f, 0.06f, 0.06f, makeColor(60, 62, 66));
+        addBoxTex(px, py, k644[71], k644[100], k644[93], k644[35], makeColor(158, 164, 175), TEX_METAL, TEX_METAL);
+        addBox(px, py, k644[75], k644[39], k644[35], k644[35], makeColor(60, 62, 66));
     } else if (item == INV_ESSENSKISTE) {
-        addBoxTex(px, py, 0.06f, 0.52f, 0.36f, 0.32f, makeColor(215, 175, 112), TEX_WOOD, TEX_WOOD);
+        addBoxTex(px, py, k644[35], k644[85], k644[71], k644[101], makeColor(215, 175, 112), TEX_WOOD, TEX_WOOD);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px, py, 0.20f, 0.54f, 0.38f, 0.06f, makeColor(180, 140, 88), TEX_WOOD, TEX_WOOD);
-        addBoxTex(px, py, 0.38f, 0.54f, 0.38f, 0.05f, makeColor(200, 162, 100), TEX_WOOD, TEX_WOOD);
+        addBoxTex(px, py, k644[81], k644[100], k644[14], k644[35], makeColor(180, 140, 88), TEX_WOOD, TEX_WOOD);
+        addBoxTex(px, py, k644[14], k644[100], k644[14], k644[82], makeColor(200, 162, 100), TEX_WOOD, TEX_WOOD);
     } else if (item == INV_KNOBLAUCH) {
-        addBoxTex(px, py, 0.06f, 0.17f, 0.17f, 0.15f, makeColor(245, 240, 225), TEX_PLASTER, TEX_PLASTER);
+        addBoxTex(px, py, k644[35], k644[91], k644[91], k644[102], makeColor(245, 240, 225), TEX_PLASTER, TEX_PLASTER);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px, py, 0.21f, 0.14f, 0.14f, 0.13f, makeColor(240, 235, 218), TEX_PLASTER, TEX_PLASTER);
-        addBoxTex(px, py, 0.34f, 0.11f, 0.11f, 0.11f, makeColor(235, 230, 210), TEX_PLASTER, TEX_PLASTER);
-        addBox(px, py, 0.45f, 0.05f, 0.05f, 0.14f, makeColor(150, 130, 90));
+        addBoxTex(px, py, k644[103], k644[104], k644[104], k644[90], makeColor(240, 235, 218), TEX_PLASTER, TEX_PLASTER);
+        addBoxTex(px, py, k644[98], k644[105], k644[105], k644[105], makeColor(235, 230, 210), TEX_PLASTER, TEX_PLASTER);
+        addBox(px, py, k644[106], k644[82], k644[82], k644[104], makeColor(150, 130, 90));
     } else if (item == INV_AKTENORDNER) {
-        addBoxTex(px, py, 0.06f, 0.34f, 0.26f, 0.045f, makeColor(225, 190, 130), TEX_PLASTER, TEX_PLASTER);
+        addBoxTex(px, py, k644[35], k644[98], k644[93], k644[107], makeColor(225, 190, 130), TEX_PLASTER, TEX_PLASTER);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px + 0.02f, py, 0.105f, 0.34f, 0.26f, 0.045f, makeColor(195, 70, 60), TEX_PLASTER, TEX_PLASTER);
-        addBoxTex(px - 0.02f, py, 0.15f, 0.34f, 0.26f, 0.045f, makeColor(90, 120, 180), TEX_PLASTER, TEX_PLASTER);
+        addBoxTex(px + k644[92], py, k644[108], k644[98], k644[93], k644[107], makeColor(195, 70, 60), TEX_PLASTER, TEX_PLASTER);
+        addBoxTex(px - k644[92], py, k644[102], k644[98], k644[93], k644[107], makeColor(90, 120, 180), TEX_PLASTER, TEX_PLASTER);
     } else if (item == INV_RASIER) { // 529: liegendes Rasiermesser im WC
-        addBoxTex(px, py, 0.06f, 0.24f, 0.06f, 0.05f, makeColor(196, 202, 212), TEX_METAL, TEX_METAL);
+        addBoxTex(px, py, k644[35], k644[86], k644[35], k644[82], makeColor(196, 202, 212), TEX_METAL, TEX_METAL);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
-        addBoxTex(px - 0.16f, py, 0.06f, 0.10f, 0.07f, 0.06f, makeColor(52, 52, 56), TEX_METAL, TEX_METAL);
-        addBox(px + 0.05f, py + 0.01f, 0.11f, 0.12f, 0.02f, 0.02f, makeColor(230, 46, 40));
+        addBoxTex(px - k644[109], py, k644[35], k644[84], k644[97], k644[35], makeColor(52, 52, 56), TEX_METAL, TEX_METAL);
+        addBox(px + k644[82], py + k644[110], k644[105], k644[61], k644[92], k644[92], makeColor(230, 46, 40));
     } else {
-        addBoxTex(px, py, 0.06f, 0.4f, 0.4f, 0.35f, makeColor(235, 235, 230), TEX_WOOD, TEX_WOOD);
+        addBoxTex(px, py, k644[35], k644[111], k644[111], k644[27], makeColor(235, 235, 230), TEX_WOOD, TEX_WOOD);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
     }
     invPickups[slot].cpu = first;
@@ -22277,9 +22326,9 @@ struct FrameLab522 {
 #include "gta_ps2_gfx_hall_arch_p32.h" // GTA-PS2-GFX-P32-HALL-ARCH HOOK: LAB-Hallen-Architektur (Pilaster, Empore, Tuerzargen & hohe Einrichtung, 48 Boxen, 0 wallCols; tools/apply_ps2_gfx_hall_arch_p32.py)
 // gta_weapons_vfx.h wird vor poseViewModels eingebunden
 // (Ritz-Pose aktiv + wvmRunChecks im Boot-Log).
-static int passNpc535Idx = -1; // 535 W5.2 Pass-Figur (vor buildRoom deklariert)
+static int passNpc535Idx  __attribute__((section(".data")))= -1; // 535 W5.2 Pass-Figur (vor buildRoom deklariert)
 static int passProp535[18];    // Bart/Haar/Augen/Pass/Flasche/Schnauzer/Streifen (CpuBox-Idx, -1 = aus)
-static int s_ringBoxLo564 = -1, s_ringBoxHi564 = -1; // 564: Horizont-Ring-Boxen (buildRoom)
+static int s_ringBoxLo564  __attribute__((section(".data")))= -1, s_ringBoxHi564  __attribute__((section(".data")))= -1; // 564: Horizont-Ring-Boxen (buildRoom)
 static void buildRoom() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -23289,7 +23338,7 @@ static void poseWeaponBox(int idx, float x, float y, float z, float yaw,
     b->hx = hx; b->hy = hy; b->hz = hz;
     b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
 }
-static int passTalk535Idx = 0; // 535 W5.2 (passNpc535Idx/passProp535 stehen vor buildRoom)
+static int passTalk535Idx  __attribute__((section(".bss")))= 0; // 535 W5.2 (passNpc535Idx/passProp535 stehen vor buildRoom)
 static void passSetBox535(int idx, float cx, float cy, float cz,
                           float x0, float y0, float z0, float x1, float y1, float z1,
                           float x2, float y2, float z2, float hx, float hy, float hz) {
@@ -23319,7 +23368,7 @@ static void passArm535(int idx, float sx, float sy, float sz, float hx2, float h
                   a0x, a0y, a0z, a1x, a1y, a1z, ax2x, ax2y, ax2z, 0.08f, 0.09f, len * 0.5f);
 }
 static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mesh + Requisiten
-    static bool dbg535 = false;
+    static bool dbg535  __attribute__((section(".bss")))= false;
     if (!dbg535) { dbg535 = true;
         printf("pass535 pose mesh=%d cpu=%d,%d,%d,%d,%d,%d,%d prop=%d off=%d dead=%d\n",
                n->fig.meshIdx, n->fig.cpu[0], n->fig.cpu[1], n->fig.cpu[2], n->fig.cpu[3],
@@ -24451,17 +24500,17 @@ static void startReload(bool wasEmpty) {
 // eigentlichen Update). Die Geruest-Anbindung bleibt als Fallback.
 // ==================================================================
 static unsigned char directPadBuf[256] __attribute__((aligned(64)));
-static bool directPadBufActive = false; // true wenn DMA in directPadBuf laeuft
+static bool directPadBufActive  __attribute__((section(".bss")))= false; // true wenn DMA in directPadBuf laeuft
 static char directPadStack[16384] // 551h-a (574d-tex-ee): ungenutzter Reserve-Puffer
  __attribute__((aligned(64)));
-static int directPadSema = -1;
-static int sifLockSema = -1; // serialisiert SIF-RPC: Pad-Modus + audsrv
-static volatile int directPadInitRc = -99;
-static bool directPadStarted = false;
-static bool directPadReady = false;
-static bool directPadLogged = false;
+static int directPadSema  __attribute__((section(".data")))= -1;
+static int sifLockSema  __attribute__((section(".data")))= -1; // serialisiert SIF-RPC: Pad-Modus + audsrv
+static volatile int directPadInitRc  __attribute__((section(".data")))= -99;
+static bool directPadStarted  __attribute__((section(".bss")))= false;
+static bool directPadReady  __attribute__((section(".bss")))= false;
+static bool directPadLogged  __attribute__((section(".bss")))= false;
 static unsigned int directPadPrevBits = 0xffffffffu;
-static int padModeHold423 = 0; // 423-FAHRGEFUEHL: Digital-Flackern haelt Sticks max. 2 Frames
+static int padModeHold423  __attribute__((section(".bss")))= 0; // 423-FAHRGEFUEHL: Digital-Flackern haelt Sticks max. 2 Frames
 
 static void *getGpFast(void) {
     void *gp;
@@ -24547,7 +24596,7 @@ static void enginePollPad(void) {
     {   // Anlauf-Diagnose: nur die ersten Lesungen zeigen (rc/Modus).
         // Im Dauerlauf bleibt das Log ruhig; Tastenwechsel meldet
         // unten pad_direct btns.
-        static int padDbg0 = 0;
+        static int padDbg0  __attribute__((section(".bss")))= 0;
         padDbg0++;
         if (padDbg0 < 10) {
             printf("pad_direct raw rc=%d state=%d mode=0x%02x b=%02x %02x %02x %02x %02x %02x\n",
@@ -24560,7 +24609,7 @@ static void enginePollPad(void) {
     // einem bekannten Pad-Modus (0x73 analog, 0x41 digital,
     // 0x4f analog gesperrt). Davor enthaelt der Puffer Fuellwerte.
     bool validMode = (b[1] == 0x73 || b[1] == 0x41 || b[1] == 0x4f);
-    static int padFailFrames = 0;
+    static int padFailFrames  __attribute__((section(".bss")))= 0;
     if (!(rc == 32 || validMode)) {
         // Lesefehler: kurze Aussetzer (einzelne Fehlframes) duerfen
         // KEINE Phantom-Taste erzeugen. Wuerden Tasten hier genullt
@@ -24581,8 +24630,8 @@ static void enginePollPad(void) {
     padFailFrames = 0;
     {   // Analog-Modus nachholen, sobald gueltige Digitaldaten da sind
         // (beim fruehen Init-Aufruf war das Pad noch im EXECCMD-Zustand).
-        static bool analogOn = false;
-        static int validSeen = 0;
+        static bool analogOn  __attribute__((section(".bss")))= false;
+        static int validSeen  __attribute__((section(".bss")))= 0;
         if (!analogOn && b[1] == 0x41 && ++validSeen >= 3) {
             int rcA;
             if (sifLockSema >= 0) WaitSema(sifLockSema);
@@ -24594,7 +24643,7 @@ static void enginePollPad(void) {
         }
     }
     {   // Anlauf-Diagnose: erste gueltige Lesungen mit Bytes zeigen
-        static int padDbg = 0;
+        static int padDbg  __attribute__((section(".bss")))= 0;
         if (padDbg < 6) {
             padDbg++;
             printf("pad_direct poll mode=0x%02x state=%d rc=%d bytes=%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
@@ -24623,9 +24672,9 @@ static void enginePollPad(void) {
     // genau eine Richtung aus (UP/DOWN Inventar, LEFT/RIGHT Auswahl).
     {
         static unsigned int dpadStamp[4] = {0, 0, 0, 0}; // 0=UP 1=DOWN 2=LEFT 3=RIGHT
-        static unsigned int dpadPrevRaw = 0;
-        static unsigned int dpadFrame = 0;
-        static int dpadActiveLogged = -1;
+        static unsigned int dpadPrevRaw  __attribute__((section(".bss")))= 0;
+        static unsigned int dpadFrame  __attribute__((section(".bss")))= 0;
+        static int dpadActiveLogged  __attribute__((section(".data")))= -1;
         const unsigned int dpadBit[4] = {(unsigned int)sk::PADUP,
                                          (unsigned int)sk::PADDOWN,
                                          (unsigned int)sk::PADLEFT,
@@ -24699,31 +24748,31 @@ static void enginePollPad(void) {
 // Emulator bleibt schliessbar.
 static short __attribute__((unused)) audioBuf[8192]; // nur vom Audio-Faden benutzt
 static char audioStack[65536] __attribute__((aligned(64)));
-static int audioSema = -1;      // Init-Ergebnis (Polleintrag Hauptfaden)
-static int audioWorkSema = -1;  // Arbeit eingetroffen (Audio-Faden wartet)
-static int audioPauseSema = -1; // Uhrgeber-Takt ~5 ms (Alarm-IRQ)
-static volatile int audioInitRc = -99;
-static bool audioStarted = false;
-static volatile bool audioReady = false;
-static volatile bool audioDead = false; // Init fehlgeschlagen: kein Ton
-static bool audioInitPolled = false;
-static float audioNow = 0.0f;
-static float audioLastToneAt = -10.0f;
+static int audioSema  __attribute__((section(".data")))= -1;      // Init-Ergebnis (Polleintrag Hauptfaden)
+static int audioWorkSema  __attribute__((section(".data")))= -1;  // Arbeit eingetroffen (Audio-Faden wartet)
+static int audioPauseSema  __attribute__((section(".data")))= -1; // Uhrgeber-Takt ~5 ms (Alarm-IRQ)
+static volatile int audioInitRc  __attribute__((section(".data")))= -99;
+static bool audioStarted  __attribute__((section(".bss")))= false;
+static volatile bool audioReady  __attribute__((section(".bss")))= false;
+static volatile bool audioDead  __attribute__((section(".bss")))= false; // Init fehlgeschlagen: kein Ton
+static bool audioInitPolled  __attribute__((section(".bss")))= false;
+static float audioNow  __attribute__((section(".bss")))= 0.0f;
+static float audioLastToneAt  __attribute__((section(".data")))= -10.0f;
 // Warteschlange: Hauptfaden schreibt (audioQHead), Audio-Faden liest
 // (audioQTail). Eintrag = Klangnummer 0..3, -1 = verdrängt (uebersprungen).
-static volatile int phoneTrigger485=0;
+static volatile int phoneTrigger485 __attribute__((section(".bss")))=0;
 static volatile int audioQ[64];
-static volatile int audioQHead = 0;
-static volatile int audioQTail = 0;
+static volatile int audioQHead  __attribute__((section(".bss")))= 0;
+static volatile int audioQTail  __attribute__((section(".bss")))= 0;
 static void resetAudio482() {
     audioCut482=audioQHead; __asm__ volatile("sync"); ++audioEpoch482;
 }
-static volatile int audioDropped = 0; // volle Schlange: Klang ausgelassen
-static volatile int audioSent = 0;    // vom Audio-Faden gesendete Klaenge
-static volatile int audioSpeechSent = 0;
-static volatile int audioVoiceSent = 0; // gesendete Sprachbank-Clips (Nachweis)
-static volatile int audioPartial = 0; // Teil-Sendungen nachgesendet
-static bool audioFailLogged = false;  // nur Audio-Faden
+static volatile int audioDropped  __attribute__((section(".bss")))= 0; // volle Schlange: Klang ausgelassen
+static volatile int audioSent  __attribute__((section(".bss")))= 0;    // vom Audio-Faden gesendete Klaenge
+static volatile int audioSpeechSent  __attribute__((section(".bss")))= 0;
+static volatile int audioVoiceSent  __attribute__((section(".bss")))= 0; // gesendete Sprachbank-Clips (Nachweis)
+static volatile int audioPartial  __attribute__((section(".bss")))= 0; // Teil-Sendungen nachgesendet
+static bool audioFailLogged  __attribute__((section(".bss")))= false;  // nur Audio-Faden
 
 // Vorberechnete PCM-Bank im EE-RAM (~460 KB): einmalig beim Start
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
@@ -24734,8 +24783,8 @@ static short pakAudioBuf[PAK_RING_SPL] __attribute__((aligned(64))); // Radio de
 static short pakAmbBuf[PAK_RING_SPL] __attribute__((aligned(64))); // Ambience decode window
 static short sfxCache[16][8192] __attribute__((aligned(64)));
 static int sfxCacheLen[16];
-static bool audioCacheReady = false;
-static int bgPlayStep = 0;
+static bool audioCacheReady  __attribute__((section(".bss")))= false;
+static int bgPlayStep  __attribute__((section(".bss")))= 0;
 
 static void buildAudioCache(void) {
     if (audioCacheReady) return;
@@ -24793,9 +24842,9 @@ struct MixSfxChan {
 #include "p485_mixer.h"
 static short audioMixBuf[1024] __attribute__((aligned(64)));
 
-static int audioWait593 = 1;
-static volatile int g495quietLeft593 = 0; // 593k: >0 = Topup-Ruhe (Spawn-Ladeframes); pV30r ohne Eemix-Include
-static volatile int mainIdleFrames593 = 0; // 593o: gerenderte Frames (Hauptfaden) // 593: 1 = audsrv_wait_audio nutzbar (HW-getaktet), 0 = Alarm-Fallback
+static int audioWait593  __attribute__((section(".data")))= 1;
+static volatile int g495quietLeft593  __attribute__((section(".bss")))= 0; // 593k: >0 = Topup-Ruhe (Spawn-Ladeframes); pV30r ohne Eemix-Include
+static volatile int mainIdleFrames593  __attribute__((section(".bss")))= 0; // 593o: gerenderte Frames (Hauptfaden) // 593: 1 = audsrv_wait_audio nutzbar (HW-getaktet), 0 = Alarm-Fallback
 static int audioFeedChunk(const short *buf, int bytes) {
     // 593 P0: Der Takt kommt vom audsrv-IOP-Ring (echte Sample-Rate), NIE von
     // cpu_ticks(). 574i-5 (pacTick574 += 4718592 je 512-Frame-Block) war bei
@@ -25503,7 +25552,7 @@ static void sfxPlay(int kind) {
 // wie Nahkampf, Abpraller = Schritt innen), plus Logzeile als
 // Nachweis. Abpraller ist auf 0,12 s gedrosselt.
 static void tennisSfxPlay(int kind) {
-    static float tennisBounceLastAt = -99.0f;
+    static float tennisBounceLastAt  __attribute__((section(".data")))= -99.0f;
     if (kind == TENNIS_SFX_BOUNCE) {
         if (audioNow - tennisBounceLastAt < 0.12f) return;
         tennisBounceLastAt = audioNow;
@@ -25518,7 +25567,7 @@ static void tennisSfxPlay(int kind) {
 // im Trefferfenster + kurzer Warnton. Eigene Sperrzeit (2,5 s global),
 // damit wiederholte Treffer in der Bounce-Phase nicht spammen.
 static void tennisReact(int head, int official, int female, int variant) {
-    static float tennisReactLastAt = -99.0f;
+    static float tennisReactLastAt  __attribute__((section(".data")))= -99.0f;
     if (audioNow - tennisReactLastAt < 2.5f) return;
     tennisReactLastAt = audioNow;
     printf("tennis react head=%d official=%d female=%d line=%s\n",
@@ -25558,8 +25607,8 @@ static void enginePollAudio(float dt, float elapsed) {
 // in C++ und sind aus Lua nicht veraenderbar. Fehler werden angezeigt
 // und geloggt, das Spiel laeuft mit den C++-Standardwerten weiter.
 static lua_State *luaState = nil;
-static bool luaBroken = false;
-static long luaBudget = 0;
+static bool luaBroken  __attribute__((section(".bss")))= false;
+static long luaBudget  __attribute__((section(".bss")))= 0;
 static const char *kLuaBuiltin =
     "CFG={woche_sekunden=480,steuer_woche_sek=480,tag_dauer_sek=1800,"
     "ziel_dauer_sek=360,lauf_tempo=3.0,sprint_tempo=6.0,kopfwippen=1," // 527/527b: Builtin wie k527JogTempo/k527SprintTempo/kopfwippen an (518bc-r2 A2)
@@ -26496,7 +26545,7 @@ struct TrafficCar {
     int bar509[2];             // 509: Polizei-Balken (nur Kind 3)
 };
 static TrafficCar trafficCars[4+48];
-static int numTrafficCars = 0;
+static int numTrafficCars  __attribute__((section(".bss")))= 0;
 struct Walker {
     Figure fig;
     float x, y, yaw, phase, speed;
@@ -26508,8 +26557,8 @@ struct Walker {
     int tennisImpactHead;  // TENNISBALL: 1 = Kopftreffer
 };
 static Walker walkers[5];
-static int numWalkers = 0;
-static int nearWalkerIdx = -1;   // von updateTrafficWalkers gesetzt
+static int numWalkers  __attribute__((section(".bss")))= 0;
+static int nearWalkerIdx  __attribute__((section(".data")))= -1;   // von updateTrafficWalkers gesetzt
 
 static bool clear490(float x,float y,float a,float b) {
     if(!losClear(x,y,a,b)) return false;
@@ -26636,20 +26685,20 @@ static const char *k621Str[] = {
 };
 static const int k621Seg621[] = {118, 62, 79, 0, 87, 121, 6, 127}; // NWB RE18, Bits a,b,c,d,e,f,g
 static const int k621BikeRGB[4][3] = {{185, 36, 32}, {36, 84, 180}, {38, 140, 84}, {220, 120, 36}};
-static float radioHud621T;    // Restsekunden der Radio-Pille (0 = keine Extra-Draws)
-static float stats621PlaySec; // aktive Spielzeit s (ohne Pause)
-static float stats621DriveM;  // gefahrene Strecke m
-static float stats621FootM;   // gelaufene Strecke m
-static float stats621TopKmh;  // Hoechstgeschwindigkeit km/h
-static int stats621Earned;    // verdientes Geld EUR (Delta auf totalEarned)
-static int stats621Jumps;     // gelandete Spruenge (echte Hoehe > k621[37])
-static int stats621Crashes;   // Crashs (bulliCrashDmg-Sprung >= k621[38] im Fahrzeug)
-static int stats621Actions;   // Missionen + Lieferungen (Delta)
-static float stats621PrevX, stats621PrevY;
-static float stats621PrevDmg;
-static int stats621PrevEarned, stats621PrevMission, stats621PrevDeliveries;
-static bool stats621PrevOk, stats621WasAir;
-static float stats621PeakJump;
+static float radioHud621T __attribute__((section(".bss")));    // Restsekunden der Radio-Pille (0 = keine Extra-Draws)
+static float stats621PlaySec __attribute__((section(".bss"))); // aktive Spielzeit s (ohne Pause)
+static float stats621DriveM __attribute__((section(".bss")));  // gefahrene Strecke m
+static float stats621FootM __attribute__((section(".bss")));   // gelaufene Strecke m
+static float stats621TopKmh __attribute__((section(".bss")));  // Hoechstgeschwindigkeit km/h
+static int stats621Earned __attribute__((section(".bss")));    // verdientes Geld EUR (Delta auf totalEarned)
+static int stats621Jumps __attribute__((section(".bss")));     // gelandete Spruenge (echte Hoehe > k621[37])
+static int stats621Crashes __attribute__((section(".bss")));   // Crashs (bulliCrashDmg-Sprung >= k621[38] im Fahrzeug)
+static int stats621Actions __attribute__((section(".bss")));   // Missionen + Lieferungen (Delta)
+static float stats621PrevX __attribute__((section(".bss"))), stats621PrevY __attribute__((section(".bss")));
+static float stats621PrevDmg __attribute__((section(".bss")));
+static int stats621PrevEarned __attribute__((section(".bss"))), stats621PrevMission __attribute__((section(".bss"))), stats621PrevDeliveries __attribute__((section(".bss")));
+static bool stats621PrevOk __attribute__((section(".bss"))), stats621WasAir __attribute__((section(".bss")));
+static float stats621PeakJump __attribute__((section(".bss")));
 static void emitScreenQuadA(qword_t **pq, float x, float y, float w, float h, int r, int g, int b, int a); // 621 fwd
 static void emitScreenQuad(qword_t **pq, float x, float y, float w, float h, int r, int g, int b); // 621 fwd
 static float drawUiTextFit(qword_t **pq, float x, float y, const char *text, int r, int g, int b, float maxW, float baseScale); // 621 fwd
@@ -26810,10 +26859,10 @@ static const char *kTaxi620Str[] = {
     "taxi620 wreck abort mode=%d\n",                         // 13
     "hitfx620 dv=%.0f sparks=%d\n",                          // 14
 };
-static int taxi620Mode = 0; // 0 aus, 1 zum Fahrgast, 2 zum Ziel
-static int taxi620Pick = -1, taxi620Dest = -1;
-static float taxi620TimeLeft; // bss-Null
-static unsigned int taxi620Lcg = 620620u;
+static int taxi620Mode  __attribute__((section(".bss")))= 0; // 0 aus, 1 zum Fahrgast, 2 zum Ziel
+static int taxi620Pick  __attribute__((section(".data")))= -1, taxi620Dest  __attribute__((section(".data")))= -1;
+static float taxi620TimeLeft __attribute__((section(".bss"))); // bss-Null
+static unsigned int taxi620Lcg  __attribute__((section(".data")))= 620620u;
 static void taxi620Target(float *tx, float *ty) {
     int idx = taxi620Mode == 1 ? taxi620Pick : taxi620Dest;
     if (idx < 0 || idx > 5) idx = 0;
@@ -26993,8 +27042,8 @@ static volatile float k627[89] = {52.0f, 14.0f, -1.177f, 2.6f, 1.35f, 1.15f, 40.
                                      0.03f, 0.09f, 0.18f, 0.05f, 0.35f, 0.07f, 0.02f, 0.06f, 0.12f, 0.04f, 0.08f, 0.25f,
                                      1.9f, 1.65f, 1.55f, 3.1f, 1.78f, 4.2f, 3.0f, 3.65f, 3.15f, 3.4f, 1.5708f, 0.055f,
                                      0.045f, 0.92f, 5.0f, 4.0f, 2.0f, 0.14f, 0.28f, 0.1f, 0.55f, 0.16f, 1.25f, 2.5f, 0.17f, 2.3f, 0.075f, 3.6f};
-static float stunt627Z, stunt627Vz, stunt627PrevAlong, stunt627Cd, wash627Cd, wash627T, wash627HintT; // .bss-Null
-static int stunt627Air, stunt627Launch, stunt627OnRamp;
+static float stunt627Z __attribute__((section(".bss"))), stunt627Vz __attribute__((section(".bss"))), stunt627PrevAlong __attribute__((section(".bss"))), stunt627Cd __attribute__((section(".bss"))), wash627Cd __attribute__((section(".bss"))), wash627T __attribute__((section(".bss"))), wash627HintT __attribute__((section(".bss"))); // .bss-Null
+static int stunt627Air __attribute__((section(".bss"))), stunt627Launch __attribute__((section(".bss"))), stunt627OnRamp __attribute__((section(".bss")));
 static const char *k627SignStr[] = {"REGERSTR.", "BAHNHOFSTR.", "DORFPLATZ"};
 static const char glyph627[91] = "257556565634443655567464774644345535575544447577552555265644656553421672222555757124700002"; // 18 Glyphen x 5 Zeilen (3x5, Ziffer=Bitmaske Zeile)
 static const char glyphChars627[19] = "ABCDEFGHLNOPRSTWZ.";
@@ -27296,8 +27345,8 @@ static void tick490(float dt,bool stationary) {
 static volatile float tune607[] __attribute__((section(".data"))) = {
     0.032f, 0.012f, 0.28f, 0.070f, 0.055f, 0.17f, 0.09f, 0.62f, 1.015f, 0.14f, 0.080f, 0.06f
 };
-static float lean607[2];
-static unsigned char slowing607[4];
+static float lean607[2] __attribute__((section(".bss")));
+static unsigned char slowing607[4] __attribute__((section(".bss")));
 static void body607(int mesh, const int *parts, bool active) {
     if (mesh < 0 || mesh >= numCpuMeshes) return;
     if (!active && !cpuMeshes[mesh].roll && !cpuMeshes[mesh].pitch) return;
@@ -27485,10 +27534,10 @@ static void poseTrafficCar(int ci) {
 
 // 489: reserve the actual vehicle until the driver's seat is free.
 static Figure driver489;
-static int entering489 = -1;
-static float entryTime489, startX489, startY489, side489, startYaw489;
-static float flee489, dx489, dy489, heading489;
-static int savedRadio489;
+static int entering489  __attribute__((section(".data")))= -1;
+static float entryTime489 __attribute__((section(".bss"))), startX489 __attribute__((section(".bss"))), startY489 __attribute__((section(".bss"))), side489 __attribute__((section(".bss"))), startYaw489 __attribute__((section(".bss")));
+static float flee489 __attribute__((section(".bss"))), dx489 __attribute__((section(".bss"))), dy489 __attribute__((section(".bss"))), heading489 __attribute__((section(".bss")));
+static int savedRadio489 __attribute__((section(".bss")));
 static void hideDriver489() {
     hideFigureBoxes(&driver489,-1,-1);
     if(driver489.meshIdx>=0 && driver489.meshIdx<numCpuMeshes)
@@ -27733,18 +27782,18 @@ static void initTrafficWalkers() {
         TrafficCar *c = &trafficCars[numTrafficCars];
         c->wall=-1; c->kind=(i==0?7:(i==1?0:(i==2?2:3))); // 568: Auto 0 = CC0-Mint-Hatch (Raeder/Tueren im Mesh) // 509: Klein, Limo, Transport, Polizei
         c->s596 = carDef[i].x; c->useYaw596 = 1; road596Pos596(c->s596, carDef[i].dir, c->x, c->y, c->angle); // 596: Regerstrasse statt E-W-Linie
-        c->dir = carDef[i].dir; c->speed = carDef[i].maxSpeed * 0.7f;
-        c->maxSpeed = carDef[i].maxSpeed; c->honkCd = 0.0f;
-        c->stolen = 0; c->abandonT = 0.0f;
+        c->dir = carDef[i].dir; c->speed = carDef[i].maxSpeed * k644[120];
+        c->maxSpeed = carDef[i].maxSpeed; c->honkCd = k644[48];
+        c->stolen = 0; c->abandonT = k644[48];
         RGBA body = makeColor(carDef[i].r, carDef[i].g, carDef[i].b);
         RGBA dark = makeColor(28, 30, 36);
-        c->cpu[0] = appendCpuBox(cen0, ax0, ax1, ax2, 2.25f, 0.925f, 0.32f, 0.0f, body);
-        c->cpu[1] = appendCpuBox(cen0, ax0, ax1, ax2, 1.05f, 0.80f, 0.27f, 0.0f,
+        c->cpu[0] = appendCpuBox(cen0, ax0, ax1, ax2, k644[121], k644[122], k644[101], k644[48], body);
+        c->cpu[1] = appendCpuBox(cen0, ax0, ax1, ax2, k644[123], k644[124], k644[125], k644[48],
                                  makeColor(62, 78, 96));
-        c->cpu[2] = appendCpuBox(cen0, ax0, ax1, ax2, 1.10f, 0.84f, 0.07f, 0.0f, body);
+        c->cpu[2] = appendCpuBox(cen0, ax0, ax1, ax2, k644[126], k644[127], k644[97], k644[48], body);
         for (int w = 0; w < 4; w++)
-            c->cpu[3 + w] = appendCpuBox(cen0, ax0, ax1, ax2, 0.34f, 0.14f, 0.34f, 0.0f, dark);
-        c->cpu[7] = appendCpuBox(cen0, ax0, ax1, ax2, 0.08f, 0.7f, 0.12f, 0.0f,
+            c->cpu[3 + w] = appendCpuBox(cen0, ax0, ax1, ax2, k644[98], k644[104], k644[98], k644[48], dark);
+        c->cpu[7] = appendCpuBox(cen0, ax0, ax1, ax2, k644[96], k644[120], k644[61], k644[48],
                                  makeColor(242, 232, 172));
         {
             // 509: CC0-Modelle in Zielgroesse (Skala 1), Palette ueber Tint.
@@ -27755,13 +27804,13 @@ static void initTrafficWalkers() {
                 ttg = 32 + (carDef[i].g * 85) / 100;
                 ttb = 32 + (carDef[i].b * 85) / 100;
             }
-            c->meshIdx = addMeshInst(kCar509Mesh[kk509], c->x, c->y, 0.0f,
+            c->meshIdx = addMeshInst(kCar509Mesh[kk509], c->x, c->y, k644[48],
                                      c->angle,
-                                     1.0f, 1.0f, 1.0f, ttr, ttg, ttb, 100.0f);
+                                     k644[128], k644[128], k644[128], ttr, ttg, ttb, k644[129]);
             c->tintR = ttr; c->tintG = ttg; c->tintB = ttb; // 561b Wrack-Tint merken
-            c->pull561 = 0.0f; c->fuse561 = 0.0f; c->wreck561 = 0;
+            c->pull561 = k644[48]; c->fuse561 = k644[48]; c->wreck561 = 0;
             for (int li2 = 0; li2 < 4; li2++) {
-                c->lights[li2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.16f, 0.05f, 0.09f, 0.0f,
+                c->lights[li2] = appendCpuBox(cen0, ax0, ax1, ax2, k644[109], k644[82], k644[130], k644[48],
                                               li2 < 2 ? makeColor(255, 240, 190) : makeColor(170, 38, 32));
                 if (c->lights[li2] >= 0) cpuBoxes[c->lights[li2]].glow = 1;
             }
@@ -27770,11 +27819,11 @@ static void initTrafficWalkers() {
     }
     static const struct { const char *name; float x, laneY, speed; int dir;
                           int lr, lg, lb, br, bg, bb, sr, sg, sb, cr, cg, cb; } pedDef[5] = {
-        {"ANNA",  -24.0f, -29.15f, 1.1f, 1, 84, 70, 96, 176, 92, 138, 224, 172, 105, 240, 210, 110},
-        {"BERTA",   2.0f, -29.15f, 1.3f, -1, 70, 84, 70, 108, 150, 84, 180, 130, 84, 214, 196, 168},
-        {"CARL",   22.0f, -29.15f, 1.0f, 1, 58, 64, 78, 70, 110, 150, 224, 172, 105, 52, 58, 66},
-        {"DORA",   -8.0f, -34.95f, 1.2f, -1, 96, 84, 70, 196, 150, 70, 198, 140, 90, 220, 120, 60},
-        {"EMIL",   14.0f, -34.95f, 1.35f, 1, 76, 76, 80, 120, 130, 170, 120, 84, 52, 44, 46, 54},
+        {"ANNA",  -k644[131], -k644[132], k644[126], 1, 84, 70, 96, 176, 92, 138, 224, 172, 105, 240, 210, 110},
+        {"BERTA",   k644[133], -k644[132], k644[134], -1, 70, 84, 70, 108, 150, 84, 180, 130, 84, 214, 196, 168},
+        {"CARL",   k644[135], -k644[132], k644[128], 1, 58, 64, 78, 70, 110, 150, 224, 172, 105, 52, 58, 66},
+        {"DORA",   -k644[136], -k644[137], k644[138], -1, 96, 84, 70, 196, 150, 70, 198, 140, 90, 220, 120, 60},
+        {"EMIL",   k644[139], -k644[137], k644[140], 1, 76, 76, 80, 120, 130, 170, 120, 84, 52, 44, 46, 54},
     };
     for (int i = 0; i < 5; i++) {
         Walker *w = &walkers[numWalkers];
@@ -27784,16 +27833,16 @@ static void initTrafficWalkers() {
                             makeColor(pedDef[i].cr, pedDef[i].cg, pedDef[i].cb));
         w->x = pedDef[i].x; w->y = pedDef[i].laneY;
         w->dir = pedDef[i].dir; w->speed = pedDef[i].speed;
-        w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
+        w->yaw = w->dir > 0 ? k644[48] : k644[141];
         addCharMesh(&w->fig, w->x, w->y, w->yaw,
                     makeColor(pedDef[i].br, pedDef[i].bg, pedDef[i].bb));
-        w->phase = (float)i * 1.71f;
+        w->phase = (float)i * k644[142];
         w->name = pedDef[i].name; w->talkIdx = 0;
         numWalkers++;
     }
     driver489=makeFigureCpuOnly(makeColor(45,53,72),makeColor(195,83,38),makeColor(202,156,117),makeColor(66,43,32));
     int driverMesh489=addCharMesh(&driver489,0,0,0,makeColor(212,111,52));
-    if(driverMesh489>=0) cpuMeshes[driverMesh489].sx=.94f;
+    if(driverMesh489>=0) cpuMeshes[driverMesh489].sx=k644[143];
     hideDriver489();
     for(int i=0;i<parkCount489;i++) {
         Park489 &p=park489[i];
@@ -27827,7 +27876,7 @@ static void initTrafficWalkers() {
     }
     for (int i = 0; i < numTrafficCars; i++) poseTrafficCar(i);
     for (int i = 0; i < numWalkers; i++)
-        poseFigure(&walkers[i].fig, walkers[i].x, walkers[i].y, walkers[i].yaw, 0.0f);
+        poseFigure(&walkers[i].fig, walkers[i].x, walkers[i].y, walkers[i].yaw, k644[48]);
     printf("traffic ready cars=%d walkers=%d cpu_boxes=%d\n",
            numTrafficCars, numWalkers, numCpuBoxes);
     fflush(stdout);
@@ -28464,7 +28513,7 @@ static const volatile float kR591Lit[40] = {
 static short r591NpcTX[28], r591NpcTY[28], r591NpcT[28]; // TX/TY in dm*11, T in ms (EE-Groesse)
 static unsigned char r591NpcMode[28]; // 0 normal, 1 ausweichen, 2 flucht
 static short r591WkTX[5], r591WkTY[5], r591WkT[5];
-static unsigned char r591WkMode[5];
+static unsigned char r591WkMode[5] __attribute__((section(".bss")));
 static short r591CarBlockT[52]; // ms
 static unsigned char r591CarBraking[52];
 static float r591GF[3]; // 0=Hupen-x 1=Hupen-y 2=Hupen-Restzeit
@@ -28743,7 +28792,7 @@ static void updateDorfAlltag(float dt) {
 // kein Schritt, keine Pose, Mesh aus (Distanz-Cull).
 static Figure routeFig465;
 static RlState routeState465;
-static int routePrevPhase465 = -1;
+static int routePrevPhase465  __attribute__((section(".data")))= -1;
 static void initRouteLeben465() {
     int boxesBefore465 = numCpuBoxes;
     int atomicsBefore465 = numAtomics;
@@ -28867,14 +28916,14 @@ static int lb494CatBoxes[LB494_MAX_CATS][3];
 static int lb494CatVis[LB494_MAX_CATS];
 static int lb494BirdBoxes[LB494_BIRD_FLOCKS][LB494_BIRDS][3];
 static int lb494BirdVis[LB494_BIRD_FLOCKS];
-static int lb494In = 0;
-static float lb494PrintT = 0.0f;
+static int lb494In  __attribute__((section(".bss")))= 0;
+static float lb494PrintT  __attribute__((section(".bss")))= 0.0f;
 // Schritt-/Pose-Staffelung nach Spielerabstand (504-Empfehlung,
 // API_494.md): nah jedes Bild, mittel jedes 2., fern jedes 4.;
 // dt-Summe je Agent bleibt gleich, nur der Rechenzeitpunkt
 // wandert. Dazu LoS-Cache (max. eine Wandpruefung je Agent und
 // 15 Bilder) fuer das Ausblend-Kriterium.
-static int lb494FrameC = 0;
+static int lb494FrameC  __attribute__((section(".bss")))= 0;
 static float lb494StepAcc[LB494_MAX_AGENTS];
 static int lb494Stepped[LB494_MAX_AGENTS];
 static int lb494LosStamp[LB494_MAX_AGENTS];
@@ -28985,7 +29034,7 @@ static void initLeben494() {
                                    makeColor(c[3], c[4], c[5]),
                                    makeColor(c[6], c[7], c[8]),
                                    makeColor(c[9], c[10], c[11]));
-        s->meshIdx = addCharMesh(&s->fig, 0.0f, -30.0f, 0.0f,
+        s->meshIdx = addCharMesh(&s->fig, k644[48], -k644[190], k644[48],
                                  makeColor(c[3], c[4], c[5]));
         s->vis = -1;
         lb494HideFigSlot(s);
@@ -28997,17 +29046,17 @@ static void initLeben494() {
                                    makeColor(c[3], c[4], c[5]),
                                    makeColor(c[6], c[7], c[8]),
                                    makeColor(c[9], c[10], c[11]));
-        s->meshIdx = addCharMesh(&s->fig, 0.0f, -30.0f, 0.0f,
+        s->meshIdx = addCharMesh(&s->fig, k644[48], -k644[190], k644[48],
                                  makeColor(c[3], c[4], c[5]));
         s->vis = -1;
         lb494HideFigSlot(s);
         RGBA dark = makeColor(36, 38, 44);
         lb494RadBike[i][0] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                          0.34f, 0.03f, 0.34f, 0.0f, dark);
+                                          k644[98], k644[167], k644[98], k644[48], dark);
         lb494RadBike[i][1] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                          0.34f, 0.03f, 0.34f, 0.0f, dark);
+                                          k644[98], k644[167], k644[98], k644[48], dark);
         lb494RadBike[i][2] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                          0.55f, 0.03f, 0.05f, 0.0f,
+                                          k644[149], k644[167], k644[82], k644[48],
                                           makeColor(90, 40, 40));
         for (int b = 0; b < 3; b++)
             if (lb494RadBike[i][b] >= 0) hideCpuBox(lb494RadBike[i][b]);
@@ -29027,17 +29076,17 @@ static void initLeben494() {
             int tr = 64 + (carCol494[i][0] >> 1);
             int tg = 64 + (carCol494[i][1] >> 1);
             int tb = 64 + (carCol494[i][2] >> 1);
-            s->meshIdx = addMeshInst(carMeshId494[m], 0.0f, -30.0f, 0.0f, 0.0f,
+            s->meshIdx = addMeshInst(carMeshId494[m], k644[48], -k644[190], k644[48], k644[48],
                                      carSx494[m], carSy494[m], carSz494[m],
-                                     tr, tg, tb, 160.0f);
+                                     tr, tg, tb, k644[191]);
             s->vis = -1;
             lb494HideCarSlot(s);
         }
         for (int i = 0; i < LB494_CAP_TRAKTOR; i++) {
             Lb494CarSlot *s = &lb494TrakSlots[i];
-            s->meshIdx = addMeshInst(MESH_TRACTOR, 0.0f, -30.0f, 0.0f, 0.0f,
+            s->meshIdx = addMeshInst(MESH_TRACTOR, k644[48], -k644[190], k644[48], k644[48],
                                      carSx494[2], carSy494[2], carSz494[2],
-                                     70 + i * 30, 140, 70, 160.0f);
+                                     70 + i * 30, 140, 70, k644[191]);
             s->vis = -1;
             lb494HideCarSlot(s);
         }
@@ -29054,13 +29103,13 @@ static void initLeben494() {
     for (int i = 0; i < LB494_MAX_DOGS; i++) {
         lb494DogVis[i] = -1;
         lb494DogBoxes[i][0] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                           0.30f, 0.16f, 0.18f, 0.0f,
+                                           k644[80], k644[109], k644[79], k644[48],
                                            makeColor(150, 110, 70));
         lb494DogBoxes[i][1] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                           0.17f, 0.15f, 0.15f, 0.0f,
+                                           k644[91], k644[102], k644[102], k644[48],
                                            makeColor(120, 88, 54));
         lb494DogBoxes[i][2] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                           0.15f, 0.035f, 0.035f, 0.0f,
+                                           k644[102], k644[192], k644[192], k644[48],
                                            makeColor(120, 88, 54));
         for (int b = 0; b < 3; b++)
             if (lb494DogBoxes[i][b] >= 0) hideCpuBox(lb494DogBoxes[i][b]);
@@ -29068,15 +29117,15 @@ static void initLeben494() {
     for (int i = 0; i < LB494_MAX_CATS; i++) {
         lb494CatVis[i] = -1;
         lb494CatBoxes[i][0] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                           0.22f, 0.15f, 0.20f, 0.0f,
+                                           k644[39], k644[102], k644[81], k644[48],
                                            (i == 0) ? makeColor(200, 130, 60)
                                                     : makeColor(140, 140, 145));
         lb494CatBoxes[i][1] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                           0.14f, 0.13f, 0.14f, 0.0f,
+                                           k644[104], k644[90], k644[104], k644[48],
                                            (i == 0) ? makeColor(200, 130, 60)
                                                     : makeColor(140, 140, 145));
         lb494CatBoxes[i][2] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                           0.035f, 0.035f, 0.26f, 0.0f,
+                                           k644[192], k644[192], k644[93], k644[48],
                                            makeColor(110, 110, 115));
         for (int b = 0; b < 3; b++)
             if (lb494CatBoxes[i][b] >= 0) hideCpuBox(lb494CatBoxes[i][b]);
@@ -29085,13 +29134,13 @@ static void initLeben494() {
         lb494BirdVis[f] = -1;
         for (int b = 0; b < LB494_BIRDS; b++) {
             lb494BirdBoxes[f][b][0] = appendCpuBox(
-                cen0, ax0, ax1, ax2, 0.20f, 0.06f, 0.06f, 0.0f,
+                cen0, ax0, ax1, ax2, k644[81], k644[35], k644[35], k644[48],
                 makeColor(70, 74, 84));
             lb494BirdBoxes[f][b][1] = appendCpuBox(
-                cen0, ax0, ax1, ax2, 0.30f, 0.05f, 0.02f, 0.0f,
+                cen0, ax0, ax1, ax2, k644[80], k644[82], k644[92], k644[48],
                 makeColor(180, 184, 190));
             lb494BirdBoxes[f][b][2] = appendCpuBox(
-                cen0, ax0, ax1, ax2, 0.30f, 0.05f, 0.02f, 0.0f,
+                cen0, ax0, ax1, ax2, k644[80], k644[82], k644[92], k644[48],
                 makeColor(180, 184, 190));
             for (int k = 0; k < 3; k++)
                 if (lb494BirdBoxes[f][b][k] >= 0)
@@ -29108,11 +29157,11 @@ static void initLeben494() {
         lb494DogSetLoop(&lb494Animals, 0, dogLoop0, 4);
         lb494DogSetLoop(&lb494Animals, 1, dogLoop1, 3);
         lb494DogSetLoop(&lb494Animals, 2, dogLoop2, 3);
-        lb494CatSetAnchors(&lb494Animals, 0, 46.8f, -50.0f, 46.8f, -46.0f);
-        lb494CatSetAnchors(&lb494Animals, 1, -20.0f, -55.8f, -12.0f, -55.8f); // 536a: Gras suedlich Rueckgasse statt Suedring-Gehweg
+        lb494CatSetAnchors(&lb494Animals, 0, k644[200], -k644[201], k644[200], -k644[160]);
+        lb494CatSetAnchors(&lb494Animals, 1, -k644[147], -k644[202], -k644[203], -k644[202]); // 536a: Gras suedlich Rueckgasse statt Suedring-Gehweg
     }
     for (int i = 0; i < LB494_MAX_AGENTS; i++) {
-        lb494StepAcc[i] = 0.0f; lb494Stepped[i] = 0;
+        lb494StepAcc[i] = k644[48]; lb494Stepped[i] = 0;
         lb494LosStamp[i] = -1000; lb494LosBlock[i] = 0;
     }
     lb494In = 1;
@@ -29827,7 +29876,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     if (bulliCrashWreck561) { top = 0.0f; accel = 0.0f; } // 561b ausgebrannt: kein Start mehr
     else if (bulliCrashDmg >= 65.0f) { float st561 = (gameClock * 1.4f - floorf(gameClock * 1.4f)) < 0.35f ? 0.35f : 1.0f; accel *= st561; } // 561b Motor stottert schwer
     float oldSpeed607 = bulliSpeed;
-    static float reverseDelay489=0;
+    static float reverseDelay489 __attribute__((section(".bss")))=0;
     if(!brake) reverseDelay489=0;
     if (hand607b) {
         reverseDelay489 = kLit598[0];
@@ -30021,7 +30070,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     // 518g1: kein Zurueckfedern — der Orbit bleibt stehen; nur A3 fuehrt ihn bei Fahrt ohne Stick nach 1,5 s zurueck (bulliLook nur mitgefuehrt)
     bulliSyncMesh();
     portBulliFrame(dt); // PORT-BULLI
-    static float bulliLogAt = -1.0f;
+    static float bulliLogAt  __attribute__((section(".data")))= -1.0f;
     if (elapsed - bulliLogAt >= 2.0f && sf > 0.5f) {
         bulliLogAt = elapsed;
         printf("bulli drive kmh=%.0f tank=%.0f cargo=%d x=%.1f y=%.1f\n",
@@ -30297,7 +30346,7 @@ static void story479Guide() {
     float x,y;
     const char *label;
     if (!story479Target(x,y,label)) return;
-    static float mx,my;
+    static float mx __attribute__((section(".bss"))),my __attribute__((section(".bss")));
     if (!marked479 || x!=mx || y!=my) {
         hud486Marker(0,x,y,true);
         marked479=true; mx=x; my=y;
@@ -30608,22 +30657,22 @@ static void neben499BuildMarkers(void) {
     for (int i = 0; i < NB499_COLLECT_COUNT; i++) {
         int nb499BoxesVorher = numCpuBoxes; // 499 A1: Index-Guard vor addGlowBox
         float mx514 = kNb499CollectX[i], my514 = kNb499CollectY[i];
-        addBoxTex(mx514, my514, -0.03f, 0.09f, 0.09f, 0.19f, makeColor(86, 140, 78), TEX_PLASTER, TEX_PLASTER); // 514b Pfandflasche Koerper (steht auf dem Gehweg, Platte -0.03)
-        addBoxTex(mx514, my514, 0.16f, 0.045f, 0.045f, 0.05f, makeColor(70, 115, 64), TEX_PLASTER, TEX_PLASTER); // 514b Flaschenhals
-        addGlowBox(mx514, my514, 0.21f, 0.05f, 0.05f, 0.03f, makeColor(255, 200, 60)); // 514b Verschluss (dezente Hervorhebung, sitzt auf dem Hals)
+        addBoxTex(mx514, my514, -k644[167], k644[130], k644[130], k644[233], makeColor(86, 140, 78), TEX_PLASTER, TEX_PLASTER); // 514b Pfandflasche Koerper (steht auf dem Gehweg, Platte -0.03)
+        addBoxTex(mx514, my514, k644[109], k644[107], k644[107], k644[82], makeColor(70, 115, 64), TEX_PLASTER, TEX_PLASTER); // 514b Flaschenhals
+        addGlowBox(mx514, my514, k644[103], k644[82], k644[82], k644[167], makeColor(255, 200, 60)); // 514b Verschluss (dezente Hervorhebung, sitzt auf dem Hals)
         nb499CollectCpu[i] = (numCpuBoxes > nb499BoxesVorher) ? lastCpuBoxIdx : -1; // 499 A1
         nb499CollectCpuCount[i] = numCpuBoxes - nb499BoxesVorher; // 514b
     }
     // Start-Saeulen: Lieferung tuerkis am Bulli-Heim, Rennen orange am Ring.
-    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY, 0.0f, 0.44f, 0.44f, 0.32f, makeColor(168, 132, 84), TEX_WOOD, TEX_WOOD); // 514b Lieferkiste am Bulli-Heim
-    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY, 0.30f, 0.12f, 0.12f, 1.45f, makeColor(96, 100, 106), TEX_METAL, TEX_METAL); // 514b Pfosten
-    if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < numCpuBoxes) cpuBoxes[lastCpuBoxIdx].rad = 1.2f; // 514b Sichtradius wie die alte Leuchtsaeule
-    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY - 0.05f, 1.12f, 0.58f, 0.05f, 0.48f, makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514b Tafel (ohne Aufschrift)
-    addGlowBox(kNb499DeliverStartX, kNb499DeliverStartY, 1.75f, 0.18f, 0.18f, 0.07f, makeColor(40, 190, 190)); // 514b Pfostenkappe
+    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY, k644[48], k644[87], k644[87], k644[101], makeColor(168, 132, 84), TEX_WOOD, TEX_WOOD); // 514b Lieferkiste am Bulli-Heim
+    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY, k644[80], k644[61], k644[61], k644[219], makeColor(96, 100, 106), TEX_METAL, TEX_METAL); // 514b Pfosten
+    if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < numCpuBoxes) cpuBoxes[lastCpuBoxIdx].rad = k644[138]; // 514b Sichtradius wie die alte Leuchtsaeule
+    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY - k644[82], k644[303], k644[216], k644[82], k644[304], makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514b Tafel (ohne Aufschrift)
+    addGlowBox(kNb499DeliverStartX, kNb499DeliverStartY, k644[148], k644[79], k644[79], k644[97], makeColor(40, 190, 190)); // 514b Pfostenkappe
     marker622Build(kNb499RaceStartX, kNb499RaceStartY); // 622: Startpfosten statt grellorangem Monolith (dauerhaft sichtbar wie bisher)
     for (int i = 0; i < NB499_DELIVER_DESTS; i++) {
         int nb499BoxesVorher = numCpuBoxes; // 499 A1: Index-Guard vor addGlowBox
-        addGlowBox(kNb499DestX[i], kNb499DestY[i], 0.0f, 0.5f, 0.5f, 2.2f,
+        addGlowBox(kNb499DestX[i], kNb499DestY[i], k644[48], k644[95], k644[95], k644[280],
                    makeColor(40, 220, 220));
         nb499DestCpu[i] = (numCpuBoxes > nb499BoxesVorher) ? lastCpuBoxIdx : -1; // 499 A1
         if (nb499DestCpu[i] >= 0 && nb499DestCpu[i] < numCpuBoxes)
@@ -31484,12 +31533,12 @@ static void razorPoseThirdPerson() {
 // und Toasts. Geister sind transient (kein Save-Feld): Laden
 // setzt sie ueber ghostResetTransient ruhig zurueck.
 static GhostMgr ghostMgr;
-static float ghostX[2] = {0.0f, 0.0f};
-static float ghostY[2] = {0.0f, 0.0f};
+static float ghostX[2] __attribute__((section(".bss"))) = {0.0f, 0.0f};
+static float ghostY[2] __attribute__((section(".bss"))) = {0.0f, 0.0f};
 static int ghostCpu[2][5] = {{-1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1}};
-static int ghostInitDone = 0;
-static int ghostWitnessDone[2] = {0, 0};
-static int ghostModeNoted[2] = {0, 0};
+static int ghostInitDone  __attribute__((section(".bss")))= 0;
+static int ghostWitnessDone[2] __attribute__((section(".bss"))) = {0, 0};
+static int ghostModeNoted[2] __attribute__((section(".bss"))) = {0, 0};
 static void ghostHideBoxes(int slot) {
     for (int i = 0; i < 5; i++) {
         int idx = ghostCpu[slot][i];
@@ -32492,8 +32541,8 @@ static void updateGame(float dt, float elapsed) {
     if(entering489>=0 || enteringBulli588) { pressed=buttons=0; }
     if (bulliToggleGuard > 0) bulliToggleGuard--;
     static const float path505[][2]={{kLit594[186],-kLit594[187]},{kLit594[188],-kLit594[189]},{kLit594[190],-kLit594[191]},{kLit594[192],-kLit594[193]},{kLit594[194],-kLit594[195]},{kLit594[196],-kLit594[197]},{kLit594[198],-kLit594[199]},{kLit594[200],-kLit594[201]},{kLit594[202],-kLit594[203]},{kLit594[204],-kLit594[205]},{kLit594[206],-kLit594[207]},{kLit594[208],-kLit594[209]},{kLit594[210],-kLit594[211]},{kLit594[212],-kLit594[213]},{kLit594[214],-kLit594[215]},{kLit594[216],-kLit594[217]},{kLit594[218],-kLit594[219]},{kLit594[220],-kLit594[221]},{kLit594[222],-kLit594[223]},{kLit594[224],-kLit594[225]},{kLit594[226],-kLit594[227]},{kLit594[228],-kLit594[229]},{kLit594[230],-kLit594[231]},{kLit594[232],-kLit594[233]},{kLit594[234],-kLit594[235]},{kLit594[236],-kLit594[237]},{kLit594[238],-kLit594[239]},{kLit594[240],-kLit594[241]},{kLit594[242],-kLit594[243]},{kLit594[244],-kLit594[245]},{kLit594[246],-kLit594[247]},{kLit594[248],-kLit594[249]},{kLit594[250],-kLit594[251]},{kLit594[252],-kLit594[253]},{kLit594[254],-kLit594[255]},{kLit594[256],-kLit594[257]},{kLit594[258],-kLit594[259]},{kLit594[260],-kLit594[261]},{kLit594[262],-kLit594[263]},{kLit594[264],-kLit594[265]},{kLit594[266],-kLit594[267]},{kLit594[268],-kLit594[269]},{kLit594[270],-kLit594[271]},{kLit594[272],-kLit594[273]},{kLit594[274],-kLit594[275]},{kLit594[276],-kLit594[277]},{kLit594[278],-kLit594[279]},{kLit594[280],-kLit594[281]},{kLit594[282],-kLit594[283]},{kLit594[284],-kLit594[285]},{kLit594[286],-kLit594[287]}};
-    static int idx505=1,frames505;
-    static float travelled505,maxStep505;
+    static int idx505 __attribute__((section(".data")))=1,frames505 __attribute__((section(".bss")));
+    static float travelled505 __attribute__((section(".bss"))),maxStep505 __attribute__((section(".bss")));
     const int last505=sizeof(path505)/sizeof(path505[0])-1;
     float dx505,dy505;
     do {
@@ -32692,10 +32741,10 @@ static void updateGame(float dt, float elapsed) {
     // Sprint: L3 halten (1,55x) mit Ausdauer (4 s Sprint, Ruhe laedt).
     static float l3HeldT = kLit594[0];
     static float r3HeldT = kLit594[0];
-    static bool r3PhotoFired = false;
-    static bool r3WeaponBlocked = false; // 554: L1+R3-Waffenwechsel in diesem R3-Druck sperrt Kamera/Foto
+    static bool r3PhotoFired  __attribute__((section(".bss")))= false;
+    static bool r3WeaponBlocked  __attribute__((section(".bss")))= false; // 554: L1+R3-Waffenwechsel in diesem R3-Druck sperrt Kamera/Foto
     static float r3InteractHoldT560 = kLit594[0]; // 560 F1: R3-Interaktion sperrt Kamera/Foto desselben Drucks
-    static bool l3Sprint560 = false; // 560 F2: L3 unter Bewegung = Sprint, kein Kamera-Tipp
+    static bool l3Sprint560  __attribute__((section(".bss")))= false; // 560 F2: L3 unter Bewegung = Sprint, kein Kamera-Tipp
     if (r3InteractHoldT560 > kLit594[0]) r3InteractHoldT560 -= dt; // 560 F1
     {
         bool camToggled = false;
@@ -32887,7 +32936,7 @@ static void updateGame(float dt, float elapsed) {
         walkPhase = hero481->phase;
         swingAmp = hero481->amp*kLit594[6];
         gaitRun388 = hero481->run;
-        static bool airborne481;
+        static bool airborne481 __attribute__((section(".bss")));
         hero481->land = playerGrounded && airborne481 ? 1 : sat481(hero481->land-dt*kLit594[303]);
         airborne481 = !playerGrounded;
         hero481->air += ((airborne481 ? 1 : 0)-hero481->air)*sat481(dt*16);
@@ -34561,8 +34610,8 @@ static void updateGame(float dt, float elapsed) {
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0)
         swing = sinf(elapsed * kLit594[374]) * kLit594[58]; // Arme arbeiten am Kanal (3rd-Person)
     // 481-FIGUR: switch on the actual vehicle state, including new vehicle routes.
-    static bool inCar481;
-    static float boardTime481 = 1, fromX481, fromY481, fromYaw481;
+    static bool inCar481 __attribute__((section(".bss")));
+    static float boardTime481  __attribute__((section(".data")))= 1, fromX481 __attribute__((section(".bss"))), fromY481 __attribute__((section(".bss"))), fromYaw481 __attribute__((section(".bss")));
     if (inCar481 != drivingBulli && hero481) {
         inCar481 = drivingBulli;
         const CpuMeshInst &m = cpuMeshes[playerMeshIdx];
@@ -35271,15 +35320,15 @@ static const DayKey kDayKeys[] = {
     {24.0f,  10,  16,  38,   26,  34,  58,  120, 140, 180, 0.44f, 0.04f, 1.00f, 0.0f},
 };
 // dayClock: Definition oben bei den Vermoegens-Werten (frueh noetig).            // Spielstunde (HUD: HH:MM)
-static float dayAmb = 0.62f;              // Umgebungslicht der Phase
-static float daySunI = 1.0f;              // Sonnenanteil der Phase
-static float glowAmt = 0.0f;              // 1 = Fenster/Laternen leuchten
-static float nightAmt = 0.0f;
-static float dayLightR = 1.0f, dayLightG = 1.0f, dayLightB = 1.0f;
+static float dayAmb  __attribute__((section(".data")))= 0.62f;              // Umgebungslicht der Phase
+static float daySunI  __attribute__((section(".data")))= 1.0f;              // Sonnenanteil der Phase
+static float glowAmt  __attribute__((section(".bss")))= 0.0f;              // 1 = Fenster/Laternen leuchten
+static float nightAmt  __attribute__((section(".bss")))= 0.0f;
+static float dayLightR  __attribute__((section(".data")))= 1.0f, dayLightG  __attribute__((section(".data")))= 1.0f, dayLightB  __attribute__((section(".data")))= 1.0f;
 static float daySunDir[3] = {0.42f, -0.32f, 0.85f};
-static int horR = 176, horG = 205, horB = 226;       // Nebel-/Horizontfarbe
-static int skyZenR = 76, skyZenG = 132, skyZenB = 194;
-static int sunColR = 255, sunColG = 245, sunColB = 210;
+static int horR  __attribute__((section(".data")))= 176, horG  __attribute__((section(".data")))= 205, horB  __attribute__((section(".data")))= 226;       // Nebel-/Horizontfarbe
+static int skyZenR  __attribute__((section(".data")))= 76, skyZenG  __attribute__((section(".data")))= 132, skyZenB  __attribute__((section(".data")))= 194;
+static int sunColR  __attribute__((section(".data")))= 255, sunColG  __attribute__((section(".data")))= 245, sunColB  __attribute__((section(".data")))= 210;
 static float dayLerpF(float a, float b, float t) { return a + (b - a) * t; }
 static int dayLerpI(int a, int b, float t) { return (int)(a + (float)(b - a) * t + 0.5f); }
 // Wetter-Takt (IDLE, dt-basiert): Zielzustand je cfgWetterWechselSek,
@@ -35403,18 +35452,18 @@ struct CpuTri {
 
 // VRAM-Adressen und TEX0-Werte der Bildtexturen (siehe CpuBox).
 static unsigned int texVramAddr[TEX_COUNT]; // VRAM-Wortadresse (graph_vram-Einheit)
-static unsigned int zVramAddr = 0; // GS-Z-Puffer (16 Bit)
+static unsigned int zVramAddr  __attribute__((section(".bss")))= 0; // GS-Z-Puffer (16 Bit)
 static unsigned long long tex0Value[TEX_COUNT];
 // 502: Cache-Zugriff (Definitionen im 502-Block bei uploadTextures)
 static unsigned long long tex502AcquireTex0(int tex);
 static int tex502UploadNow(int tex); // 551h-d: budgetfreie Akquise fuer VU-Kick (nie Fallback-Textur)
 static void tex502BeginFrame(void);
 static int tex502ResidentPages(void);
-static unsigned long long tex502FallbackTex0 = 0;
-static int tex502WinUp = 0, tex502WinMiss = 0, tex502WinSkip = 0;
+static unsigned long long tex502FallbackTex0  __attribute__((section(".bss")))= 0;
+static int tex502WinUp  __attribute__((section(".bss")))= 0, tex502WinMiss  __attribute__((section(".bss")))= 0, tex502WinSkip  __attribute__((section(".bss")))= 0;
 static CpuTri cpuTris[12288];
-static int numCpuTris = 0;
-static int droppedCpuTris = 0; // Dreiecke, die der Puffer je Bild fallen liess
+static int numCpuTris  __attribute__((section(".bss")))= 0;
+static int droppedCpuTris  __attribute__((section(".bss")))= 0; // Dreiecke, die der Puffer je Bild fallen liess
 // 360-sichtbudget: Detail endet kSilhouetteReserve Dreiecke vor dem
 // Pufferende; Gebaeude-Silhouetten duerfen den ganzen Puffer nutzen.
 // Emit-Reihenfolge und Sichtweite (353: Cull 224 m) bleiben - nur die
@@ -35475,7 +35524,7 @@ static const float kCullZ = 180.0f;
 // Z-Clear bleibt 0 (ZTST=GEQUAL: naher/dichteres Z gewinnt).
 static const float kGsZScale = 65535.0f * kNearZ;
 static float s_gsZScaleCur = kGsZScale; // 551e: wie play469 (524f), hier fest = Welt-Skala
-static int s_gsZBiasCur = 0; // 551e: Fahrt-Main kennt keinen Z-Bias -> VU1-Haken immer frei
+static int s_gsZBiasCur  __attribute__((section(".bss")))= 0; // 551e: Fahrt-Main kennt keinen Z-Bias -> VU1-Haken immer frei
 static inline unsigned int gsZFromInvZ(float invZ) {
     int z16 = (int)(kGsZScale * invZ);
     if (z16 < 1) z16 = 1;
@@ -35522,10 +35571,10 @@ static const float texAvgInv569[20][3] = { // 569: 128/Texturmittel je TEX-ID (C
     {1.523810f,1.580247f,1.505882f},
     {1.163636f,1.306122f,1.580247f}};
 static float horTex569[20][3]; // 569: hor x 128/Texturmittel, je Bild in goldVals506 gefuellt
-static int horTexKey569R = -1, horTexKey569G = -1, horTexKey569B = -1;
-static float gold506v, fogMul506v, lift506v;
-static unsigned int gold506k0, gold506k1;
-static bool gold506ok = false;
+static int horTexKey569R  __attribute__((section(".data")))= -1, horTexKey569G  __attribute__((section(".data")))= -1, horTexKey569B  __attribute__((section(".data")))= -1;
+static float gold506v __attribute__((section(".bss"))), fogMul506v __attribute__((section(".bss"))), lift506v __attribute__((section(".bss")));
+static unsigned int gold506k0 __attribute__((section(".bss"))), gold506k1 __attribute__((section(".bss")));
+static bool gold506ok  __attribute__((section(".bss")))= false;
 static void goldVals506(float *gold, float *fogMul, float *lift) {
     unsigned int k0, k1;
     memcpy(&k0, &glowAmt, sizeof k0);
@@ -35647,15 +35696,15 @@ static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
 static const int kGifPktCap = 73728; // 551h-a (574d-tex-ee): EE-Reserve (Peak pkt/frame ~36k Qwords gemessen) // 574b: 131072
 static qword_t gifPkt[73728] // 551h-a (574d-tex-ee): Array = Cap (war 196608, Ueberstand finanziert VU-Pool)
  __attribute__((aligned(16)));
-static int pktDropped = 0;    // Pakete, die der Puffer je Bild fallen liess (Schutz)
-static int lastPktUsed = 0;   // Paketwoerter des letzten Bildes vor draw_finish
+static int pktDropped  __attribute__((section(".bss")))= 0;    // Pakete, die der Puffer je Bild fallen liess (Schutz)
+static int lastPktUsed  __attribute__((section(".bss")))= 0;   // Paketwoerter des letzten Bildes vor draw_finish
 static short triNext[12288]; // 623: values are tri ordinals in [-1,12287] (kTriBudget=12288 cap) plus -1 sentinel    // Verkettete Dreiecklisten je Textur-Bucket (renderFrame)
 
 // EE-Tick-Profiler (cpu_ticks, 294912 Ticks/ms): Summen je Phase
 // ueber das Druckfenster; Ausgabe im frame-Protokoll (IDLE).
-static unsigned int profAccBox = 0, profAccMesh = 0, profAccPkt = 0;
-static unsigned int profAccDma = 0, profAccTot = 0, profMaxTot = 0;
-static int profCnt = 0;
+static unsigned int profAccBox  __attribute__((section(".bss")))= 0, profAccMesh  __attribute__((section(".bss")))= 0, profAccPkt  __attribute__((section(".bss")))= 0;
+static unsigned int profAccDma  __attribute__((section(".bss")))= 0, profAccTot  __attribute__((section(".bss")))= 0, profMaxTot  __attribute__((section(".bss")))= 0;
+static int profCnt  __attribute__((section(".bss")))= 0;
 
 static void toView(const float w[3], float v[3]) {
     float dx = w[0] - viewEye[0], dy = w[1] - viewEye[1], dz = w[2] - viewEye[2];
@@ -36058,16 +36107,16 @@ static bool interiorCulled(float ox, float oy, float oz, float halfMax) {
 // Seitenflaeche, wird die Box gar nicht erst transformiert und
 // gezeichnet. Die Faktoren sind die Laengen der (unnormierten)
 // Ebenennormalen aus planeDist, damit kein sichtbares Teil fehlt.
-static bool s_boxBudgetTight = false;
+static bool s_boxBudgetTight  __attribute__((section(".bss")))= false;
 // Rahmenstabile Qualitaetsstufe (0=voll, 1=reduziert, 2=stark, 3=sehr stark):
 // wird einmal je Bild aus dem VORHERIGEN Bild entschieden (Daunen
 // nach 45 schweren, Hochstufen nach 300 leichten Bildern). Frueher
 // kippte die Stufe mitten im Bild je nach Taktstand - Boxen und
 // Meshes wechselten je nach Ladezustand zwischen Vollmodell und
 // Proxy hin und her (Flackern/Fragmentieren in der Ferne).
-static int s_qualityLevel = 0;
-static int s_qualityOverFrames = 0;
-static int s_qualityUnderFrames = 0;
+static int s_qualityLevel  __attribute__((section(".bss")))= 0;
+static int s_qualityOverFrames  __attribute__((section(".bss")))= 0;
+static int s_qualityUnderFrames  __attribute__((section(".bss")))= 0;
 
 // ---- GTA-PS2-BOX-SPATIAL-TURBO HOOK: Adapter ----
 // Sensor-Zugriff des Raumgitters auf cpuBoxes[]: je
@@ -36096,7 +36145,7 @@ static float g_bxProxRadF[BX_MAX_BOXES], g_bxProxTierD[BX_MAX_BOXES];
 static float g_bxCellCx[BX_CELLS], g_bxCellCy[BX_CELLS], g_bxCellCzMid[BX_CELLS];
 static float g_bxCellHz[BX_CELLS], g_bxCellLim2[BX_CELLS], g_bxCellMaxDpl[BX_CELLS];
 static float g_bxCellNear[BX_CELLS], g_bxCellSideX[BX_CELLS], g_bxCellSideY[BX_CELLS];
-static int g_bxFloatOk = 0;
+static int g_bxFloatOk  __attribute__((section(".bss")))= 0;
 
 // Einmal nach bxBuild(1) fuellen. Alle Werte entstehen mit
 // denselben Ausdruecken wie zur Laufzeit im Kopf, daher bitgleich.
@@ -36312,7 +36361,7 @@ static void boxSpatialBootHook() {
 
 // Closed north/east/west walls of the LAB: only the south wall has exits.
 // When the entire frustum faces north, no low exterior feature can appear.
-static bool hallOccludes478=false;
+static bool hallOccludes478 __attribute__((section(".bss")))=false;
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
     if (gPakGeoOk && s_ringBoxHi564 > s_ringBoxLo564 && b >= &cpuBoxes[s_ringBoxLo564] && b < &cpuBoxes[s_ringBoxHi564]) return false; // 564: PAK-Welt laeuft ueber den 180-m-Kernring hinaus; Ringwaende quer ueber Strassen/Felder entfallen (Fallback ohne PAK behaelt den Horizontschluss)
@@ -39621,15 +39670,15 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
     emitMeshProxyLodImpl(m);
     s_triSoftCap = savedTriCap;
 }
-static int s_heavyMeshesDrawn = 0;
-static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfolge naechste zuerst)
-static int s_568near = 0, s_568mid = 0, s_568far = 0; // 568 LOD-Zeilen je Bild
-static int s_566near = 0, s_566mid = 0; // 566 modellierte Haeuser je Bild
-static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
-static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 2, ms_mesh-Budget)
+static int s_heavyMeshesDrawn  __attribute__((section(".bss")))= 0;
+static int s_carFull509  __attribute__((section(".bss")))= 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfolge naechste zuerst)
+static int s_568near  __attribute__((section(".bss")))= 0, s_568mid  __attribute__((section(".bss")))= 0, s_568far  __attribute__((section(".bss")))= 0; // 568 LOD-Zeilen je Bild
+static int s_566near  __attribute__((section(".bss")))= 0, s_566mid  __attribute__((section(".bss")))= 0; // 566 modellierte Haeuser je Bild
+static int s_carMid509  __attribute__((section(".bss")))= 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
+static int s_figTex548  __attribute__((section(".bss")))= 0; // 548: texturierte Figuren je Bild (Deckel 2, ms_mesh-Budget)
 static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
 struct FigPQ548 { float q, st0, st1; unsigned int stamp; }; static FigPQ548 s_figPQ548[320]; // 548: 16B je Vertex = eine Cache-Zeile (Q/ST/Stempel)
-static unsigned int s_figQEpoch548 = 0; // 548: 1/vz + ST gepackt je Vertex (283), Fuellung im XFORM-Makro
+static unsigned int s_figQEpoch548  __attribute__((section(".bss")))= 0; // 548: 1/vz + ST gepackt je Vertex (283), Fuellung im XFORM-Makro
 static inline void figFill548(float (*view548)[3], int vi548) { // 548: Fallfuellung (Cache-474 ohne XFORM); Normalweg fuellt das Makro aus invZ
     float q548 = 1.0f / view548[vi548][2];
     s_figPQ548[vi548].q = q548;
@@ -39697,9 +39746,9 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
 }
 // 481-FIGUR: FK using the 388 limb groups. Linear stance correction at
 // each ankle follows actual displacement. No changes to the camera or collision.
-static float footX481[2], footY481[2], footZ481[2], wrist481, breath481;
-static float headYaw481, headNod481, twist481;
-static float gaitFit481;
+static float footX481[2] __attribute__((section(".bss"))), footY481[2] __attribute__((section(".bss"))), footZ481[2] __attribute__((section(".bss"))), wrist481 __attribute__((section(".bss"))), breath481 __attribute__((section(".bss")));
+static float headYaw481 __attribute__((section(".bss"))), headNod481 __attribute__((section(".bss"))), twist481 __attribute__((section(".bss")));
+static float gaitFit481 __attribute__((section(".bss")));
 static const float gait388HipLy = -0.7f, gait388HipLz = 987.1f;
 static const float gait388KneeLy = 3.7f, gait388KneeLz = 512.3f;
 static const float gait388AnkLy = 10.0f, gait388AnkLz = 78.9f;
@@ -39727,16 +39776,16 @@ static const unsigned char gait388Class[283] = {
     3,3,3,3,3,3,3,3,3,3,4,4,4,4,
     4,4,3,4,10,10,10,10,10,10,10,10,10,10,
     10,10,10};
-static int gait388On = 0; // 388-GANG: 1 = dieser Emit-Aufruf verformt
-static float gait388SinPhiL, gait388CosPhiL, gait388SinPhiR, gait388CosPhiR;
-static float gait388SinKneeL, gait388CosKneeL, gait388SinKneeR, gait388CosKneeR;
-static float gait388SinShoeL, gait388CosShoeL, gait388SinShoeR, gait388CosShoeR;
-static float gait388SinArmL, gait388CosArmL, gait388SinArmR, gait388CosArmR;
-static float gait388SinElbL, gait388CosElbL, gait388SinElbR, gait388CosElbR;
-static float gait388KneeMovLy, gait388KneeMovLz, gait388KneeMovRy, gait388KneeMovRz;
-static float gait388AnkMovLy, gait388AnkMovLz, gait388AnkMovRy, gait388AnkMovRz;
-static float gait388ElbMovLy, gait388ElbMovLz, gait388ElbMovRy, gait388ElbMovRz;
-static float gait388DropMm = 0.0f, gait388LeanTan = 0.0f, gait388SwayMm = 0.0f;
+static int gait388On  __attribute__((section(".bss")))= 0; // 388-GANG: 1 = dieser Emit-Aufruf verformt
+static float gait388SinPhiL __attribute__((section(".bss"))), gait388CosPhiL __attribute__((section(".bss"))), gait388SinPhiR __attribute__((section(".bss"))), gait388CosPhiR __attribute__((section(".bss")));
+static float gait388SinKneeL __attribute__((section(".bss"))), gait388CosKneeL __attribute__((section(".bss"))), gait388SinKneeR __attribute__((section(".bss"))), gait388CosKneeR __attribute__((section(".bss")));
+static float gait388SinShoeL __attribute__((section(".bss"))), gait388CosShoeL __attribute__((section(".bss"))), gait388SinShoeR __attribute__((section(".bss"))), gait388CosShoeR __attribute__((section(".bss")));
+static float gait388SinArmL __attribute__((section(".bss"))), gait388CosArmL __attribute__((section(".bss"))), gait388SinArmR __attribute__((section(".bss"))), gait388CosArmR __attribute__((section(".bss")));
+static float gait388SinElbL __attribute__((section(".bss"))), gait388CosElbL __attribute__((section(".bss"))), gait388SinElbR __attribute__((section(".bss"))), gait388CosElbR __attribute__((section(".bss")));
+static float gait388KneeMovLy __attribute__((section(".bss"))), gait388KneeMovLz __attribute__((section(".bss"))), gait388KneeMovRy __attribute__((section(".bss"))), gait388KneeMovRz __attribute__((section(".bss")));
+static float gait388AnkMovLy __attribute__((section(".bss"))), gait388AnkMovLz __attribute__((section(".bss"))), gait388AnkMovRy __attribute__((section(".bss"))), gait388AnkMovRz __attribute__((section(".bss")));
+static float gait388ElbMovLy __attribute__((section(".bss"))), gait388ElbMovLz __attribute__((section(".bss"))), gait388ElbMovRy __attribute__((section(".bss"))), gait388ElbMovRz __attribute__((section(".bss")));
+static float gait388DropMm  __attribute__((section(".bss")))= 0.0f, gait388LeanTan  __attribute__((section(".bss")))= 0.0f, gait388SwayMm  __attribute__((section(".bss")))= 0.0f;
 static void gait388RotYZ(float *y, float *z, float py, float pz, float s, float c) {
     float dy = *y - py, dz = *z - pz;
     *y = py + dy * c - dz * s;
@@ -40044,7 +40093,7 @@ static void poseKnife526() {
 }
 static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) {
     static Ps2MeshTri dyed[4][470];
-    static bool ready[4];
+    static bool ready[4] __attribute__((section(".bss")));
     if (!ready[style]) {
         for (int i=0;i<470;i++) {
             Ps2MeshTri &t=dyed[style][i];
@@ -40159,9 +40208,9 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
     }
     return (fig585Combo(idx) & 1) ? 1 : 2; // 585-B: Dorf-Figuren per Mesh-Index-Hash Mann-A/B, nie Spieler-Figur
 }
-static int s_figHd574 = 0, s_figMid574 = 0, s_figLod574 = 0; // 574b: Stufen-Zaehler je Bild (HD inkl. Spieler max. 3)
+static int s_figHd574  __attribute__((section(".bss")))= 0, s_figMid574  __attribute__((section(".bss")))= 0, s_figLod574  __attribute__((section(".bss")))= 0; // 574b: Stufen-Zaehler je Bild (HD inkl. Spieler max. 3)
 static unsigned char s_figTier574[MAX_CPU_MESHES]; // 574b: Hysterese je Instanz (0 HD, 1 MID, 2 LOD1, 3 Legacy)
-static int s_figTierInit574 = 0;
+static int s_figTierInit574  __attribute__((section(".bss")))= 0;
 static const float k574HdIn = 9.5f, k574HdOut = 14.0f, k574MidIn = 24.0f, k574MidOut = 31.0f, k574OffIn = 30.0f, k574OffOut = 34.0f, k574NpcHdIn = 7.5f, k574NpcHdOut = 10.0f; // 574b Schwellen (.rodata)
 static float s_fig550HandNpc557[96][3];
 static float s_fig550ForeNpc557[96][3]; // 560 557d: Unterarm-Richtung je NPC (Pistolenwinkel)
@@ -41466,13 +41515,13 @@ struct Fx500P {
 static const int kFx500Max = 240;
 static Fx500P fx500Pool[kFx500Max];
 int fx500Alive = 0; // extern in den Deklarationen oben (QA/Tick-Zugriff)
-static unsigned int fx500Rng = 123456789u;
+static unsigned int fx500Rng  __attribute__((section(".data")))= 123456789u;
 int fx500StatSpawn = 0, fx500StatBlast = 0, fx500StatMuzzle = 0, fx500StatImpact = 0;
-static float fx500SmokeAcc = 0.0f, fx500FlameAcc = 0.0f, fx500DustAcc = 0.0f;
+static float fx500SmokeAcc  __attribute__((section(".bss")))= 0.0f, fx500FlameAcc  __attribute__((section(".bss")))= 0.0f, fx500DustAcc  __attribute__((section(".bss")))= 0.0f;
 // 611: fx611SmokeState steht vor addHouseDetail (Schornstein-Sammlung)
 static float fx611ChimPuffer611[8]; // 611: BSS-Puffer (fx611Chim/fx611SmokeState vor addHouseDetail definiert)
-static float fx500ExhAcc = 0.0f, fx500RainAcc = 0.0f, fx500StreakAcc = 0.0f;
-static float fx500ShakeT = 0.0f, fx500ShakeAmp = 0.0f;
+static float fx500ExhAcc  __attribute__((section(".bss")))= 0.0f, fx500RainAcc  __attribute__((section(".bss")))= 0.0f, fx500StreakAcc  __attribute__((section(".bss")))= 0.0f;
+static float fx500ShakeT  __attribute__((section(".bss")))= 0.0f, fx500ShakeAmp  __attribute__((section(".bss")))= 0.0f;
 struct Fx500Flash { float x, y, z, radius, inten, t, dur; };
 static Fx500Flash fx500Flashes[2];
 static float fx500Rnd() { // deterministischer LCG, EE-billig
@@ -41484,7 +41533,7 @@ static float fx500RndR(float lo, float hi) { return lo + (hi - lo) * fx500Rnd();
 static void tex502RegisterCustom(int, int, int, void (*)(Tex502Desc *, unsigned int *), int); // 502: Definition weiter unten in der Datei
 static int tex502UploadNow(int); // 500-A3-Guard (Integrator-Shim): Definition weiter unten
 #endif
-static bool fxReady500 = false;
+static bool fxReady500  __attribute__((section(".bss")))= false;
 // 574b-v3: TEX_FX-Registrierung als Ensure-Funktion, damit tex502Init sie
 // im Warmup vorwaermen kann (vorher Lazy-Block in fx500New: der Upload im
 // Init lief ins Leere, FX wurde erst bei Frame 1 geladen -> tcUp=65536).
@@ -41864,7 +41913,7 @@ static void fx500Tick(float dt) {
     if (bulliCrashWreckT561 > 0) { static float wreckAcc561 = 0.0f; wreckAcc561 += dt; while (wreckAcc561 >= 1.0f) { wreckAcc561 -= 1.0f; if (bulliCrashWreckT561 > 0) bulliCrashWreckT561--; } }
     if (bulliCrashDmg >= 25.0f || bulliCrashWreck561) {
         float cfx561 = cosf(bulliYaw), cfy561 = sinf(bulliYaw), crx561 = -cfy561, cry561 = cfx561;
-        static float crashSmokeAcc561 = 0.0f, crashFireAcc561 = 0.0f;
+        static float crashSmokeAcc561  __attribute__((section(".bss")))= 0.0f, crashFireAcc561  __attribute__((section(".bss")))= 0.0f;
         float srate561 = bulliCrashWreck561 ? 5.0f : (bulliCrashDmg >= 100.0f ? 11.0f : (bulliCrashDmg >= 65.0f ? 13.0f : 7.0f));
         crashSmokeAcc561 += dt * srate561;
         while (crashSmokeAcc561 >= 1.0f) {
@@ -42206,7 +42255,7 @@ static ActorSlot504 p504Actors504[512];
 static int p504AHead504[P504ABUCKETS];
 static int p504AEntSlot[P504ABUCKETS * 4];
 static int p504AEntNext[P504ABUCKETS * 4];
-static int p504AEntN504;
+static int p504AEntN504 __attribute__((section(".bss")));
 static float p504ExtX504[P504AMAXEXT], p504ExtY504[P504AMAXEXT];
 static unsigned char p504ExtOn504[P504AMAXEXT];
 static int p504ACell(float v) { return (int)((v + 32768.0f) / 4.0f); }
@@ -42638,7 +42687,7 @@ static void gifWaitDone(void) {
 // Warten dazwischen aendern den GIF-Strom nicht (Reihenfolge bleibt).
 static void gifSendAll(qword_t *pkt, int qwc) {
     if (qwc > 65535) {
-        static bool chunkLogged = false;
+        static bool chunkLogged  __attribute__((section(".bss")))= false;
         if (!chunkLogged) {
             chunkLogged = true;
             printf("pkt chunked qwc=%d\n", qwc);
@@ -42677,26 +42726,26 @@ static void gifSendAll(qword_t *pkt, int qwc) {
 static const int kVuMaxTri551 = 2600; // 574a: HD-Segmente bis 2500 Tris // >= groesstes CAR2-Mesh (1649)
 static const int kVuBatch551 = 24;    // Dreiecke je VIF1-Batch
 static unsigned int vuUp551[1024] __attribute__((aligned(16)));
-static int vuReady551 = 0, vuBroken551 = 0;
-static unsigned int vuTicks551 = 0;
-static int vuTris551 = 0, vuInst551 = 0, vuFall551 = 0;
-static unsigned int vuStat551 = 0;
+static int vuReady551  __attribute__((section(".bss")))= 0, vuBroken551  __attribute__((section(".bss")))= 0;
+static unsigned int vuTicks551  __attribute__((section(".bss")))= 0;
+static int vuTris551  __attribute__((section(".bss")))= 0, vuInst551  __attribute__((section(".bss")))= 0, vuFall551  __attribute__((section(".bss")))= 0;
+static unsigned int vuStat551  __attribute__((section(".bss")))= 0;
 struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int dynOff[2]; int dynQwc[2]; int dyn; int pad0; int figTex; } __attribute__((aligned(16))); // 551f-e: pad0 = Index in vuHdrB551/vuUniB551 (-1 = keine Bias-Kopie); 551h: figTex = 548-Flag der Dyn-Figur (-1 statisch, Spill-Rebuild im Flush)
 static unsigned int vuHdrB551[32][4] __attribute__((aligned(16))); // 551f-e/d: Bias-Kopien (Detail-Instanzen/Bild)
 static float vuUniB551[32][128];
-static int vuUniBn551 = 0;
+static int vuUniBn551  __attribute__((section(".bss")))= 0;
 static VuQ551 vuQ551[160] __attribute__((aligned(16))); // 551h: Haupt-Queue (551e: 96); voll -> Spill statt CPU-Verwurf
 static VuQ551 vuSp551[96] __attribute__((aligned(16))); // 551h: Spill-Queue (Multi-Kick im Flush)
-static int vuSpN551 = 0; // 551h: Spill-Fuellstand
-static int vuSpillTot551 = 0, vuKicks551 = 0, vuSkipE551 = 0; // 551h: Zaehler fuer vu551c-Zeile (Spills gesamt, Kicks gesamt, Epoch-Skips = 0 erwartet)
-static int vuQn551 = 0;
-static int vuTrisFrame551 = 0; // 574b: VU-Dreiecke je Bild (eigenes Budget statt CPU-Bucket)
-static int vuBuildTrisFrame551 = 0; // 574c: Listenbau-Budget je Bild (Erstframe-Spike glaetten)
+static int vuSpN551  __attribute__((section(".bss")))= 0; // 551h: Spill-Fuellstand
+static int vuSpillTot551  __attribute__((section(".bss")))= 0, vuKicks551  __attribute__((section(".bss")))= 0, vuSkipE551  __attribute__((section(".bss")))= 0; // 551h: Zaehler fuer vu551c-Zeile (Spills gesamt, Kicks gesamt, Epoch-Skips = 0 erwartet)
+static int vuQn551  __attribute__((section(".bss")))= 0;
+static int vuTrisFrame551  __attribute__((section(".bss")))= 0; // 574b: VU-Dreiecke je Bild (eigenes Budget statt CPU-Bucket)
+static int vuBuildTrisFrame551  __attribute__((section(".bss")))= 0; // 574c: Listenbau-Budget je Bild (Erstframe-Spike glaetten)
 static unsigned int vuDyn551[131072] __attribute__((aligned(16))); // 551h-g: 512 KB Strom je Bild (~19 Body-Figuren je Kick; normale Fahrt/Dorf ohne Dyn-Spill, EE Ship bleibt >=2,5 MB); voll -> Spill-Rebuild im Flush // 551h: 128 KB // 551f-e: 32 KB
-static int vuDynUsed551 = 0, vuFigRun551 = 0;
+static int vuDynUsed551  __attribute__((section(".bss")))= 0, vuFigRun551  __attribute__((section(".bss")))= 0;
 static void vuFrameReset551(void) { vuQn551 = 0; vuSpN551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; vuDynUsed551 = 0; vuFigRun551 = 0; vuUniBn551 = 0; tex502UploadNow(TEX_AUTO539); } // 551h-f: Auto-Textur zu Frame-Beginn resident sichern (CPU-Pass akquiriert sie bei VU-Autos nicht; Flush-Zeit-Upload ist beim Detail-Seg noch nicht sichtbar -> weisse/graue Karosserie) // 551h: Spill je Bild leer
-static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
-static unsigned int vuPhWelt551 = 0, vuPhFlush551 = 0, vuPhHud551 = 0, vuPhPre551 = 0; // 551e: Ticks je Abschnitt des Bildversands
+static unsigned int vuPhDma551  __attribute__((section(".bss")))= 0, vuPhGrace551  __attribute__((section(".bss")))= 0, vuPhClear551  __attribute__((section(".bss")))= 0, vuPollMax551  __attribute__((section(".bss")))= 0;
+static unsigned int vuPhWelt551  __attribute__((section(".bss")))= 0, vuPhFlush551  __attribute__((section(".bss")))= 0, vuPhHud551  __attribute__((section(".bss")))= 0, vuPhPre551  __attribute__((section(".bss")))= 0; // 551e: Ticks je Abschnitt des Bildversands
 static int vuWait551(void) {
     volatile unsigned int *st = (volatile unsigned int *)0x10003C00; // VIF1_STAT
     unsigned int wT0 = cpu_ticks();
@@ -42765,7 +42814,7 @@ static const float kVuGain539d551[7] = {0.0f, 0.728f, 0.627f, 0.627f, 0.904f, 0.
 static const Ps2MeshVert *vuSbv551 = 0; static const Ps2MeshTri *vuSbt551 = 0;
 static const unsigned char *vuSfc551 = 0, *vuScls551 = 0, *vuSuv551 = 0; static int vuSvOff551 = 0;
 static const unsigned char *vuSm566_551 = 0; static const short *vuSu566_551 = 0; // 551f-c: Kit-Material/UV je Dreieck
-static int vuS576_551 = 0; // 577 Fix2: Soup ist ein 576-Baum (Pass 7, Farbe x0.90)
+static int vuS576_551  __attribute__((section(".bss")))= 0; // 577 Fix2: Soup ist ein 576-Baum (Pass 7, Farbe x0.90)
 static int vuSoupBuild551(int id) {
     const Ps2MeshDef *d = &g_ps2Meshes[id];
     if (d->tCount > kVuMaxTri551) return 0;
@@ -42808,7 +42857,7 @@ static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
 #define ASYLHEIM_VU1_551_POOL_KB 2048 // 551h-a: HD-Listen + 566-Kit + Welt-Bestand in einem Pool (EE durch gifPkt/texUpPkt/inbuf gedeckt); Ueberlauf -> Spill-Kick (551h-b) // 574a: 768
 #endif
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
-static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
+static int vuPoolUsed551  __attribute__((section(".bss")))= 0, vuPoolEpoch551  __attribute__((section(".data")))= 1, vuListBuilds551  __attribute__((section(".bss")))= 0, vuPoolResets551  __attribute__((section(".bss")))= 0;
 struct VuList551 { int off[8]; int qwc[8]; int epoch; }; // 551f-c: 0 flach / 1 AUTO539 / 2 Glas / 3..6 Kit-Materialien; 577 Fix2: 7 = TEX_TREE576 (Alpha-Test)
 static VuList551 vuList551[256];
 static int vuListBuild551(int id) {
@@ -43291,11 +43340,11 @@ struct Tex502Desc {
     unsigned int lastFrame; unsigned int lastSeq;
 };
 static Tex502Desc tex502Desc[TEX502_MAXDESC];
-static unsigned int tex502CacheBase = 0;
-static unsigned int tex502Frame = 0;
-static bool tex502InWarmup = false; // Init: Bildpaket im Flug keins
-static unsigned int tex502Seq = 0;
-static unsigned int tex502UpFrame = 0;
+static unsigned int tex502CacheBase  __attribute__((section(".bss")))= 0;
+static unsigned int tex502Frame  __attribute__((section(".bss")))= 0;
+static bool tex502InWarmup  __attribute__((section(".bss")))= false; // Init: Bildpaket im Flug keins
+static unsigned int tex502Seq  __attribute__((section(".bss")))= 0;
+static unsigned int tex502UpFrame  __attribute__((section(".bss")))= 0;
 static qword_t texUpPkt[34000] // 551h-a (574d-tex-ee): Band-Pakete <=16384 Daten-Qwords + Tag-Overhead
  __attribute__((aligned(16)));
 static unsigned int tex502Clut[256];
@@ -43308,7 +43357,7 @@ static void tex502FillUnused(Tex502Desc *d, unsigned int *px) {
     (void)d; (void)px;
 }
 static bool tex502RegWarned[TEX502_MAXDESC];
-static bool tex502RegWarnedBig = false;
+static bool tex502RegWarnedBig  __attribute__((section(".bss")))= false;
 static bool tex502BadReg(int tex, const char *was) {
     if (tex >= 0 && tex < TEX502_MAXDESC) {
         if (tex502RegWarned[tex]) return true;
@@ -43789,7 +43838,7 @@ static int tex502Alloc(Tex502Desc *d) {
     int need = tex502NeedPages(d);
     int align4 = (d->gsPsm == GS_PSM_8 || d->gsPsm == GS_PSM_4); // 548: CLUT-Seite zuerst
     if (d->mipLevels > 0) {
-        static bool mipWarned = false;
+        static bool mipWarned  __attribute__((section(".bss")))= false;
         if (!mipWarned) {
             mipWarned = true;
             printf("tex502 WARN mipLevels=%d tex=%d nur Stufe 0\n",
@@ -44271,7 +44320,7 @@ static const float kRadarCX = 62.0f, kRadarCY = 386.0f; // 480-HUD (vorher 584/3
 static const float kRadarScale = 42.0f / 42.0f; // 1 px je Meter
 static float radarClampX(float v) { return v < 20.0f ? 20.0f : (v > 104.0f ? 104.0f : v); } // 480-HUD
 static float radarClampY(float v) { return v < 344.0f ? 344.0f : (v > 428.0f ? 428.0f : v); } // 480-HUD
-static float radarSin474, radarCos474;
+static float radarSin474 __attribute__((section(".bss"))), radarCos474 __attribute__((section(".bss")));
 static void radarProjRaw(float wx, float wy, float *sx, float *sy) {
     float dx = wx - playerX, dy = wy - playerY;
     float syaw = radarSin474, cyaw = radarCos474;
@@ -44518,8 +44567,8 @@ static volatile float k633[] __attribute__((section(".data"))) = {
     20.0f, 104.0f, 344.0f, 428.0f,                            // 27..30 Radar-Innenrechteck minX/maxX/minY/maxY
     6.0f, 3.2f, 14.0f, 5.0f, 1.6f, 1.4f, 1.2f, 0.35f, -1.0f,  // 31 Auto-Voraus m,32 Auto-Kegelhalbe m,33 Hupen-Radius m,34 Hupen-Kegelhalbe m,35 Schritt max m,36 Schritt-Tempo m/s,37 Ausweichdauer s,38 Ped-Radius (blocked482),39 Hupen-Kegel Rueckgrenze
 };
-static float hupeT633 = 0.0f; // 633: Restzeit des Hupen-Impulses s
-static int kofferNear633Logged = 0; // 633: Uebergangs-Log (einmal je Annaherung)
+static float hupeT633  __attribute__((section(".bss")))= 0.0f; // 633: Restzeit des Hupen-Impulses s
+static int kofferNear633Logged  __attribute__((section(".bss")))= 0; // 633: Uebergangs-Log (einmal je Annaherung)
 static float lbEvadeT633[LB494_MAX_AGENTS];     // 633: Rest-Ausweichzeit lb494St FUSS
 static float lbEvadeSign633[LB494_MAX_AGENTS];  // 633: Ausweichseite (+1/-1 lateral)
 static float lbEvadeDist633[LB494_MAX_AGENTS];  // 633: zurueckgelegte Schrittweite m
@@ -44651,33 +44700,33 @@ static void drawRadar(qword_t **q) {
     float radarYaw518r2 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a-r2 A3: Radar/Nordmarke folgen der Kamera (Fahrzeug/Ego identisch, Sync haelt Cam-Yaw = playerYaw)
     radarSin474 = sinf(radarYaw518r2);
     radarCos474 = cosf(radarYaw518r2);
-    emitGlassPanel(q, 16.0f, 340.0f, 92.0f, 92.0f, 150, 160, 175); // 480-HUD: unten links
+    emitGlassPanel(q, k644[305], k644[306], k644[307], k644[307], 150, 160, 175); // 480-HUD: unten links
     // Mittelkreuz dezent (Lesbarkeit im Dunkelbereich)
-    emitScreenQuad(q, 19.0f, kRadarCY, 86.0f, 1.0f, 38, 46, 60); // 480-HUD
-    emitScreenQuad(q, kRadarCX, 343.0f, 1.0f, 86.0f, 38, 46, 60); // 480-HUD
+    emitScreenQuad(q, k644[256], kRadarCY, k644[308], k644[128], 38, 46, 60); // 480-HUD
+    emitScreenQuad(q, kRadarCX, k644[309], k644[128], k644[308], 38, 46, 60); // 480-HUD
     radarOsmRoads444(q); // 444-radar: OSM-Strassen (inkl. 387) unter Punkten/Dreieck
     // Strassen: Hauptstrasse und Torweg zur Halle
-    if (playerX > -85.0f && playerX < 85.0f && playerY > -79.0f && playerY < 37.0f) { // 444-radar: Hallenstrassen nur in Reichweite (kein Klemm-Schmierbild fernsued)
+    if (playerX > -k644[310] && playerX < k644[310] && playerY > -k644[311] && playerY < k644[312]) { // 444-radar: Hallenstrassen nur in Reichweite (kein Klemm-Schmierbild fernsued)
         // 596: Stage-Quad entfernt (Radar zeigt echte Strassen aus streets477)
         // LAB522 (LAB-b F05): Altort-Torweg entfaellt mit der Halle; LAB-Zufahrt folgt in C4.
     }
     { // LAB522 (LAB-b F05): Hallen-Umriss im LAB-Frame (ohne Synagogen-Anbau, B12)
         float hSWx, hSWy, hSE522x, hSE522y, hNWx, hNWy, hNEx, hNEy;
-        lab522World(-14.2f, -8.2f, hSWx, hSWy);
-        lab522World(14.2f, -8.2f, hSE522x, hSE522y);
-        lab522World(-14.2f, 8.2f, hNWx, hNWy);
-        lab522World(14.2f, 8.2f, hNEx, hNEy);
-        radarLine(q, hSWx, hSWy, hSE522x, hSE522y, 168, 176, 188, 2.0f);
-        radarLine(q, hNWx, hNWy, hNEx, hNEy, 168, 176, 188, 2.0f);
-        radarLine(q, hSWx, hSWy, hNWx, hNWy, 168, 176, 188, 2.0f);
-        radarLine(q, hSE522x, hSE522y, hNEx, hNEy, 168, 176, 188, 2.0f);
+        lab522World(-k644[313], -k644[7], hSWx, hSWy);
+        lab522World(k644[313], -k644[7], hSE522x, hSE522y);
+        lab522World(-k644[313], k644[7], hNWx, hNWy);
+        lab522World(k644[313], k644[7], hNEx, hNEy);
+        radarLine(q, hSWx, hSWy, hSE522x, hSE522y, 168, 176, 188, k644[133]);
+        radarLine(q, hNWx, hNWy, hNEx, hNEy, 168, 176, 188, k644[133]);
+        radarLine(q, hSWx, hSWy, hNWx, hNWy, 168, 176, 188, k644[133]);
+        radarLine(q, hSE522x, hSE522y, hNEx, hNEy, 168, 176, 188, k644[133]);
     }
     // Gebaeude-Blips aus der Tabelle (Bank blau, Baumarkt orange,
     // Markt gruen, Tankstelle gelb, Haeuser grau) + Synagoge violett.
     for (int i = 0; i < kNumVillageBuildings; i++) {
         const VillageBuilding *vb = &kVillageBuildings[i];
         float bdx = vb->x - playerX, bdy = vb->y - playerY;
-        if (bdx * bdx + bdy * bdy > 5625.0f) continue; // 558d: >75 m keine Grundriss-Ueberdeckung der 44er-Karte
+        if (bdx * bdx + bdy * bdy > k644[314]) continue; // 558d: >75 m keine Grundriss-Ueberdeckung der 44er-Karte
         {   // 558d: Gebaeude-Grundriss geclippt gefuellt (typ7 gedreht wie im Bau; Vorlage Parallel-Linie)
             float corn[4][2];
             if (vb->typ == 7) {
@@ -44690,39 +44739,39 @@ static void drawRadar(qword_t **q) {
                     corn[k4][1] = vb->y + lx4 * sn + ly4 * cs;
                 }
             } else {
-                corn[0][0] = vb->x - vb->w * 0.5f; corn[0][1] = vb->y - vb->d * 0.5f;
-                corn[1][0] = vb->x + vb->w * 0.5f; corn[1][1] = vb->y - vb->d * 0.5f;
-                corn[2][0] = vb->x + vb->w * 0.5f; corn[2][1] = vb->y + vb->d * 0.5f;
-                corn[3][0] = vb->x - vb->w * 0.5f; corn[3][1] = vb->y + vb->d * 0.5f;
+                corn[0][0] = vb->x - vb->w * k644[95]; corn[0][1] = vb->y - vb->d * k644[95];
+                corn[1][0] = vb->x + vb->w * k644[95]; corn[1][1] = vb->y - vb->d * k644[95];
+                corn[2][0] = vb->x + vb->w * k644[95]; corn[2][1] = vb->y + vb->d * k644[95];
+                corn[3][0] = vb->x - vb->w * k644[95]; corn[3][1] = vb->y + vb->d * k644[95];
             }
             radarFillPoly558(q, corn, 96, 102, 116); // 558d Grundriss grau, Laden-Punkte darueber
         }
-        if (vb->typ == 0) radarDot(q, vb->x, vb->y, 8.0f, 70, 120, 255);
-        else if (vb->typ == 1) radarDot(q, vb->x, vb->y, 8.0f, 255, 150, 40);
-        else if (vb->typ == 2) radarDot(q, vb->x, vb->y, 8.0f, 70, 210, 100);
-        else if (vb->typ == 3) radarDot(q, vb->x, vb->y, 8.0f, 255, 215, 60);
-        else if (fabsf(bdx) * kRadarScale <= 43.0f && fabsf(bdy) * kRadarScale <= 43.0f) radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135); // 558d: Punkt nur nah, Grundriss traegt fern
+        if (vb->typ == 0) radarDot(q, vb->x, vb->y, k644[136], 70, 120, 255);
+        else if (vb->typ == 1) radarDot(q, vb->x, vb->y, k644[136], 255, 150, 40);
+        else if (vb->typ == 2) radarDot(q, vb->x, vb->y, k644[136], 70, 210, 100);
+        else if (vb->typ == 3) radarDot(q, vb->x, vb->y, k644[136], 255, 215, 60);
+        else if (fabsf(bdx) * kRadarScale <= k644[315] && fabsf(bdy) * kRadarScale <= k644[315]) radarDot(q, vb->x, vb->y, k644[115], 120, 125, 135); // 558d: Punkt nur nah, Grundriss traegt fern
     }
     // LAB522 (LAB-b F04): Synagogen-Radarpunkt entfernt (B12/D07 geparkt).
-    if (tanzActive) radarDot(q, kTanzX, kTanzY, 9.0f, 255, 205, 90); // Tanz: gold
+    if (tanzActive) radarDot(q, kTanzX, kTanzY, k644[208], 255, 205, 90); // Tanz: gold
     // Personen: Bewohner weiss, Polizei blau, Sicherheit gelb,
     // Eindringlinge rot, Steueramt orange (nur sichtbare Figuren).
     for (int i = 0; i < numNpcs; i++) {
         const Npc *n = &npcs[i];
         if (n->offStage) continue;
         if (n->kind == NPC_RESIDENT) {
-            if (n->dead) radarDot(q, n->curX, n->curY, 3.0f, 115, 55, 55);
-            else radarDot(q, n->curX, n->curY, 3.0f, 245, 245, 245);
+            if (n->dead) radarDot(q, n->curX, n->curY, k644[144], 115, 55, 55);
+            else radarDot(q, n->curX, n->curY, k644[144], 245, 245, 245);
         }
-        else if (n->kind == NPC_POLICE) radarDot(q, n->curX, n->curY, 3.0f, 90, 150, 255);
-        else if (n->kind == NPC_SECURITY) radarDot(q, n->curX, n->curY, 3.0f, 255, 205, 70);
-        else if (n->kind == NPC_INTRUDER) radarDot(q, n->curX, n->curY, 3.0f, 255, 80, 70);
-        else if (n->kind == NPC_TAXOFFICER) radarDot(q, n->curX, n->curY, 3.0f, 255, 170, 60);
+        else if (n->kind == NPC_POLICE) radarDot(q, n->curX, n->curY, k644[144], 90, 150, 255);
+        else if (n->kind == NPC_SECURITY) radarDot(q, n->curX, n->curY, k644[144], 255, 205, 70);
+        else if (n->kind == NPC_INTRUDER) radarDot(q, n->curX, n->curY, k644[144], 255, 80, 70);
+        else if (n->kind == NPC_TAXOFFICER) radarDot(q, n->curX, n->curY, k644[144], 255, 170, 60);
     }
     // Fahrender Verkehr: helle Wagen-Punkte (5 px) auf der Hauptstrasse.
     for (int i = 0; i < numTrafficCars; i++)
-        radarDot(q, trafficCars[i].x, trafficCars[i].y, 5.0f, 255, 240, 170);
-    radarDot(q, bulliX, bulliY, 7.0f, 40, 230, 230); // Heim-Bulli: tuerkis
+        radarDot(q, trafficCars[i].x, trafficCars[i].y, k644[115], 255, 240, 170);
+    radarDot(q, bulliX, bulliY, k644[238], 40, 230, 230); // Heim-Bulli: tuerkis
 
     for (int ni5 = 0; ni5 < 9; ni5++) { // 587: POI-Buchstaben T/S/P/B/H auf der Minimap
         if (!kNaviTarget587[ni5].letter) continue;
@@ -44741,28 +44790,28 @@ static void drawRadar(qword_t **q) {
     drawRadarPoi633(q); // 633 radarPoi633 T orange / S blau / B cyan / D hellblau
     if (taxi620Mode != 0) { float ttx620, tty620; taxi620Target(&ttx620, &tty620); if (taxi620Mode == 1) radarDot(q, ttx620, tty620, kTaxi620[43], 40, 220, 255); else radarDot(q, ttx620, tty620, kTaxi620[43], 255, 190, 36); } // 620 taxi620 Minimap-Marker
     if (rouletteActive && rouletteSpot >= 0) { // pulsierender Roulette-Punkt
-        float pulse = 0.5f + 0.5f * sinf(modalAnimT * 9.424778f);
+        float pulse = k644[95] + k644[95] * sinf(modalAnimT * k644[316]);
         radarDot(q, kRouletteX[rouletteSpot], kRouletteY[rouletteSpot],
-                 7.0f + pulse * 5.0f, 90, 255, 130);
+                 k644[238] + pulse * k644[115], 90, 255, 130);
     }
     // Ende Radar-Aussenwelt
     {   // Pulsierender Gold-Blip am aktuellen Ziel (tgtX/tgtY)
         float sx, sy;
         radarProjRaw(tgtX, tgtY, &sx, &sy);
         float ddx = sx - kRadarCX, ddy = sy - kRadarCY;
-        if (ddx * ddx + ddy * ddy <= 42.0f * 42.0f) {
-            float pulse = 0.5f + 0.5f * sinf(modalAnimT * 9.424778f);
-            float s = 6.0f + pulse * 4.0f;
-            emitPacketTri(q, sx, sy - s, sx + s * 0.7f, sy, sx, sy + s, 255, 200, 60);
-            emitPacketTri(q, sx, sy - s, sx, sy + s, sx - s * 0.7f, sy, 255, 200, 60);
-            float c2 = s * 0.4f;
-            emitScreenQuad(q, sx - c2 * 0.5f, sy - c2 * 0.5f, c2, c2, 255, 240, 170);
+        if (ddx * ddx + ddy * ddy <= k644[317] * k644[317]) {
+            float pulse = k644[95] + k644[95] * sinf(modalAnimT * k644[316]);
+            float s = k644[181] + pulse * k644[177];
+            emitPacketTri(q, sx, sy - s, sx + s * k644[120], sy, sx, sy + s, 255, 200, 60);
+            emitPacketTri(q, sx, sy - s, sx, sy + s, sx - s * k644[120], sy, 255, 200, 60);
+            float c2 = s * k644[111];
+            emitScreenQuad(q, sx - c2 * k644[95], sy - c2 * k644[95], c2, c2, 255, 240, 170);
         }
     }
     for(int k=0;k<3;k++) if(hud486Points[k].on) {
         const Hud486Point &p=hud486Points[k];
         const int *c=hud486Colors[k];
-        radarDot(q,p.x,p.y,8.0f,c[0],c[1],c[2]);
+        radarDot(q,p.x,p.y,k644[136],c[0],c[1],c[2]);
     }
     if (naviOn587 && naviRouteN587 >= 2) { // 587: GTA-Routenlinie + Zielpunkt/Randpfeil
         for (int ri587 = 0; ri587 + 1 < naviRouteN587; ri587++)
@@ -44793,16 +44842,16 @@ static void drawRadar(qword_t **q) {
     }
 
     // Spieler-Dreieck (zeigt nach oben = Blickrichtung), dunkler Saum.
-    emitPacketTri(q, kRadarCX, kRadarCY - 11.0f, kRadarCX + 8.0f, kRadarCY + 8.0f,
-                  kRadarCX - 8.0f, kRadarCY + 8.0f, 13, 17, 26);
-    emitPacketTri(q, kRadarCX, kRadarCY - 8.0f, kRadarCX + 6.0f, kRadarCY + 6.0f,
-                  kRadarCX - 6.0f, kRadarCY + 6.0f, 245, 245, 245);
+    emitPacketTri(q, kRadarCX, kRadarCY - k644[207], kRadarCX + k644[136], kRadarCY + k644[136],
+                  kRadarCX - k644[136], kRadarCY + k644[136], 13, 17, 26);
+    emitPacketTri(q, kRadarCX, kRadarCY - k644[136], kRadarCX + k644[181], kRadarCY + k644[181],
+                  kRadarCX - k644[181], kRadarCY + k644[181], 245, 245, 245);
     // Nordmarkierung am Rand: Norden in Radar-Koordinaten.
     {
         float syaw = sinf(playerYaw), cyaw = cosf(playerYaw);
-        float nx = kRadarCX + (-cyaw) * 34.0f;
-        float ny = kRadarCY - syaw * 34.0f;
-        drawUiTextSh(q, nx - 4.0f, ny - 6.0f, "N", 255, 215, 110, 0.75f); // 480-HUD
+        float nx = kRadarCX + (-cyaw) * k644[318];
+        float ny = kRadarCY - syaw * k644[318];
+        drawUiTextSh(q, nx - k644[177], ny - k644[181], "N", 255, 215, 110, k644[156]); // 480-HUD
     }
 }
 
@@ -45381,21 +45430,21 @@ static void drawMainMenu(qword_t **q) {
         const char *names[]={"Neues Spiel","Weiter","Optionen","Spielstand löschen","Steuerung","Beenden"};
         emitScreenQuadA(q,0,0,640,448,12,16,24,36);
         h512MenuGradient512(q); // 512: 128 feine Stufen statt 20 Baender
-        float shift=2.0f*sinf(modalAnimT*1.6f);
+        float shift=k644[133]*sinf(modalAnimT*k644[214]);
         emitScreenQuadA(q,37,48+shift,5,72,255,170,57,255);
         const char *logo[]={"EXKREMENTE IM","ASYLHEIM"};
         for(int row=0; row<2; row++) {
-            float x=52, y=(row?72:46)+shift, sc=row?3.05f:1.55f;
+            float x=52, y=(row?72:46)+shift, sc=row?k644[319]:k644[58];
             for(const char *p=logo[row]; *p; ++p) {
                 if(*p==' ') {x+=sc*4;continue;}
                 const char *set="EXKRMNTIASYLH";
                 int g=104; while (set[g-104] && set[g-104]!=*p) g++;
                 float u=(g%16)*16, v=(g/16)*16;
-                emitFontQuad(q,x,y,16*sc,16*sc,(u+.5f)/256,(v+.5f)/128,(u+15.5f)/256,(v+15.5f)/128,255,row?186:246,row?73:226);
+                emitFontQuad(q,x,y,16*sc,16*sc,(u+k644[95])/256,(v+k644[95])/128,(u+k644[320])/256,(v+k644[320])/128,255,row?186:246,row?73:226);
                 x+=sc*kFontAdv[g];
             }
         }
-        drawUiText(q,52,128,"BRAMSCHE  /  HESEPE",195,219,232,.88f);
+        drawUiText(q,52,128,"BRAMSCHE  /  HESEPE",195,219,232,k644[321]);
         for(int i=0;i<6;i++) {
             float y=180+32*i;
             bool sel=i==menuSel, locked=i==1 && !menuSessionStarted;
@@ -45404,50 +45453,50 @@ static void drawMainMenu(qword_t **q) {
                 emitScreenQuadA(q,36,y-4,4,27,255,180,60,255);
             }
             drawUiTextFit(q,50+(sel?4+2*sinf(modalAnimT*4):0),y,names[i],
-               locked?138:250,locked?148:sel?191:245,locked?158:sel?73:232,190,1.18f);
+               locked?138:250,locked?148:sel?191:245,locked?158:sel?73:232,190,k644[174]);
         }
-        drawUiText(q,38,394,"X  Auswählen",244,232,210,1.0f);
+        drawUiText(q,38,394,"X  Auswählen",244,232,210,k644[128]);
         return;
     }
     emitScreenQuadA(q,0,0,640,448,8,14,24,140);
-    float px = 80.0f, py = 44.0f, pw = 480.0f, ph = 344.0f;
+    float px = k644[322], py = k644[323], pw = k644[324], ph = k644[325];
     emitGlassPanel(q, px, py, pw, ph, 255, 210, 90);
     const char *title = "EXKREMENTE IM ASYLHEIM";
-    float tw = uiTextWidth(title, 2.0f);
-    float tsc = tw > 440.0f ? 2.0f * 440.0f / tw : 2.0f;
+    float tw = uiTextWidth(title, k644[133]);
+    float tsc = tw > k644[326] ? k644[133] * k644[326] / tw : k644[133];
     tw = uiTextWidth(title, tsc);
-    drawUiText(q, 320.0f - tw * 0.5f + 2.0f, py + 20.0f, title, 120, 30, 32, tsc); // Schlagschatten
-    { int tg = 198 + (int)(26.0f * sinf(modalAnimT * 2.2f));
+    drawUiText(q, k644[327] - tw * k644[95] + k644[133], py + k644[147], title, 120, 30, 32, tsc); // Schlagschatten
+    { int tg = 198 + (int)(k644[158] * sinf(modalAnimT * k644[280]));
       if (tg < 165) tg = 165; else if (tg > 235) tg = 235;
-      drawUiText(q, 320.0f - tw * 0.5f, py + 18.0f, title, 255, tg, 90, tsc); }
-    drawUiTextCentered(q, 320.0f, py + 18.0f + 16.0f * tsc + 8.0f,
+      drawUiText(q, k644[327] - tw * k644[95], py + k644[194], title, 255, tg, 90, tsc); }
+    drawUiTextCentered(q, k644[327], py + k644[194] + k644[305] * tsc + k644[136],
                        "Bramsche-Hesepe . Steuerwoche . Dorfleben",
-                       170, 230, 255, 1.0f);
-    float dy = py + 18.0f + 16.0f * tsc + 30.0f;
-    emitScreenQuadA(q, px + 24.0f, dy, pw - 48.0f, 1.0f, 255, 210, 90, 160);
-    float oy = dy + 18.0f;
+                       170, 230, 255, k644[128]);
+    float dy = py + k644[194] + k644[305] * tsc + k644[190];
+    emitScreenQuadA(q, px + k644[131], dy, pw - k644[328], k644[128], 255, 210, 90, 160);
+    float oy = dy + k644[194];
     char buf[72];
     if (menuPage == 4) { // Ende
-        drawUiTextCentered(q, 320.0f, oy + 36.0f, "DANKE FUERS SPIELEN",
-                           255, 210, 90, 1.8f);
-        drawUiTextCentered(q, 320.0f, oy + 78.0f, "EXKREMENTE IM ASYLHEIM",
-                           235, 238, 242, 1.1f);
-        drawUiTextCentered(q, 320.0f, oy + 116.0f,
+        drawUiTextCentered(q, k644[327], oy + k644[237], "DANKE FUERS SPIELEN",
+                           255, 210, 90, k644[209]);
+        drawUiTextCentered(q, k644[327], oy + k644[329], "EXKREMENTE IM ASYLHEIM",
+                           235, 238, 242, k644[126]);
+        drawUiTextCentered(q, k644[327], oy + k644[330],
                            "Zum Weiterspielen die Konsole neu starten.",
-                           170, 230, 255, 1.0f);
-        drawUiTextCentered(q, 320.0f, oy + 160.0f,
-                           "KREIS = HAUPTMENUE", 255, 230, 160, 1.1f);
+                           170, 230, 255, k644[128]);
+        drawUiTextCentered(q, k644[327], oy + k644[191],
+                           "KREIS = HAUPTMENUE", 255, 230, 160, k644[126]);
     } else if (menuPage == 3) { // Loeschen-Abfrage
-        drawUiTextCentered(q, 320.0f, oy + 30.0f, "SPIELSTAND LOESCHEN?",
-                           255, 130, 115, 1.5f);
-        drawUiTextCentered(q, 320.0f, oy + 68.0f,
+        drawUiTextCentered(q, k644[327], oy + k644[190], "SPIELSTAND LOESCHEN?",
+                           255, 130, 115, k644[223]);
+        drawUiTextCentered(q, k644[327], oy + k644[331],
                            "Der Fortschritt dieser Sitzung geht verloren.",
-                           220, 225, 232, 1.0f);
-        drawUiTextCentered(q, 320.0f, oy + 118.0f,
+                           220, 225, 232, k644[128]);
+        drawUiTextCentered(q, k644[327], oy + k644[332],
                            "KREUZ = JA LOESCHEN . KREIS = NEIN",
-                           255, 230, 160, 1.15f);
+                           255, 230, 160, k644[210]);
     } else if (menuPage == 2) { // Steuerung
-        drawUiText(q, px + 40.0f, oy, "STEUERUNG", 255, 210, 90, 1.4f);
+        drawUiText(q, px + k644[264], oy, "STEUERUNG", 255, 210, 90, k644[220]);
         static const char *helpLines[8] = {
             "L-STICK Laufen . R-STICK Umschauen",
             "X Sprung halten . R3 Aktion . L3 kurz Kamera",
@@ -45459,48 +45508,48 @@ static void drawMainMenu(qword_t **q) {
             "STERNE: Polizei / Bund / Heer",
         };
         for (int i = 0; i < 8; i++)
-            drawUiText(q, px + 40.0f, oy + 30.0f + (float)i * 19.0f,
-                       helpLines[i], 215, 222, 232, 0.95f);
+            drawUiText(q, px + k644[264], oy + k644[190] + (float)i * k644[256],
+                       helpLines[i], 215, 222, 232, k644[217]);
     } else if (menuPage == 1) { // Optionen
-        drawUiText(q, px + 40.0f, oy, "OPTIONEN", 255, 210, 90, 1.4f);
+        drawUiText(q, px + k644[264], oy, "OPTIONEN", 255, 210, 90, k644[220]);
         static const char *optLabels[6] = {
             "MUSIKLAUTSTAERKE", "EFFEKTLAUTSTAERKE", "STIMMEN",
             "KAMERA", "STEUERUNG ANZEIGEN", "ZURUECK",
         };
         for (int i = 0; i < 6; i++) {
-            float ry = oy + 36.0f + (float)i * 30.0f;
+            float ry = oy + k644[237] + (float)i * k644[190];
             bool sel = (i == menuOptSel);
             if (sel) {
-                int hlA = 78 + (int)(42.0f * sinf(modalAnimT * 4.0f));
+                int hlA = 78 + (int)(k644[317] * sinf(modalAnimT * k644[177]));
                 if (hlA < 36) hlA = 36; else if (hlA > 120) hlA = 120;
-                emitScreenQuadA(q, px + 28.0f, ry - 3.0f, pw - 56.0f, 24.0f,
+                emitScreenQuadA(q, px + k644[275], ry - k644[144], pw - k644[333], k644[131],
                                 255, 210, 90, hlA);
-                float bnc = (sinf(modalAnimT * 6.0f) > 0.0f) ? 3.0f : 0.0f;
-                drawUiText(q, px + 40.0f + bnc, ry, ">", 255, 230, 160, 1.15f);
+                float bnc = (sinf(modalAnimT * k644[181]) > k644[48]) ? k644[144] : k644[48];
+                drawUiText(q, px + k644[264] + bnc, ry, ">", 255, 230, 160, k644[210]);
             }
-            drawUiText(q, px + 64.0f, ry, optLabels[i],
-                       sel ? 255 : 225, sel ? 230 : 230, sel ? 160 : 235, 1.1f);
+            drawUiText(q, px + k644[334], ry, optLabels[i],
+                       sel ? 255 : 225, sel ? 230 : 230, sel ? 160 : 235, k644[126]);
             if (i == 0 || i == 1) {
                 int vol = (i == 0) ? optVolMusic : optVolSfx;
                 for (int seg = 0; seg < 10; seg++) {
                     bool on = vol >= (seg + 1) * 10;
-                    emitScreenQuadA(q, px + pw - 196.0f + (float)seg * 13.0f,
-                                    ry + 2.0f, 10.0f, 10.0f,
+                    emitScreenQuadA(q, px + pw - k644[335] + (float)seg * k644[336],
+                                    ry + k644[133], k644[150], k644[150],
                                     on ? 255 : 70, on ? 210 : 78,
                                     on ? 90 : 90, on ? 255 : 200);
                 }
                 snprintf(buf, sizeof(buf), "%d%%", vol);
-                drawUiText(q, px + pw - 58.0f, ry, buf, 255, 230, 160, 1.1f);
+                drawUiText(q, px + pw - k644[337], ry, buf, 255, 230, 160, k644[126]);
             } else if (i == 2) {
-                drawUiText(q, px + pw - 120.0f, ry, optVoiceOn ? "AN" : "AUS",
+                drawUiText(q, px + pw - k644[338], ry, optVoiceOn ? "AN" : "AUS",
                            optVoiceOn ? 120 : 255, optVoiceOn ? 255 : 120,
-                           optVoiceOn ? 140 : 110, 1.15f);
+                           optVoiceOn ? 140 : 110, k644[210]);
             } else if (i == 3) {
-                drawUiText(q, px + pw - 150.0f, ry,
+                drawUiText(q, px + pw - k644[339], ry,
                            thirdPerson ? "3. PERSON" : "1. PERSON",
-                           255, 230, 160, 1.15f);
+                           255, 230, 160, k644[210]);
             } else if (i == 4) {
-                drawUiText(q, px + pw - 90.0f, ry, ">", 255, 230, 160, 1.15f);
+                drawUiText(q, px + pw - k644[114], ry, ">", 255, 230, 160, k644[210]);
             }
         }
     } else { // Hauptliste
@@ -45509,18 +45558,18 @@ static void drawMainMenu(qword_t **q) {
             "SPIELSTAND LOESCHEN", "STEUERUNG", "BEENDEN",
         };
         for (int i = 0; i < 6; i++) {
-            float ry = oy + 8.0f + (float)i * 31.0f;
+            float ry = oy + k644[136] + (float)i * k644[340];
             bool sel = (i == menuSel);
             bool dis = (i == 1 && !menuSessionStarted);
             if (sel && !dis) {
-                int hlA = 78 + (int)(42.0f * sinf(modalAnimT * 4.0f));
+                int hlA = 78 + (int)(k644[317] * sinf(modalAnimT * k644[177]));
                 if (hlA < 36) hlA = 36; else if (hlA > 120) hlA = 120;
-                emitScreenQuadA(q, px + 36.0f, ry - 3.0f, pw - 72.0f, 26.0f,
+                emitScreenQuadA(q, px + k644[237], ry - k644[144], pw - k644[341], k644[158],
                                 255, 210, 90, hlA);
             }
             if (sel) {
-                float bnc = (sinf(modalAnimT * 6.0f) > 0.0f) ? 4.0f : 0.0f;
-                drawUiText(q, px + 52.0f + bnc, ry, ">", 255, 230, 160, 1.25f);
+                float bnc = (sinf(modalAnimT * k644[181]) > k644[48]) ? k644[177] : k644[48];
+                drawUiText(q, px + k644[342] + bnc, ry, ">", 255, 230, 160, k644[211]);
             }
             const char *label = items[i];
             if (dis) {
@@ -45530,14 +45579,14 @@ static void drawMainMenu(qword_t **q) {
             int lr = dis ? 115 : (sel ? 255 : 235);
             int lg = dis ? 120 : (sel ? 230 : 238);
             int lb = dis ? 130 : (sel ? 160 : 242);
-            drawUiText(q, px + 80.0f, ry, label, lr, lg, lb, 1.25f);
+            drawUiText(q, px + k644[322], ry, label, lr, lg, lb, k644[211]);
         }
     }
-    drawUiTextCentered(q, 320.0f, py + ph - 30.0f,
+    drawUiTextCentered(q, k644[327], py + ph - k644[190],
                        "Steuerkreuz Auswahl . Kreuz Bestaetigen . Kreis Zurueck",
-                       150, 165, 180, 0.85f);
-    drawUiText(q, px + pw - 14.0f - uiTextWidth("Red Hat Display", 0.6f),
-               py + ph - 16.0f, "Red Hat Display", 110, 120, 135, 0.6f);
+                       150, 165, 180, k644[218]);
+    drawUiText(q, px + pw - k644[139] - uiTextWidth("Red Hat Display", k644[169]),
+               py + ph - k644[305], "Red Hat Display", 110, 120, 135, k644[169]);
 }
 
 static void ahpQuadA(void *ctx, float x, float y, float w, float h, // GTA-ACTIVE-HUD-PHOTO HOOK
@@ -45766,7 +45815,7 @@ static void __attribute__((noinline)) beam621(float x1, float y1, float z1, floa
 // plus beleuchtete Abfahrtstafel NWB RE18 am Bahnsteig-Nordende. Kollisionsboxen einmalig.
 // 629: Sued-Tafel-Geometrie in .data (Stock -G8, 0 neue .lit4-Literale ausserhalb).
 static volatile float k629[] __attribute__((section(".data"))) = {0.052f, 0.50f, 0.142f}; // 0 Face-Versatz Suedseite,1 Textstart-X,2 Zeichenschritt-X
-static bool bahnhof621ColAdded;
+static bool bahnhof621ColAdded __attribute__((section(".bss")));
 static void __attribute__((noinline)) emitBahnhof621() {
     if (gameState != GS_PLAY || hallOccludes478) return;
     if (!bahnhof621ColAdded) {
@@ -45998,6 +46047,7 @@ static void __attribute__((noinline)) emit610() {
     if(gameState!=GS_PLAY || hallOccludes478)return;
     RGBA black=makeColor(25,34,43), gold=makeColor(255,191,22), white=makeColor(234,239,243);
     if(fabsf(viewEye[0]+k610[0])<k610[29] && fabsf(viewEye[1])<k610[29]){
+        int sig610h = signal610(); // 644: clock610[0] waehrend emit610 konstant, einmal statt 6x
         for(int dir=-1;dir<=1;dir+=2){
             // s=94, segment 3 -> 4. Same right-hand lane offset as road596.
             float a=dir>0 ? k610[30] : -k610[31];
@@ -46009,7 +46059,7 @@ static void __attribute__((noinline)) emit610() {
             box610(x,y,k610[43],k610[44],k610[45],k610[46],black,a);
             for(int j=0;j<3;j++){
                 float z=k610[47]-j*k610[48];
-                int on=signal610()&(1<<j);
+                int on=sig610h&(1<<j); // 644: s.o.
                 RGBA c=!on?makeColor(54,58,56):j==0?makeColor(255,24,12):j==1?gold:makeColor(12,255,86);
                 box610(x-fx*k610[49],y-fy*k610[49],z+k610[50],k610[51],k610[52],k610[53],black,a);
                 for(int k=-1;k<=1;k++)
@@ -46050,9 +46100,8 @@ static void __attribute__((noinline)) emit610() {
     box610(track610(clock610[2]),clock610[2],k610[120],k610[121],k610[48],k610[122],black);
 }
 // 619: rotierende Raeder (Segment wie tyres616), Bus/Haltestelle/Fahnen/Uhren.
-static void __attribute__((noinline)) wheel619(float px, float py, float fx, float fy, float lx, float ly) {
+static void __attribute__((noinline)) wheel619(float px, float py, float fx, float fy, float lx, float ly, float sa, float ca) { // 644: sa/ca vom Aufrufer (gleicher Radwinkel fuer alle 4 Raeder)
     CpuBox b = {};
-    float sa = sinf(bus619.wheel), ca = cosf(bus619.wheel);
     b.cen[0] = px; b.cen[1] = py; b.cen[2] = kBus619[40];
     b.ax0[0] = fx * sa; b.ax0[1] = fy * sa; b.ax0[2] = -ca;
     b.ax1[0] = lx; b.ax1[1] = ly;
@@ -46096,9 +46145,10 @@ static void __attribute__((noinline)) emitBus619() {
     for (int se = -1; se <= 1; se += 2)
         BB619(se * kBus619[78], 0, kBus619[76], kBus619[126] + kBus619[126], kBus619[18] + kBus619[126], kBus619[77], dark, 0); // Stossstangen
     #undef BB619
+    float saW619 = sinf(bus619.wheel), caW619 = cosf(bus619.wheel); // 644: einmal je Bus-Emit statt je Rad
     for (int sd = -1; sd <= 1; sd += 2) for (int se = -1; se <= 1; se += 2)
         wheel619(bx + fx * (se * kBus619[92]) + lx * (sd * kBus619[93]),
-                 by + fy * (se * kBus619[92]) + ly * (sd * kBus619[93]), fx, fy, lx, ly);
+                 by + fy * (se * kBus619[92]) + ly * (sd * kBus619[93]), fx, fy, lx, ly, saW619, caW619);
 }
 static void __attribute__((noinline)) flag619(float mx, float my, float ph) {
     box610(mx, my, kBus619[129], kBus619[127], kBus619[127], kBus619[128], makeColor(120, 126, 132), 0);
@@ -46215,14 +46265,14 @@ static void __attribute__((noinline)) emitBusDekoUhr619() {
     deko619();
 }
 
-static void __attribute__((noinline)) rampBox627(float cx, float cy, float cz, float fx, float fy, float rx, float ry, float pc, float ps, float wid, float len627, float thick, RGBA col) {
+static void __attribute__((noinline)) rampBox627(float cx, float cy, float cz, float fx, float fy, float rx, float ry, float pc, float ps, float wid, float len627, float thick, float rad, RGBA col) { // 644: rad vom Aufrufer je Gruppe einmal
     CpuBox b = {};
     b.cen[0] = cx; b.cen[1] = cy; b.cen[2] = cz;
     b.ax0[0] = rx; b.ax0[1] = ry; b.ax0[2] = k627[38];
     b.ax1[0] = fx * pc; b.ax1[1] = fy * pc; b.ax1[2] = ps;
     b.ax2[0] = -fx * ps; b.ax2[1] = -fy * ps; b.ax2[2] = pc;
     b.hx = wid * k627[45]; b.hy = len627 * k627[45]; b.hz = thick * k627[45];
-    b.rad = sqrtf(wid * wid + len627 * len627 + thick * thick) * k627[45];
+    b.rad = rad; // 644: identischer Ausdruck, vom Aufrufer vorgerechnet
     b.texTop = b.texSide = -1; b.col = b.colB = col; b.glow = 0;
     worldBox616(&b);
 }
@@ -46256,14 +46306,16 @@ static void __attribute__((noinline)) emit627Deko() { // 627: Rampe + Waschporta
             float pc627 = len627 / slope627, ps627 = k627[5] / slope627;
             RGBA steel627 = makeColor(96, 104, 112), wood627 = makeColor(122, 90, 58);
             RGBA red627 = makeColor(212, 32, 36), white627 = makeColor(238, 240, 242);
+            float radDeck627 = sqrtf((k627[4] + k627[4]) * (k627[4] + k627[4]) + (len627 / k627[75]) * (len627 / k627[75]) + k627[22] * k627[22]) * k627[45]; // 644: Deck-Gruppe konstant
+            float radStripe627 = sqrtf(k627[51] * k627[51] + (len627 / k627[75]) * (len627 / k627[75]) + k627[52] * k627[52]) * k627[45]; // 644: Streifen-Gruppe konstant
             for (int i627 = 0; i627 < 5; i627++) { // geneigte Decksegmente + rot-weisse Warnstreifen an beiden Raendern
                 float along627 = -k627[3] + ((float)i627 + k627[45]) * len627 / k627[75];
                 float h627 = (along627 / len627 + k627[45]) * k627[5];
                 float cx627 = k627[0] + fx627 * along627, cy627 = k627[1] + fy627 * along627;
-                rampBox627(cx627, cy627, h627 - k627[49], fx627, fy627, rx627, ry627, pc627, ps627, k627[4] + k627[4], len627 / k627[75], k627[22], steel627);
+                rampBox627(cx627, cy627, h627 - k627[49], fx627, fy627, rx627, ry627, pc627, ps627, k627[4] + k627[4], len627 / k627[75], k627[22], radDeck627, steel627);
                 for (int s627 = -1; s627 <= 1; s627 += 2) {
                     float fs627 = (float)s627;
-                    rampBox627(cx627 + rx627 * fs627 * (k627[4] - k627[50]), cy627 + ry627 * fs627 * (k627[4] - k627[50]), h627 + k627[50], fx627, fy627, rx627, ry627, pc627, ps627, k627[51], len627 / k627[75], k627[52], (i627 + s627 + 4) % 2 ? red627 : white627);
+                    rampBox627(cx627 + rx627 * fs627 * (k627[4] - k627[50]), cy627 + ry627 * fs627 * (k627[4] - k627[50]), h627 + k627[50], fx627, fy627, rx627, ry627, pc627, ps627, k627[51], len627 / k627[75], k627[52], radStripe627, (i627 + s627 + 4) % 2 ? red627 : white627);
                 }
             }
             for (int i627 = 0; i627 < 4; i627++) { // gestaffelte Seitenwangen (Holz)
@@ -47115,7 +47167,7 @@ static void drawHud(qword_t **q) {
         bool candIsExt = false;
         bool pillGold = false;
         static char hud480LastKey[96] = "";
-        static float hud480LastT = -100.0f;
+        static float hud480LastT  __attribute__((section(".data")))= -100.0f;
         if (gameClock < hud480LastT) hud480LastT = gameClock; // Uhr-Neustart
         const char *pill = nil;
         const bool car613 = drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal;
@@ -47381,11 +47433,11 @@ static WfState g_fxWfState;
 static WfHost g_fxWfHost;
 static TlState g_fxTlState;
 static TlHost g_fxTlHost;
-static int g_fxGpEnabled = 0;
-static int g_fxRpEnabled = 0;
-static int g_fxWfEnabled = 0;
-static int g_fxTlEnabled = 0;
-static float g_fxLastDt = 0.0f;
+static int g_fxGpEnabled  __attribute__((section(".bss")))= 0;
+static int g_fxRpEnabled  __attribute__((section(".bss")))= 0;
+static int g_fxWfEnabled  __attribute__((section(".bss")))= 0;
+static int g_fxTlEnabled  __attribute__((section(".bss")))= 0;
+static float g_fxLastDt  __attribute__((section(".bss")))= 0.0f;
 // Gemeinsame Boot-Wache: genug Platz im Pool (256 Reserve) und
 // Start im dynamischen Bereich. Rueckgabe 1 = bauen erlaubt.
 static int fxBootGuard(const char *name, int need) {
@@ -47718,8 +47770,8 @@ static void __attribute__((noinline)) fan615(qword_t **pq, float cx, float cy, f
     }
 }
 static void __attribute__((noinline)) emitSkyBodies615(qword_t **pq) {
-    static float gx615, gy615;
-    static int have615, inside615;
+    static float gx615 __attribute__((section(".bss"))), gy615 __attribute__((section(".bss")));
+    static int have615 __attribute__((section(".bss"))), inside615 __attribute__((section(".bss")));
     {
         float gdx615 = playerX - gx615, gdy615 = playerY - gy615;
         if (!have615 || gdx615 * gdx615 + gdy615 * gdy615 > k615[50]) {
@@ -47821,7 +47873,7 @@ static void emitSky(qword_t **pq) {
     // nur in der Nacht sichtbar, Helligkeit mit nightAmt.
     if (nightAmt > 0.25f) {
         static float starDir[90][3];
-        static bool starInit = false;
+        static bool starInit  __attribute__((section(".bss")))= false;
         if (!starInit) {
             starInit = true;
             unsigned int seed = 22222u;
@@ -47901,7 +47953,7 @@ static void emitSky(qword_t **pq) {
     // Innenraeume (playerInHall) bleiben wolkenfrei.
     if (!playerInHall()) {
         static float cloudAz[16], cloudEl[16], cloudR[16]; // 578b: 16 statt 12
-        static bool cloudInit = false;
+        static bool cloudInit  __attribute__((section(".bss")))= false;
         if (!cloudInit) {
             cloudInit = true;
             unsigned int seed = 578578u;
@@ -48260,7 +48312,7 @@ static void emitRain608(qword_t **pq) {
     if (gameState != GS_PLAY || weatherBlend608 <= kRegen608[41] || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return;
     const float *T = kRegen608;
     float cx = drivingBulli ? bulliX : playerX, cy = drivingBulli ? bulliY : playerY;
-    static float p608x = 0.0f, p608y = 0.0f; static int p608init = 0;
+    static float p608x  __attribute__((section(".bss")))= 0.0f, p608y = 0.0f; static int p608init = 0;
     float vx = T[11], vy = 0.0f; // Basis-Wind + Fahrtwind des Traegers (sanfte Neigung)
     if (drivingBulli) { vx -= cosf(bulliYaw) * bulliSpeed * T[13]; vy -= sinf(bulliYaw) * bulliSpeed * T[13]; }
     else if (p608init) { vx -= (cx - p608x) * T[13] * 2.0f; vy -= (cy - p608y) * T[13] * 2.0f; }
@@ -49238,6 +49290,8 @@ static void __attribute__((noinline)) busStop636(void) {
     if (gameState != GS_PLAY || playerInHall()) return;
     float lx636, ly636, lyaw636;
     road596Pos596(k636[56], 1, lx636, ly636, lyaw636);
+    float pdx636 = lx636 - viewEye[0], pdy636 = ly636 - viewEye[1];
+    if (pdx636 * pdx636 + pdy636 * pdy636 > (k636[94] + k636[94]) + (k636[57] * k636[57] + k636[57] * k636[57])) return; // 644: Vor-Cull 2*(R^2+o^2) >= (R+|o|)^2 vor Trig (Bestands-Cull unten greift dann sicher auch)
     float fx636 = cosf(lyaw636), fy636 = sinf(lyaw636), rx636 = fy636, ry636 = -fx636; // rechts = Suedverge (wie 619)
     float cx636 = lx636 + rx636 * k636[57], cy636 = ly636 + ry636 * k636[57];
     float vdx636 = cx636 - viewEye[0], vdy636 = cy636 - viewEye[1];
@@ -49262,6 +49316,8 @@ static void __attribute__((noinline)) emitBusStop636Glow(qword_t **pq) { // 636:
     if (nightAmt <= k636[86]) return;
     float lx636, ly636, lyaw636;
     road596Pos596(k636[56], 1, lx636, ly636, lyaw636);
+    float pdx636 = lx636 - viewEye[0], pdy636 = ly636 - viewEye[1];
+    if (pdx636 * pdx636 + pdy636 * pdy636 > (k636[94] + k636[94]) + ((k636[87] * k636[87] + k636[88] * k636[88]) + (k636[87] * k636[87] + k636[88] * k636[88]))) return; // 644: Vor-Cull 2*(R^2+|o|^2) vor Trig (s. busStop636)
     float fx636 = cosf(lyaw636), fy636 = sinf(lyaw636), rx636 = fy636, ry636 = -fx636;
     float cx636 = lx636 + rx636 * k636[57] + fx636 * k636[87] - rx636 * k636[88];
     float cy636 = ly636 + ry636 * k636[57] + fy636 * k636[87] - ry636 * k636[88];
@@ -49288,7 +49344,7 @@ static void __attribute__((noinline)) emitBusNight619(qword_t **pq) {
 }
 
 static void __attribute__((noinline)) emitTaxi620(qword_t **pq) { // 620 taxi620: Abhol- (Cyan) / Ziel-Ring (Gold), GEQUAL ohne Z-Schreiben, strikt vor emitContactShadows578
-    if (taxi620Mode == 0 || gameState != GS_PLAY || pauseOpen) return;
+    if (taxi620Mode == 0 || gameState != GS_PLAY || pauseOpen || playerInHall()) return; // 644: Outdoor-Ring in Halle unsichtbar (GEQUAL), hier 0 Draws
     if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
     float tx, ty; taxi620Target(&tx, &ty);
     float dx = tx - playerX, dy = ty - playerY;
@@ -49399,11 +49455,11 @@ static void __attribute__((noinline)) schirm625(qword_t **pq, float vv[31][3], f
 }
 // 625-BAUSTELLE: rot-weisse Warnbake auf dunklem Gummifuss mit Diagonalstreifen und gelber Blinklampe.
 // Bodenschimmer nachts via nightBlob590 (warmgelb, an die Blinkphase gekoppelt), gleicher GEQUAL-Pass.
-static void __attribute__((noinline)) baustelle625(qword_t **pq, float vv[31][3], float va[31], int ib) {
+static void __attribute__((noinline)) baustelle625(qword_t **pq, float vv[31][3], float va[31], int ib, float caB625, float saB625) { // 644: Trig vom Aufrufer
     float bx625 = k625[14 + 2 * ib], by625 = k625[15 + 2 * ib];
     float sign625 = k625[19 + ib];
     float yaw625 = k625[18];
-    float ca625 = cosf(yaw625), sa625 = sinf(yaw625);
+    float ca625 = caB625, sa625 = saB625; // 644: yaw625 konstant (k625[18]), einmal in emit625
     float ax625[3] = {ca625, sa625, 0.0f};                       // u: laengs der Strasse
     float ay625[3] = {-sa625 * sign625, ca625 * sign625, 0.0f};  // n: zur Fahrbahnmitte
     float az625[3] = {0.0f, 0.0f, 1.0f};
@@ -49636,10 +49692,11 @@ static void __attribute__((noinline)) emit625(qword_t **pq) {
     if (!any625) return;
     emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // 625 GEQUAL gegen Szenen-Z, kein Z-Schreiben (kein X-Ray)
     float vv[31][3]; float va[31];
-    for (int ib625 = 0; ib625 < 2; ib625++) if (bakeIn625[ib625]) baustelle625(pq, vv, va, ib625);
+    float caB625 = cosf(k625[18]), saB625 = sinf(k625[18]); // 644: einmal je Emit statt je Baustelle
+    for (int ib625 = 0; ib625 < 2; ib625++) if (bakeIn625[ib625]) baustelle625(pq, vv, va, ib625, caB625, saB625);
     if (wimpelIn625) wimpel625(pq, vv, va);
     if (raining625) {
-        static int dbg625 = 0;
+        static int dbg625  __attribute__((section(".bss")))= 0;
         if (dorfState.inited) {
             for (int i625 = 0; i625 < DA_MAX_WALKERS; i625++) {
                 const DaWalker *w625 = &dorfState.w[i625];
@@ -49929,8 +49986,10 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
         short id = m.meshId;
         if (id != MESH_LAMP568 && id != MESH_LAMP568_MID) continue;
         float dx590 = m.x - viewEye[0], dy590 = m.y - viewEye[1];
-        float d590 = sqrtf(dx590 * dx590 + dy590 * dy590);
-        if (d590 > NL590(13) || d590 < NL590(14)) continue;
+        float d2_590 = dx590 * dx590 + dy590 * dy590;
+        if (d2_590 > NL590(13) * NL590(13)) continue; // 644: sqrt erst im Nahbereich (Aussen-Grenze: Fade-Alpha dort < 3, kein Draw-Unterschied)
+        float d590 = sqrtf(d2_590);
+        if (d590 < NL590(14)) continue;
         float gz590 = m.z + NL590(11);
         // 610: lift the pool above the junction's overlapping road decks.
         if(fabsf(m.x+k610[131])<k610[132] && fabsf(m.y+k610[133])<k610[132])
@@ -49973,8 +50032,9 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
             CpuMeshInst &mi590 = cpuMeshes[c.meshIdx];
             if (mi590.hidden || mi590.secSt == 2 || mi590.z < NL590(39)) continue;
             float dx590 = c.x - viewEye[0], dy590 = c.y - viewEye[1];
-            float d590 = sqrtf(dx590 * dx590 + dy590 * dy590);
-            if (d590 > NL590(23)) continue;
+            float d2_590 = dx590 * dx590 + dy590 * dy590;
+            if (d2_590 > NL590(23) * NL590(23)) continue; // 644: sqrt erst im Nahbereich (s.o.)
+            float d590 = sqrtf(d2_590);
             float yw590 = c.dir > 0 ? NL590(40) : NL590(38);
             float gz590 = mi590.z + NL590(11);
             float fx590 = cosf(yw590), fy590 = sinf(yw590);
@@ -50070,9 +50130,9 @@ static void __attribute__((noinline)) corona626(qword_t **pq, float x, float y, 
     unsigned int depth626 = gsZFromInvZSt524f(NL590(0) / v[2], NL590(42), 0);
     depth626 = depth626 > 65407u ? 65535u : depth626 + 128u; // 580-Bias: Leuchtflaeche verdeckt Kern nicht
     float rx626 = f626 * size, px626 = cx626 + rx626, py626 = cy626;
-    for (int i = 1; i <= 8; i++) {
-        float a626 = (float)i * k626[19];
-        float nx626 = cx626 + rx626 * cosf(a626), ny626 = cy626 + rx626 * sinf(a626);
+    for (int i = 1; i <= 8; i++) { // 644: Einheitskreis k615 wie puff615 (Winkel i*45 Grad konstant, 0 Trig je Segment)
+        int k8_626 = (i & 7) * 2;
+        float nx626 = cx626 + rx626 * k615[185 + k8_626], ny626 = cy626 + rx626 * k615[186 + k8_626];
         nightTri590(pq, cx626, cy626, depth626, alpha, px626, py626, depth626, 0, nx626, ny626, depth626, 0, 255, 214, 130);
         px626 = nx626; py626 = ny626;
     }
@@ -50150,10 +50210,9 @@ static void __attribute__((noinline)) plate630(float cx, float cy, float cz, flo
     b.texTop = b.texSide = -1; b.col = b.colB = col; b.glow = glow;
     worldBox616(&b);
 }
-static void __attribute__((noinline)) hand630(float cx, float cy, float cz, float nx, float ny, float dist, float ang, float off, float len, float thick, RGBA col) {
+static void __attribute__((noinline)) hand630(float cx, float cy, float cz, float nx, float ny, float dist, float sa, float ca, float off, float len, float thick, RGBA col) { // 644: sin/cos vom Aufrufer
     CpuBox b = {};
     float tx = -ny, ty = nx;
-    float sa = sinf(ang), ca = cosf(ang);
     float dx = tx * sa, dy = ty * sa, dz = ca;
     b.cen[0] = cx + nx * dist + dx * off;
     b.cen[1] = cy + ny * dist + dy * off;
@@ -50177,6 +50236,9 @@ static void __attribute__((noinline)) kirche630() { // Turm (129.5,-250), Schaft
     RGBA gold = makeColor(214, 178, 92);
     float uc = k630[2], us = k630[3];
     float mTh = (dayClock - floorf(dayClock)) * k630[20];
+    float sH630 = sinf(dayClock * k630[21]), cH630 = cosf(dayClock * k630[21]); // 644: Zeiger-Trig einmal statt je Gesicht
+    float sM630 = sinf(mTh), cM630 = cosf(mTh);
+    static const float kTickS630[4] = {0.0f, 1.0f, 0.0f, -1.0f}, kTickC630[4] = {1.0f, 0.0f, -1.0f, 0.0f}; // 644: exakt sin/cos(q*90 Grad)
     float hOff = k630[14] * k630[76] - k630[14] * k630[16];
     float mOff = k630[15] * k630[76] - k630[15] * k630[16];
     for (int f = 0; f < 3; f++) {
@@ -50187,10 +50249,10 @@ static void __attribute__((noinline)) kirche630() { // Turm (129.5,-250), Schaft
         float cz = k630[12];
         plate630(tcx + nx * k630[5], tcy + ny * k630[5], cz, nx, ny, k630[7], k630[6], k630[7], rim, 0);
         plate630(tcx + nx * k630[8], tcy + ny * k630[8], cz, nx, ny, k630[13], k630[9], k630[13], face, night);
-        hand630(tcx, tcy, cz, nx, ny, k630[10], dayClock * k630[21], hOff, k630[14], k630[11], hand);
-        hand630(tcx, tcy, cz, nx, ny, k630[10], mTh, mOff, k630[15], k630[11], hand);
+        hand630(tcx, tcy, cz, nx, ny, k630[10], sH630, cH630, hOff, k630[14], k630[11], hand);
+        hand630(tcx, tcy, cz, nx, ny, k630[10], sM630, cM630, mOff, k630[15], k630[11], hand);
         for (int q = 0; q < 4; q++)
-            hand630(tcx, tcy, cz, nx, ny, k630[10], (float)q * k630[22], k630[17], k630[18], k630[19], hand);
+            hand630(tcx, tcy, cz, nx, ny, k630[10], kTickS630[q], kTickC630[q], k630[17], k630[18], k630[19], hand);
         plate630(tcx + nx * (k630[10] + k630[19] * k630[76]), tcy + ny * (k630[10] + k630[19] * k630[76]), cz, nx, ny, k630[18] - k630[19], k630[9], k630[18] - k630[19], hand, 0);
     }
     float vyx = -us, vyy = uc; // +v-Achse des Turmframes
@@ -50201,13 +50263,17 @@ static void __attribute__((noinline)) kirche630() { // Turm (129.5,-250), Schaft
 }
 static void __attribute__((noinline)) pedSignal630() { // Deutsche Fussgaenger-Köpfe an beiden 610-Masten, gegenphasig zu signal610()
     int pedGreen = signal610() == 1 ? 1 : 0; // Auto Rot (Bit 1) -> Fussgaenger gruen; Gelb/Gruen -> Fussgaenger rot
+    static float sFx630p __attribute__((section(".bss"))), sFy630p __attribute__((section(".bss")));
+    static float sFx630m __attribute__((section(".bss"))), sFy630m __attribute__((section(".bss")));
+    static int sInit630 __attribute__((section(".bss"))) = 0;
+    if (!sInit630) { sFx630p = cosf(k610[30]); sFy630p = sinf(k610[30]); sFx630m = cosf(-k610[31]); sFy630m = sinf(-k610[31]); sInit630 = 1; } // 644: Mastwinkel aus k610-Tabelle konstant
     RGBA schwarz = makeColor(25, 34, 43);
     RGBA stahl = makeColor(120, 126, 132);
     RGBA rotAn = makeColor(255, 30, 20), rotAus = makeColor(74, 18, 14);
     RGBA gruenAn = makeColor(20, 255, 90), gruenAus = makeColor(14, 64, 36);
     for (int dir = -1; dir <= 1; dir += 2) {
         float a = dir > 0 ? k610[30] : -k610[31];
-        float fx = cosf(a), fy = sinf(a);
+        float fx = dir > 0 ? sFx630p : sFx630m, fy = dir > 0 ? sFy630p : sFy630m; // 644: Cache statt 2x Trig je Frame
         float mx = -k610[32] + fy * k610[33] + fy * k610[40];
         float my = k610[34] - fx * k610[33] - fx * k610[40];
         float ddx = mx - viewEye[0], ddy = my - viewEye[1];
@@ -50351,13 +50417,13 @@ static void emitLand478(int i) {
 // Kick-Abstand zum IDLE-Eintritt als 0,5-ms-Histogramm
 // (68 Klassen bis 33,5 ms, Klasse 67 = darueber) und ab
 // dem Fix die Wartezeit vor dem Kick (wN/wMs/wMaxMs).
-static unsigned int phAnchor528d = 0;
-static unsigned int phBefore528d = 0, phAfter528d = 0, phSwitch528d = 0;
-static unsigned int phCross528d = 0, phCrossTick528d = 0;
-static int phPrevBucket528d = -1;
+static unsigned int phAnchor528d  __attribute__((section(".bss")))= 0;
+static unsigned int phBefore528d  __attribute__((section(".bss")))= 0, phAfter528d  __attribute__((section(".bss")))= 0, phSwitch528d  __attribute__((section(".bss")))= 0;
+static unsigned int phCross528d  __attribute__((section(".bss")))= 0, phCrossTick528d  __attribute__((section(".bss")))= 0;
+static int phPrevBucket528d  __attribute__((section(".data")))= -1;
 static unsigned int phHist528d[68];
-static unsigned int wCount528d = 0;
-static unsigned int wTicks528d = 0, wMaxTicks528d = 0;
+static unsigned int wCount528d  __attribute__((section(".bss")))= 0;
+static unsigned int wTicks528d  __attribute__((section(".bss")))= 0, wMaxTicks528d  __attribute__((section(".bss")))= 0;
 static unsigned int gsVsint528d(void) {
     return (*(volatile unsigned long long *)0x12001000 & 8ULL) ? 1u : 0u;
 }
@@ -50377,8 +50443,8 @@ static void gsClearVsint528d(void) {
 // draw_finish schreibt das FINISH-Register ans Paketende (Poll
 // in initCpuGif); das Bit loescht vor dem Kick nur Bit 1 (W1C),
 // VSINT bleibt fuer die Skeleton unangetastet.
-static unsigned int gsNotReady528e = 0, gsLate528e = 0, gsBound528e = 0;
-static unsigned int gsWaitTicks528e = 0;
+static unsigned int gsNotReady528e  __attribute__((section(".bss")))= 0, gsLate528e  __attribute__((section(".bss")))= 0, gsBound528e  __attribute__((section(".bss")))= 0;
+static unsigned int gsWaitTicks528e  __attribute__((section(".bss")))= 0;
 static unsigned int gsHist528e[23];
 static unsigned int gsFinish528e(void) {
     return (*(volatile unsigned long long *)0x12001000 & 2ULL) ? 1u : 0u;
@@ -50391,7 +50457,7 @@ static void gsClearFinish528e(void) {
 // CPU-/VU-Ausgabe ihres Koerpers im selben Bild wieder einreichen.
 struct Light609 { short box, mesh; };
 static Light609 lights609[10*(1+sizeof(trafficCars)/sizeof(trafficCars[0]))];
-static int count609;
+static int count609 __attribute__((section(".bss")));
 static void bindLights609() {
     count609 = 0;
     for (int i = -1; i < numTrafficCars + parkCount489; ++i) {
@@ -50414,7 +50480,7 @@ static void bindLights609() {
     }
 }
 // 609: Nur aktive Lampen im Nahpass erneut besuchen, in Boxreihenfolge.
-static int pending609;
+static int pending609 __attribute__((section(".bss")));
 static short active609[sizeof(lights609)/sizeof(lights609[0])];
 static void carLights609(bool draw) {
     if (!draw) pending609 = 0;
@@ -51086,7 +51152,7 @@ static bool attachPlugins() {
     return true;
 }
 
-static float elapsedTime = 0.0f;
+static float elapsedTime  __attribute__((section(".bss")))= 0.0f;
 
 // 528: Frame-Pacing-Zaehler (kumulativ, Print in frame-Zeile).
 // vbHist: rohes dt je IDLE-Aufruf in Vblank-Schritten (NTSC-Feld
@@ -51099,10 +51165,10 @@ static unsigned int rdHist528[5] = {0, 0, 0, 0, 0};
 // Zielgroesse der Sperre ist fld=2; rd=1 ist bei 2-Feld-dt der
 // Normalfall (ein IDLE-Aufruf je Bild, zwei Felder je Aufruf).
 static unsigned int fldHist528[5] = {0, 0, 0, 0, 0};
-static int fieldsSinceRender528 = 0;
+static int fieldsSinceRender528  __attribute__((section(".bss")))= 0;
 static unsigned int eeFine528[400];
-static unsigned int eeN528 = 0, ee50_528 = 0, ee100_528 = 0;
-static int callsSinceRender528 = 0;
+static unsigned int eeN528  __attribute__((section(".bss")))= 0, ee50_528  __attribute__((section(".bss")))= 0, ee100_528  __attribute__((section(".bss")))= 0;
+static int callsSinceRender528  __attribute__((section(".bss")))= 0;
 static void recordEE528(float ms) {
     int idx = (int)(ms * 2.0f);
     if (idx < 0) idx = 0;
@@ -51162,7 +51228,7 @@ AppEventHandler(sk::Event e, void *param)
             vbHist528[vb]++;
             callsSinceRender528++;
         }
-        static int dbgFrames = 0; // 528: je IDLE-Aufruf (auch ohne Render), wie Baseline
+        static int dbgFrames  __attribute__((section(".bss")))= 0; // 528: je IDLE-Aufruf (auch ohne Render), wie Baseline
         dbgFrames++;
         mainIdleFrames593 = dbgFrames; // 593o: Audio-Topup-Sperre fuer Ladeframes 1-6
         if (dt < 0.0f) dt = 0.0f;
@@ -51183,8 +51249,8 @@ AppEventHandler(sk::Event e, void *param)
         // Schritt, wird der Rest (max. 3 Schritte) nachgeholt statt
         // verworfen; mehr als 100 ms Rueckstand faellt weg
         // (kurzes Zeitlupen-Gefuehl statt Todesspirale).
-        static int fieldAcc528 = 2; // Startwert: erstes Bild sofort
-        static unsigned int skip531 = 0; // 531: nach langem Bild verworfener Rest
+        static int fieldAcc528  __attribute__((section(".data")))= 2; // Startwert: erstes Bild sofort
+        static unsigned int skip531  __attribute__((section(".bss")))= 0; // 531: nach langem Bild verworfener Rest
         const float step528 = 1.0f / 30.0f;
         {   // dt (geklammert <= 0,05 s) in Felder runden und zaehlen
             int fields528 = (int)(dt / 0.0166833f + 0.5f);
@@ -51208,7 +51274,7 @@ AppEventHandler(sk::Event e, void *param)
             {   // Stundennachweis fuer Pad-/Zeit-Tests: je Spielstunde eine
                 // Zeile mit gemessener Spielzeit; der Abstand zweier Zeilen
                 // ist die echte Dauer einer Spielstunde im Emulator-Log.
-                static int lastHourLogged = -1;
+                static int lastHourLogged  __attribute__((section(".data")))= -1;
                 int hh = (int)dayClock;
                 if (hh != lastHourLogged) {
                     if (lastHourLogged >= 0) {
@@ -51221,8 +51287,8 @@ AppEventHandler(sk::Event e, void *param)
                 }
             }
             {   // Zufall einmal aus der Frame-Uhr saeen (nicht je Boot gleich)
-                static bool srandDone = false;
-                static unsigned int frameSeed = 0;
+                static bool srandDone  __attribute__((section(".bss")))= false;
+                static unsigned int frameSeed  __attribute__((section(".bss")))= 0;
                 frameSeed++;
                 if (!srandDone && elapsedTime > 0.25f) {
                     srandDone = true;
@@ -51243,7 +51309,7 @@ AppEventHandler(sk::Event e, void *param)
         // Rest: der erste Render eines neuen Blocks druckt einmal, danach
         // sperrt lastBlk530 bis zum naechsten Block (bei ~60 Renders je
         // Block ist sicher einer dabei). Startzeilen (<5) bleiben wie bisher.
-        static int lastBlk530 = -1;
+        static int lastBlk530  __attribute__((section(".data")))= -1;
         int blk530 = dbgFrames / 120;
         if (dbgFrames < 5 || blk530 != lastBlk530) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
             lastBlk530 = blk530;
