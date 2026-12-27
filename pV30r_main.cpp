@@ -21608,6 +21608,133 @@ static void build641Collisions(void) {
     }
 }
 
+// 638-PACKSTATION/OSTHALT/LEITPFOSTEN: alle neuen Floats in einer .data-Tabelle
+// (GP-Fenster-Schonung wie 636). Packstation post638 (9/-11, >=4,5 m ab
+// Reger-Mittellinie, Validator: frei gegen Gebaeude/618/624/PAK), Abholung
+// +15 EUR per KREUZ (X) zu Fuss <2,6 m, CD 90 s. Osthaltestelle osthalt638
+// an der Regerstrasse s=205 (Suedverge, Bank/H-Schild/Fahrplankasten).
+// 12 Leitpfosten leitpfosten638 West+Ost (s+Seite in der Tabelle).
+static volatile float k638[148] __attribute__((section(".data"))) = {
+    9.0f, -11.0f,                 // 0,1 Packstation-Mitte x/y (beim Markt)
+    6.76f, 15.0f, 90.0f, 2.5f,    // 2 Zone^2 (2,6 m), 3 Betrag EUR, 4 Cooldown s, 5 Meldungsdauer s
+    0.18f, 2.7f, 0.7f,            // 6,7,8 Sockel H/W/D (dunkel)
+    1.92f, 2.6f, 0.6f,            // 9,10,11 Schrank H (ab Sockel)/W/D (gelb 2,6x0,6x1,92)
+    0.28f, 2.64f, 0.64f,          // 12,13,14 Kopfstreifen H/W/D (rot, Schrankoberkante 2,10)
+    0.62f, -0.33f, 0.85f,         // 15,16,17 Bedienfeld Versatz x/y(Suedfront)/z0 (dunkel)
+    0.52f, 0.05f, 0.68f,          // 18,19,20 Bedienfeld W/D/H
+    1.02f, 0.4f, 0.02f,           // 21,22,23 Display z0/W/D (hell, auf der Suedfront)
+    0.34f, -0.365f,               // 24,25 Display H/Versatz y
+    0.65f, -0.975f, 0.035f,       // 26,27,28 Fachlinien Schritt/Start-x/Breite (dunkel, Suedfront)
+    0.02f, -0.31f, 0.35f,         // 29,30,31 Fachlinien Tiefe/Versatz y/z0
+    1.35f,                        // 32 Fachlinien Hoehe
+    2.7f, 0.7f,                   // 33,34 Kollisionsbox W/D (Sockel)
+    4900.0f, 0.25f,               // 35 Packstation-Cullingradius^2 (70 m), 36 Nacht-Schwelle
+    1.19f, 0.45f, 0.3f,           // 37,38,39 Glow Bedienfeld z-Mitte/Halbmassen (GEQUAL)
+    115.0f, 0.18f,                // 40,41 Glow-Alpha (int-Cast)/Saum
+    205.0f, 4.2f,                 // 42,43 Osthaltestelle s (Reger-596), Versatz ab Spurmitte (Suedverge)
+    -0.3f, -0.05f, 0.44f,         // 44,45,46 Wartebank u/Versatz (ab Haltestelle-Mitte), Sitz-Versatz/z0
+    1.8f, 0.12f, 0.15f,           // 47,48,49 Bank Laenge, Holzlamellen Tiefe/Schritt (3 Sitzlamellen)
+    0.07f,                        // 50 Sitzlamellen-Hoehe
+    0.24f, 0.7f, 0.16f,           // 51,52,53 Lehne Versatz(suedseitig)/z0/Lamellen-Hoehe (2 Lamellen)
+    0.22f, 0.05f,                 // 54,55 Lehnen-Schritt, Lehnen-Staerke
+    0.7f, -0.05f, 0.08f,          // 56,57,58 Bankbein u-Versatz/Versatz/Breite (dunkles Gestell)
+    0.36f, 0.44f,                 // 59,60 Bankbein Tiefe/Hoehe
+    0.55f, 0.62f, 0.55f,          // 61,62,63 Fahrplankasten u/Versatz(sued)/z0 hinter der Bank
+    1.0f, 0.09f, 1.15f,           // 64,65,66 Kasten W/D/H (dunkel)
+    0.56f, 0.82f, 0.95f,          // 67,68,69 Kasten-Frontglas Versatz(zur Strasse)/W/H
+    0.65f, 0.38f, 0.55f,          // 70,71,72 Frontglas-z0, Kastenpfosten u-Versatz/Hoehe
+    0.06f, 1.55f, 0.1f,           // 73,74,75 Kastenpfosten-Breite, H-Mast u/Versatz
+    2.7f, 0.07f, 1.82f,           // 76,77,78 H-Mast Hoehe/Breite, Schild-z0 (gelb-gruen)
+    0.62f, 0.05f, 0.62f,          // 79,80,81 Schild W/D/H
+    0.5f, 0.5f,                   // 82,83 Schild-Innenfeld (weiss) W/H
+    0.16f, 0.09f, 0.36f,          // 84,85,86 H-Balken Versatz/Breite/Hoehe (dunkelgruen, beidseitig)
+    0.09f, 0.036f,                // 87,88 H-Querbalken-Hoehe, H-Flaechen-Versatz (v beidseitig)
+    4900.0f,                      // 89 Osthalt-Cullingradius^2 (70 m)
+    1.12f, 0.55f, 0.35f,          // 90,91,92 Glow Fahrplankasten z-Mitte/Halbmassen (GEQUAL)
+    100.0f, 0.3f,                 // 93,94 Glow-Alpha (int-Cast)/v-Mitte (zur Strasse vor dem Kasten)
+    1.9f, 1.1f, 1.1f, 0.35f,      // 95..98 Kollisionsboxen (Bank/Kasten) W/D (achsnahe Huelle)
+    0.3f,                         // 99 Kollisionsbox H-Mast (quadratisch)
+    4.2f, 0.12f, 0.08f,           // 100,101,102 Leitpfosten Versatz ab Mittellinie, Koerper W/D
+    0.67f, 0.28f,                 // 103,104 Weisser Koerper-Hoehe, schwarze Kappe-Hoehe (Summe 0,95 m)
+    0.13f, 0.09f,                 // 105,106 Kappe W/D
+    0.55f, 0.14f, 0.1f,           // 107,108,109 Reflektor z0/H/Breite (strassenseitig)
+    0.015f, 0.048f,               // 110,111 Reflektor Tiefe/Flachenversatz
+    14400.0f, 3025.0f,            // 112,113 Pfosten-Culling^2 solide (120 m)/Reflektor-Glanz (55 m)
+    0.62f, 0.16f, 0.16f,          // 114,115,116 Reflektor-Glanz z-Mitte/Halbmassen (GEQUAL)
+    130.0f, 1.6f, 0.26f,          // 117,118,119 Glanz-Alpha (int-Cast), Spurversatz 596/Kollisionskante
+    20.0f, 45.0f, 60.0f, 80.0f,   // 120..123 Leitpfosten s West 1-4
+    95.0f, 110.0f, 140.0f, 160.0f, // 124..127 Leitpfosten s Mitte/West-Ost 5-8
+    185.0f, 200.0f, 220.0f, 240.0f, // 128..131 Leitpfosten s Ost 9-12
+    -1.0f, 1.0f, -1.0f, -1.0f,    // 132..135 Leitpfosten Seite (Nord/Sued) 1-4
+    1.0f, -1.0f, -1.0f, 1.0f,     // 136..139 Leitpfosten Seite 5-8
+    -1.0f, 1.0f, -1.0f, 1.0f,     // 140..143 Leitpfosten Seite 9-12
+    0.5f, 0.0f, 0.0f, 0.0f        // 144 Halbe (Boxmitten-z), 145..147 Reserve/Null
+};
+static float paketCd638 __attribute__((section(".bss"))) = 0.0f; // 638: Paket-Abhol-Cooldown s
+static float post638Arr[36] __attribute__((section(".bss"))); // 638: Pfosten (x,y,yaw je Pfosten, einmalig im Weltbau)
+static float ost638C[3] __attribute__((section(".bss"))); // 638: Osthalt-Mitte (x,y,yaw), je Frame von build638Dressing
+static void __attribute__((noinline)) road638Pos(float s638, float off638, float &px638, float &py638, float &yaw638) { // 638: Punkt ab Reger-Mittellinie (off vorzeichenbehaftet, + = Suedverge)
+    float lx638, ly638;
+    road596Pos596(s638, 1, lx638, ly638, yaw638);
+    float rx638 = sinf(yaw638), ry638 = -cosf(yaw638);
+    float bx638 = lx638 - rx638 * k638[118], by638 = ly638 - ry638 * k638[118]; // Fahrbahn-Mittellinie (Spurversatz 1,6 ab)
+    px638 = bx638 + rx638 * off638;
+    py638 = by638 + ry638 * off638;
+}
+static void build638Collisions(void) { // 638: Kollisionsboxen einmalig im Weltbau (Packstation/Osthalt/Leitpfosten)
+    addCollisionBox(k638[0], k638[1], k638[33], k638[34]);
+    RGBA gelbK638 = makeColor(252, 198, 8), rotK638 = makeColor(214, 32, 38);
+    RGBA dunkelK638 = makeColor(38, 40, 44), panelK638 = makeColor(24, 28, 32);
+    addBox(k638[0], k638[1], 0.0f, k638[7], k638[8], k638[6], dunkelK638); // Sockel dunkel (statisch)
+    addBox(k638[0], k638[1], k638[6], k638[10], k638[11], k638[9], gelbK638); // Schrank gelb
+    addBox(k638[0], k638[1], k638[6] + k638[9], k638[13], k638[14], k638[12], rotK638); // Kopfstreifen rot
+    addBox(k638[0] + k638[15], k638[1] + k638[16], k638[17], k638[18], k638[19], k638[20], panelK638); // Bedienfeld dunkel
+    for (int f638 = 0; f638 < 4; f638++)
+        addBox(k638[0] + k638[27] + (float)f638 * k638[26], k638[1] + k638[30], k638[31], k638[28], k638[29], k638[32], makeColor(70, 60, 28)); // Fachlinien
+    float cx638, cy638, lyaw638;
+    road638Pos(k638[42], k638[118] + k638[43], cx638, cy638, lyaw638);
+    ost638C[0] = cx638; ost638C[1] = cy638; ost638C[2] = lyaw638;
+    float fx638 = cosf(lyaw638), fy638 = sinf(lyaw638), rx638 = fy638, ry638 = -fx638; // rechts = Suedverge (wie 619)
+    addCollisionBox(cx638 + fx638 * k638[44] + rx638 * k638[45], cy638 + fy638 * k638[44] + ry638 * k638[45], k638[95], k638[96]); // Wartebank-Ost
+    addCollisionBox(cx638 + fx638 * k638[61] + rx638 * k638[62], cy638 + fy638 * k638[61] + ry638 * k638[62], k638[97], k638[98]); // Fahrplankasten-Ost
+    addCollisionBox(cx638 + fx638 * k638[74] + rx638 * k638[75], cy638 + fy638 * k638[74] + ry638 * k638[75], k638[99], k638[99]); // H-Mast-Ost
+    for (int i638 = 0; i638 < 12; i638++) {
+        float px638, py638, pyaw638;
+        road638Pos(k638[120 + i638], k638[132 + i638] * k638[100], px638, py638, pyaw638);
+        post638Arr[i638 * 3] = px638; post638Arr[i638 * 3 + 1] = py638; post638Arr[i638 * 3 + 2] = pyaw638;
+        float prx638 = sinf(pyaw638), pry638 = -cosf(pyaw638);
+        float sd638 = k638[132 + i638];
+        addBox(px638, py638, 0.0f, k638[101], k638[102], k638[103], makeColor(240, 240, 238)); // Koerper weiss (statisch)
+        addBox(px638, py638, k638[103], k638[105], k638[106], k638[104], makeColor(22, 22, 24)); // Kappe schwarz
+        addBox(px638 - prx638 * sd638 * k638[111], py638 - pry638 * sd638 * k638[111], k638[107], k638[109], k638[110], k638[108], makeColor(232, 84, 30)); // Reflektorstreifen
+        addCollisionBox(px638, py638, k638[119], k638[119]);
+    }
+}
+// 638-PAKETSTATION post638: Abholung per KREUZ (X) zu Fuss in der 2,6-m-Zone
+// vor dem gelben Schrank, strikt !playerInHall(); Hinweis nur abholbereit
+// (kein Konflikt mit 617/624: Zonen disjunkt, s. Validator).
+static int pack638Zone(void) {
+    if (gameState != GS_PLAY || drivingBulli || playerInHall()) return 0;
+    float dx638 = playerX - k638[0], dy638 = playerY - k638[1];
+    return (dx638 * dx638 + dy638 * dy638 <= k638[2]) ? 1 : 0;
+}
+static void pack638FrameHook(float dt, unsigned int pressed) {
+    if (paketCd638 > 0.0f) paketCd638 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return; // Shop-UI (499) besitzt das Pad, solange offen
+    if (!(pressed & sk::PADCROSS)) return;
+    if (!pack638Zone()) return;
+    if (paketCd638 > 0.0f) return; // Cooldown: kein erneutes Abholen (Hinweis ausgeblendet)
+    creditGeldNow((int)k638[3]);
+    paketCd638 = k638[4];
+    showMsg("PAKET ABGEHOLT +15 EUR", "DANKE FUER DIE ABHOLUNG", "", "", 255, 210, 80, k638[5], false);
+    audioTone(1);
+}
+static void pack638HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (paketCd638 <= 0.0f && pack638Zone()) strcpy(hintText, "X: PAKET ABHOLEN (+15 EUR)");
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -22219,6 +22346,7 @@ static void buildVillage() {
         // 536a: Suedring-Baumreihe (y=-70,4) mit dem Suedring gestrichen.
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
     build628Dressing(); // 628 Bahnsteig-Baenke/Muelleimer/Linie + Totem-Kollision
+    build638Collisions(); // 638 Packstation/Osthalt/Leitpfosten-Kollisionen (einmalig)
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
         build519Furniture(); // 519b Strassenmoebel
         build568Parked(); // 568 Parkauto CC0
@@ -32206,6 +32334,7 @@ static void updateGame(float dt, float elapsed) {
     baecker636FrameHook(dt, pressed); // 636 baecker636
     mood636FrameHook(dt); // 636 mood636
     cola641FrameHook(dt, pressed); // 641 Cola-Kuehlbox
+    pack638FrameHook(dt, pressed); // 638 post638 Paket-Abholung
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
     for (int i = 0; i < 9; i++) { // Welt-Pickups nach 180 s sanft zurueck (Rasier 240 s)
@@ -34545,6 +34674,7 @@ static void updateGame(float dt, float elapsed) {
     neben499HintOverride(); // 499-NEBENAKTIVITAETEN
     automaten617HintOverride(); // 617-AUTOMATEN (nur in den 2,2-m-Zonen)
     rast624HintOverride(); // 624 rast624
+    pack638HintOverride(); // 638 post638
     baecker636HintOverride(); // 636 baecker636
     trink634HintOverride(); // 634 trink634 Hinweis X: TRINKEN (+10 LP)
     cola641HintOverride(); // 641 Cola-Kuehlbox
@@ -50317,6 +50447,69 @@ static void __attribute__((noinline)) emit630() {
     pedSignal630();
     markise630();
 }
+// 638-BAU: Packstation + Leitpfosten STATISCH im Weltbau (addBox in
+// build638Collisions, opaker Pass). Osthaltestelle Hesepe Ost je Frame
+// hier (box610 mit Z-Test/-Schreiben, gleicher Slot wie 619/627/628/630):
+// Holzbank mit Lamellen + dunkles Gestell, H-Haltestellenschild
+// gelb-gruen am Mast, dunkler Fahrplankasten. box610-z = Boxmitte.
+// Nur weiche Nacht-Glanzer kommen in emit638NightGlow (GEQUAL, strikt vor
+// emitContactShadows578, !playerInHall()).
+static void __attribute__((noinline)) build638Dressing(void) {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    float cx638 = ost638C[0], cy638 = ost638C[1], lyaw638 = ost638C[2]; // Osthalt-Mitte (statisch, Weltbau-Cache)
+    float fx638 = cosf(lyaw638), fy638 = sinf(lyaw638), rx638 = fy638, ry638 = -fx638; // rechts = Suedverge
+    float odx638 = cx638 - viewEye[0], ody638 = cy638 - viewEye[1];
+    if (odx638 * odx638 + ody638 * ody638 <= k638[89]) {
+        RGBA wood638 = makeColor(150, 104, 58), dark638 = makeColor(38, 42, 46);
+        RGBA steel638 = makeColor(92, 98, 104);
+        #define SB638(u, v, z, w, d, h, c, g) box610(cx638 + fx638 * (u) + rx638 * (v), cy638 + fy638 * (u) + ry638 * (v), z, w, d, h, c, lyaw638, g)
+        for (int sl638 = -1; sl638 <= 1; sl638++)
+            SB638(k638[44], k638[45] + (float)sl638 * k638[49], k638[46] + k638[50] * k638[144], k638[47], k638[48], k638[50], wood638, 0); // Sitzlamellen Holz
+        for (int bk638 = 0; bk638 < 2; bk638++)
+            SB638(k638[44], k638[51], k638[52] + (float)bk638 * k638[54] + k638[53] * k638[144], k638[47], k638[55], k638[53], wood638, 0); // Lehnenlamellen
+        for (int lg638 = -1; lg638 <= 1; lg638 += 2)
+            SB638(k638[44] + (float)lg638 * k638[56], k638[57], k638[60] * k638[144], k638[58], k638[59], k638[60], dark638, 0); // Bankbeine dunkel
+        SB638(k638[61], k638[62], k638[63] + k638[66] * k638[144], k638[64], k638[65], k638[66], dark638, 0); // Fahrplankasten dunkel
+        for (int cp638 = -1; cp638 <= 1; cp638 += 2)
+            SB638(k638[61] + (float)cp638 * k638[71], k638[62], k638[72] * k638[144], k638[73], k638[73], k638[72], dark638, 0); // Kastenpfosten
+        SB638(k638[74], k638[75], k638[76] * k638[144], k638[77], k638[77], k638[76], steel638, 0); // H-Mast
+        SB638(k638[74], k638[75], k638[78] + k638[81] * k638[144], k638[79], k638[80], k638[81], makeColor(178, 205, 62), 0); // H-Schild gelb-gruen
+        SB638(k638[74], k638[75], k638[78] + k638[81] * k638[144], k638[82], k638[80] + k638[110], k638[83], makeColor(242, 244, 238), 0); // Innenfeld weiss
+        for (int sd638 = -1; sd638 <= 1; sd638 += 2) {
+            float fv638 = k638[75] + (float)sd638 * k638[88];
+            RGBA hcol638 = makeColor(24, 60, 30);
+            SB638(k638[74] - k638[84], fv638, k638[78] + k638[81] * k638[144], k638[85], k638[110], k638[86], hcol638, 0); // H links
+            SB638(k638[74] + k638[84], fv638, k638[78] + k638[81] * k638[144], k638[85], k638[110], k638[86], hcol638, 0); // H rechts
+            SB638(k638[74], fv638, k638[78] + k638[81] * k638[144], k638[84] + k638[84] + k638[85], k638[110], k638[87], hcol638, 0); // H Querbalken
+        }
+        #undef SB638
+    }
+}
+static void __attribute__((noinline)) emit638NightGlow(qword_t **pq) { // 638: nur weiche Nacht-Glanzer, GEQUAL strikt vor emitContactShadows578
+    if (gameState != GS_PLAY || playerInHall() || *pq + 8 > gifPkt + kGifPktCap - 16) return;
+    if (nightAmt <= k638[36]) return;
+    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // 638 GEQUAL (kein Z-Schreiben)
+    {
+        float dx638 = (k638[0] + k638[15]) - viewEye[0], dy638 = (k638[1] + k638[30]) - viewEye[1];
+        if (dx638 * dx638 + dy638 * dy638 <= k638[35])
+            nightBlob590(pq, k638[0] + k638[15], k638[1] + k638[30], k638[37], k638[38], k638[39], 0.0f, (int)k638[40], 150, 235, 240, k638[41]);
+    }
+    {
+        float cx638 = ost638C[0], cy638 = ost638C[1], lyaw638 = ost638C[2];
+        float fx638 = cosf(lyaw638), fy638 = sinf(lyaw638), rx638 = fy638, ry638 = -fx638;
+        cx638 += fx638 * k638[61] - rx638 * k638[94]; cy638 += fy638 * k638[61] - ry638 * k638[94];
+        float dx638 = cx638 - viewEye[0], dy638 = cy638 - viewEye[1];
+        if (dx638 * dx638 + dy638 * dy638 <= k638[89])
+            nightBlob590(pq, cx638, cy638, k638[90], k638[91], k638[92], lyaw638, (int)k638[93], 255, 196, 96, k638[41]);
+    }
+    for (int i638 = 0; i638 < 12; i638++) {
+        float px638 = post638Arr[i638 * 3], py638 = post638Arr[i638 * 3 + 1], pyaw638 = post638Arr[i638 * 3 + 2];
+        float dx638 = px638 - viewEye[0], dy638 = py638 - viewEye[1];
+        if (dx638 * dx638 + dy638 * dy638 > k638[113]) continue; // Reflektor-Glanzen nur <= 55 m
+        nightBlob590(pq, px638, py638, k638[114], k638[115], k638[116], pyaw638, (int)k638[117], 255, 240, 210, k638[41]);
+    }
+    emitTest1(pq, 0, 0, 1);
+}
 static void __attribute__((noinline)) emitShopGlow630(qword_t **pq) { // Warme Schaufenster Markt+Sparkasse, GEQUAL ohne Z-Schreiben, vor emitContactShadows578
     if (gameState != GS_PLAY || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return;
     if (nightAmt <= k630[64]) return;
@@ -50670,6 +50863,7 @@ s_figTex548 = 0; // 548
     emitBahnhof621(); // 621 bahnhofRad621 Staender + Abfahrtstafel
     tanke635Op(); // 635b tanke635op Leuchtstreifen/Preisanzeigen opak im Outdoor-Emit
             emitTotem628(); // 628 Tankstellen-Preismast totem628
+    build638Dressing(); // 638 Packstation/Osthalt/Leitpfosten (opaker 3D-Pass)
             emit641Dressing(); // 641 Kuehlbox/Holzzaun/Bremsschwellen (opaker 3D-Pass)
     }
     unsigned int profBox1 = cpu_ticks();
@@ -50977,6 +51171,7 @@ s_figTex548 = 0; // 548
     emitWashFoam627(&q); // 627 wash627 Schaum strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emit634(&q); // 634 schaukel/wippe/trinkstrahl GEQUAL strikt vor emitContactShadows578
     emitBusStop636Glow(&q); // 636 busStop636 Abendlicht vor Kontaktschatten (GEQUAL)
+    emit638NightGlow(&q); // 638 Nacht-Glanzer vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
