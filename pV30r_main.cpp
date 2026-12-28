@@ -4598,6 +4598,35 @@ static volatile float k668[] __attribute__((section(".data"))) = {
     0.870491f, 0.682874f, 3.352181f, 0.673050f, 1.063905f, 0.615610f, 2.895300f, 0.736821f,   // 106..113 Sterne az/el (el=sin Elevation >= 22 Grad)
     100.0f,                   // 114 Pool: Kamera-Nahschutz^2 (669: 10 m ab viewEye; Fix6 Dorfplatz-Band)
 };
+// ---- 673: Lebendiger Himmel ueber Hesepe. wolken673 7 langsam ziehende
+// Cumulus-Wolken am Taghimmel (Himmelspass nach emit668Stars, hinter
+// Haeusern/Daechern/Baeumen, Elevation >=18 Grad), voegel673 5 kleine
+// Dorfvoegel (Koerper + 2 Fluegel-box610 im opaken Weltpass, z=22..28 m)
+// auf ruhigen Kreisen ueber Ortskern (3) und LAB-Vorhof (2). Alle neuen
+// Floats in EINER .data-Tabelle k673 (0 neue .lit4, 0 neue GS-Texturen,
+// GP-neutral), strikt !playerInHall() (LAB innen 0 Draws).
+static volatile float k673[] __attribute__((section(".data"))) = {
+    0.45f, 0.45f, 0.85f, 170.0f,          // 0..3 Wolken: Nacht-Gate (nightAmt<0,45)/Norm, Regen-Fade-K, Kuppelradius
+    86.0f, 0.0025f, 0.42f,                // 4..6 Wolken: Alpha-Kern, Drift rad/s, cry/crx-Stauchung
+    0.72f, 0.30f, 0.58f, 0.62f,           // 7..10 Wolken: Seitenpuss Versatz-x/y, Skala-x/y
+    7.0f,                                 // 11 Wolken: Anzahl
+    0.35f, 0.42f, 30.0f,   1.15f, 0.55f, 24.0f,   // 12..17 Wolke0/1 az/el(sin)/R
+    2.05f, 0.34f, 34.0f,   2.85f, 0.62f, 22.0f,   // 18..23 Wolke2/3 (el>=0,34 = >=19,9 Grad... >=18 Grad)
+    3.70f, 0.47f, 28.0f,   4.55f, 0.38f, 32.0f,   // 24..29 Wolke4/5
+    5.45f, 0.58f, 25.0f,                   // 30..32 Wolke6
+    0.40f, 0.55f, 14400.0f,                // 33..35 Voegel: Nacht-Gate (nightAmt<0,40), Starkregen-Gate (Blend>), Sicht-Culling^2 ab viewEye (120 m)
+    0.11f, 5.2f, 0.20f,                    // 36..38 Voegel: Kreis-Winkelgeschwindigkeit, Schlagfrequenz, Schlag-Amplitude z
+    0.95f, 0.30f, 0.26f,                   // 39..41 Koerper Laenge/Breite/Hoehe
+    0.95f, 0.36f, 0.07f,                   // 42..44 Fluegel Spanne(d)/Tiefe(w)/Hoehe
+    0.56f, 0.18f,                         // 45,46 Fluegel-Mittenversatz, Schlag-Verkuerzung-Faktor
+    2.0f, -30.0f, 15.0f,                   // 47..49 Ortskern-Kreismitte x/y + Radius (Dorfplatz-Mitte)
+    -817.52f, 548.87f, 12.0f,              // 50..52 LAB-Vorhof-Kreismitte x/y (= lab522World(0,-14)) + Radius
+    0.0f, 24.0f,   1.0f, 26.5f,            // 53..56 Vogel0/1 Phase/Hoehe z (Ortskern)
+    5.43f, 22.5f,  0.7f, 27.5f,            // 57..60 Vogel2 (Ortskern) / Vogel3 (LAB)
+    3.4f, 25.0f,                           // 61,62 Vogel4 Phase/Hoehe z (LAB)
+    0.03f, 2.2f, 2.0f,                     // 63..65 Wolken: Mindest-Sichtbarkeit, Sichtrand-Marge, Schlag-Phasenfaktor
+    0.62f, 0.38f, 0.50f, 0.55f,            // 66..69 Wolken: Puff3 Versatz-x/y, Skala-x/y
+};
 // ---- 669: P1-2 Nacht-Glow-Nahguards (668b-Befund): Fan-Mindest-viewZ (size+), Frustum-Faktor, Pool-Mindestdistanz, Ladenlicht-Paneel-Mindestdistanz^2. .data (GP-neutral).
 static volatile float k669[] __attribute__((section(".data"))) = {
     3.4f,                // 0 Fan-Mindest-viewZ = size + 3.4 (669-Fix3: Band-Lampen bei 4-6 m)
@@ -49581,6 +49610,45 @@ static void __attribute__((noinline)) emit672DuskSky(qword_t **pq) {
 }
 
 
+// 673-wolken673: 7 langsam ziehende Cumulus-Wolken am Taghimmel (weiche
+// Gradienten-Scheiben wie 578: grosse helle Formation + 2 hellgraue
+// Begleitpusse), Elevation >=18 Grad (k673 el=sin >=0,34). Ausblenden bei
+// Nacht (nightAmt>=0,45) und Starkregen (weatherBlend608-Fade). Laeuft im
+// Himmelspass nach emit668Stars vor der 3D-Welt (wie 615/668) und wird
+// daher von Haeusern/Daechern/Baeumen sauber ueberdeckt, strikt !playerInHall().
+static void __attribute__((noinline)) emit673Wolken(qword_t **pq) {
+    if (playerInHall()) return;
+    if (nightAmt >= k673[0]) return;
+    float df673 = (k673[0] - nightAmt) / k673[1];
+    if (df673 < 0.0f) df673 = 0.0f;
+    float rf673 = 1.0f - weatherBlend608 * k673[2];
+    if (rf673 < 0.0f) rf673 = 0.0f;
+    float vis673 = df673 * rf673;
+    if (vis673 < k673[63]) return;
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) return;
+    int a673 = (int)(k673[4] * vis673);
+    if (a673 < 3) return;
+    int aSide673 = a673 * 3 / 4;
+    float drift673 = gameClock * k673[5];
+    for (int i673 = 0; i673 < (int)k673[11]; i673++) {
+        float az673 = k673[12 + i673 * 3] + drift673;
+        float el673 = k673[13 + i673 * 3];
+        float ch673 = sqrtf(1.0f - el673 * el673); // 1.0f: lit4-Bestand (ueberall im Code)
+        float sp673[3] = {viewEye[0] + cosf(az673) * ch673 * k673[3], viewEye[1] + sinf(az673) * ch673 * k673[3], viewEye[2] + el673 * k673[3]};
+        float sv673[3]; toView(sp673, sv673);
+        if (sv673[2] < k615[221]) continue;
+        float sx673 = k615[217] + k615[223] * sv673[0] / sv673[2];
+        float sy673 = k615[218] - k615[223] * sv673[1] / sv673[2];
+        float crx673 = k615[223] * k673[14 + i673 * 3] / sv673[2];
+        float cry673 = crx673 * k673[6];
+        if (sx673 < -crx673 * k673[64] || sx673 > 640.0f + crx673 * k673[64] || sy673 < -cry673 * k673[64] || sy673 > 448.0f + cry673 * k673[64]) continue;
+        emitCloudPuff578(pq, sx673, sy673, crx673, cry673, 252, 252, 250, a673);
+        float sgn673 = (i673 & 1) ? 1.0f : -1.0f;
+        emitCloudPuff578(pq, sx673 + sgn673 * crx673 * k673[7], sy673 + cry673 * k673[8], crx673 * k673[9], cry673 * k673[10], 235, 237, 242, aSide673);
+        emitCloudPuff578(pq, sx673 - sgn673 * crx673 * k673[66], sy673 + cry673 * k673[67], crx673 * k673[68], cry673 * k673[69], 235, 237, 242, a673 * 3 / 5);
+    }
+}
+
 static void __attribute__((noinline)) emitSkyBodies615(qword_t **pq) {
     static float gx615 __attribute__((section(".bss"))), gy615 __attribute__((section(".bss")));
     static int have615 __attribute__((section(".bss"))), inside615 __attribute__((section(".bss")));
@@ -49815,6 +49883,7 @@ static void emitSky(qword_t **pq) {
     emitSkyBodies615(pq); // 615: Sonne/Mond/Sterne vor der 3D-Welt (ohne Z-Schreiben)
     emit668Stars(pq); // 668 sterne668 klare Nacht-Sterne vor der 3D-Welt (ueberdeckt von Welt)
     emit672DuskSky(pq); // 672 duskSky672 Daemmerungsband im Himmelspass hinter der Welt (ueberdeckt von Welt)
+    emit673Wolken(pq); // 673 wolken673 ziehende Tagwolken im Himmelspass hinter der Welt (ueberdeckt von Welt)
     celDrawSky(dayClock,
                atan2f(viewFwd[1], viewFwd[0]),
                asinf(clampf(viewFwd[2], -1.0f, 1.0f)),
@@ -51969,6 +52038,40 @@ static void __attribute__((noinline)) emit668Dressing() {
     }
 }
 
+// 673-voegel673: 5 kleine Dorfvoegel (Koerper + 2 sanft schlagende
+// Fluegel-box610 im opaken Weltpass, Z-Test/Z-Write wie alle Dressings)
+// auf ruhigen Kreisen ueber Ortskern (Vogel 0..2) und LAB-Vorhof (3/4),
+// Hoehe z=22..28 m (k673) weit ueber allen Daechern/Turm/Baeumen, nur
+// tagsueber (nightAmt<0,40, kein Starkregen), strikt !playerInHall().
+static void __attribute__((noinline)) emit673Voegel() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    if (nightAmt >= k673[33]) return;
+    if (weatherBlend608 > k673[34]) return;
+    RGBA body673 = makeColor(48, 50, 56);
+    RGBA wing673 = makeColor(74, 78, 86);
+    for (int i673 = 0; i673 < 5; i673++) {
+        float cx673 = i673 < 3 ? k673[47] : k673[50];
+        float cy673 = i673 < 3 ? k673[48] : k673[51];
+        float rr673 = i673 < 3 ? k673[49] : k673[52];
+        float ph673 = k673[53 + i673 * 2];
+        float bz673 = k673[54 + i673 * 2];
+        float ang673 = gameClock * k673[36] + ph673;
+        float ca673 = cosf(ang673), sa673 = sinf(ang673);
+        float bx673 = cx673 + ca673 * rr673;
+        float by673 = cy673 + sa673 * rr673;
+        float dx673 = bx673 - viewEye[0], dy673 = by673 - viewEye[1];
+        if (dx673 * dx673 + dy673 * dy673 > k673[35]) continue;
+        float yaw673 = atan2f(ca673, -sa673); // Tangente zum CCW-Kreis (Flugrichtung)
+        float flap673 = sinf(gameClock * k673[37] + ph673 * k673[65]);
+        float wz673 = bz673 + flap673 * k673[38];
+        float woff673 = k673[45] - k673[46] * fabsf(flap673);
+        float px673 = -ca673 * woff673, py673 = -sa673 * woff673; // Querachse ax1 der Tangente
+        box610(bx673, by673, bz673, k673[39], k673[40], k673[41], body673, yaw673, 0);
+        box610(bx673 + px673, by673 + py673, wz673, k673[43], k673[42], k673[44], wing673, yaw673, 0);
+        box610(bx673 - px673, by673 - py673, wz673, k673[43], k673[42], k673[44], wing673, yaw673, 0);
+    }
+}
+
 // 643-DRESSING: fest643 (3-stufige Tanne, Stern, 8 Lichtkugeln nachts warm opak),
 // tankeDeko643 (4 anthrazite Anlehnbuegel + gelbe Tonne mit Klappdeckel),
 // gleis643 (blaues Gleisschild mit weisser 1 beidseitig + gelber Entwerter)
@@ -53486,6 +53589,7 @@ s_figTex548 = 0; // 548
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
+    emit673Voegel(); // 673 voegel673 kreisende Dorfvoegel opak (box610, Outdoor-Block guardet !playerInHall)
     }
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
