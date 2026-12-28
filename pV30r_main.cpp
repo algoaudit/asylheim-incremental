@@ -5518,6 +5518,59 @@ static volatile float k687[106] __attribute__((section(".data"))) = {
     0.78f, 0.04f, 0.175f          // 103..105 Leuchtring unter Kappe Mitten-z, Halbe z, Halbe (warm-weiss opak)
 };
 static float milchCd687 __attribute__((section(".bss"))) = 0.0f; // 687: Milch-Cooldown s
+// ---- 684 V104 DORF-ALLTAG & FREIZEIT: uhr684/tor684/fitness684 ----
+// Alle neuen Floats in EINER .data-Tabelle k684 (GP-Schonung wie
+// 666/670/671), 0 neue .lit4-Werte, 0 neue GS-Texturen.
+// uhr684: rot-dunkelgraue Sparkassen-Uhrzeit-/Temperatur-Stele
+// (2,90 m) auf freier Dorfplatz-Suedrasenflaeche (-22/-31; Validator:
+// >=3 m zu Bank/Gebaeuden (haus5=3,15)/Koffer 0-9/Baeumen (4,26)/
+// Regerstrasse (r596=21,6)/636/666/670-Bestand, PAK >=18,9 m).
+// Dunkles Kopffeld mit opaker LED-Segmentanzeige (Zeit aus
+// 1-nightAmt, Temp je Wetter): gruen klar, blau Regen
+// (weatherState==2), amber nachts (nightAmt>0,25).
+// tor684: weisses Bolzplatztor (Pfosten +-3,66, Querlatte 7,44,
+// hintere Stangen + Netzbalken) auf Schulhof-Suedrasen (522d3-Frame
+// u=11,5 v=-36,1 -> 9,71/-299,22 (Fix: +9,0 m -v), Mund -u West zum 671-Korb;
+// Validator: Gebaeude 25,9 / Strasse osm 10,4 / flaschen682#2 9,1 /
+// Korb 27,5) + Ball 2,5 m davor (Ball wandert mit dem Tor mit)
+// (5,5-m-Punkt laege nur 1,6 m neben der OSM-Wegkante <4-m-Marke).
+// fitness684: Klimmzugreck (Stahlpfosten + Holzstange) +
+// Parallelbarren + blaues Hinweisschild auf freier
+// LAB-Vorhof-Rasenflaeche (-837,5/549,0; Validator >=4 m zu
+// 645-Radcarport/646-Stapler+Pokal/Gebaeuden/Baeumen/Strassen,
+// PAK >=3,25). X <2,4 m: +15 LP (Deckel 100), 35 s Cooldown.
+// Alles opak box610 im Outdoor-Pass nach emit667Dressing, strikt
+// !playerInHall() + hallOccludes478-Guard. Statics .bss.
+static volatile float k684[96] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f, 3600.0f,        // 0 null, 1 eins, 2 halb, 3 zwei, 4 Cull^2
+    -22.0f, -31.0f, 0.0f,                   // 5,6,7 uhr684 x/y, Front-Yaw (0: Front -y Sued zum Weg)
+    5.76f, 15.0f, 100.0f, 35.0f, 3.5f,      // 8 Zone^2 (2,4 m), 9 LP-Gewinn, 10 LP-Max, 11 CD s, 12 Meldung s
+    0.25f,                                 // 13 Nacht-Gate (nightAmt>)
+    9.71f, -299.22f, 2.1991f, 0.62832f,     // 14,15,16,17 tor684 x/y (Frame u=11,5 v=-36,1; +9,0 m -v, flaschen682-Freiheit s. Validator), Torlinien-Yaw, Schule-Yaw
+    2.5f,                                  // 18 Ball-Abstand vor Torlinie (s. Header)
+    3.66f, 0.12f, 2.44f, 7.44f,             // 19..22 Pfosten halbe Breite/Staerke/Hoehe, Querlatte Laenge
+    1.1f, 2.0f, 0.03f,                     // 23..25 Hinterstangen Abstand/Hoehe, Netz-Stabstaerke
+    0.44f, 0.16f,                          // 26,27 Ball-Mass, Ball-Fleck-Mass
+    -837.5f, 549.0f, 0.7889f,              // 28,29,30 fitness684 x/y, LAB-Yaw
+    -1.35f, 0.9f, 1.9f, 2.28f,             // 31..34 Reck u-Versatz, halbe v, Stangen-Laenge/-Hoehe
+    0.09f, 2.35f,                          // 35,36 Reck-Pfosten Staerke/Hoehe (Stahl)
+    1.05f, 1.7f, 0.28f, 1.02f,             // 37..40 Barren u-Mitte/Laenge/halbe v/Hoehe
+    0.05f,                                 // 41 Barrenbein-Staerke
+    -0.2f, 1.25f, 1.0f,                    // 42,43,44 Schild u/v-Versatz, Pfostenhoehe
+    0.66f, 0.42f, 0.92f,                   // 45..47 Schild Breite/Hoehe/Mitten-z (blau)
+    1.0f, 0.8f, 0.18f,                     // 48..50 uhr Sockel W/D/H (anthrazit)
+    0.62f, 0.5f, 2.35f,                    // 51..53 uhr Saeule W/D, Oberkante (rot-dunkelgrau)
+    0.86f, 0.62f, 0.55f,                   // 54..56 uhr Kopffeld W/D/H (dunkel)
+    0.7f, 0.38f, 2.62f, 0.04f,             // 57..60 LED-Feld W/H/Mitten-z/Dicke (Front)
+    0.13f, 0.09f, 0.16f,                   // 61..63 Segment W/H/Schritt (2 Reihen x 4)
+    2.72f, 2.52f,                          // 64,65 Segment-Reihen z (Zeit oben, Temp unten)
+    2.05f, 0.05f,                          // 66,67 UHR-Schrift Basis-z/Pixelmass (Stack-Text)
+    0.35f, 0.3f, 0.45f,                    // 68..70 Kollision Reck-Pfosten/Tor-Pfosten/Ball
+    4.0f, 3.0f, 2.0f, 1.0f,                // 71..74 Segmentzahl, Temp-Segmente klar/Regen/Nacht
+    0.06f, 2.3597f, 0.03f,                 // 75..77 Barren-/Rail-Staerke, LAB-v-Yaw, Segment-Tiefe
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 78..86 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 87..95 Reserve
+};
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -8183,6 +8236,42 @@ static void milch687HintOverride(void) {
     if (!milch687Ok()) return;
     if (milchCd687 <= 0.0f && milch687Near()) strcpy(hintText, "X: MILCH ZAPFEN (-2 EUR, +20 LP)");
 }
+// ---- 684 FITNESS-WORKOUT: fitness684 Trimm-Dich-Reck am LAB-Vorhof ----
+// X <2,4 m zu Fuss draussen (strikt !playerInHall(), kein Bulli/Modal/
+// Shop): +15 LP (playerHp, Deckel aus k684), 35 s Cooldown; bei vollen
+// LP nur Meldung ohne Gewinn. Eigene Kette direkt nach den 670er-Jobs
+// (ueberschreibt keine Mission/Meldung, Zonen disjunkt). Alle Werte
+// aus k684 (keine neuen Float-Literale), Cooldown-Static .bss.
+static float fitnessCd684 __attribute__((section(".bss"))) = 0.0f;
+static int fitness684Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int fitness684Near(void) {
+    float dx684 = playerX - k684[28], dy684 = playerY - k684[29];
+    return dx684 * dx684 + dy684 * dy684 <= k684[8];
+}
+static void __attribute__((noinline)) fitness684FrameHook(float dt, unsigned int pressed) {
+    if (fitnessCd684 > k684[0]) fitnessCd684 -= dt;
+    if (!fitness684Ok() || !fitness684Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (fitnessCd684 > k684[0]) { audioTone(2); return; }
+    fitnessCd684 = k684[11];
+    if (playerHp >= k684[10]) {
+        showMsg("TRIMM-DICH WORKOUT: TOP IN FORM!", "FITNESSRECK AM LAB-VORHOF", "WORKOUT IM FREIEN", "TRIMM-DICH AM DORF", 140, 255, 160, k684[12], false);
+    } else {
+        float nhp684 = playerHp + k684[9];
+        playerHp = nhp684 > k684[10] ? k684[10] : nhp684;
+        showMsg("TRIMM-DICH WORKOUT: +15 LP FIT!", "FITNESSRECK AM LAB-VORHOF", "WORKOUT IM FREIEN", "TRIMM-DICH AM DORF", 140, 255, 160, k684[12], false);
+    }
+    audioTone(1);
+}
+static void fitness684HintOverride(void) {
+    if (!fitness684Ok() || fitnessCd684 > k684[0]) return;
+    if (fitness684Near()) strcpy(hintText, "X: TRIMM-DICH WORKOUT (+15 LP)");
+}
+
 
 
 
@@ -34845,6 +34934,7 @@ static void updateGame(float dt, float elapsed) {
     apo683FrameHook(dt, pressed); // 683 Apotheken-Notdienst (-4 EUR, +35 LP)
     flohmarkt686FrameHook(dt, pressed); // 686 Flohmarkt-Schnappchen-Verkauf (+7 EUR)
     milch687FrameHook(dt, pressed); // 687 Milch-Zapfen (+20 LP)
+    fitness684FrameHook(dt, pressed); // 684 Trimm-Dich-Workout (+15 LP)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -37227,6 +37317,7 @@ static void updateGame(float dt, float elapsed) {
     apo683HintOverride(); // 683 Apotheken-Notdienst
     flohmarkt686HintOverride(); // 686 Flohmarkt-Verkauf
     milch687HintOverride(); // 687 Milch-Zapfen
+    fitness684HintOverride(); // 684 Trimm-Dich-Workout
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -54435,6 +54526,132 @@ static void __attribute__((noinline)) emit687Dressing() {
     poller687Dress();
 }
 
+// 684-DRESSING: uhr684 (rot-dunkelgraue Saeule auf Sockel, dunkles
+// Kopffeld, opake LED-Segmente: Zeit-Reihe aus 1-nightAmt,
+// Temp-Reihe je Wetter; gruen klar / blau Regen / amber nachts,
+// 100 % opak box610), tor684 (weisse Pfosten + Querlatte, hintere
+// Stangen, obere/untere Seitenholme, Netz-Staebe/-Querholm und
+// schwarz-weiss gefleckter Ball am Elfmeterpunkt) und fitness684
+// (Stahl-Reckpfosten + Holz-Klimmzugstange, Holz-Parallelbarren
+// mit Stahlbeinen, blaues Hinweisschild) im regulaeren
+// Outdoor-Pass nach emit667Dressing (normales Z-Test/Z-Write,
+// Spieler/Fahrzeuge verdecken immer sauber, 0 X-Ray, kein
+// Overlay-/Alpha-Pass fuer Festprops). Guard strikt
+// !playerInHall() + GS_PLAY + !hallOccludes478 (LAB innen sauber),
+// alle Masse/Farben-Werte aus k684 (keine neuen Float-Literale).
+static int cull684(float x684, float y684) {
+    float dx684 = x684 - viewEye[0], dy684 = y684 - viewEye[1];
+    return dx684 * dx684 + dy684 * dy684 > k684[4];
+}
+static int uhrCol684 __attribute__((section(".bss")));
+static int torCol684 __attribute__((section(".bss")));
+static int fitCol684 __attribute__((section(".bss")));
+static void __attribute__((noinline)) uhr684Dress() {
+    float cx684 = k684[5], cy684 = k684[6], yaw684 = k684[7];
+    if (cull684(cx684, cy684)) return;
+    if (!uhrCol684) { addCollisionBox(cx684, cy684, k684[48], k684[49]); uhrCol684 = 1; }
+    float fx684 = cosf(yaw684), fy684 = sinf(yaw684);
+    float rx684 = -fy684, ry684 = fx684; // Frame-v (Front = -v, hier -y Sued zum Dorfplatzweg)
+    RGBA rot684 = makeColor(88, 42, 40);
+    RGBA dunkel684 = makeColor(34, 38, 44);
+    box610(cx684, cy684, k684[53] * k684[2], k684[51], k684[52], k684[53], rot684, yaw684); // Saeule rot-dunkelgrau (Sockel im Fussprofil)
+    box610(cx684, cy684, k684[53] + k684[56] * k684[2], k684[54], k684[55], k684[56], dunkel684, yaw684); // Kopffeld dunkel
+    float pOff684 = (k684[55] + k684[60]) * k684[2];
+    float px684 = cx684 - rx684 * pOff684, py684 = cy684 - ry684 * pOff684;
+    box610(px684, py684, k684[59], k684[57], k684[60], k684[58], makeColor(16, 18, 22), yaw684); // LED-Feld dunkel
+    int nacht684 = nightAmt > k684[13] ? 1 : 0;
+    int regen684 = (weatherState == 2) ? 1 : 0;
+    RGBA segAn684 = regen684 ? makeColor(60, 140, 255) : (nacht684 ? makeColor(255, 176, 0) : makeColor(40, 230, 120));
+    RGBA segAus684 = makeColor(30, 34, 38);
+    float tFrac684 = k684[1] - nightAmt;
+    if (tFrac684 < k684[0]) tFrac684 = k684[0];
+    if (tFrac684 > k684[1]) tFrac684 = k684[1];
+    int zeitLit684 = (int)(tFrac684 * k684[71]);
+    int tempLit684 = (int)(nacht684 ? k684[74] : (regen684 ? k684[73] : k684[72]));
+    float sOff684 = k684[55] * k684[2] + k684[60] + k684[77] * k684[2];
+    for (int i684 = 0; i684 < 4; i684++) {
+        float so684 = ((float)i684 + k684[2] - k684[71] * k684[2]) * k684[63];
+        float sx684 = cx684 + fx684 * so684 - rx684 * sOff684;
+        float sy684 = cy684 + fy684 * so684 - ry684 * sOff684;
+        box610(sx684, sy684, k684[64], k684[61], k684[77], k684[62], i684 < zeitLit684 ? segAn684 : segAus684, yaw684); // Zeit-Segmente
+        box610(sx684, sy684, k684[65], k684[61], k684[77], k684[62], i684 < tempLit684 ? segAn684 : segAus684, yaw684); // Temperatur-Segmente
+    }
+    float tOff684 = (k684[52] + k684[60]) * k684[2];
+    char uh684[4]; uh684[0] = 'U'; uh684[1] = 'H'; uh684[2] = 'R'; uh684[3] = 0;
+    text675Box(cx684, cy684, k684[66], yaw684, -k684[1], uh684, k684[67], tOff684, k684[60], makeColor(245, 245, 240)); // UHR-Schrift via text675Box (U-Glyphe, Stack-Text)
+}
+static void __attribute__((noinline)) tor684Dress() {
+    float cx684 = k684[14], cy684 = k684[15];
+    if (cull684(cx684, cy684)) return;
+    float fu684 = cosf(k684[17]), fv684 = sinf(k684[17]); // Schul-u (Schussrichtung -u zum Korb)
+    float vu684 = -fv684, vv684 = fu684;                  // Schul-v (Torlinie)
+    RGBA weiss684 = makeColor(246, 246, 240);
+    RGBA netz684 = makeColor(198, 204, 210);
+    for (int s684 = -1; s684 <= 1; s684 += 2) {
+        float fs684 = (float)s684;
+        float px684 = cx684 + vu684 * fs684 * k684[19], py684 = cy684 + vv684 * fs684 * k684[19];
+        int bit684 = s684 < 0 ? 1 : 2;
+        if (!(torCol684 & bit684)) { addCollisionBox(px684, py684, k684[69], k684[69]); torCol684 |= bit684; }
+        box610(px684, py684, k684[21] * k684[2], k684[20], k684[20], k684[21], weiss684, k684[17]); // Pfosten weiss
+        float bx684 = px684 + fu684 * k684[23], by684 = py684 + fv684 * k684[23];
+        box610(bx684, by684, k684[24] * k684[2], k684[20], k684[20], k684[24], weiss684, k684[17]); // Hinterpfosten (Netz)
+    }
+    box610(cx684, cy684, k684[21] - k684[20] * k684[2], k684[22], k684[20], k684[20], weiss684, k684[16]); // Querlatte
+    for (int i684 = -1; i684 <= 1; i684 += 2) {
+        float vo684 = (float)i684 * k684[19] * k684[2];
+        float nx684 = cx684 + fu684 * k684[23] + vu684 * vo684;
+        float ny684 = cy684 + fv684 * k684[23] + vv684 * vo684;
+        box610(nx684, ny684, k684[24] * k684[2], k684[25], k684[25], k684[24], netz684, k684[17]); // Netz-Staebe hinten
+    }
+    float blx684 = cx684 - fu684 * k684[18], bly684 = cy684 - fv684 * k684[18];
+    if (!(torCol684 & 4)) { addCollisionBox(blx684, bly684, k684[70], k684[70]); torCol684 |= 4; }
+    RGBA schwarz684 = makeColor(24, 24, 28);
+    box610(blx684, bly684, k684[26] * k684[2], k684[26], k684[26], k684[26], weiss684, k684[17]); // Ball weiss
+    box610(blx684, bly684, k684[26] - k684[27] * k684[2], k684[27], k684[27], k684[27], schwarz684, k684[17]); // Ball-Fleck oben
+    box610(blx684 - fu684 * k684[26] * k684[2], bly684 - fv684 * k684[26] * k684[2], k684[26] * k684[2], k684[27], k684[27], k684[27], schwarz684, k684[17]); // Fleck Mundseite
+}
+static void __attribute__((noinline)) fitness684Dress() {
+    float cx684 = k684[28], cy684 = k684[29], yaw684 = k684[30];
+    if (cull684(cx684, cy684)) return;
+    float fx684 = cosf(yaw684), fy684 = sinf(yaw684);
+    float rx684 = -fy684, ry684 = fx684; // LAB-v
+    RGBA stahl684 = makeColor(58, 62, 66);
+    RGBA holz684 = makeColor(168, 124, 78);
+    for (int s684 = -1; s684 <= 1; s684 += 2) {
+        float fs684 = (float)s684;
+        float px684 = cx684 + fx684 * k684[31] + rx684 * fs684 * k684[32];
+        float py684 = cy684 + fy684 * k684[31] + ry684 * fs684 * k684[32];
+        int bit684 = s684 < 0 ? 1 : 2;
+        if (!(fitCol684 & bit684)) { addCollisionBox(px684, py684, k684[68], k684[68]); fitCol684 |= bit684; }
+        box610(px684, py684, k684[36] * k684[2], k684[35], k684[35], k684[36], stahl684, yaw684); // Reck-Pfosten Stahl
+    }
+    float rcx684 = cx684 + fx684 * k684[31], rcy684 = cy684 + fy684 * k684[31];
+    box610(rcx684, rcy684, k684[34], k684[33], k684[35], k684[35], holz684, k684[76]); // Klimmzugstange Holz (entlang v)
+    for (int s684 = -1; s684 <= 1; s684 += 2) {
+        float fs684 = (float)s684;
+        float bx684 = cx684 + fx684 * k684[37] + rx684 * fs684 * k684[39];
+        float by684 = cy684 + fy684 * k684[37] + ry684 * fs684 * k684[39];
+        box610(bx684, by684, k684[40] - k684[75] * k684[2], k684[38], k684[75], k684[75], holz684, yaw684); // Barrenholm Holz
+        for (int t684 = -1; t684 <= 1; t684 += 2) {
+            float ft684 = (float)t684;
+            float lx684 = bx684 + fx684 * ft684 * k684[38] * k684[2];
+            float ly684 = by684 + fy684 * ft684 * k684[38] * k684[2];
+            box610(lx684, ly684, k684[40] * k684[2], k684[41], k684[41], k684[40], stahl684, yaw684); // Barrenbein Stahl
+        }
+    }
+    float sx684 = cx684 + fx684 * k684[42] + rx684 * k684[43];
+    float sy684 = cy684 + fy684 * k684[42] + ry684 * k684[43];
+    if (!(fitCol684 & 4)) { addCollisionBox(sx684, sy684, k684[41], k684[41]); fitCol684 |= 4; }
+    box610(sx684, sy684, k684[44] * k684[2], k684[41], k684[41], k684[44], holz684, yaw684); // Schildpfosten Holz
+    box610(sx684, sy684, k684[47], k684[45], k684[77], k684[46], makeColor(28, 84, 180), yaw684); // Schildtafel blau
+}
+static void __attribute__((noinline)) emit684Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    uhr684Dress();
+    tor684Dress();
+    fitness684Dress();
+}
+
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -55531,6 +55748,7 @@ s_figTex548 = 0; // 548
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
     emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
+    emit684Dressing(); // 684 uhr/tor/fitness opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
