@@ -4625,6 +4625,31 @@ static float blitzerCd667 __attribute__((section(".bss"))) = 0.0f;    // 667: Bl
 static float blitzerFlashT667 __attribute__((section(".bss"))) = 0.0f; // 667: Blitz-Zeit s (Linse an)
 static int blitzerCol667 __attribute__((section(".bss")));            // 667: Kollisions-Flag Saeule
 
+// ---- 677: Bulli-Komfortlichter brake677/rev677/blink677 (V101) ----
+// Echte Bremslichter (brake509Light: L2/Quadrat/Heckbremse + L1/O-Handbremse
+// 607b), weisse Rueckfahrlichter (bulliSpeed < -0,5) und gelb-orange Blinker
+// vorne+hinten bei |bulliSteer| > 0,35 (1,5 Hz) als opake box610-Felder exakt
+// im Bulli-Welttransform (bulliX/Y/Yaw + stunt627Z), strikt !playerInHall(),
+// nur im eigenen Bulli (stolenCarIdx < 0). Alle Floats in EINER .data-Tabelle
+// k677 (GP-neutral, 0 neue .lit4, 0 neue GS-Texturen, keine neuen Statics).
+// Masse aus Mesh 193 (583_BULLI) + 569n-Stationen (kCarLightTail509[6] =
+// {-2,50; 0,88}, kCarBlink509[6] = {2,42; 0,98}): Heckflaeche Zone Bmin -2,548,
+// Bestands-Linse (poseWeaponBox, halb 0,09) Heckface -2,59 -> Felder 2 cm davor
+// (Aussenface -2,61, innen in der Karosserie). Frontzone Bmax 2,540, Linse
+// Frontface 2,49 -> Feld-Frontface 2,51. 3. Bremsleuchte Mitte oben: Zone
+// |lat|<=0,30, z 1,35..1,50 Bmin -2,520 -> Aussenface -2,575.
+static volatile float k677[29] __attribute__((section(".data"))) = {
+    0.5f, -0.5f, 1.5f, 0.5f,       // 0 Bremsschwelle (brake509Light>), 1 Rueckfahr-Schwelle m/s, 2 Blinkfrequenz Hz, 3 Blinktakt (An-Teil)
+    0.35f,                         // 4 Blinker-Lenkschwelle |bulliSteer|
+    0.87f, -2.53f, 0.95f,          // 5 Heck-Lat-Mitte, 6 Heck-Lng-Mitte, 7 Brems-z-Mitte
+    0.16f, 0.28f, 0.46f,           // 8 Heck-Dicke (lng), 9 Brems-Latbreite, 10 Brems-Hoehe
+    0.62f, 0.22f, 0.12f,           // 11 Rueckfahr-z-Mitte, 12 Rueckfahr-Latbreite, 13 Rueckfahr-Hoehe
+    1.28f, 1.00f, 0.12f, 0.12f,    // 14 Heckblinker-z-Mitte, 15 Heckblinker-Lat-Mitte, 16 Heckblinker-Latbreite, 17 Heckblinker-Hoehe
+    2.44f, 0.98f, 0.14f, 0.20f,    // 18 Frontblinker-Lng-Mitte, 19 Frontblinker-Lat-Mitte, 20 Frontblinker-Dicke, 21 Frontblinker-Latbreite
+    0.86f, 0.18f,                  // 22 Frontblinker-z-Mitte, 23 Frontblinker-Hoehe
+    -2.505f, 1.42f, 0.50f, 0.10f, 0.14f // 24 3.Brems-Lng-Mitte, 25 3.Brems-z-Mitte, 26 3.Brems-Latbreite, 27 3.Brems-Hoehe, 28 3.Brems-Dicke
+};
+
 // ---- 640: Deutscher Dorf-Wegweiser-Mast am Ortskern + gelbe Buecherzelle am
 // Dorfplatz-Rand (X-Interaktion +5 EUR) + warme Abend-Schaufenster Sparkasse /
 // Thomas Philipps. Alle neuen Floats in EINER .data-Tabelle k640 (GP-Schonung wie
@@ -53054,6 +53079,52 @@ static void __attribute__((noinline)) emit667Dressing() {
     fwTor667Dress();
 }
 
+// 677-LICHTER: brake677 (2 Heck-Bremsfelder + schmale 3. Bremsleuchte oben
+// mittig, hellrot glow), rev677 (2 weisse Rueckfahr-Kammern darunter) und
+// blink677 (amber vorn+hinten je Seite, 1,5 Hz) als opake box610 im Bulli-
+// transform (Position/Yaw = bulliX/bulliY/bulliYaw, Basis-z = stunt627Z wie
+// bulliSyncMesh). Aufruf im Outdoor-Block nach emit667Dressing; Guard strikt
+// !playerInHall() + nur eigener Bulli. Reine Lese-Signale (brake509Light,
+// bulliSpeed, bulliSteer, gameClock) - 509/607-Linsen, 615-Signale, 654-
+// Fahrgefuehl und 661-Top unveraendert. Keine neuen Statics (Phasen aus
+// gameClock wie 615), alle Konstanten aus k677[] (0 neue .lit4).
+static void __attribute__((noinline)) emit677Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478 || !drivingBulli || stolenCarIdx >= 0) return;
+    int brake677 = (brake509Light > k677[0]) ? 1 : 0;
+    int rev677 = (bulliSpeed < k677[1]) ? 1 : 0;
+    float ph677 = gameClock * k677[2];
+    ph677 -= floorf(ph677);
+    int blinkOn677 = (ph677 < k677[3]) ? 1 : 0;
+    int blinkL677 = (blinkOn677 && bulliSteer < -k677[4]) ? 1 : 0; // 615/509: steer<0 -> +rx-Seite
+    int blinkR677 = (blinkOn677 && bulliSteer > k677[4]) ? 1 : 0;  // steer>0 -> -rx-Seite
+    if (!brake677 && !rev677 && !blinkL677 && !blinkR677) return;
+    float fx677 = cosf(bulliYaw), fy677 = sinf(bulliYaw);
+    float rx677 = -fy677, ry677 = fx677;
+    float bz677 = stunt627Z;
+    RGBA rot677 = makeColor(255, 36, 22);
+    RGBA weiss677 = makeColor(250, 248, 235);
+    RGBA amber677 = makeColor(255, 170, 40);
+    for (int s677 = -1; s677 <= 1; s677 += 2) {
+        float sg677 = (float)s677;
+        float lat677 = sg677 * k677[5];
+        float hx677 = bulliX + fx677 * k677[6] + rx677 * lat677;
+        float hy677 = bulliY + fy677 * k677[6] + ry677 * lat677;
+        if (brake677) box610(hx677, hy677, bz677 + k677[7], k677[8], k677[9], k677[10], rot677, bulliYaw, 1); // brake677 Heckfeld
+        if (rev677) box610(hx677, hy677, bz677 + k677[11], k677[8], k677[12], k677[13], weiss677, bulliYaw, 1); // rev677 Rueckfahrkammer
+        int blink677 = (s677 > 0) ? blinkL677 : blinkR677;
+        if (blink677) {
+            float blat677 = sg677 * k677[15];
+            box610(bulliX + fx677 * k677[6] + rx677 * blat677, bulliY + fy677 * k677[6] + ry677 * blat677,
+                   bz677 + k677[14], k677[8], k677[16], k677[17], amber677, bulliYaw, 1); // blink677 hinten
+            float flat677 = sg677 * k677[19];
+            box610(bulliX + fx677 * k677[18] + rx677 * flat677, bulliY + fy677 * k677[18] + ry677 * flat677,
+                   bz677 + k677[22], k677[20], k677[21], k677[23], amber677, bulliYaw, 1); // blink677 vorn
+        }
+    }
+    if (brake677) box610(bulliX + fx677 * k677[24], bulliY + fy677 * k677[24], bz677 + k677[25],
+                         k677[28], k677[26], k677[27], rot677, bulliYaw, 1); // brake677 3. Bremsleuchte oben mittig
+}
+
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -54138,6 +54209,7 @@ s_figTex548 = 0; // 548
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
+    emit677Dressing(); // 677 brake677/rev677/blink677 opak (box610, Outdoor-Pass direkt am Bulli)
     blaulicht674(); // 674 blaulicht674 Wechselblaulicht opak (box610, Outdoor-Block guardet !playerInHall)
     emit673Voegel(); // 673 voegel673 kreisende Dorfvoegel opak (box610, Outdoor-Block guardet !playerInHall)
     }
