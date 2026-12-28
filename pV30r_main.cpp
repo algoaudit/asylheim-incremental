@@ -5673,6 +5673,61 @@ static volatile float k685[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 116..123 Reserve
     0.0f, 0.0f, 0.0f, 0.0f,             // 124..127 Reserve
 };
+
+// ---- 690 V105 GTA-IV-CHARME: tacho690/flagge690/brett690 ----
+// Alle neuen Floats in EINER .data-Tabelle k690 (GP-Schonung wie
+// 667/670/674), 0 neue .lit4-Werte, 0 neue GS-Texturen.
+// tacho690: Live-Tempo-Farbwarnung der km/h-Zahl im Bulli-Cockpit
+// (drawCockpit613): abs(kmh) > 95 rot (255/72/56), > 65 (Blitzer-
+// Schwelle Regerstrasse) warm-amber (255/195/64), sonst Bestand
+// hell (248/251/255). flagge690: weisser Stahlmast (5,8 m, Sockel
+// z=0, goldene Kugel) auf freier Rasenflaeche im Dorf-Nord/Westen
+// (-66/17, Probe690: >=18 m zu Gebaeuden/Wegen/PAK-Boxen, >=33 m zu
+// Baeumen, >=35 m zu 645/646/Koffer6/671); Flagge schwarz-rot-gold,
+// 3 Streifen x 4 opake box610-Segmente, Sinus-Welle je Segment,
+// bei weatherState==2 schneller + weiter ausgestreckt. Brett690:
+// ueberdachter Holz-Schaukasten (z=0) auf freier West-Stelle
+// (-67/8, Yaw pi/2, Front -v ostwaerts zum Dorf; Probe690: >=15 m
+// zu Gebaeuden, >=25 m zu Baeumen/Wegen, >=25 m zu 636/640/666/670/
+// 671) mit 2 Pfosten, Satteldach, hellen Aushang-Zetteln und
+// Abendlampe (glow bei nightAmt>0,25). X <2,4 m: +8 EUR, 55 s
+// Cooldown. Alle Festprops opak box610 im Outdoor-Pass nach
+// emit667Dressing, strikt !playerInHall() + !hallOccludes478.
+// Cooldown-Static .bss => Delta .sdata+.sbss = 0 B.
+static volatile float k690[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,           // 0 null, 1 eins, 2 halb, 3 zwei
+    3600.0f,                          // 4 Emit-Cullingradius^2 (60 m)
+    0.25f,                            // 5 Nacht-Gate (nightAmt>)
+    65.0f, 95.0f,                     // 6,7 tacho690 Amber-/Rot-Schwelle km/h
+    -66.0f, 17.0f, 0.0f,              // 8,9,10 flagge690 Mast x/y, Yaw (Flagge fliegt +u Ost)
+    -67.0f, 8.0f, 1.5708f,            // 11,12,13 brett690 Mitte x/y, Yaw (Front -v Ost)
+    5.76f, 8.0f, 55.0f, 3.5f,         // 14 Zone^2 (2,4 m), 15 Bonus EUR, 16 Cooldown s, 17 Meldungsdauer s
+    5.8f, 0.12f, 0.55f, 0.18f,        // 18..21 Mast Hoehe/Staerke, Sockel W/H (z=0)
+    0.24f,                            // 22 Goldkugel Mass (Wuerfel oben)
+    5.42f, 0.34f, 0.45f, 0.035f,      // 23..26 Flagge Streifen0-cz/-Hoehe/Segmentlaenge/-Dicke
+    0.10f,                            // 27 Flagge u-Start ab Mastmitte
+    2.2f, 3.6f,                       // 28,29 Wellen-Freq normal/Regen (1/s)
+    0.10f, 0.22f,                     // 30,31 Wellen-Amp normal/Regen (m, je Segmentstufe)
+    0.9f, 0.20f,                      // 32,33 Wellen-Phasenschritt/Segment, Yaw-Amp rad
+    0.35f,                            // 34 Mast-Kollisionsmass
+    0.95f, 0.14f, 2.3f,               // 35..37 Brett Pfosten u-Versatz/Seite/Hoehe (0..2,3, z=0)
+    2.2f, 1.1f, 1.45f, 0.08f,         // 38..41 Tafel Laenge/Hoehe/Mitten-z/Dicke (Holz)
+    1.95f, 0.9f, 0.035f, 0.09f,       // 42..45 Creme Laenge/Hoehe/Dicke, Zettel-Frontversatz (-v)
+    0.30f, 0.40f, 1.18f, 2.5f,        // 46..49 Zettel W/H/Mitten-z, Satteldach Laenge
+    0.55f, 0.07f, 0.34f, 2.24f,       // 50..53 Dach Platten-Tiefe/-Staerke, Stufen-v, Stufe1-cz
+    2.42f, 0.16f, 2.50f, 0.13f,       // 54..57 Stufe2-cz, First-Breite/-cz, Lampe Mass
+    2.04f, 0.30f, 0.05f, 1.66f,       // 58..61 Lampe-cz, Pfosten-Kollision, SCHWARZES-Pixelmass/-cz
+    0.085f, 1.40f,                    // 62,63 Schrift-Frontversatz, BRETT-cz (text670Box)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 64..71 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 72..79 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 80..87 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 88..95 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 96..103 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 104..111 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 112..119 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 120..127 Reserve
+};
+
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -8434,6 +8489,37 @@ static void paket685HintOverride(void) {
     if (!paket685Ok()) return;
     if (paketCd685 <= 0 && paket685Near()) strcpy(hintText, "X: EXPRESS-PAKET ABHOLEN (+9 EUR)");
 }
+// 690-FUNDBUERO: Aushang-Kontrolle am Schwarzen Brett im Dorf-Westen
+// zu Fuss draussen (strikt !playerInHall(), !drivingBulli wie 670).
+// X <2,4 m: +8 EUR Finderlohn via creditGeldNow, 55 s Cooldown,
+// Serien-Toast. Zone disjunkt zu 636/640/666/670/671 (Validator).
+// Cooldown-Static .bss (GP-neutral), Hint-Kette hinter 670/671.
+static float brettCd690 __attribute__((section(".bss"))) = 0.0f;
+static int brett690Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int brett690Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx690 = playerX - k690[11], dy690 = playerY - k690[12];
+    return dx690 * dx690 + dy690 * dy690 <= k690[14];
+}
+static void __attribute__((noinline)) brett690FrameHook(float dt, unsigned int pressed) {
+    if (brettCd690 > 0) brettCd690 -= dt;
+    if (!brett690Ok() || !brett690Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (brettCd690 > 0) { audioTone(2); return; }
+    brettCd690 = k690[16];
+    creditGeldNow((int)k690[15]);
+    showMsg("FUNDBUERO-AUSHANG: +8 EUR FINDERLOHN!", "SCHWARZES BRETT IM DORF-WESTEN", "FUNDBUERO-AUSHANG GEPRUEFT - GUTE WACHE!", "DORF-FUNDBUERO HESEPE", 140, 255, 160, k690[17], false);
+    audioTone(1);
+}
+static void brett690HintOverride(void) {
+    if (!brett690Ok()) return;
+    if (brettCd690 <= 0 && brett690Near()) strcpy(hintText, "X: FUNDBUERO-AUSHANG PRUEFEN (+8 EUR)");
+}
+
 
 
 
@@ -24199,6 +24285,20 @@ static void build685Collisions(void) {
     addCollisionBox(k685[50], k685[51], k685[62], k685[63]);
 }
 
+// 690-KOLLISIONEN: flagge690-Mast (1x) und brett690-Pfosten (2x, Welt
+// aus Yaw), einmalig in buildVillage nach 671.
+static void build690Collisions(void) {
+    addCollisionBox(k690[8], k690[9], k690[34], k690[34]);
+    float ca690 = cosf(k690[13]), sa690 = sinf(k690[13]);
+    float rx690 = -sa690, ry690 = ca690;
+    for (int s690 = 0; s690 < 2; s690++) {
+        float sg690 = (float)(s690 ? 1 : -1) * k690[35];
+        float vo690 = k690[36] * k690[2];
+        addCollisionBox(k690[11] + ca690 * sg690 + rx690 * vo690, k690[12] + sa690 * sg690 + ry690 * vo690, k690[59], k690[59]);
+    }
+}
+
+
 
 
 // 675-KOLLISIONEN: Schild-Pfosten klein + Tafel-AABB (einmalig in buildVillage).
@@ -24879,6 +24979,7 @@ static void buildVillage() {
     build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
     build689Collisions(); // 689 tt689/weg689/box689-Kollisionen (einmalig)
     build685Collisions(); // 685 ort/paket/blumen-Kollisionen (einmalig)
+    build690Collisions(); // 690 Mast/Pfosten-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -35126,6 +35227,7 @@ static void updateGame(float dt, float elapsed) {
     fitness684FrameHook(dt, pressed); // 684 Trimm-Dich-Workout (+15 LP)
     box689FrameHook(dt, pressed); // 689 Nachbarschafts-Lieferbox (+6 EUR)
     paket685FrameHook(dt, pressed); // 685 Bahnhof-Kurier Express-Paket (+9 EUR)
+    brett690FrameHook(dt, pressed); // 690 Fundbuero-Aushang (+8 EUR)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -37511,6 +37613,7 @@ static void updateGame(float dt, float elapsed) {
     fitness684HintOverride(); // 684 Trimm-Dich-Workout
     box689HintOverride(); // 689 Nachbarschafts-Lieferbox
     paket685HintOverride(); // 685 Bahnhof-Kurier Express-Paket
+    brett690HintOverride(); // 690 Fundbuero-Aushang
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -49713,8 +49816,12 @@ static void drawCockpit613(qword_t **q) {
     char buf[64];
     emitScreenQuadA(q,x,y,cockpit613[2],cockpit613[3],10,18,26,103);
     emitScreenQuad(q,x,y,3,90,64,222,204);
-    snprintf(buf,sizeof(buf),"%d",(int)(ahMpsToKmh(fabsf(bulliSpeed))+0.5f));
-    drawUiTextFit(q,x+10,y+1,buf,248,251,255,58,cockpit613[8]);
+    float kmh690 = ahMpsToKmh(fabsf(bulliSpeed)); // 690 tacho690
+    snprintf(buf,sizeof(buf),"%d",(int)(kmh690+0.5f));
+    int tr690 = 248, tg690 = 251, tb690 = 255; // 690: Bestand hell, Warnfarben unten
+    if (kmh690 > k690[7]) { tr690 = 255; tg690 = 72; tb690 = 56; } // 690: >95 rot
+    else if (kmh690 > k690[6]) { tr690 = 255; tg690 = 195; tb690 = 64; } // 690: >65 amber (Blitzer)
+    drawUiTextFit(q,x+10,y+1,buf,tr690,tg690,tb690,58,cockpit613[8]);
     drawUiTextFit(q,x+69,y+11,"KM/H",130,229,219,38,sc);
     drawUiTextFit(q,x+119,y+4,names[stolenCarIdx<0?6:trafficCars[stolenCarIdx].kind],248,251,255,162,cockpit613[9]);
     const int fuel=(int)(bulliFuelPercent()+0.5f);
@@ -55079,6 +55186,90 @@ static void __attribute__((noinline)) emit685Dressing() {
     blumen685Dress();
 }
 
+
+// 690-DRESSING: flagge690 (weisser Stahlmast 5,8 m auf Sockel z=0 mit
+// goldener Kugel und animiert wehender schwarz-rot-goldener Flagge:
+// 3 Streifen x 4 Segmente opake box610, Sinus-Welle je Segment,
+// bei Regen weatherState==2 schneller + weiter ausgestreckt) und
+// brett690 (ueberdachter Holz-Schaukasten z=0 mit 2 Pfosten,
+// Satteldach, SCHWARZES-BRETT-Schrift, hellen Aushang-Zetteln und
+// Abendlampe bei nightAmt>0,25) als opake box610 im Outdoor-Pass
+// nach emit667Dressing (Aufruf im !hallOccludes478 && outdoor616()-
+// Block, Guard strikt !playerInHall() + GS_PLAY, LAB innen sauber).
+// EE-Budget: Direktzugriffe k690[] wie 667 (keine Lokalkopien).
+static int cull690(float x690, float y690) {
+    float dx690 = x690 - viewEye[0], dy690 = y690 - viewEye[1];
+    return dx690 * dx690 + dy690 * dy690 > k690[4];
+}
+// flagge690: Sockel + weisser Mast (z=0) + goldene Kugel oben;
+// Flagge fliegt in u-Richtung (yaw690 aus k690[10]), Segmente wellen
+// in v und leicht in z per sin(gameClock*freq + (Seg+Streifen)-
+// Phasenschritt) * Amp * (Seg+1)/2, Yaw je Segment leicht versetzt.
+static void __attribute__((noinline)) flagge690Dress() {
+    if (cull690(k690[8], k690[9])) return;
+    float cx690 = k690[8], cy690 = k690[9], yw690 = k690[10];
+    float ca690 = cosf(yw690), sa690 = sinf(yw690);
+    float rx690 = -sa690, ry690 = ca690; // +v
+    box610(cx690, cy690, k690[21] * k690[2], k690[20], k690[20], k690[21], makeColor(120, 124, 128), yw690); // Sockel Stahlgrau (z=0)
+    box610(cx690, cy690, k690[18] * k690[2], k690[19], k690[19], k690[18], makeColor(238, 240, 242), yw690); // Mast weiss 5,8 m
+    box610(cx690, cy690, k690[18] + k690[22] * k690[2], k690[22], k690[22], k690[22], makeColor(245, 196, 52), yw690); // Goldkugel oben
+    float fq690 = (weatherState == 2) ? k690[29] : k690[28];
+    float am690 = (weatherState == 2) ? k690[31] : k690[30];
+    for (int st690 = 0; st690 < 3; st690++) {
+        RGBA fc690 = st690 == 0 ? makeColor(18, 18, 18) : (st690 == 1 ? makeColor(220, 0, 0) : makeColor(255, 206, 0));
+        float cz690 = k690[23] - (float)st690 * k690[24];
+        for (int sg690 = 0; sg690 < 4; sg690++) {
+            float ph690 = gameClock * fq690 + (float)(sg690 + st690) * k690[32];
+            float uo690 = k690[27] + ((float)sg690 + k690[2]) * k690[25];
+            float vo690 = sinf(ph690) * am690 * ((float)sg690 + k690[2]) * k690[2];
+            float zz690 = cz690 + sinf(ph690) * am690 * k690[2];
+            float yw2 = yw690 + sinf(ph690 + k690[32]) * k690[33];
+            box610(cx690 + ca690 * uo690 + rx690 * vo690, cy690 + sa690 * uo690 + ry690 * vo690, zz690, k690[25], k690[26], k690[24], fc690, yw2); // Flaggensegment schwarz/rot/gold
+        }
+    }
+}
+// brett690: 2 Holzpfosten (z=0) hinter der Holztafel, helle Tafel
+// (Front -v ostwaerts zum Dorf) mit Creme-Einsatz, SCHWARZES/BRETT-
+// Schrift aus Stack-Zeichenarrays (kein Kurz-Literal in .sdata wie
+// 670-PFAND; 627-Glyphen ohne U daher ohne FUND-U), 3 helle
+// Aushang-Zettel im Creme-Feld und gestuftes Satteldach mit
+// Firstbalken; Abendlampe unter dem Dachvorsprung, glow nachts.
+static void __attribute__((noinline)) brett690Dress() {
+    if (cull690(k690[11], k690[12])) return;
+    float cx690 = k690[11], cy690 = k690[12], yw690 = k690[13];
+    float ca690 = cosf(yw690), sa690 = sinf(yw690);
+    float rx690 = -sa690, ry690 = ca690; // +v (rueckwaertig), Front ist -v
+    RGBA holz690 = makeColor(138, 98, 58);
+    RGBA holzD690 = makeColor(84, 62, 40);
+    for (int s690 = 0; s690 < 2; s690++) {
+        float sg690 = (float)(s690 ? 1 : -1) * k690[35];
+        float vo690 = k690[36] * k690[2];
+        box610(cx690 + ca690 * sg690 + rx690 * vo690, cy690 + sa690 * sg690 + ry690 * vo690, k690[37] * k690[2], k690[36], k690[36], k690[37], holzD690, yw690); // Pfosten Holz dunkel (z=0)
+    }
+    box610(cx690, cy690, k690[40], k690[38], k690[41], k690[39], holz690, yw690); // Holztafel
+    float ev690 = k690[41] * k690[2] + k690[44] * k690[2];
+    box610(cx690 - rx690 * ev690, cy690 - ry690 * ev690, k690[40], k690[42], k690[44], k690[43], makeColor(250, 244, 224), yw690); // Creme-Einsatz Front -v
+    char sw690[10]; sw690[0] = 'S'; sw690[1] = 'C'; sw690[2] = 'H'; sw690[3] = 'W'; sw690[4] = 'A'; sw690[5] = 'R'; sw690[6] = 'Z'; sw690[7] = 'E'; sw690[8] = 'S'; sw690[9] = 0;
+    char br690[6]; br690[0] = 'B'; br690[1] = 'R'; br690[2] = 'E'; br690[3] = 'T'; br690[4] = 'T'; br690[5] = 0;
+    text670Box(cx690, cy690, k690[61], yw690, -k690[1], sw690, k690[60], k690[62], k690[44], makeColor(28, 52, 96)); // SCHWARZES ohne String-Literal
+    text670Box(cx690, cy690, k690[63], yw690, -k690[1], br690, k690[60], k690[62], k690[44], makeColor(96, 84, 60)); // BRETT ohne String-Literal
+    for (int i690 = 0; i690 < 3; i690++) {
+        float uo690 = (float)(i690 - 1) * k690[35] * k690[2];
+        RGBA zt690 = (i690 == 1) ? makeColor(238, 240, 244) : makeColor(250, 244, 224);
+        box610(cx690 + ca690 * uo690 - rx690 * k690[45], cy690 + sa690 * uo690 - ry690 * k690[45], k690[48], k690[46], k690[44], k690[47], zt690, yw690); // Aushang-Zettel hell
+    }
+    box610(cx690 - rx690 * k690[52], cy690 - ry690 * k690[52], k690[53], k690[49], k690[50], k690[51], makeColor(108, 54, 44), yw690); // Satteldach Stufe1 (Front)
+    box610(cx690 + rx690 * k690[52], cy690 + ry690 * k690[52], k690[54], k690[49], k690[50], k690[51], makeColor(108, 54, 44), yw690); // Satteldach Stufe2 (Rueck)
+    box610(cx690, cy690, k690[56], k690[49], k690[55], k690[51] + k690[51], holz690, yw690); // Firstbalken Holz
+    int lamp690 = (nightAmt > k690[5]) ? 1 : 0;
+    box610(cx690 - rx690 * k690[52], cy690 - ry690 * k690[52], k690[58], k690[57], k690[57], k690[57], makeColor(255, 214, 120), yw690, lamp690); // Abendlampe warm (glow nachts)
+}
+static void __attribute__((noinline)) emit690Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    flagge690Dress();
+    brett690Dress();
+}
+
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -56178,6 +56369,7 @@ s_figTex548 = 0; // 548
     emit684Dressing(); // 684 uhr/tor/fitness opak (box610, Outdoor-Pass)
     emit689Dressing(); // 689 tt689/weg689/box689 opak (box610, Outdoor-Pass)
     emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
+    emit690Dressing(); // 690 flagge690/brett690 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
