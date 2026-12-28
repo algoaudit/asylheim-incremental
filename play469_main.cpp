@@ -4469,6 +4469,60 @@ static volatile float k646[170] __attribute__((section(".data"))) = {
     7.5f, 2.4f,                          // 167,168 Fontaenen-Streifen Aufstiegs-/Fallrate (z = vz*t - g*t^2)
     0.0f                                 // 169 Reserve/Null
 };
+// ---- 667: Regerstr.-Blitzer (blitzer667) + DB-Abfahrtstafel Gleis 1 Hesepe
+// (abfahrt667) + Feuerwehr-Alarm-Warnleuchten Tor 1 (fwTor667) ----
+// Alle neuen Floats in EINER .data-Tabelle k667 (GP-Schonung wie 641/643/646),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. Alle 3D-Elemente als box610 im opaken
+// Outdoor-Pass (emit667Dressing nach emit643Dressing), strikt !playerInHall().
+// blitzer667: anthrazite Saeule Nordverge Reger s=90, off=-5,0 m ab Mittellinie
+// (2,25 m ab Fahrbahnkante), >=8 m frei von Tempo-Tafel 631b, Schwellen 641,
+// Leitpfosten/Osthalt 638, Gebaeuden/Baeumen (Validator). Live: Bulli >65 km/h
+// im 6-m-Radius loest Blitz + "BLITZER! ZU SCHNELL (-10 EUR)" aus (30 s CD);
+// bei <10 EUR nur "BLITZER! VERWARNUNG" (nie negatives Geld). abfahrt667: blaue
+// Tafel (2,3x1,05 m) an eigenem Pfosten, Frame522d4 u=-6,0 v=0,3 (Bahnsteig-Suedteil),
+// >=2,5 m frei von gleis643/Kiosk 637/Holzzaun 641/Gleis. fwTor667: zwei gelb-orange
+// Warnleuchten ueber Hallentor 1 (Frame 522d4 u=11,4, v=4,3/6,7), abwechselndes
+// Blinken nur nachts (nightAmt > 0,25), frei von 631b-Pollern/Hydrant/Signalleuchte.
+static volatile float k667[83] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,       // 0 null, 1 eins, 2 halb, 3 zwei
+    0.25f,                        // 4 Nacht-Gate (nightAmt > 0,25)
+    3600.0f,                      // 5 Emit-Cullingradius^2 (60 m)
+    36.0f,                        // 6 Blitzer-Erfassung Bulli-Radius^2 (6 m)
+    65.0f,                        // 7 Blitzer-Schwelle km/h (darueber Blitz)
+    30.0f,                        // 8 Blitzer-Cooldown s
+    0.35f,                        // 9 Blitzdauer s (rote Linse hellrot)
+    3.0f,                         // 10 Meldungsdauer s
+    10.0f,                        // 11 Strafe EUR (nur bei geld >= 10)
+-16.2672f, 3.4650f, 0.5125f,   // 12,13,14 blitzer667 Mitte x/y, Strassen-Yaw Reger s=90
+    0.28f, 0.24f, 0.08f, 0.08f,   // 15..18 Sockel hu/hn, Mitten-z, hz (0..0,16)
+    0.21f, 0.17f, 0.63f, 0.63f,   // 19..22 Saeule hu/hn, Mitten-z, hz (0..1,26)
+    0.23f, 0.19f, 1.22f, 0.08f,   // 23..26 Kopf hu/hn, Mitten-z, hz (1,14..1,30)
+    -0.18f, 0.19f, 0.012f, 0.71f, 0.55f, // 27..31 Frontpanel v-Mitte (strassenseitig -v), hu, hn, Mitten-z, hz
+    -0.176f, 0.012f, 0.10f,       // 32,33,34 Fenster/Linse v-Mitte (Saeulenface), hn, u-Versatz
+    0.035f, 0.035f, 0.92f,        // 35,36,37 Fenster hu, hz, Mitten-z
+    0.055f, 0.055f, 1.13f,        // 38,39,40 Linse hu, hz, Mitten-z
+    0.56f,                        // 41 Blitzer-Kollisionsmass (Saeulenfuss 0,56x0,48)
+342.3432f, -394.3023f,                        // 42,43 abfahrt667 Pfosten-Mitte x/y (Frame u=-6,0 v=0,3)
+    1.5708f,                      // 44 pi/2 (Tafel-Yaw: Laenge entlang Bahnsteig-Y)
+    0.25f,                        // 45 Bahnsteig-Oberkante z
+    0.14f, 0.275f, 0.025f,        // 46,47,48 Fussplatte hu/hn, Mitten-z, hz
+    0.045f, 1.70f, 1.45f,         // 49,50,51 Pfosten hu/hn, Mitten-z, hz (0,25..3,15)
+    1.15f, 0.045f, 2.55f, 0.525f, // 52..55 Tafel hu (2,3 m), hn, Mitten-z, hz (DB-blau)
+    1.17f, 0.030f, 0.55f,         // 56,57,58 Rahmen/Rueckplatte hu, hn, hz (anthrazit)
+    0.057f, 0.012f, 0.034f,       // 59,60,61 Pixel-Frontversatz, Pixel hn, Pixelraster
+    0.30f, -0.06f, -0.36f,        // 62,63,64 Zeile1/Zeile2 z-Versatz ab Tafelmitte, Reserve
+    0.30f, 0.045f, 0.09f,         // 65,66,67 Trennpunkt hu, hz, Schritt y
+    0.34f,                        // 68 Abfahrt-Kollisionsmass (Pfosten)
+    -0.4454f,                     // 69 Feuerwehr-Frame-Yaw (631b)
+95.9773f, -285.1329f, 97.0113f, -282.9670f, // 70,71,72,73 fwTor667 Leuchten L/R x/y (u=11,4, v=4,3/6,7)
+    4.32f,                        // 74 Leuchten-Mitten-z (wie 631b-Signalleuchte)
+    0.16f, 0.07f, 0.09f,          // 75..77 Gehaeuse hu/hn/hz (anthrazit, Fassade)
+    0.17f, 0.02f, 0.055f, 0.06f,  // 78..81 Linse u-Versatz, hu, hn, hz (Fassade +u)
+    0.5f                          // 82 Blinkrate (gameClock*0,5, Periode 4 s, je 2 s)
+};
+static float blitzerCd667 __attribute__((section(".bss"))) = 0.0f;    // 667: Blitzer-Cooldown s
+static float blitzerFlashT667 __attribute__((section(".bss"))) = 0.0f; // 667: Blitz-Zeit s (Linse an)
+static int blitzerCol667 __attribute__((section(".bss")));            // 667: Kollisions-Flag Saeule
 
 // ---- 640: Deutscher Dorf-Wegweiser-Mast am Ortskern + gelbe Buecherzelle am
 // Dorfplatz-Rand (X-Interaktion +5 EUR) + warme Abend-Schaufenster Sparkasse /
@@ -6897,6 +6951,30 @@ static void pokal646HintOverride(void) {
     if (pokalTaken646) return;
     float dx646 = playerX - k646[76], dy646 = playerY - k646[77];
     if (dx646 * dx646 + dy646 * dy646 <= k646[79]) strcpy(hintText, "X: V100 BONUS (+50 EUR)");
+}
+// 667-BLITZER: Fahrt der Spieler im Bulli mit >65 km/h durch den 6-m-Radius
+// der Saeule (Nordverge Reger s=90), blitzt die rote Linse 0,35 s auf und es
+// erscheint "BLITZER! ZU SCHNELL (-10 EUR)" - Abzug nur bei geld >= 10 EUR,
+// sonst "BLITZER! VERWARNUNG" (nie negatives Geld, nie Softlock). 30 s
+// Cooldown. Reine Lese-Mechanik: 654-Fahrgefuehl + 661-115er-Limit intakt.
+static void __attribute__((noinline)) blitzer667FrameHook(float dt) {
+    if (blitzerFlashT667 > k667[0]) blitzerFlashT667 -= dt;
+    if (blitzerCd667 > k667[0]) blitzerCd667 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || !drivingBulli) return;
+    if (playerInHall()) return;
+    float dx667 = bulliX - k667[12], dy667 = bulliY - k667[13];
+    if (dx667 * dx667 + dy667 * dy667 > k667[6]) return;
+    float kmh667 = ahMpsToKmh(fabsf(bulliSpeed));
+    if (!(kmh667 > k667[7])) return;
+    if (blitzerCd667 > k667[0]) return;
+    blitzerCd667 = k667[8];
+    blitzerFlashT667 = k667[9];
+    if (geld >= (int)k667[11]) {
+        geld -= (int)k667[11];
+        showMsg("BLITZER! ZU SCHNELL (-10 EUR)", "REGERSTRASSE - 65 KM/H!", "", "", 255, 120, 110, k667[10], false);
+    } else {
+        showMsg("BLITZER! VERWARNUNG", "REGERSTRASSE - 65 KM/H!", "", "", 255, 180, 90, k667[10], false);
+    }
 }
 
 // 640-BUECHERZELLE: Interaktion zu Fuss < 2,4 m, X gibt +5 EUR (60 s Cooldown).
@@ -33498,6 +33576,7 @@ static void updateGame(float dt, float elapsed) {
     ball637FrameHook(dt); // 637 fussball637
     kiosk637FrameHook(dt, pressed); // 637 kiosk637
     zelle640FrameHook(dt, pressed); // 640 Buecherzelle-Tipp
+    blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
@@ -51878,6 +51957,82 @@ static void __attribute__((noinline)) emit643Dressing() {
     tanke643Dress();
     gleis643Dress();
 }
+// 667-DRESSING: blitzer667 (anthrazite Blitzersaeule mit 3 Sichtfenstern +
+// roter Linse, Kollisionsbox), abfahrt667 (blaue DB-Abfahrtstafel mit gelben/
+// weissen Pixel-Zeilen beidseitig an eigenem Pfosten auf Bahnsteig 1) und
+// fwTor667 (zwei gelb-orange Warnleuchten ueber Hallentor 1, nachts
+// abwechselnd blinkend) - ALLES als box610 im opaken Outdoor-Pass
+// (normales Z-Test/Z-Write, Spieler/Fahrzeuge verdecken immer sauber,
+// 0 X-Ray, kein GEQUAL-/Overlay-Pass). Strikt !playerInHall() im
+// emit667Dressing-Guard. EE-Budget: Direktzugriffe k667[] wie 641/643
+// (keine Lokalkopien, keine neuen Float-Literale ausserhalb der Tabelle).
+static void __attribute__((noinline)) box667H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// blitzer667: Sockel + Saeule + Kopf anthrazitgrau, dunkles Frontpanel
+// strassenseitig (-v) mit 3 dunklen Sichtfenstern darunter und roter Linse.
+static void blitzer667Dress() {
+    if (!blitzerCol667) { addCollisionBox(k667[12], k667[13], k667[41], k667[41]); blitzerCol667 = 1; }
+    float dx667 = k667[12] - viewEye[0], dy667 = k667[13] - viewEye[1];
+    if (dx667 * dx667 + dy667 * dy667 > k667[5]) return;
+    float ca667 = cosf(k667[14]), sa667 = sinf(k667[14]);
+    float bx667 = k667[12], by667 = k667[13];
+    box667H(bx667, by667, k667[21], k667[19], k667[20], k667[22], 58, 60, 64, k667[14], 0); // Saeule anthrazitgrau
+    int flash667 = (blitzerFlashT667 > k667[0]) ? 1 : 0;
+    float wx667 = bx667 + (-sa667) * k667[32], wy667 = by667 + ca667 * k667[32]; // Fenster-/Linsebene
+    box667H(wx667, wy667, k667[40], k667[38], k667[33], k667[39],
+            flash667 ? 255 : 140, flash667 ? 110 : 30, flash667 ? 100 : 36, k667[14], flash667); // rote Linse (Blitz hellrot opak)
+    for (int wi667 = -1; wi667 <= 1; wi667++) {
+        float uo667 = (float)wi667 * k667[34];
+        box667H(wx667 + ca667 * uo667, wy667 + sa667 * uo667, k667[37], k667[35], k667[33], k667[36], 16, 18, 22, k667[14], 0); // Sichtfenster dunkel
+    }
+}
+// abfahrt667: DB-Tafel (2,3 m lang entlang Bahnsteig-Y, Yaw pi/2) blau mit
+// anthrazitfarbenem Rahmen, gelber Zeile 1 / weisser Zeile 2 als 3x5-Pixel
+// (text640Box wie 640) auf beiden Faces; nachts helles Gelb/Weiss, tags
+// gedeckt. Eigener Pfosten mit Fussplatte auf der Bahnsteigplatte (z 0,25).
+static void abfahrt667Dress() {
+    float dx667 = k667[42] - viewEye[0], dy667 = k667[43] - viewEye[1];
+    if (dx667 * dx667 + dy667 * dy667 > k667[5]) return;
+    float px667 = k667[42], py667 = k667[43], yaw667 = k667[44];
+    box667H(px667, py667, k667[50], k667[49], k667[49], k667[51], 38, 40, 44, yaw667, 0); // Pfosten anthrazit
+    box667H(px667, py667, k667[54], k667[52], k667[53], k667[55], 22, 64, 150, yaw667, 0); // Tafel DB-blau
+    RGBA gelb667 = makeColor(255, 205, 64);
+    RGBA weiss667 = makeColor(242, 244, 255);
+    text640Box(px667, py667, k667[54] + k667[62], yaw667, k667[1], "ABFAHRT BAHNHOF", k667[61], gelb667);
+    text640Box(px667, py667, k667[54] + k667[63], yaw667, k667[1], "WAGEN FOLGT", k667[61], weiss667);
+}
+// fwTor667: zwei Warnleuchten (gehaeuse anthrazit buendig an der Fassade
+// u=11,4 wie 631b, Linse +u vor die Tore) ueber Hallentor 1. Nachts/
+// Daemmerung (nightAmt > 0,25) abwechselnd langsam blinkend (je 2 s),
+// tagsueber beide Linsen dunkel. 100 % opaker Weltpass wie 631b-Leuchte.
+static void fwTor667Dress() {
+    float dx667 = k667[70] - viewEye[0], dy667 = k667[71] - viewEye[1];
+    if (dx667 * dx667 + dy667 * dy667 > k667[5]) return;
+    float ca667 = cosf(k667[69]), sa667 = sinf(k667[69]);
+    int night667 = (nightAmt > k667[4]) ? 1 : 0;
+    float ph667 = fmodf(gameClock * k667[82], k667[3]);
+    int links667 = (night667 && ph667 < k667[1]) ? 1 : 0;
+    int rechts667 = (night667 && !links667) ? 1 : 0;
+    for (int li667 = 0; li667 < 2; li667++) {
+        float lx667 = li667 ? k667[72] : k667[70];
+        float ly667 = li667 ? k667[73] : k667[71];
+        int an667 = li667 ? rechts667 : links667;
+        box667H(lx667, ly667, k667[74], k667[75], k667[76], k667[77], 40, 40, 44, k667[69], 0); // Gehaeuse anthrazit
+        float nx667 = lx667 + ca667 * k667[78], ny667 = ly667 + sa667 * k667[78];
+        box667H(nx667, ny667, k667[74], k667[79], k667[80], k667[81],
+                an667 ? 255 : 96, an667 ? 176 : 58, an667 ? 64 : 28, k667[69], an667); // Linse gelb-orange an/aus
+    }
+}
+// 667-GESAMT Dressing: opaker Tri-Pool-Pass (Aufruf nach emit643Dressing
+// im regulaeren Outdoor-Emit, wie 641/643).
+static void __attribute__((noinline)) emit667Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    blitzer667Dress();
+    abfahrt667Dress();
+    fwTor667Dress();
+}
 
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
@@ -52862,6 +53017,7 @@ s_figTex548 = 0; // 548
             pokal646Dress(); // 646 pokal646 opak (box610, Outdoor-Pass)
             emit640Dressing(); // 640 Wegweiser/Buecherzelle/Ladenlicht (opaker 3D-Pass)
     emit643Dressing(); // 643 fest643/tankeDeko643/gleis643 opak (box610, Outdoor-Pass)
+    emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
     }
     unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
