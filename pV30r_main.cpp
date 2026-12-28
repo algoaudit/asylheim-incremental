@@ -53667,117 +53667,6 @@ static void __attribute__((noinline)) emit682Dressing() {
     bake682Dress(0);
     bake682Dress(1);
 }
-
-// 683-DRESSING: apo683 (Notdienst-Automat + Leuchtkreuz), pavillon683
-// (Holzpavillon mit 8 Abend-Lampenwuerfeln) und elader683 (E-Ladesaeule
-// mit Display/Kabelbuegel/Status-LEDs) als opake box610 im regulaeren
-// Outdoor-Pass (normales Z-Test/Z-Write, Spieler/Fahrzeuge verdecken
-// immer sauber, 0 X-Ray, kein GEQUAL-/Overlay-Pass). Aufruf im
-// !hallOccludes478 && outdoor616()-Block nach emit667Dressing (der Block
-// plus emit683Dressing-Guard strikt !playerInHall + GS_PLAY, LAB innen
-// 100 % sauber). Nacht-Gate nightAmt > 0,25 (k683[4]) nur opake Farben.
-// EE-Budget: Direktzugriffe k683[] wie 667 (keine Lokalkopien).
-// apo683Dress: Sockel anthrazit, Korpus weiss, Deckel dunkelgruen,
-// gruener Frontband suedlich mit APOTHEKE-Schrift (Stack-Text
-// via text675Box, 0 B .sdata) und Leuchtkreuz ueber dem Deckel
-// (tags rot, nachts hellgruen leuchtend, opak).
-static void __attribute__((noinline)) apo683Dress() {
-    if (cull670(k683[6], k683[7])) return;
-    float cx683 = k683[6], cy683 = k683[7];
-    RGBA anth683 = makeColor(52, 56, 62);
-    RGBA weiss683 = makeColor(242, 246, 242);
-    RGBA gruen683 = makeColor(28, 150, 78);
-    RGBA dunkel683 = makeColor(30, 34, 38);
-    box610(cx683, cy683, k683[16] * k683[2], k683[14], k683[15], k683[16], anth683, k683[0]); // Sockel
-    float kz683 = k683[16] + k683[19] * k683[2];
-    box610(cx683, cy683, kz683, k683[17], k683[18], k683[19], weiss683, k683[0]); // Korpus weiss
-    float dz683 = kz683 + k683[19] * k683[2] + k683[20] * k683[2];
-    box610(cx683, cy683, dz683, k683[17] + k683[23], k683[18] + k683[23], k683[20], makeColor(24, 104, 58), k683[0]); // Deckel dunkelgruen
-    float fy683 = cy683 - k683[18] * k683[2] - k683[23] * k683[2];
-    box610(cx683, fy683, k683[22], k683[17], k683[23], k683[21], gruen683, k683[0]); // Frontband gruen suedlich
-    char apo683Text[10] = {'A', 'P', 'O', 'T', 'H', 'E', 'K', 'E', 0}; // 683-Fix: Stack-Text APOTHEKE (0 B .sdata; K-Glyphe via text675Box)
-    text675Box(cx683, fy683, k683[22], k683[0], -k683[1], apo683Text, k683[34], k683[23], k683[23], makeColor(245, 245, 240)); // APOTHEKE-Schrift (8 Zeichen, text675Box)
-    int night683 = (nightAmt > k683[4]) ? 1 : 0;
-    RGBA kreuz683 = night683 ? makeColor(60, 255, 110) : makeColor(205, 40, 35);
-    float ky683 = cy683 - k683[18] * k683[2] - k683[33] * k683[2];
-    for (int ki683 = 0; ki683 < 2; ki683++)
-        box610(cx683, ky683, k683[30], ki683 ? k683[31] : k683[32], k683[33], ki683 ? k683[32] : k683[31], kreuz683, k683[0], night683); // Kreuz V/H (rot/gruen)
-}
-
-// pavillon683Dress: Holzpodest buendig (z 0..0,12),
-// 4 Eckpfosten, Traufrahmen (4 Balken), zweistufiges dunkles Ziegeldach
-// (Stufe 2 um 45 Grad gedreht) und 8 Lampenwuerfeln unter
-// dem Traufrahmen (nachts warm-amber leuchtend, opak, kein Alpha).
-static void __attribute__((noinline)) pavillon683Dress() {
-    if (cull670(k683[37], k683[38])) return;
-    float cx683 = k683[37], cy683 = k683[38];
-    RGBA holz683 = makeColor(138, 98, 58);
-    RGBA holzD683 = makeColor(96, 68, 42);
-    RGBA ziegel683 = makeColor(108, 54, 44);
-    box610(cx683, cy683, k683[40] * k683[2], k683[39], k683[39], k683[40], holz683, k683[0]); // Podest dunkel
-    float pfz683 = k683[40] + k683[43] * k683[2];
-    for (int s683 = 0; s683 < 2; s683++) {
-        float sg683 = (float)(s683 ? 1 : -1);
-        for (int t683 = 0; t683 < 2; t683++) {
-            float tg683 = (float)(t683 ? 1 : -1);
-            box610(cx683 + sg683 * k683[41], cy683 + tg683 * k683[41], pfz683, k683[42], k683[42], k683[43], holzD683, k683[0]); // Eckpfosten
-        }
-    }
-    for (int b683 = 0; b683 < 2; b683++) {
-        for (int s683 = 0; s683 < 2; s683++) {
-            float sg683 = (float)(s683 ? 1 : -1);
-            float bx683 = b683 ? cx683 + sg683 * k683[41] : cx683;
-            float by683 = b683 ? cy683 : cy683 + sg683 * k683[41];
-            box610(bx683, by683, k683[44], b683 ? k683[46] : k683[45], b683 ? k683[45] : k683[46], k683[47], holzD683, k683[0]); // Traufbalken
-        }
-    }
-    box610(cx683, cy683, k683[49], k683[48], k683[48], k683[50], ziegel683, k683[0]); // Dach Stufe 1
-    box610(cx683, cy683, k683[52], k683[51], k683[51], k683[53], ziegel683, k683[55]); // Dach Stufe 2 (45 Grad)
-    int night683 = (nightAmt > k683[4]) ? 1 : 0;
-    RGBA lamp683 = night683 ? makeColor(255, 190, 90) : makeColor(190, 150, 90);
-    for (int b683 = 0; b683 < 2; b683++) {
-        for (int s683 = 0; s683 < 2; s683++) {
-            float sg683 = (float)(s683 ? 1 : -1);
-            for (int t683 = 0; t683 < 2; t683++) {
-                float tg683 = (float)(t683 ? 1 : -1);
-                float lx683 = b683 ? sg683 * k683[41] : tg683 * k683[59];
-                float ly683 = b683 ? tg683 * k683[59] : sg683 * k683[41];
-                box610(cx683 + lx683, cy683 + ly683, k683[57], k683[58], k683[58], k683[58], lamp683, k683[0], night683); // Lampenwuerfel warm
-            }
-        }
-    }
-}
-// elader683Dress: Sockel anthrazit, Korpus weiss, gruener Frontband
-// (-v, strassenabgewandt zum Markt) mit dunklem Display,
-// 2 Status-LED-Balken oben in der Front (nachts hellgruen leuchtend)
-// und Ladekabel-Buegel mit Steckerbox an der +u-Seite.
-static void __attribute__((noinline)) elader683Dress() {
-    if (cull670(k683[61], k683[62])) return;
-    float cx683 = k683[61], cy683 = k683[62], yw683 = k683[63];
-    float ca683 = cosf(yw683), sa683 = sinf(yw683);
-    RGBA anth683 = makeColor(52, 56, 62);
-    RGBA weiss683 = makeColor(242, 246, 242);
-    RGBA gruen683 = makeColor(32, 150, 80);
-    box610(cx683, cy683, k683[66] * k683[2], k683[64], k683[65], k683[66], anth683, yw683); // Sockel
-    box610(cx683, cy683, k683[70], k683[67], k683[68], k683[69], weiss683, yw683); // Korpus weiss
-    box610(cx683 - sa683 * k683[72], cy683 + ca683 * k683[72], k683[73], k683[67], k683[71], k683[74], gruen683, yw683); // Frontband -v
-    box610(cx683 - sa683 * k683[75], cy683 + ca683 * k683[75], k683[77], k683[76], k683[71] * k683[2], k683[78], makeColor(20, 28, 34), yw683); // Display dunkel
-    int night683 = (nightAmt > k683[4]) ? 1 : 0;
-    RGBA led683 = night683 ? makeColor(80, 255, 140) : makeColor(34, 130, 66);
-    for (int s683 = 0; s683 < 2; s683++) {
-        float sg683 = (float)(s683 ? 1 : -1) * k683[85];
-        box610(cx683 + ca683 * sg683 - sa683 * k683[83], cy683 + sa683 * sg683 + ca683 * k683[83], k683[84], k683[86], k683[71] * k683[2], k683[87], led683, yw683, night683); // Status-LED oben
-    }
-    for (int bg683 = 0; bg683 < 2; bg683++)
-        box610(cx683 + ca683 * k683[88], cy683 + sa683 * k683[88], bg683 ? k683[91] : k683[89], bg683 ? k683[97] : k683[96], k683[99], bg683 ? k683[87] : k683[90], anth683, yw683); // Kabelhalter + Buegelquer
-}
-// 683-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
-static void __attribute__((noinline)) emit683Dressing() {
-    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
-    apo683Dress();
-    pavillon683Dress();
-    elader683Dress();
-}
 // 686-DRESSING: halt686 (Stahlmast z=0 mit gelb-gruenem H-Schild und
 // Fahrplankasten, abends ab nightAmt>0,25 warm leuchtend), torampel686
 // (dunkelgrauer Ampelmast an der LAB-Einfahrt: gruen ruhig im Normalbetrieb,
@@ -54209,6 +54098,117 @@ static void __attribute__((noinline)) emit679Dressing() {
     wind679Dress();
 }
 
+
+// 683-DRESSING: apo683 (Notdienst-Automat + Leuchtkreuz), pavillon683
+// (Holzpavillon mit 8 Abend-Lampenwuerfeln) und elader683 (E-Ladesaeule
+// mit Display/Kabelbuegel/Status-LEDs) als opake box610 im regulaeren
+// Outdoor-Pass (normales Z-Test/Z-Write, Spieler/Fahrzeuge verdecken
+// immer sauber, 0 X-Ray, kein GEQUAL-/Overlay-Pass). Aufruf im
+// !hallOccludes478 && outdoor616()-Block nach emit667Dressing (der Block
+// plus emit683Dressing-Guard strikt !playerInHall + GS_PLAY, LAB innen
+// 100 % sauber). Nacht-Gate nightAmt > 0,25 (k683[4]) nur opake Farben.
+// EE-Budget: Direktzugriffe k683[] wie 667 (keine Lokalkopien).
+// apo683Dress: Sockel anthrazit, Korpus weiss, Deckel dunkelgruen,
+// gruener Frontband suedlich mit APOTHEKE-Schrift (Stack-Text
+// via text675Box, 0 B .sdata) und Leuchtkreuz ueber dem Deckel
+// (tags rot, nachts hellgruen leuchtend, opak).
+static void __attribute__((noinline)) apo683Dress() {
+    if (cull670(k683[6], k683[7])) return;
+    float cx683 = k683[6], cy683 = k683[7];
+    RGBA anth683 = makeColor(52, 56, 62);
+    RGBA weiss683 = makeColor(242, 246, 242);
+    RGBA gruen683 = makeColor(28, 150, 78);
+    RGBA dunkel683 = makeColor(30, 34, 38);
+    box610(cx683, cy683, k683[16] * k683[2], k683[14], k683[15], k683[16], anth683, k683[0]); // Sockel
+    float kz683 = k683[16] + k683[19] * k683[2];
+    box610(cx683, cy683, kz683, k683[17], k683[18], k683[19], weiss683, k683[0]); // Korpus weiss
+    float dz683 = kz683 + k683[19] * k683[2] + k683[20] * k683[2];
+    box610(cx683, cy683, dz683, k683[17] + k683[23], k683[18] + k683[23], k683[20], makeColor(24, 104, 58), k683[0]); // Deckel dunkelgruen
+    float fy683 = cy683 - k683[18] * k683[2] - k683[23] * k683[2];
+    box610(cx683, fy683, k683[22], k683[17], k683[23], k683[21], gruen683, k683[0]); // Frontband gruen suedlich
+    char apo683Text[10] = {'A', 'P', 'O', 'T', 'H', 'E', 'K', 'E', 0}; // 683-Fix: Stack-Text APOTHEKE (0 B .sdata; K-Glyphe via text675Box)
+    text675Box(cx683, fy683, k683[22], k683[0], -k683[1], apo683Text, k683[34], k683[23], k683[23], makeColor(245, 245, 240)); // APOTHEKE-Schrift (8 Zeichen, text675Box)
+    int night683 = (nightAmt > k683[4]) ? 1 : 0;
+    RGBA kreuz683 = night683 ? makeColor(60, 255, 110) : makeColor(205, 40, 35);
+    float ky683 = cy683 - k683[18] * k683[2] - k683[33] * k683[2];
+    for (int ki683 = 0; ki683 < 2; ki683++)
+        box610(cx683, ky683, k683[30], ki683 ? k683[31] : k683[32], k683[33], ki683 ? k683[32] : k683[31], kreuz683, k683[0], night683); // Kreuz V/H (rot/gruen)
+}
+
+// pavillon683Dress: Holzpodest buendig (z 0..0,12),
+// 4 Eckpfosten, Traufrahmen (4 Balken), zweistufiges dunkles Ziegeldach
+// (Stufe 2 um 45 Grad gedreht) und 8 Lampenwuerfeln unter
+// dem Traufrahmen (nachts warm-amber leuchtend, opak, kein Alpha).
+static void __attribute__((noinline)) pavillon683Dress() {
+    if (cull670(k683[37], k683[38])) return;
+    float cx683 = k683[37], cy683 = k683[38];
+    RGBA holz683 = makeColor(138, 98, 58);
+    RGBA holzD683 = makeColor(96, 68, 42);
+    RGBA ziegel683 = makeColor(108, 54, 44);
+    box610(cx683, cy683, k683[40] * k683[2], k683[39], k683[39], k683[40], holz683, k683[0]); // Podest dunkel
+    float pfz683 = k683[40] + k683[43] * k683[2];
+    for (int s683 = 0; s683 < 2; s683++) {
+        float sg683 = (float)(s683 ? 1 : -1);
+        for (int t683 = 0; t683 < 2; t683++) {
+            float tg683 = (float)(t683 ? 1 : -1);
+            box610(cx683 + sg683 * k683[41], cy683 + tg683 * k683[41], pfz683, k683[42], k683[42], k683[43], holzD683, k683[0]); // Eckpfosten
+        }
+    }
+    for (int b683 = 0; b683 < 2; b683++) {
+        for (int s683 = 0; s683 < 2; s683++) {
+            float sg683 = (float)(s683 ? 1 : -1);
+            float bx683 = b683 ? cx683 + sg683 * k683[41] : cx683;
+            float by683 = b683 ? cy683 : cy683 + sg683 * k683[41];
+            box610(bx683, by683, k683[44], b683 ? k683[46] : k683[45], b683 ? k683[45] : k683[46], k683[47], holzD683, k683[0]); // Traufbalken
+        }
+    }
+    box610(cx683, cy683, k683[49], k683[48], k683[48], k683[50], ziegel683, k683[0]); // Dach Stufe 1
+    box610(cx683, cy683, k683[52], k683[51], k683[51], k683[53], ziegel683, k683[55]); // Dach Stufe 2 (45 Grad)
+    int night683 = (nightAmt > k683[4]) ? 1 : 0;
+    RGBA lamp683 = night683 ? makeColor(255, 190, 90) : makeColor(190, 150, 90);
+    for (int b683 = 0; b683 < 2; b683++) {
+        for (int s683 = 0; s683 < 2; s683++) {
+            float sg683 = (float)(s683 ? 1 : -1);
+            for (int t683 = 0; t683 < 2; t683++) {
+                float tg683 = (float)(t683 ? 1 : -1);
+                float lx683 = b683 ? sg683 * k683[41] : tg683 * k683[59];
+                float ly683 = b683 ? tg683 * k683[59] : sg683 * k683[41];
+                box610(cx683 + lx683, cy683 + ly683, k683[57], k683[58], k683[58], k683[58], lamp683, k683[0], night683); // Lampenwuerfel warm
+            }
+        }
+    }
+}
+// elader683Dress: Sockel anthrazit, Korpus weiss, gruener Frontband
+// (-v, strassenabgewandt zum Markt) mit dunklem Display,
+// 2 Status-LED-Balken oben in der Front (nachts hellgruen leuchtend)
+// und Ladekabel-Buegel mit Steckerbox an der +u-Seite.
+static void __attribute__((noinline)) elader683Dress() {
+    if (cull670(k683[61], k683[62])) return;
+    float cx683 = k683[61], cy683 = k683[62], yw683 = k683[63];
+    float ca683 = cosf(yw683), sa683 = sinf(yw683);
+    RGBA anth683 = makeColor(52, 56, 62);
+    RGBA weiss683 = makeColor(242, 246, 242);
+    RGBA gruen683 = makeColor(32, 150, 80);
+    box610(cx683, cy683, k683[66] * k683[2], k683[64], k683[65], k683[66], anth683, yw683); // Sockel
+    box610(cx683, cy683, k683[70], k683[67], k683[68], k683[69], weiss683, yw683); // Korpus weiss
+    box610(cx683 - sa683 * k683[72], cy683 + ca683 * k683[72], k683[73], k683[67], k683[71], k683[74], gruen683, yw683); // Frontband -v
+    box610(cx683 - sa683 * k683[75], cy683 + ca683 * k683[75], k683[77], k683[76], k683[71] * k683[2], k683[78], makeColor(20, 28, 34), yw683); // Display dunkel
+    int night683 = (nightAmt > k683[4]) ? 1 : 0;
+    RGBA led683 = night683 ? makeColor(80, 255, 140) : makeColor(34, 130, 66);
+    for (int s683 = 0; s683 < 2; s683++) {
+        float sg683 = (float)(s683 ? 1 : -1) * k683[85];
+        box610(cx683 + ca683 * sg683 - sa683 * k683[83], cy683 + sa683 * sg683 + ca683 * k683[83], k683[84], k683[86], k683[71] * k683[2], k683[87], led683, yw683, night683); // Status-LED oben
+    }
+    for (int bg683 = 0; bg683 < 2; bg683++)
+        box610(cx683 + ca683 * k683[88], cy683 + sa683 * k683[88], bg683 ? k683[91] : k683[89], bg683 ? k683[97] : k683[96], k683[99], bg683 ? k683[87] : k683[90], anth683, yw683); // Kabelhalter + Buegelquer
+}
+// 683-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
+static void __attribute__((noinline)) emit683Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    apo683Dress();
+    pavillon683Dress();
+    elader683Dress();
+}
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
