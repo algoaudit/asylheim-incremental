@@ -4907,6 +4907,41 @@ static volatile float k666[138] __attribute__((section(".data"))) = {
     1.9f,                       // 129 Kasten-Breite (blau/creme Aufbau; Huelle s. 69)
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 130..137 Reserve
 };
+// ---- 678 V101 NIEDERSACHSEN-LANDSCHAFT (LAB<->Dorf, Zufahrt-Seg5):
+// heuballen678 (6 goldene Stroh-Quaderballen als Pyramide 3-2-1 mit
+// dunkler Bindeschnur, bodenbuendig z=0, Huell-Kollision) >=8,0 m ab
+// Fahrbahnkante; weidezaun678 (11 Holzpfosten + 2 Holzlatten, 1,15 m,
+// Pfosten-Kollision) parallel zur Feldkante >=4,5 m ab Fahrbahnkante;
+// rast678 (Holzbank + weisser Kilometerstein mit schwarzer Kappe,
+// HESEPE 500M) >=3,0 m ab Fahrbahnkante. Alle neuen Floats in EINER
+// .data-Tabelle k678 (0 neue .lit4, 0 neue GS-Texturen, GP-neutral),
+// alle 3D-Teile opak box610 im Outdoor-Pass, strikt !playerInHall().
+static volatile float k678[82] __attribute__((section(".data"))) = {
+    3600.0f, 1.0f, 0.5f, 2.0f,               // 0 Culling^2 ab viewEye (60 m), 1 eins, 2 halb, 3 zwei (Formelbasis statt Literale)
+    -594.4619f, 336.5137f, -0.621660f,              // 4,5,6 heuballen678 Mitte x/y + Yaw (= Zufahrt-Seg5 (-618,338)->(-551,290), geo678pick)
+    1.5f, 0.95f, 0.55f, 1.0f,                // 7..10 Ballen Laenge/Breite/Hoehe/Schritt (Quader, Stapel 3-2-1, z0-bodenbuendig)
+    0.18f, 0.04f,                            // 11,12 Bindeschnur: Laenge, Ueberstand (dunkler Querring je Ballen)
+    0.8f, 1.5f, 1.6f, 2.95f,                 // 13..16 Huell-/Kollisionsbox: halbe Laenge/Breite, volle Laenge/Breite (AABB)
+    -600.5673f, 334.8600f,                      // 17,18 weidezaun678 Mitte x/y (gleiche Feldkante, t16/off7.6)
+    3.0f, 0.15f, 1.15f, 30.3f,               // 19..22 Zaun: Pfosten-Schritt (10 Felder), Pfosten-Breite/Hoehe, Latten-Laenge
+    0.14f, 0.05f, 0.95f, 0.55f,              // 23..26 Latten: Hoehe/Dicke, Mitten-z oben/unten (2 horizontale Holzlatten)
+    -0.1f, 0.15f,                            // 27,28 Latten-Versatz strassenseitig (-v), Zaun-Huell-halbe Breite
+    -567.7037f, 310.3318f,                      // 29,30 rast678 Bankmitte x/y (t57/off6.8, halbe Strecke LAB<->Ortsrand)
+    1.8f, 0.42f, 0.45f, 0.07f,               // 31..34 Bank: Laenge, Sitz-Tiefe, Sitz-Mitten-z, Sitz-Dicke
+    0.7f, 0.08f, 0.38f, 0.3f,                // 35..38 Bein-Versatz/Laenge/Tiefe, Sitz-Versatz quer (+v Feldseite)
+    0.55f, 0.07f, 0.95f, 0.14f,              // 39..42 Lehne: Versatz quer, Pfosten-Breite/Hoehe, Planken-Hoehe
+    0.72f, 0.88f,                            // 43,44 Lehnenplanken Mitten-z (2x)
+    1.6f, 0.1f, 0.95f, 0.35f,                // 45..48 Stein: Versatz laengs/quer, Breite(laengs)/Tiefe(quer)
+    1.0f, 1.03f, 0.43f, 0.18f,               // 49..52 Stein-Hoehe, Kappe Breite/Tiefe/Hoehe (schwarz)
+    1.09f,                                   // 53 Kappe Mitten-z
+    0.018f, 0.2f, 0.02f, 0.62f,              // 54..57 HESEPE-500M-Schrift: Pixelmass, Frontversatz, Dicke, Mitten-z
+    0.61f, 0.26f, 1.55f, 0.42f,              // 58..61 rast-Huelle: Versatz laengs/quer (Bank+Stein), halbe Laenge/Breite
+    1.9f, 0.85f, 1.0f, 0.5f,                 // 62..65 Kollisionsboxen: Bank volle Laenge/Breite, Stein volle Laenge/Breite
+    7.0f, 4.0f, 7.0f, 1.0f, 7.0f,             // 66..70 Glyphe '5' (3x5, Zeile0 oben): 111/100/111/001/111
+    7.0f, 5.0f, 5.0f, 5.0f, 7.0f,             // 71..75 Glyphe '0': 111/101/101/101/111
+    5.0f, 7.0f, 7.0f, 5.0f, 5.0f,             // 76..80 Glyphe 'M': 101/111/111/101/101 (627 ohne M/Ziffern)
+    0.0f,                                    // 81 Reserve/Null
+};
 static volatile float k675[64] __attribute__((section(".data"))) = {
     3600.0f,                    // 0 Cullingradius^2 ab viewEye (60 m, wie 666)
     0.5f,                       // 1 halb (Formelbasis statt Literale)
@@ -23287,6 +23322,22 @@ static void build675Collisions(void) {
         addCollisionBox(k675[19 + s675 * 3], k675[20 + s675 * 3], k675[53], k675[53]);
     addCollisionBox(k675[34], k675[35], k675[54], k675[54]);
 }
+// 678-KOLLISIONEN: Heuballen-Huelle (AABB aus Yaw-Ausdehnung), Zaun-
+// Pfosten einzeln, Bank- + Stein-Huellen (einmalig in buildVillage).
+static void build678Collisions(void) {
+    float fx678 = cosf(k678[6]), fy678 = sinf(k678[6]);
+    float ax678 = fx678, ay678 = fy678;
+    if (ax678 < 0) ax678 = -ax678;
+    if (ay678 < 0) ay678 = -ay678;
+    addCollisionBox(k678[4], k678[5], ax678 * k678[15] + ay678 * k678[16], ay678 * k678[15] + ax678 * k678[16]); // heuballen678 Huelle
+    for (int p678 = 0; p678 < 11; p678++) {
+        float ao678 = (float)(p678 - 5) * k678[19];
+        addCollisionBox(k678[17] + fx678 * ao678, k678[18] + fy678 * ao678, k678[20], k678[20]); // weidezaun678 Pfosten
+    }
+    addCollisionBox(k678[29], k678[30], ax678 * k678[62] + ay678 * k678[63], ay678 * k678[62] + ax678 * k678[63]); // rast678 Bank-Huelle
+    addCollisionBox(k678[29] + fx678 * k678[45] - fy678 * k678[46], k678[30] + fy678 * k678[45] + fx678 * k678[46], ax678 * k678[64] + ay678 * k678[65], ay678 * k678[64] + ax678 * k678[65]); // rast678 Stein-Huelle
+}
+
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -23921,6 +23972,7 @@ static void buildVillage() {
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
     build646Collisions(); // 646 Stapler/Pokal/Bogen-Kollisionen (einmalig)
     build666Collisions(); // 666 Obststand/Eiswagen-Kollisionen (einmalig)
+    build678Collisions(); // 678 Heuballen/Zaun/Bank/Stein-Kollisionen (einmalig)
     build675Collisions(); // 675 Schild/Tafel-Kollisionen (einmalig)
     build670Collisions(); // 670 Pfandautomat-Kollision (einmalig)
     build671Collisions(); // 671 Bank/Korb/Tafel-Kollisionen (einmalig)
@@ -53287,6 +53339,112 @@ static void __attribute__((noinline)) emit675Dressing() {
     schilder675Dress();
     tafel675Dress();
 }
+// 678-SCHRIFT: 3x5-Pixel wie 627 (Buchstaben via glyph627At), Ziffern/
+// M aus k678-Glyphen (66..80), beidseitig lesbar wie text666Box.
+static void text678Box(float cx678, float cy678, float cz678, float yaw678, float side678,
+                                                 const char *text678, RGBA col678) {
+    float px678 = k678[54], off678 = k678[55], thick678 = k678[56], hb678 = k678[2], zw678 = k678[3];
+    float fx678 = cosf(yaw678), fy678 = sinf(yaw678);
+    float nx678 = -fy678 * side678, ny678 = fx678 * side678;
+    int n678 = 0; while (text678[n678]) n678++;
+    float tot678 = (float)(n678 * 4 - 1) * px678;
+    float u0678 = px678 * hb678 - tot678 * hb678;
+    for (int ci678 = 0; ci678 < n678; ci678++) {
+        char ch678 = text678[ci678];
+        if (ch678 == ' ') continue;
+        int gb678 = -1;
+        if ((int)ch678 == 53) gb678 = 66; else if ((int)ch678 == 48) gb678 = 71; else if ((int)ch678 == 77) gb678 = 76;
+        for (int row678 = 0; row678 < 5; row678++) {
+            int mask678 = (gb678 >= 0) ? (int)k678[gb678 + row678] : glyph627At(glyphIdx627(ch678), row678);
+            for (int cc678 = 0; cc678 < 3; cc678++) {
+                if (!(mask678 & (1 << (2 - cc678)))) continue;
+                float u678 = u0678 + (float)(ci678 * 4 + cc678) * px678;
+                if (side678 > 0) u678 = -u678;
+                float zz678 = cz678 + (zw678 - (float)row678) * px678;
+                box610(cx678 + fx678 * u678 + nx678 * off678, cy678 + fy678 * u678 + ny678 * off678, zz678, px678, thick678, px678, col678, yaw678);
+            }
+        }
+    }
+}
+
+// heuballen678: 6 goldgelbe Stroh-Quaderballen als Pyramide (unten 3,
+// Mitte 2, oben 1) mit dunkler Bindeschnur je Ballen, bodenbuendig
+// (unterste Lage Mitten-z = H/2), Stapel-Huell-Kollision in
+// build678Collisions. Yaw = Zufahrt-Seg5 (parallel zur Feldkante).
+static int cull678(float x678, float y678) {
+    float dx678 = x678 - viewEye[0], dy678 = y678 - viewEye[1];
+    return dx678 * dx678 + dy678 * dy678 > k678[0];
+}
+// heuballen678: 6 goldgelbe Stroh-Quaderballen als Pyramide (unten 3,
+// Mitte 2, oben 1) mit dunkler Bindeschnur je Ballen, bodenbuendig
+// (unterste Lage Mitten-z = H/2), Stapel-Huell-Kollision in
+// build678Collisions. Yaw = Zufahrt-Seg5 (parallel zur Feldkante).
+// EE: lokale t678-Kopie wie 646 statt volatiler k678-Zugriffe.
+static void __attribute__((noinline)) heuballen678Dress() {
+    if (cull678(k678[4], k678[5])) return;
+    float fx678 = cosf(k678[6]), fy678 = sinf(k678[6]);
+    float rx678 = -fy678, ry678 = fx678;
+    RGBA stroh678 = makeColor(232, 196, 96), schnur678 = makeColor(118, 90, 50);
+    float bw678 = k678[8] + k678[12], bh678 = k678[9] + k678[12];
+    for (int lv678 = 0; lv678 < 3; lv678++) {
+        int cnt678 = 3 - lv678;
+        for (int b678 = 0; b678 < cnt678; b678++) {
+            float ao678 = ((float)b678 - (float)(cnt678 - 1) * k678[2]) * k678[10];
+            float zc678 = k678[9] * ((float)lv678 + k678[2]);
+            float bx678 = k678[4] + rx678 * ao678, by678 = k678[5] + ry678 * ao678;
+            box610(bx678, by678, zc678, k678[7], k678[8], k678[9], stroh678, k678[6]); // Strohballen goldgelb
+            box610(bx678, by678, zc678, k678[11], bw678, bh678, schnur678, k678[6]); // Bindeschnur dunkel
+        }
+    }
+}
+// weidezaun678: 10-Feld-Holz-Weidezaun entlang der Feldkante (11
+// Pfosten, 2 horizontale Holzlatten strassenseitig, Hoehe 1,15 m),
+// sauber parallel zur Zufahrt-Seg5, Pfosten-Kollision einzeln.
+static void __attribute__((noinline)) weidezaun678Dress() {
+    if (cull678(k678[17], k678[18])) return;
+    float fx678 = cosf(k678[6]), fy678 = sinf(k678[6]);
+    float rx678 = -fy678, ry678 = fx678;
+    RGBA latt678 = makeColor(150, 118, 78), pfos678 = makeColor(112, 80, 46);
+    for (int r678 = 0; r678 < 2; r678++)
+        box610(k678[17] + rx678 * k678[27], k678[18] + ry678 * k678[27], r678 ? k678[25] : k678[26], k678[22], k678[24], k678[23], latt678, k678[6]); // Holzlatten (2x laengs)
+    for (int p678 = 0; p678 < 11; p678++) {
+        float ao678 = (float)(p678 - 5) * k678[19];
+        box610(k678[17] + fx678 * ao678, k678[18] + fy678 * ao678, k678[21] * k678[2], k678[20], k678[20], k678[21], pfos678, k678[6]); // Holzpfosten
+    }
+}
+// rast678: schlichte Holzbank (Sitz, Beinpaar, Lehnenpfosten + 2
+// Lehnenplanken) + weisser Kilometerstein mit schwarzer Kappe und
+// HESEPE-500M-Schrift beidseitig (Front quer zur Strasse). Bank- und
+// Stein-Kollision in build678Collisions.
+static void __attribute__((noinline)) rast678Dress() {
+    if (cull678(k678[29], k678[30])) return;
+    float t678[82];
+    memcpy(t678, (const void *)(const float *)k678, sizeof(t678));
+    float fx678 = cosf(t678[6]), fy678 = sinf(t678[6]);
+    float rx678 = -fy678, ry678 = fx678;
+    RGBA holz678 = makeColor(142, 104, 60), dunk678 = makeColor(92, 70, 46);
+    float sx678 = t678[29] + rx678 * t678[38], sy678 = t678[30] + ry678 * t678[38];
+    box610(sx678, sy678, t678[33], t678[31], t678[32], t678[34], holz678, t678[6]); // Sitzplatte
+    float legH678 = t678[33] - t678[34] * t678[2];
+    for (int s678 = -1; s678 <= 1; s678 += 2) {
+        float fs678 = (float)s678;
+        float lx678 = t678[29] + fx678 * fs678 * t678[35] + rx678 * t678[38], ly678 = t678[30] + fy678 * fs678 * t678[35] + ry678 * t678[38];
+        box610(lx678, ly678, legH678 * t678[2], t678[36], t678[37], legH678, dunk678, t678[6]); // Beinpaar
+        float bx678 = t678[29] + fx678 * fs678 * t678[35] + rx678 * t678[39], by678 = t678[30] + fy678 * fs678 * t678[35] + ry678 * t678[39];
+        box610(bx678, by678, t678[41] * t678[2], t678[40], t678[40], t678[41], dunk678, t678[6]); // Lehnenpfosten
+    }
+    for (int b678 = 0; b678 < 2; b678++)
+        box610(t678[29] + rx678 * t678[39], t678[30] + ry678 * t678[39], b678 ? t678[44] : t678[43], t678[31], t678[40], t678[42], holz678, t678[6]); // Lehnenplanken
+    float stx678 = t678[29] + fx678 * t678[45] + rx678 * t678[46], sty678 = t678[30] + fy678 * t678[45] + ry678 * t678[46];
+    box610(stx678, sty678, t678[49] * t678[2], t678[47], t678[48], t678[49], makeColor(245, 245, 240), t678[6]); // Kilometerstein weiss
+    box610(stx678, sty678, t678[53], t678[50], t678[51], t678[52], makeColor(25, 25, 28), t678[6]); // Schwarze Kappe
+    for (int s678 = -1; s678 <= 1; s678 += 2)
+        text678Box(stx678, sty678, t678[57], t678[6], (float)s678, "HESEPE 500M", makeColor(20, 20, 20));
+}
+// 678-DRESSING: heuballen678/weidezaun678/rast678 als opake box610 im
+// regulaeren Outdoor-Pass wie 666 (Direktaufrufe im Block, normales
+// Z-Test/Z-Write, 0 X-Ray). Der !hallOccludes478 && outdoor616()-Block
+// guardet strikt !playerInHall + GS_PLAY, LAB innen 100 % sauber.
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -54371,6 +54529,7 @@ s_figTex548 = 0; // 548
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
+    heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
     emit677Dressing(); // 677 brake677/rev677/blink677 opak (box610, Outdoor-Pass direkt am Bulli)
     blaulicht674(); // 674 blaulicht674 Wechselblaulicht opak (box610, Outdoor-Block guardet !playerInHall)
