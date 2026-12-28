@@ -4906,6 +4906,43 @@ static volatile float k666[138] __attribute__((section(".data"))) = {
     1.9f,                       // 129 Kasten-Breite (blau/creme Aufbau; Huelle s. 69)
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 130..137 Reserve
 };
+static volatile float k675[64] __attribute__((section(".data"))) = {
+    3600.0f,                    // 0 Cullingradius^2 ab viewEye (60 m, wie 666)
+    0.5f,                       // 1 halb (Formelbasis statt Literale)
+    2.0f,                       // 2 zwei (Formelbasis, Glyphen-Mittenzeile)
+    90.0f,                      // 3 tafel675 Cooldown s (einmal je 90 s)
+    10.0f,                      // 4 tafel675 Betrag EUR (creditGeldNow)
+    5.76f,                      // 5 tafel675 Zone^2 (2,4 m zu Fuss)
+    3.5f,                       // 6 Meldungsdauer s
+    2.45f,                      // 7 Schild-Pfostenhoehe m (Stahl)
+    2.08f,                      // 8 Schild-Tafel Mitten-z m
+    1.30f, 0.36f, 0.07f,        // 9,10,11 Schild-Rahmen B/H/T m (schwarz)
+    1.16f, 0.24f, 0.09f,        // 12,13,14 Schild-Tafel B/H/T m (weiss)
+    0.09f,                      // 15 Schild-Pfosten B/T m
+    0.026f,                     // 16 Schild-Schrift Pixelmass m
+    0.06f, 0.015f,              // 17,18 Schild-Text Versatz/Dicke m
+    -71.0f, -19.0f, 2.1447f,                      // 19,20,21 REGERSTR x/y/yaw (West-Kreuzung)
+    199.0f, -112.0f, 0.2116f,                      // 22,23,24 BAHNHOFSTR x/y/yaw (Abzweig Bahnhof)
+    145.0f, -179.0f, 2.6624f,                      // 25,26,27 KIRCHWEG x/y/yaw (Abzweig Kirche)
+    -16.0f, -252.0f, 1.2841f,                      // 28,29,30 SCHULWEG x/y/yaw (Abzweig Schule)
+    -22.0f, 4.0f, 2.0833f,                      // 31,32,33 DORFPLATZ x/y/yaw (West-Zugang)
+    -14.0f, 13.0f, -2.3562f,   // 34,35,36 tafel675 Mitte/Yaw (NW Dorfplatz)
+    0.10f,                      // 37 Tafel-Pfosten B/T m (Holz)
+    1.55f,                      // 38 Tafel-Pfostenhoehe m
+    0.65f,                      // 39 Tafel-Pfosten Versatz entlang Basis
+    1.70f, 1.05f, 0.08f,        // 40,41,42 Tafel-Rahmen B/H/T m (Holz)
+    1.45f,                      // 43 Tafel Mitten-z m
+    1.56f, 0.92f, 0.095f,       // 44,45,46 Tafel-Einsatz B/H/T m (creme)
+    0.055f, 0.24f,              // 47,48 Kopfschrift Px/Versatz +z m
+    0.04f, -0.20f,              // 49,50 Fusszeile Px/Versatz +z m
+    0.055f, 0.02f,              // 51,52 Tafel-Text Versatz/Dicke m
+    0.24f,                      // 53 Schild-Kollision B/T m (klein, Pfosten)
+    1.50f,                      // 54 Tafel-Kollision AABB B/T m (45 Grad)
+    0.30f, 0.08f,               // 55,56 Tafel-Fuss B/H m
+    1.80f, 0.16f, 0.09f,        // 57,58,60 Tafel-Abschlussleiste B/T/H m
+    2.02f,                      // 59 Tafel-Abschlussleisten Mitten-z m
+    0.0f, 0.0f, 0.0f            // 61,62,63 Reserve
+};
 
 // ---- 670 V102 DORF-NEBENJOBS: pfand670/post670/hydrant670 ----
 // Alle neuen Floats in EINER .data-Tabelle k670 (GP-Schonung wie 666),
@@ -7396,6 +7433,36 @@ static void zelle640HintOverride(void) {
     if (nb499ShopOpen) return;
     if (playerInHall()) return;
     if (zelleCd640 <= 0.0f && zelle640Near()) strcpy(hintText, "X: BUECHERZELLE (+5 EUR)");
+}
+// 675-TAFEL: Entdecker-Tafel zu Fuss < 2,4 m, X gibt +10 EUR (90 s Cooldown).
+// Zone disjunkt zu 640-Zelle/666-Staenden/670-Pfand (Validator). Strikt
+// !playerInHall() + !drivingBulli wie 640/666 (sale666Ok-Muster).
+static float tafelCd675 __attribute__((section(".bss"))) = 0.0f;
+static int tafel675Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx675 = playerX - k675[34], dy675 = playerY - k675[35];
+    return dx675 * dx675 + dy675 * dy675 <= k675[5];
+}
+static void tafel675FrameHook(float dt, unsigned int pressed) {
+    if (tafelCd675 > 0.0f) tafelCd675 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (playerInHall()) return;
+    if (!tafel675Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (tafelCd675 > 0.0f) { showMsg("DORF-INFO PAUSIERT KURZ", "ALLE 90 SEKUNDEN NEU LESBAR", "HESEPE DORF-INFO", "DORFPLATZ NORDWEST", 200, 220, 255, k675[6], false); audioTone(2); return; }
+    tafelCd675 = k675[3];
+    creditGeldNow((int)k675[4]);
+    showMsg("HESEPE ENTDECKT +10 EUR", "TAFEL GELESEN - DORF KENNENLERNEN", "ALLE 90 SEKUNDEN NEU LESBAR", "HESEPE DORF-INFO", 255, 205, 80, k675[6], false);
+    audioTone(1);
+    printf("[tafel675] geld=%d\n", geld);
+    fflush(stdout);
+}
+static void tafel675HintOverride(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return;
+    if (nb499ShopOpen) return;
+    if (playerInHall()) return;
+    if (tafelCd675 <= 0.0f && tafel675Near()) strcpy(hintText, "X: DORF-INFO LESEN (+10 EUR)");
 }
 // 666-OBST/EIS: Kaeufe zu Fuss draussen (strikt !playerInHall(), !drivingBulli
 // wie 641, gemeinsame sale666Ok-Guards). obst666 <2,4 m: X = -2 EUR/+15 LP
@@ -23124,6 +23191,12 @@ static void build671Collisions(void) {
     addCollisionBox(k671[63], k671[64], k671[85], k671[86]);
 }
 
+// 675-KOLLISIONEN: Schild-Pfosten klein + Tafel-AABB (einmalig in buildVillage).
+static void build675Collisions(void) {
+    for (int s675 = 0; s675 < 5; s675++)
+        addCollisionBox(k675[19 + s675 * 3], k675[20 + s675 * 3], k675[53], k675[53]);
+    addCollisionBox(k675[34], k675[35], k675[54], k675[54]);
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -23758,6 +23831,7 @@ static void buildVillage() {
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
     build646Collisions(); // 646 Stapler/Pokal/Bogen-Kollisionen (einmalig)
     build666Collisions(); // 666 Obststand/Eiswagen-Kollisionen (einmalig)
+    build675Collisions(); // 675 Schild/Tafel-Kollisionen (einmalig)
     build670Collisions(); // 670 Pfandautomat-Kollision (einmalig)
     build671Collisions(); // 671 Bank/Korb/Tafel-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
@@ -33908,6 +33982,7 @@ static void updateGame(float dt, float elapsed) {
     kiosk637FrameHook(dt, pressed); // 637 kiosk637
     zelle640FrameHook(dt, pressed); // 640 Buecherzelle-Tipp
     obst666FrameHook(dt, pressed); // 666 Obststand-Kauf
+    tafel675FrameHook(dt, pressed); // 675 Entdecker-Tafel +10 EUR
     eis666FrameHook(dt, pressed); // 666 Eiswagen-Kauf
     pfand670FrameHook(dt, pressed); // 670 Flaschenpfand-Automat (+8 EUR)
     post670FrameHook(dt, pressed); // 670 Briefkasten-Postjob (+6 EUR)
@@ -36282,6 +36357,7 @@ static void updateGame(float dt, float elapsed) {
     pokal646HintOverride(); // 646 pokal646 Hinweis X: V100 BONUS (+50 EUR)
     zelle640HintOverride(); // 640 Buecherzelle
     obst666HintOverride(); // 666 Obststand
+    tafel675HintOverride(); // 675 Entdecker-Tafel Hinweis
     eis666HintOverride(); // 666 Eiswagen
     pfand670HintOverride(); // 670 Pfandautomat
     post670HintOverride(); // 670 Briefkasten-Postjob
@@ -52738,6 +52814,92 @@ static void __attribute__((noinline)) emit677Dressing() {
                          k677[28], k677[26], k677[27], rot677, bulliYaw, 1); // brake677 3. Bremsleuchte oben mittig
 }
 
+// 675-DRESSING: 5 klassische deutsche Strassenschilder (weiss, schwarzer
+// Rand, Stahlpfosten 2,45 m) an freien Kreuzungs-Ecken + Holz-Info-Stele
+// am NW-Rand des Dorfplatzes, alles opake box610 im Outdoor-Pass (Z-Test/
+// Z-Write wie 627/640/666). Strikt !playerInHall() (LAB innen 0 Draws).
+// Schrift beidseitig auf 3x5-Glyphen (glyph627-Basis wie text640Box,
+// K/I/U-Masken wie 640/666 ergaenzt, da 627 kein I/U/K fuehrt).
+static void __attribute__((noinline)) text675Box(float cx, float cy, float cz, float yaw, float side,
+                                                 const char *text, float px, float off, float thick, RGBA col) {
+    float fx675 = cosf(yaw), fy675 = sinf(yaw);
+    float nx675 = -fy675 * side, ny675 = fx675 * side;
+    int n675 = 0; while (text[n675]) n675++;
+    float tot675 = (float)(n675 * 4 - 1) * px;
+    static const int kK675[5] = {5, 6, 4, 6, 5}; // K-Bits wie text640Box
+    static const int kI675[5] = {7, 2, 2, 2, 7}; // I-Bits wie text666Box
+    static const int kU675[5] = {5, 5, 5, 5, 7}; // U-Bits (627 ohne U)
+    for (int ci675 = 0; ci675 < n675; ci675++) {
+        char ch675 = text[ci675];
+        if (ch675 == ' ') continue;
+        int g675 = glyphIdx627(ch675);
+        for (int row675 = 0; row675 < 5; row675++) {
+            int mask675 = (ch675 == 'K') ? kK675[row675] : (ch675 == 'I') ? kI675[row675] : (ch675 == 'U') ? kU675[row675] : glyph627At(g675, row675);
+            for (int col675 = 0; col675 < 3; col675++) {
+                if (!(mask675 & (1 << (2 - col675)))) continue;
+                float u675 = -tot675 * k675[1] + (float)(ci675 * 4 + col675) * px + px * k675[1];
+                if (side > 0.0f) u675 = -u675;
+                float zz675 = cz + (k675[2] - (float)row675) * px;
+                box610(cx + fx675 * u675 + nx675 * off, cy + fy675 * u675 + ny675 * off,
+                       zz675, px, thick, px, col, yaw);
+            }
+        }
+    }
+}
+static void __attribute__((noinline)) label675(int idx675, char *buf675) {
+    int n675 = 0;
+    if (idx675 == 0) { buf675[n675++] = 'R'; buf675[n675++] = 'E'; buf675[n675++] = 'G'; buf675[n675++] = 'E'; buf675[n675++] = 'R'; buf675[n675++] = 'S'; buf675[n675++] = 'T'; buf675[n675++] = 'R'; }
+    else if (idx675 == 1) { buf675[n675++] = 'B'; buf675[n675++] = 'A'; buf675[n675++] = 'H'; buf675[n675++] = 'N'; buf675[n675++] = 'H'; buf675[n675++] = 'O'; buf675[n675++] = 'F'; buf675[n675++] = 'S'; buf675[n675++] = 'T'; buf675[n675++] = 'R'; }
+    else if (idx675 == 2) { buf675[n675++] = 'K'; buf675[n675++] = 'I'; buf675[n675++] = 'R'; buf675[n675++] = 'C'; buf675[n675++] = 'H'; buf675[n675++] = 'W'; buf675[n675++] = 'E'; buf675[n675++] = 'G'; }
+    else if (idx675 == 3) { buf675[n675++] = 'S'; buf675[n675++] = 'C'; buf675[n675++] = 'H'; buf675[n675++] = 'U'; buf675[n675++] = 'L'; buf675[n675++] = 'W'; buf675[n675++] = 'E'; buf675[n675++] = 'G'; }
+    else if (idx675 == 4) { buf675[n675++] = 'D'; buf675[n675++] = 'O'; buf675[n675++] = 'R'; buf675[n675++] = 'F'; buf675[n675++] = 'P'; buf675[n675++] = 'L'; buf675[n675++] = 'A'; buf675[n675++] = 'T'; buf675[n675++] = 'Z'; }
+    else if (idx675 == 5) { buf675[n675++] = 'H'; buf675[n675++] = 'E'; buf675[n675++] = 'S'; buf675[n675++] = 'E'; buf675[n675++] = 'P'; buf675[n675++] = 'E'; }
+    else { buf675[n675++] = 'D'; buf675[n675++] = 'O'; buf675[n675++] = 'R'; buf675[n675++] = 'F'; buf675[n675++] = ' '; buf675[n675++] = 'I'; buf675[n675++] = 'N'; buf675[n675++] = 'F'; buf675[n675++] = 'O'; }
+    buf675[n675] = '\0';
+}
+static void __attribute__((noinline)) schilder675Dress() {
+    RGBA steel675 = makeColor(92, 98, 104), dark675 = makeColor(24, 26, 30), white675 = makeColor(242, 244, 238);
+    char lb675[12];
+    for (int s675 = 0; s675 < 5; s675++) {
+        float sx675 = k675[19 + s675 * 3], sy675 = k675[20 + s675 * 3], syaw675 = k675[21 + s675 * 3];
+        float dx675 = sx675 - viewEye[0], dy675 = sy675 - viewEye[1];
+        if (dx675 * dx675 + dy675 * dy675 > k675[0]) continue;
+        label675(s675, lb675);
+        box610(sx675, sy675, k675[7] * k675[1], k675[15], k675[15], k675[7], steel675, syaw675); // Stahlpfosten
+        box610(sx675, sy675, k675[8], k675[9], k675[11], k675[10], dark675, syaw675); // schwarzer Rahmen
+        box610(sx675, sy675, k675[8], k675[12], k675[14], k675[13], white675, syaw675); // weisse Tafel beidseitig
+        for (int sd675 = -1; sd675 <= 1; sd675 += 2)
+            text675Box(sx675, sy675, k675[8], syaw675, (float)sd675, lb675, k675[16], k675[17], k675[18], dark675);
+    }
+}
+static void __attribute__((noinline)) tafel675Dress() {
+    float cx675 = k675[34], cy675 = k675[35], cyaw675 = k675[36];
+    float dx675 = cx675 - viewEye[0], dy675 = cy675 - viewEye[1];
+    if (dx675 * dx675 + dy675 * dy675 > k675[0]) return;
+    float fx675 = cosf(cyaw675), fy675 = sinf(cyaw675);
+    RGBA wood675 = makeColor(150, 104, 58), woodD675 = makeColor(92, 62, 38), cream675 = makeColor(250, 238, 198), ink675 = makeColor(30, 30, 34);
+    char lb675[12];
+    for (int s675 = -1; s675 <= 1; s675 += 2) {
+        float px675 = cx675 + fx675 * (float)s675 * k675[39], py675 = cy675 + fy675 * (float)s675 * k675[39];
+        box610(px675, py675, k675[38] * k675[1], k675[37], k675[37], k675[38], wood675, cyaw675); // Holzpfosten
+        box610(px675, py675, k675[56] * k675[1], k675[55], k675[55], k675[56], woodD675, cyaw675); // Fuss
+    }
+    box610(cx675, cy675, k675[43], k675[40], k675[42], k675[41], woodD675, cyaw675); // Holzrahmen
+    box610(cx675, cy675, k675[43], k675[44], k675[46], k675[45], cream675, cyaw675); // Creme-Einsatz
+    box610(cx675, cy675, k675[59], k675[57], k675[58], k675[60], wood675, cyaw675); // Abschlussleiste
+    for (int sd675 = -1; sd675 <= 1; sd675 += 2) {
+        float fs675 = (float)sd675;
+        label675(5, lb675);
+        text675Box(cx675, cy675, k675[43] + k675[48], cyaw675, fs675, lb675, k675[47], k675[51], k675[52], ink675);
+        label675(6, lb675);
+        text675Box(cx675, cy675, k675[43] + k675[50], cyaw675, fs675, lb675, k675[49], k675[51], k675[52], ink675);
+    }
+}
+static void __attribute__((noinline)) emit675Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    schilder675Dress();
+    tafel675Dress();
+}
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -53822,6 +53984,7 @@ s_figTex548 = 0; // 548
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
+    emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
     emit677Dressing(); // 677 brake677/rev677/blink677 opak (box610, Outdoor-Pass direkt am Bulli)
     blaulicht674(); // 674 blaulicht674 Wechselblaulicht opak (box610, Outdoor-Block guardet !playerInHall)
     emit673Voegel(); // 673 voegel673 kreisende Dorfvoegel opak (box610, Outdoor-Block guardet !playerInHall)
