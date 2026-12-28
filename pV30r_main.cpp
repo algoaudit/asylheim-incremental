@@ -4718,6 +4718,50 @@ static volatile float k666[138] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 130..137 Reserve
 };
 
+// ---- 670 V102 DORF-NEBENJOBS: pfand670/post670/hydrant670 ----
+// Alle neuen Floats in EINER .data-Tabelle k670 (GP-Schonung wie 666),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. Slot-Basis je Job 6 Werte
+// (Pos x/y, Zone^2, Bonus EUR, Cooldown s, Meldungsdauer s) ab Index 2.
+// pfand670: kompakter grauer/gruener Flaschenpfand-Automat buendig an
+// der Markt-Suedwand (4,5/-5,85; Wand y=-5,5). Probe670: >=8,8 m zu
+// Markt-Tuer (8,3.5)/630-Markise/618-Stehtischen, 10,76 m zur
+// 631b-Marktbucht, 12,78 m zur Reger-Mittellinie. X <2,4 m: +8 EUR,
+// 45 s Cooldown. post670: nutzt den bestehenden gelben 622-Briefkasten
+// K2 (3,2/-27,8 = k622[73,74]) am Dorfplatz, keine neue Geometrie;
+// X <2,3 m: +6 EUR, 45 s Cooldown; disjunkt zu 632-Schaukasten
+// (keine Interaktion, Fussabdruck >=3,3 m), 636-Baecker (2,2 m) und
+// 666-Eiswagen (2,6 m). hydrant670: nutzt den bestehenden roten
+// 631b-Standhydranten vor der Feuerwehr Hesepe (97,44/-289,27 =
+// k631[36,37]); X <2,4 m zu Fuss: +12 EUR, 60 s Cooldown, danach
+// 2,0 s hellblauer Wasserstrahl-Bogen (+v-Stutzen, 5 Tropfenboxen
+// opak box610). Alle Jobs strikt !playerInHall(), zu Fuss.
+// Cooldown-/Timer-Statics .bss => Delta .sdata+.sbss = 0 B.
+static volatile float k670[64] __attribute__((section(".data"))) = {
+    3600.0f,                  // 0 Cullingradius^2 ab viewEye (60 m)
+    0.25f,                    // 1 Nacht-Schwelle (nightAmt>, Reserve wie 666)
+    4.5f, -5.85f,             // 2,3 pfand670 Mitte x/y (Markt-Suedwand, Probe670)
+    5.76f, 8.0f, 45.0f, 3.5f, // 4 Zone^2 (2,4 m), 5 Bonus EUR, 6 Cooldown s, 7 Meldungsdauer s
+    3.2f, -27.8f,             // 8,9 post670 = 622-Briefkasten K2 (k622[73,74])
+    5.29f, 6.0f, 45.0f, 3.5f, // 10 Zone^2 (2,3 m), 11 Bonus EUR, 12 Cooldown s, 13 Meldungsdauer s
+    97.44f, -289.27f,         // 14,15 hydrant670 = 631b-Standhydrant (k631[36,37])
+    5.76f, 12.0f, 60.0f, 3.5f,// 16 Zone^2 (2,4 m), 17 Bonus EUR, 18 Cooldown s, 19 Meldungsdauer s
+    2.0f,                     // 20 Wasserstrahl-Dauer s (2,0 s animiert)
+    1.0f, 0.5f, 2.0f,         // 21 eins, 22 halb, 23 zwei (Formelbasis statt Literale)
+    0.9f, 0.7f, 1.55f,        // 24..26 pfand670 W/D/H (buendig an Markt-Suedwand y=-5,5)
+    0.14f, 0.08f,             // 27,28 Sockel-H, Deckel-H
+    0.34f, 0.10f, 1.08f,      // 29..31 Einwurfloch W/H/Mitten-z (Front -y suedlich)
+    0.07f, 0.98f, 0.30f,      // 32..34 LED-Groesse/-Mitten-z/X-Versatz je Seite (rot/gruen)
+    0.50f, 0.18f, 0.45f,      // 35..37 Rueckgabeklappe W/H/Mitten-z
+    0.04f, 0.56f, 1.19f,      // 38..40 Frontpanel Dicke/H/Mitten-z (gruenes Band)
+    0.045f, 1.30f,            // 41,42 PFAND-Schrift Pixelmass/-Basis-z (Front -y)
+    -0.4454f,                 // 43 Feuerwehr-Frame-Yaw (= k631[35])
+    0.135f, 0.42f,            // 44,45 Hydrant-Stutzen Versatz v (+v-Seite), Mitten-z (= k631[62,63])
+    0.30f, 0.62f, 0.98f, 1.38f, 1.82f, // 46..50 Wasserbogen Weg ab Stutzen je Tropfen (+v)
+    0.72f, 0.98f, 0.92f, 0.66f, 0.34f, // 51..55 Wasserbogen Mitten-z je Tropfen (Parabel)
+    0.15f, 0.02f,             // 56,57 Tropfen-Grundmass/-Schrumpfschritt je Stufe
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 58..63 Reserve
+};
+
 // ---- 671 V101 WAHRZEICHEN: kirche671/schule671/bahnInfo671 ----
 // Alle neuen Floats in EINER .data-Tabelle k671 (GP-Schonung wie 666/667),
 // 0 neue .lit4-Werte, 0 neue GS-Texturen. kirche671: zwei Holz-Ruhebaenke
@@ -7176,6 +7220,56 @@ static void sale666Hint(int mode666) {
 }
 static void obst666HintOverride(void) { sale666Hint(0); }
 static void eis666HintOverride(void) { sale666Hint(1); }
+
+// 670-PFAND/POST/HYDRANT: wiederholbare Dorf-Nebenjobs zu Fuss draussen
+// (strikt !playerInHall(), !drivingBulli wie 666, gemeinsame job670Ok-
+// Guards). pfand670 <2,4 m: X = +8 EUR via creditGeldNow, 45 s Cooldown.
+// post670 <2,3 m am 622-Briefkasten K2: X = +6 EUR, 45 s Cooldown.
+// hydrant670 <2,4 m am 631b-Hydranten: X = +12 EUR, 60 s Cooldown,
+// danach 2,0 s Wasserstrahl-Bogen (hydWaterT670 zaehlt in hydrant670Dress).
+// Zonen disjunkt zu 634/636/638/640/641/645/666/667 (Validator).
+// Cooldown-/Timer-Statics .bss (GP-neutral), Slot-Basis je Job 6 (+6).
+static float pfandCd670 __attribute__((section(".bss"))) = 0.0f;
+static float postCd670 __attribute__((section(".bss"))) = 0.0f;
+static float hydCd670 __attribute__((section(".bss"))) = 0.0f;
+static float hydWaterT670 __attribute__((section(".bss"))) = 0.0f;
+static int job670Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int job670Near(int mode670) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx670 = playerX - k670[2 + mode670 * 6], dy670 = playerY - k670[3 + mode670 * 6];
+    return dx670 * dx670 + dy670 * dy670 <= k670[4 + mode670 * 6];
+}
+static void __attribute__((noinline)) job670Buy(float dt, unsigned int pressed, int mode670) {
+    float *cd670 = (mode670 == 0) ? &pfandCd670 : (mode670 == 1) ? &postCd670 : &hydCd670;
+    if (*cd670 > 0) *cd670 -= dt;
+    if (mode670 == 2 && hydWaterT670 > 0.0f) hydWaterT670 -= dt;
+    if (!job670Ok() || !job670Near(mode670)) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (*cd670 > 0) { audioTone(2); return; }
+    *cd670 = k670[6 + mode670 * 6];
+    creditGeldNow((int)k670[5 + mode670 * 6]);
+    if (mode670 == 2) hydWaterT670 = k670[20];
+    showMsg(mode670 == 0 ? "PFANDBON EINGELOEST +8 EUR" : (mode670 == 1 ? "BRIEF ABGESCHICKT +6 EUR" : "DRUCKPROBE OK +12 EUR"),
+            mode670 == 0 ? "PFANDAUTOMAT AM MARKT" : (mode670 == 1 ? "BRIEFKASTEN AM DORFPLATZ" : "HYDRANT FEUERWEHR HESEPE"),
+            "", "", 140, 255, 160, k670[7 + mode670 * 6], false);
+    audioTone(1);
+}
+static void __attribute__((noinline)) pfand670FrameHook(float dt, unsigned int pressed) { job670Buy(dt, pressed, 0); }
+static void __attribute__((noinline)) post670FrameHook(float dt, unsigned int pressed) { job670Buy(dt, pressed, 1); }
+static void __attribute__((noinline)) hydrant670FrameHook(float dt, unsigned int pressed) { job670Buy(dt, pressed, 2); }
+static void __attribute__((noinline)) job670Hint(int mode670) {
+    float cd670 = (mode670 == 0) ? pfandCd670 : (mode670 == 1) ? postCd670 : hydCd670;
+    if (!job670Ok()) return;
+    if (cd670 <= 0.0f && job670Near(mode670)) strcpy(hintText, mode670 == 0 ? "X: PFAND ABGEBEN (+8 EUR)" : (mode670 == 1 ? "X: POST EINWERFEN (+6 EUR)" : "X: HYDRANT PRUEFEN (+12 EUR)"));
+}
+static void pfand670HintOverride(void) { job670Hint(0); }
+static void post670HintOverride(void) { job670Hint(1); }
+static void hydrant670HintOverride(void) { job670Hint(2); }
+
 
 
 // 637-FUSSBALL fussball637: spielbarer Ball am Bolzplatz (2D-Physik je
@@ -22792,6 +22886,13 @@ static void build666Collisions(void) {
     addCollisionBox(k666[2], k666[3], k666[58], k666[59]);
     addCollisionBox(k666[10], k666[11], k666[68], k666[69]);
 }
+// 670-KOLLISION: Pfandautomat-Huelle (einmalig in buildVillage).
+// post670/hydrant670 ohne neue Kollision (622-Briefkasten bzw.
+// 631b-Hydrant stehen bereits; Wasserbogen rein visuell).
+static void build670Collisions(void) {
+    addCollisionBox(k670[2], k670[3], k670[24], k670[25]);
+}
+
 // 671-KOLLISIONEN: Bank-Huellen (achsparallele AABB aus Yaw-Ausdehnung),
 // Korbpfosten, Tafel-Fusslinie (einmalig in buildVillage).
 static void build671Collisions(void) {
@@ -23440,6 +23541,7 @@ static void buildVillage() {
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
     build646Collisions(); // 646 Stapler/Pokal/Bogen-Kollisionen (einmalig)
     build666Collisions(); // 666 Obststand/Eiswagen-Kollisionen (einmalig)
+    build670Collisions(); // 670 Pfandautomat-Kollision (einmalig)
     build671Collisions(); // 671 Bank/Korb/Tafel-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
@@ -33584,6 +33686,9 @@ static void updateGame(float dt, float elapsed) {
     zelle640FrameHook(dt, pressed); // 640 Buecherzelle-Tipp
     obst666FrameHook(dt, pressed); // 666 Obststand-Kauf
     eis666FrameHook(dt, pressed); // 666 Eiswagen-Kauf
+    pfand670FrameHook(dt, pressed); // 670 Flaschenpfand-Automat (+8 EUR)
+    post670FrameHook(dt, pressed); // 670 Briefkasten-Postjob (+6 EUR)
+    hydrant670FrameHook(dt, pressed); // 670 Hydranten-Druckprobe (+12 EUR)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -35955,6 +36060,9 @@ static void updateGame(float dt, float elapsed) {
     zelle640HintOverride(); // 640 Buecherzelle
     obst666HintOverride(); // 666 Obststand
     eis666HintOverride(); // 666 Eiswagen
+    pfand670HintOverride(); // 670 Pfandautomat
+    post670HintOverride(); // 670 Briefkasten-Postjob
+    hydrant670HintOverride(); // 670 Hydranten-Druckprobe
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -51975,6 +52083,86 @@ static void __attribute__((noinline)) washSign666Dress() {
     }
 }
 
+// 670-DRESSING: pfand670 (grauer/gruener Pfandautomat buendig an der
+// Markt-Suedwand, Front suedlich -y: Sockel, Korpus, gruener Frontband-
+// bereich mit Einwurfloch, Rueckgabeklappe, rot/gruener Status-LED
+// (gruen glow = abgabebereit, rot glow = Cooldown) und PFAND-Schrift)
+// und hydrant670-Wasserstrahl (2,0 s nach Druckprobe: 5 hellblaue
+// Tropfenboxen im Parabelbogen ab dem +v-Stutzen des 631b-Hydranten)
+// als opake box610 im regulaeren Outdoor-Pass (normales Z-Test/
+// Z-Write; Spieler/Fahrzeuge verdecken immer sauber, 0 X-Ray, kein
+// Overlay-/GEQUAL-Pass). Aufruf im !hallOccludes478 && outdoor616()-
+// Block nach washSign666 (der Block guardet strikt !playerInHall +
+// GS_PLAY, LAB innen 100 % sauber).
+static int cull670(float x670, float y670) {
+    float dx670 = x670 - viewEye[0], dy670 = y670 - viewEye[1];
+    return dx670 * dx670 + dy670 * dy670 > k670[0];
+}
+static void __attribute__((noinline)) text670Box(float cx, float cy, float cz, float yaw, float side,
+                                                 const char *text, float px, float off, float thick, RGBA col) {
+    float fx670 = cosf(yaw), fy670 = sinf(yaw);
+    float nx670 = -fy670 * side, ny670 = fx670 * side;
+    int n670 = 0; while (text[n670]) n670++;
+    float tot670 = (float)(n670 * 4 - 1) * px;
+    for (int ci670 = 0; ci670 < n670; ci670++) {
+        char ch670 = text[ci670];
+        int g670 = glyphIdx627(ch670);
+        for (int row670 = 0; row670 < 5; row670++) {
+            int mask670 = (ch670 == 'I') ? ((row670 == 0 || row670 == 4) ? 7 : 2) : glyph627At(g670, row670); // I-Glyphe (627 ohne I)
+            for (int col670 = 0; col670 < 3; col670++) {
+                if (!(mask670 & (1 << (2 - col670)))) continue;
+                float u670 = -tot670 * k670[22] + (float)(ci670 * 4 + col670) * px + px * k670[22];
+                if (side > 0) u670 = -u670;
+                float zz670 = cz + (k670[23] - (float)row670) * px;
+                box610(cx + fx670 * u670 + nx670 * off, cy + fy670 * u670 + ny670 * off, zz670, px, thick, px, col, yaw);
+            }
+        }
+    }
+}
+// pfand670: Sockel anthrazit, Korpus hellgrau, Deckel dunkel, gruener
+// Frontbereich suedlich mit Einwurfloch (dunkel), Rueckgabeklappe,
+// Status-LEDs und PFAND-Schrift. Nordkante buendig an Markt-Suedwand.
+static void __attribute__((noinline)) pfand670Dress() {
+    if (cull670(k670[2], k670[3])) return;
+    float cx670 = k670[2], cy670 = k670[3];
+    RGBA sockel670 = makeColor(52, 56, 62);
+    RGBA korpus670 = makeColor(168, 172, 170);
+    RGBA gruen670 = makeColor(38, 142, 72);
+    RGBA dunkel670 = makeColor(28, 30, 34);
+    box610(cx670, cy670, k670[27] * k670[22], k670[24], k670[25], k670[27], sockel670); // Sockel
+    float kz670 = k670[27] + (k670[26] - k670[27] - k670[28]) * k670[22];
+    box610(cx670, cy670, kz670, k670[24], k670[25], k670[26] - k670[27] - k670[28], korpus670); // Korpus grau
+    box610(cx670, cy670, k670[26] - k670[28] * k670[22], k670[24], k670[25], k670[28], dunkel670); // Deckel dunkel
+    float fy670 = cy670 - k670[25] * k670[22] - k670[38] * k670[22];
+    box610(cx670, fy670, k670[40], k670[24], k670[38], k670[39], gruen670); // Frontpanel gruen suedlich
+    float ey670 = fy670 - k670[38] * k670[22];
+    box610(cx670, ey670, k670[31], k670[29], k670[38], k670[30], dunkel670); // Einwurfloch
+    box610(cx670, ey670, k670[37], k670[35], k670[38], k670[36], makeColor(96, 100, 104)); // Rueckgabeklappe
+    int led670 = (pfandCd670 <= 0.0f) ? 1 : 0;
+    box610(cx670 - k670[34], ey670, k670[33], k670[32], k670[38], k670[32], makeColor(230, 35, 30), 0, led670 ? 0 : 1); // LED rot (Cooldown)
+    box610(cx670 + k670[34], ey670, k670[33], k670[32], k670[38], k670[32], makeColor(30, 220, 90), 0, led670); // LED gruen (bereit)
+    float toff670 = k670[38] * k670[22] + k670[38] * k670[22];
+    char pf670[6]; pf670[0] = 'P'; pf670[1] = 'F'; pf670[2] = 'A'; pf670[3] = 'N'; pf670[4] = 'D'; pf670[5] = 0;
+    text670Box(cx670, fy670, k670[42], 0, -k670[21], pf670, k670[41], toff670, k670[38], makeColor(245, 245, 240)); // PFAND ohne String-Literal (kein .sdata-Eintrag)
+}
+// hydrant670: animierter Wasserstrahl 2,0 s nach erfolgreicher
+// Druckprobe (hydWaterT670 .bss, in job670Buy gesetzt/abgezahlt):
+// 5 hellblaue Tropfenboxen im Bogen ab dem +v-Stutzen (k631-Seite)
+// des 631b-Standhydranten, opak box610. Strikt nur draussen.
+static void __attribute__((noinline)) hydrant670Dress() {
+    if (playerInHall()) return;
+    if (hydWaterT670 <= 0.0f) return;
+    if (cull670(k670[14], k670[15])) return;
+    float ca670 = cosf(k670[43]), sa670 = sinf(k670[43]);
+    float vx670 = -sa670, vy670 = ca670; // Frame-v (+v ab Hydrant, Stutzen-Seite)
+    float sx670 = k670[14] + vx670 * k670[44], sy670 = k670[15] + vy670 * k670[44];
+    RGBA wasser670 = makeColor(140, 210, 255);
+    for (int i670 = 0; i670 < 5; i670++) {
+        float sz670 = k670[56] - (float)i670 * k670[57];
+        box610(sx670 + vx670 * k670[46 + i670], sy670 + vy670 * k670[46 + i670], k670[51 + i670], sz670, sz670, sz670, wasser670, k670[43]); // Tropfen im Bogen
+    }
+}
+
 // 671-DRESSING: kirche671 (2 Holz-Ruhebaenke), schule671 (Basketballkorb)
 // und bahnInfo671 (HESEPE-Willkommenstafel) als opake box610 im regulaeren
 // Outdoor-Pass (normales Z-Test/Z-Write, Spieler/Fahrzeuge verdecken immer
@@ -53176,6 +53364,7 @@ s_figTex548 = 0; // 548
             emit668Dressing(); // 668 dorfFenster668 warme Wohnfenster (opaker box610-Pass)
     emit643Dressing(); // 643 fest643/tankeDeko643/gleis643 opak (box610, Outdoor-Pass)
     obst666Dress(); eis666Dress(); washSign666Dress(); // 666 obst/eis/washSign opak (box610, Outdoor-Block guardet !playerInHall)
+    pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
     }
