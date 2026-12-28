@@ -5572,6 +5572,48 @@ static volatile float k684[96] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 78..86 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 87..95 Reserve
 };
+// ---- 689 V102 FREIZEIT/ORIENTIERUNG: tt689/weg689/box689 ----
+// Alle neuen Floats in EINER .data-Tabelle k689 (GP-Schonung wie
+// 667/670/671), 0 neue .lit4-Werte, 0 neue GS-Texturen.
+// tt689: Outdoor-Beton-Tischtennisplatte (2,74x1,52 m) mit Netz +
+// Holzbank im Dorf-Sued/Park (10,-63; Probe689: Gebaeude 5,9 m,
+// Baum 5,0 m, OSM >40 m, PAK-Box 17,7 m, benannt >=20,8 m).
+// weg689: 3-Arm-Holzwegweiser (Bahnhof/Kirche/Schule, echte
+// Ziel-Yaws) an der Bahnhofstrasse (168,-59; Probe689: Gebaeude
+// 24,9 m, Baum 35,8 m, Fahrbahnkante 8,2 m, benannt >=59,5 m).
+// box689: blau-orange Nachbarschafts-Lieferbox (26,-2; Probe689:
+// Gebaeude 6,4 m, Baum 6,5 m, benannt >=7,7 m; X <2,4 m: +6 EUR,
+// 45 s Cooldown). Alle Festprops opak box610 im Outdoor-Pass
+// nach emit667Dressing, strikt !playerInHall + hallOccludes478.
+static volatile float k689[80] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,          // 0 null, 1 eins, 2 halb, 3 zwei
+    3600.0f,                         // 4 Emit-Cullingradius^2 (60 m)
+    10.0f, -63.0f,                   // 5,6 tt689 Mitte x/y (Dorf-Sued/Park)
+    2.74f, 1.52f, 0.76f, 0.05f,      // 7..10 Platten-Laenge/-Breite/-Oberkante/-Staerke
+    0.12f, 2.9f, 1.7f,               // 11..13 Betonfuss Hoehe/Laenge/Breite (z=0)
+    1.05f, 0.62f, 0.415f, 0.59f,     // 14..17 Bein |x|-, |y|-Versatz, Mitten-z, Hoehe
+    0.08f, 0.05f, 0.01f,             // 18 Beinmass, 19 Randstreifen-Breite, 20 Streifen-Hoehe
+    0.15f, 0.82f, 0.03f, 0.014f,     // 21..24 Netz-Hoehe, Pfosten-|y|, Pfostenmass, Litzenmass
+    0.2533f,                         // 25 Netz-Litzen-Schritt (1,52/6)
+    1.8f, 1.6f, 0.45f, 0.05f, 0.42f, // 26..30 Bank Laenge, suedl. Versatz, Sitz-Mitten-z/-Staerke/-Tiefe
+    0.07f, 0.72f, 0.28f, 0.655f, 0.41f, // 31..35 Bank-Beinmass, Lehne Mitten-z/Hoehe, Lehnenpfosten Mitten-z/Hoehe
+    1.785f,                          // 36 Bank-Lehnen-|y| ab Plattenmitte (Suedkante)
+    168.0f, -59.0f,                  // 37,38 weg689 Pfahl x/y (Bahnhofstr-Ost, z=0)
+    3.0f, 0.09f,                     // 39,40 Pfahl Hoehe/Mass
+    -1.1118f, -1.8326f, -2.2846f,    // 41..43 Schilder-Yaws Bahnhof/Kirche/Schule (echte Ziele)
+    0.85f, 0.22f, 0.04f,             // 44..46 Schild Laenge/Hoehe/Staerke (gelb-schwarz)
+    2.58f, 2.28f, 1.98f,             // 47..49 Schild-Mitten-z Bahnhof/Kirche/Schule (versetzt)
+    0.028f, 0.38f, 0.16f,            // 50..52 Schrift-Pixelmass, Schild-Mittenversatz, schwarze Spitze
+    26.0f, -2.0f,                    // 53,54 box689 Mitte x/y (Dorf-Nordost)
+    5.76f, 6.0f, 45.0f, 3.5f,        // 55 Zone^2 (2,4 m), 56 Bonus EUR, 57 Cooldown s, 58 Meldungsdauer s
+    1.1f, 0.7f, 1.15f,               // 59..61 Korpus Breite/Tiefe/Hoehe (blau)
+    0.12f, 0.1f, 0.08f,              // 62..64 Sockel-H, Deckel-H (orange), Ueberstand
+    0.62f, 0.12f, 0.98f,             // 65..67 Einwurfklappe Breite/Hoehe/Mitten-z (dunkel, Front -y)
+    0.04f, 0.55f, 0.1f, 0.76f, 0.16f,// 68..70 Frontstaerke, Zierstreifen Mitten-z/Hoehe, 71/72 Reserve (EE-Budget)
+    0.62f, 0.42f,                    // 73,74 box689-Kollision Halbmase x/y
+    1.5f, 0.95f,                     // 75,76 tt689-Kollision Halbmase x/y
+    0.95f, 0.3f, 0.3f,               // 77..79 Bank-Kollision Halbmase, weg689-Kollision Halbmass
+};
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -8280,6 +8322,38 @@ static void fitness684HintOverride(void) {
     if (!fitness684Ok() || fitnessCd684 > k684[0]) return;
     if (fitness684Near()) strcpy(hintText, "X: TRIMM-DICH WORKOUT (+15 LP)");
 }
+// 689-BOX: Nachbarschafts-Lieferbox zu Fuss draussen (strikt
+// !playerInHall(), !drivingBulli wie 670, eigene job689Ok-Guards).
+// X <2,4 m: +6 EUR via creditGeldNow, 45 s Cooldown; Zone disjunkt
+// zu 666-Obststand (10,0 m), Koffer 7 (7,7 m) und 683-Elader
+// (9,9 m, Validator). Cooldown-Static .bss (GP-neutral).
+static float boxCd689 __attribute__((section(".bss"))) = 0.0f;
+static int job689Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int box689Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx689 = playerX - k689[53], dy689 = playerY - k689[54];
+    return dx689 * dx689 + dy689 * dy689 <= k689[55];
+}
+static void __attribute__((noinline)) box689FrameHook(float dt, unsigned int pressed) {
+    if (boxCd689 > 0) boxCd689 -= dt;
+    if (!job689Ok() || !box689Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (boxCd689 > 0) { audioTone(2); return; }
+    boxCd689 = k689[57];
+    creditGeldNow((int)k689[56]);
+    showMsg("NACHBARSCHAFTS-BOX: LIEFERUNG +6 EUR!", "LIEFERBOX DORF-NORDOST", "", "", 140, 255, 160, k689[58], false);
+    audioTone(1);
+}
+static void __attribute__((noinline)) box689Hint(void) {
+    if (!job689Ok()) return;
+    if (boxCd689 <= 0 && box689Near()) strcpy(hintText, "X: LIEFERUNG ABGEBEN (+6 EUR)");
+}
+static void box689HintOverride(void) { box689Hint(); }
+
 
 
 
@@ -24102,6 +24176,15 @@ static void build686Collisions(void) {
     addCollisionBox(k686[39], k686[40], tm686, tm686);
     addCollisionBox(k686[60], k686[61], k686[68], k686[69]);
 }
+// 689-KOLLISIONEN: tt689-Betonfuss + Bank, weg689-Pfahl,
+// box689-Korpus (einmalig in buildVillage).
+static void build689Collisions(void) {
+    addCollisionBox(k689[5], k689[6], k689[75], k689[76]);
+    addCollisionBox(k689[5], k689[6] - k689[27], k689[77], k689[78]);
+    addCollisionBox(k689[37], k689[38], k689[79], k689[79]);
+    addCollisionBox(k689[53], k689[54], k689[73], k689[74]);
+}
+
 
 
 // 675-KOLLISIONEN: Schild-Pfosten klein + Tafel-AABB (einmalig in buildVillage).
@@ -24780,6 +24863,7 @@ static void buildVillage() {
     build687Collisions(); // 687 Milch/Findling/Poller-Kollisionen (einmalig)
     build683Collisions(); // 683 apo/pavillon/elader-Kollisionen (einmalig)
     build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
+    build689Collisions(); // 689 tt689/weg689/box689-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -35171,6 +35255,7 @@ static void updateGame(float dt, float elapsed) {
     flohmarkt686FrameHook(dt, pressed); // 686 Flohmarkt-Schnappchen-Verkauf (+7 EUR)
     milch687FrameHook(dt, pressed); // 687 Milch-Zapfen (+20 LP)
     fitness684FrameHook(dt, pressed); // 684 Trimm-Dich-Workout (+15 LP)
+    box689FrameHook(dt, pressed); // 689 Nachbarschafts-Lieferbox (+6 EUR)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -37550,6 +37635,7 @@ static void updateGame(float dt, float elapsed) {
     flohmarkt686HintOverride(); // 686 Flohmarkt-Verkauf
     milch687HintOverride(); // 687 Milch-Zapfen
     fitness684HintOverride(); // 684 Trimm-Dich-Workout
+    box689HintOverride(); // 689 Nachbarschafts-Lieferbox
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -55039,6 +55125,118 @@ static void __attribute__((noinline)) emit684Dressing() {
     fitness684Dress();
 }
 
+// 689-DRESSING: tt689 (Beton-Tischtennisplatte dunkelgruen mit
+// weissem Randstreifen, weissem Netz und Holzbank suedlich),
+// weg689 (3,0-m-Holzwegweiser mit gelb-schwarzen Richtungsschildern
+// zu Bahnhof/Kirche/Schule in echten Ziel-Yaws, versetzte Hoehen)
+// und box689 (blau-orange Lieferbox mit dunkler Einwurfklappe,
+// Front suedlich) - ALLES als box610 im opaken Outdoor-Pass nach
+// emit667Dressing (normales Z-Test/Z-Write, Spieler/Fahrzeuge
+// verdecken immer sauber, 0 X-Ray). Guard strikt !playerInHall()
+// + hallOccludes478 im emit689Dressing. Schrift per Stack-Char-
+// Array (keine Kurz-String-Literale => kein .sdata-Eintrag); Helfer
+// text670Box/cull670 wiederverwendet statt Duplikat (EE-Budget).
+// tt689: grauer Betonfuss (z=0), 4 Stahlbeine, dunkelgruene Platte
+// mit weissem Randstreifen, weisses Netz (Pfosten + Litzen) in der
+// Mitte und kleine Holzbank suedlich der Platte.
+static void __attribute__((noinline)) tt689Dress() {
+    if (cull670(k689[5], k689[6])) return;
+    float cx689 = k689[5], cy689 = k689[6];
+    RGBA beton689 = makeColor(156, 152, 144);
+    RGBA stahl689 = makeColor(112, 118, 124);
+    RGBA platte689 = makeColor(24, 86, 54);
+    RGBA weiss689 = makeColor(245, 245, 240);
+    RGBA holz689 = makeColor(138, 98, 58);
+    RGBA holzD689 = makeColor(96, 68, 40);
+    box610(cx689, cy689, k689[11] * k689[2], k689[12], k689[13], k689[11], beton689); // Betonfuss
+    for (int a689 = -1; a689 <= 1; a689 += 2) for (int b689 = -1; b689 <= 1; b689 += 2) {
+        float fa689 = (float)a689, fb689 = (float)b689;
+        box610(cx689 + fa689 * k689[14], cy689 + fb689 * k689[15], k689[16], k689[18], k689[18], k689[17], stahl689); // Bein
+    }
+    float pz689 = k689[9] - k689[10] * k689[2]; // Platten-Mitten-z
+    box610(cx689, cy689, pz689, k689[7], k689[8], k689[10], platte689); // Platte dunkelgruen
+    float sz689 = k689[9] + k689[20] * k689[2]; // Randstreifen-Mitten-z (leicht erhoeht)
+    float eoff689 = k689[8] * k689[2] - k689[19] * k689[2];
+    float loff689 = k689[7] * k689[2] - k689[19] * k689[2];
+    for (int s689 = -1; s689 <= 1; s689 += 2) {
+        float fs689 = (float)s689;
+        box610(cx689, cy689 + fs689 * eoff689, sz689, k689[7], k689[19], k689[20], weiss689); // Randstreifen lang
+        box610(cx689 + fs689 * loff689, cy689, sz689, k689[19], k689[8], k689[20], weiss689); // Randstreifen kurz
+    }
+    float ph689 = k689[21] + k689[10] + k689[19] * k689[3]; // Netzpfosten-Hoehe (klammern die Platte)
+    for (int s689 = -1; s689 <= 1; s689 += 2) {
+        float fs689 = (float)s689;
+        box610(cx689, cy689 + fs689 * k689[22], k689[9], k689[23], k689[23], ph689, weiss689); // Netzpfosten weiss
+    }
+    float nz689 = k689[9] + k689[21] * k689[2]; // Netz-Mitten-z
+    box610(cx689, cy689, k689[9] + k689[21], k689[23], k689[22] * k689[3], k689[23], weiss689); // Netzkordel oben
+    for (int i689 = -3; i689 <= 3; i689++) // Netz-Litzen (7x weiss)
+        box610(cx689, cy689 + (float)i689 * k689[25], nz689, k689[24], k689[24], k689[21], weiss689);
+    float by689 = cy689 - k689[27]; // Bank suedlich
+    box610(cx689, by689, k689[28], k689[26], k689[30], k689[29], holz689); // Sitzplanke
+    float blh689 = k689[28] - k689[29] * k689[2]; // Bankbein-Hoehe (Boden -> Sitzunterkante)
+    float bxoff689 = k689[26] * k689[2] - k689[18] * k689[3];
+    for (int s689 = -1; s689 <= 1; s689 += 2) {
+        float fs689 = (float)s689;
+        box610(cx689 + fs689 * bxoff689, by689, blh689 * k689[2], k689[31], k689[30], blh689, holzD689); // Bankbein
+    }
+}
+// weg689: schlanker Holzpfahl (3,0 m, z=0) mit 3 gelb-schwarzen
+// Richtungsschildern zu Bahnhof/Kirche/Schule (echte Ziel-Yaws
+// aus k689[41..43], Hoehen versetzt, Schrift beidseitig schwarz).
+static void __attribute__((noinline)) weg689Dress() {
+    if (cull670(k689[37], k689[38])) return;
+    float px689 = k689[37], py689 = k689[38];
+    RGBA holz689 = makeColor(110, 78, 44);
+    RGBA gelb689 = makeColor(242, 196, 38);
+    RGBA schwarz689 = makeColor(22, 22, 22);
+    box610(px689, py689, k689[39] * k689[2], k689[40], k689[40], k689[39], holz689); // Pfahl
+    box610(px689, py689, k689[39] + k689[40] * k689[2], k689[40] + k689[40], k689[40] + k689[40], k689[40], holz689); // Pfahlkappe
+    char tB689[8]; tB689[0] = 'B'; tB689[1] = 'A'; tB689[2] = 'H'; tB689[3] = 'N'; tB689[4] = 'H'; tB689[5] = 'O'; tB689[6] = 'F'; tB689[7] = 0;
+    char tK689[7]; tK689[0] = 'K'; tK689[1] = 'I'; tK689[2] = 'R'; tK689[3] = 'C'; tK689[4] = 'H'; tK689[5] = 'E'; tK689[6] = 0;
+    char tS689[7]; tS689[0] = 'S'; tS689[1] = 'C'; tS689[2] = 'H'; tS689[3] = 'U'; tS689[4] = 'L'; tS689[5] = 'E'; tS689[6] = 0;
+    for (int i689 = 0; i689 < 3; i689++) {
+        float yaw689 = k689[41 + i689];
+        float fx689 = cosf(yaw689), fy689 = sinf(yaw689);
+        float bx689 = px689 + fx689 * k689[51], byw689 = py689 + fy689 * k689[51];
+        float szw689 = k689[47 + i689];
+        box610(bx689, byw689, szw689, k689[44], k689[46], k689[45], gelb689, yaw689); // Schild gelb
+        float toff689 = k689[51] + k689[44] * k689[2] - k689[52] * k689[2];
+        box610(px689 + fx689 * toff689, py689 + fy689 * toff689, szw689, k689[52], k689[46] + k689[24] * k689[2], k689[45] - k689[23] * k689[3], schwarz689, yaw689); // schwarze Spitze
+        const char *txt689 = (i689 == 0) ? tB689 : (i689 == 1) ? tK689 : tS689;
+        float foff689 = k689[46] * k689[2] + k689[24];
+        for (int s689 = -1; s689 <= 1; s689 += 2) {
+            float fs689 = (float)s689;
+            text675Box(bx689, byw689, szw689, yaw689, fs689, txt689, k689[50], foff689, k689[46], schwarz689);
+        }
+    }
+}
+// box689: blauer Korpus auf dunklem Sockel, orange Deckelplatte
+// mit Ueberstand, dunkle Einwurfklappe + orange Zierstreifen +
+// weisses Etikett an der Front (suedlich -y).
+static void __attribute__((noinline)) box689Dress() {
+    if (cull670(k689[53], k689[54])) return;
+    float cx689 = k689[53], cy689 = k689[54];
+    RGBA sockel689 = makeColor(70, 74, 80);
+    RGBA blau689 = makeColor(36, 84, 168);
+    RGBA orange689 = makeColor(238, 128, 32);
+    RGBA dunkel689 = makeColor(24, 26, 30);
+    box610(cx689, cy689, k689[62] * k689[2], k689[59] + k689[64], k689[60] + k689[64], k689[62], sockel689); // Sockel
+    float kz689 = k689[62] + k689[61] * k689[2];
+    box610(cx689, cy689, kz689, k689[59], k689[60], k689[61], blau689); // Korpus blau
+    float lz689 = k689[62] + k689[61] + k689[63] * k689[2];
+    box610(cx689, cy689, lz689, k689[59] + k689[64], k689[60] + k689[64], k689[63], orange689); // Deckel orange
+    float fy689 = cy689 - k689[60] * k689[2] - k689[68] * k689[2];
+    box610(cx689, fy689, k689[67], k689[65], k689[68], k689[66], dunkel689); // Einwurfklappe dunkel
+    box610(cx689, fy689, k689[69], k689[65], k689[68], k689[70], orange689); // Zierstreifen orange
+}
+static void __attribute__((noinline)) emit689Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    tt689Dress();
+    weg689Dress();
+    box689Dress();
+}
+
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -56136,6 +56334,7 @@ s_figTex548 = 0; // 548
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
     emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
     emit684Dressing(); // 684 uhr/tor/fitness opak (box610, Outdoor-Pass)
+    emit689Dressing(); // 689 tt689/weg689/box689 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
