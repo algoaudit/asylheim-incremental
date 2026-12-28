@@ -1071,7 +1071,7 @@ static float k615[226] = {0.03f, 2.0f, 0.5f, 0.32f, 65.0f, 0.4f, 0.4f, 10.56f, 0
 // 15 Pool-Bodenlift, 16 Fade-Start, 17 Fade-Spanne, 18 MinDist2, 19 Sektor-Schritt, 20 Min-ViewZ,
 // 21/22/23 PfeilLinks/PfeilRechts/FL-X (Panel-rel.), 24 Ind-y, 25/26 Pfeil-Halbbreite/-hoehe,
 // 27 Pfeil-Kerbe, 28 Streifen-Hoehe, 30 ZaunHecke0-X -30,5, 31/32 494-P2-X/Y.
-static volatile float k626[33] = {0.25f, 0.75f, 70.0f, 4900.0f, 2.0f, 1.8f, 4.2f, 48.0f, 0.92f, 0.92f,
+static volatile float k626[33] = {0.25f, 0.75f, 42.0f, 4900.0f, 2.0f, 1.8f, 4.2f, 48.0f, 0.92f, 0.92f,
                                    1.25f, 0.7f, 2.2f, 95.0f, 2.5f, 0.05f, 30.0f, 12.0f, 1.44f, 0.785398f, 1.2f,
                                    214.0f, 238.0f, 262.0f, 93.0f, 8.0f, 6.0f, 2.0f, 18.0f, 0.0f, -30.5f, -47.1f, -14.5f};
 // 660: Regerstrassen-/Sparkassen-Front-Aufraeumung (Parkwagen/Kuebel/Kisten/Ueberhaenge, GP-neutral .data).
@@ -4762,6 +4762,15 @@ static volatile float k669[] __attribute__((section(".data"))) = {
     100.0f,               // 5 Ladenlicht-Paneel-Mindestdistanz^2 (10 m; 669-Fix2: Quad bei ~8 m)
     12.0f,                // 6 Kegel-Reichweite+Reserve (m): Kamera frontal im Kegel -> kein Wash
     0.0f,                 // 7 Kegel: nur zeichnen wenn Kamera hinter Fahrzeugebene (camFwd<=0) oder jenseits Reichweite
+};
+// ---- 680: Dorfplatz-Nachtpolitur. Willi-Rueckwand-Halbbreite (0), Pool-Skalen 590/626 (1/2), Grazing-Faktor/-Floor (3/4), 668-Fenster (5/6). .data (GP-neutral).
+static volatile float k680[] __attribute__((section(".data"))) = {
+    1.7f,                 // 0 Willi-Rueckwand-Halbbreite (statt lit623[55]=14.1: 28-m-Platte)
+    0.6f,                 // 1 590-Insel-Skale (gegen 590+626+668-Stapelung)
+    0.5f,                 // 2 626-Pool-Skale (Korona bleibt)
+    5.0f,                 // 3 Grazing-Faktor Bodenpools: Alpha *= clamp(sinElev*5, 0.3, 1)
+    0.3f,                 // 4 Grazing-Floor
+    14.0f, 22.0f,         // 5/6 668-Pool-Fenster ab Spieler (m): voll bis 14, 0 ab 22 (war 35..45)
 };
 // ---- 672: GTA-IV-Wetter & Daemmerung. puddle672 dezente Regen-Pfuetzen auf
 // der Regerstrasse nur bei Regen (weatherState==2, GEQUAL vor 578, 6-m-
@@ -24932,7 +24941,7 @@ static void buildRoom() {
         float cenT[3] = {wx, wy, lit623[74]}; // Theke
         { int ci508 = appendCpuBox(cenT, ax0, ax1, ax2, lit623[66], lit623[5], lit623[74], k681[0], makeColor(200, 150, 95)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Theke // A2-Guard
         float cenBk[3] = {wx, wy - lit623[4], lit623[132]}; // Rueckwand
-        { int ci508 = appendCpuBox(cenBk, ax0, ax1, ax2, lit623[55], lit623[50], lit623[132], k681[0], makeColor(215, 150, 100)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Rueckwand // A2-Guard
+        { int ci508 = appendCpuBox(cenBk, ax0, ax1, ax2, k680[0], lit623[50], lit623[132], k681[0], makeColor(215, 150, 100)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Rueckwand // A2-Guard
         float cenRoof[3] = {wx, wy - lit623[5], lit623[133]}; // Dach
         { int ci508 = appendCpuBox(cenRoof, ax0, ax1, ax2, lit623[134], lit623[84], lit623[10], k681[0], makeColor(225, 105, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_METAL; cpuBoxes[ci508].texSide = TEX_METAL; } } // 508 Dach // A2-Guard
         float cenP1[3] = {wx - lit623[66], wy + lit623[74], lit623[132]}; // Pfosten vorn
@@ -51539,7 +51548,7 @@ static void emitLampHalos580(qword_t **pq) {
 // 9=0.45, 10=2.35, 11=0.03, 12=0.05, 13=46, 14=1.2, 15=22, 16=24,
 // 17=68, 18=2.65(590b), 19=1.7, 20=5.0(590b), 21=0.92, 22=0.55, 23=34, 24=16,
 // 25=18, 26=72, 27=36(590b), 28=5.0, 29=3.15(590b), 30=1.05(590b), 31=0.95, 32=1.10(590b).
-static float kLit590[43] = {1.0f, 2048.0f, 0.9f, 1.08f, 0.756f, 320.0f, 224.0f, 0.5f, 0.6283185f, 0.45f, 2.35f, 0.03f, 0.05f, 30.0f, 1.2f, 12.0f, 24.0f, 68.0f, 2.65f, 1.7f, 5.0f, 0.92f, 0.55f, 34.0f, 16.0f, 18.0f, 72.0f, 36.0f, 5.0f, 3.15f, 1.05f, 0.95f, 1.10f, 16.0f, 47.0f, 2116.0f, 0.18f, 0.16f, 3.14159265f, -1.0f, 0.0f, 415.0f, 39321.0f};
+static float kLit590[43] = {1.0f, 2048.0f, 0.9f, 1.08f, 0.756f, 320.0f, 224.0f, 0.5f, 0.6283185f, 0.45f, 2.35f, 0.03f, 0.05f, 20.0f, 1.2f, 10.0f, 10.0f, 68.0f, 2.65f, 1.7f, 5.0f, 0.92f, 0.55f, 34.0f, 16.0f, 18.0f, 72.0f, 36.0f, 5.0f, 3.15f, 1.05f, 0.95f, 1.10f, 16.0f, 47.0f, 2116.0f, 0.18f, 0.16f, 3.14159265f, -1.0f, 0.0f, 415.0f, 39321.0f};
 #define NL590(i) (kLit590[i])
 static void __attribute__((noinline)) nightTri590(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
                         float x1, float y1, unsigned int z1, int a1,
@@ -54447,7 +54456,9 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
             gz590=fmaxf(gz590,k610[134]);
         if (shadowOccluded578(m.x, m.y, gz590)) continue; // hinter Haus/Stamm keine Insel
         float fade590 = d590 > NL590(15) ? (NL590(13) - d590) / NL590(16) : NL590(0);
-        int aCore590 = (int)(NL590(17) * nightF590 * fade590);
+        float grz590 = (viewEye[2] - gz590) / d590 * k680[3];
+        if (grz590 < k680[4]) grz590 = k680[4]; else if (grz590 > NL590(0)) grz590 = NL590(0); // 680 Grazing
+        int aCore590 = (int)(NL590(17) * nightF590 * fade590 * k680[1] * grz590); // 680
         if (aCore590 < 3) continue;
         float rPool590 = NL590(18) * m.sz;
         if (rPool590 < NL590(19)) rPool590 = NL590(19); else if (rPool590 > NL590(20)) rPool590 = NL590(20);
@@ -54617,7 +54628,9 @@ static void __attribute__((noinline)) lampHalo626(qword_t **pq) {
         if (d2_626 > k626[3] || d2_626 < k626[18]) continue;
         float d626 = sqrtf(d2_626);
         float fade626 = d626 > k626[16] ? (k626[2] - d626) / k626[17] : 1.0f;
-        int aPool626 = (int)(k626[7] * nf626 * fade626);
+        float grz626 = (viewEye[2] - (m.z + k626[15])) / d626 * k680[3];
+        if (grz626 < k680[4]) grz626 = k680[4]; else if (grz626 > NL590(0)) grz626 = NL590(0); // 680 Grazing
+        int aPool626 = (int)(k626[7] * nf626 * fade626 * k680[2] * grz626); // 680
         int aCor626 = (int)(k626[13] * nf626 * fade626);
         if (aPool626 < 3 && aCor626 < 3) continue;
         n626++;
@@ -54716,8 +54729,11 @@ static void __attribute__((noinline)) emit668LampPools(qword_t **pq) {
         float dxc668 = m.x - viewEye[0], dyc668 = m.y - viewEye[1];
         if (dxc668 * dxc668 + dyc668 * dyc668 < k668[114]) continue; // 668b Kamera-Nahschutz 6 m ab Auge: kein Blob-Vertex an/hinter der Nahebene
         float d668 = sqrtf(d2_668);
-        float fade668 = d668 > k668[4] ? (k668[5] - d668) / k668[6] : 1.0f;
-        int a668 = (int)(k668[2] * nf668 * fade668);
+        float fade668 = d668 > k680[5] ? (k680[6] - d668) / (k680[6] - k680[5]) : 1.0f; // 680 Fenster statt 35..45
+        float dc668 = sqrtf(dxc668 * dxc668 + dyc668 * dyc668);
+        float grz668 = (viewEye[2] - (m.z + k668[7])) / dc668 * k680[3];
+        if (grz668 < k680[4]) grz668 = k680[4]; else if (grz668 > NL590(0)) grz668 = NL590(0); // 680 Grazing
+        int a668 = (int)(k668[2] * nf668 * fade668 * grz668); // 680
         if (a668 < 3) continue;
         n668++;
         nightBlob590(pq, m.x, m.y, m.z + k668[7], k668[3], k668[3], 0.0f, a668, 255, 190, 95, k668[3] * k668[9]);
