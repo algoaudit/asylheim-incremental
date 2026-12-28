@@ -5069,6 +5069,180 @@ static volatile float k671[96] __attribute__((section(".data"))) = {
     0.08f,                        // 87 Korb-Arm Hoehe
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 88..95 Reserve
 };
+// ---- 679 V101 STRASSEN-ATMOSPHAERE + DORF-MINISPIEL: leit679 (12 paarweise
+// deutsche Leitpfosten entlang der Landstrasse LAB<->Dorf auf der echten
+// PAK-Ribbon-Asphaltkette (Ribbon-Polyline geo679chain2 wie 678-Z,
+// Stationen Ketten-s=60..762, je Pfosten 4,70 m ab Ribbon-Mittellinie
+// = 1,95 m ab Asphaltkante (2,75 m halbe Breite), weiss 0,95 m, Kappe schwarz,
+// rechts Rechteck-Reflektor, links Doppelpunkt, nachts (nightAmt>0,25)
+// hell opak leuchtend, Culling 65 m), lotto679 (gelb/blauer Rubbellos-
+// Automat -28/-3 NW Sparkasse/Dorfplatz, Front -v, bodenbuendig z=0;
+// X <2,4 m: -3 EUR, 20 s Cooldown, Gewinnstaffel 40/25/20/10/5 %
+// (Niete/+2/+5/+10/+25) per LCG-Counter), wind679 (Stahlmast 4,2 m
+// -765/555 LAB-Ost-Vorhof, Steinsockel z=0, 5-segmentiger rot-weisser
+// Windsack: sonnig haengend/pendelnd, weatherState==2 straff+flatternd).
+// Alle Floats in EINER .data-Tabelle k155 (0 neue .lit4, 0 neue GS-
+// Texturen, GP-neutral wie k666/k667/k678), Zustands-Statics .bss mit
+// expliziter .bss-Sektion (keine .sdata-Kurzliterale <=8 Zeichen neu),
+// alle 3D-Teile opak box610 im Outdoor-Pass strikt !playerInHall().
+static volatile float k679[155] __attribute__((section(".data"))) = {
+    0.0f, // 0 null (Formelbasis statt Literale)
+    1.0f, // 1 eins
+    0.5f, // 2 halb
+    2.0f, // 3 zwei
+    4225.0f, // 4 Leitpfosten-Culling^2 ab viewEye (65 m)
+    0.25f, // 5 Nacht-Schwelle (nightAmt>)
+    4900.0f, // 6 Emit-Culling^2 lotto679/wind679 (70 m)
+    5.76f, // 7 Rubbellos-Interaktionsradius^2 (2,4 m)
+    0.95f, // 8 Leitpfosten Hoehe (0..0,95 m)
+    0.475f, // 9 Leitpfosten Mitten-z
+    0.18f, // 10 Leitpfosten Breite laengs (u, Fahrtrichtung)
+    0.12f, // 11 Leitpfosten Tiefe quer (v, zur Fahrbahn)
+    0.10f, // 12 Pfostenkappe Hoehe (schwarz, oben)
+    1.00f, // 13 Pfostenkappe Mitten-z (0,95..1,05)
+    0.20f, // 14 Pfostenkappe Breite (u)
+    0.14f, // 15 Pfostenkappe Tiefe (v)
+    0.78f, // 16 Reflektor Mitten-z (beidseitig Mittellinie)
+    0.08f, // 17 Reflektor-Versatz zur Fahrbahnseite (Pfostentiefe/2 + Reflektortiefe/2)
+    0.12f, // 18 Rechteck-Reflektor rechts: Breite (u)
+    0.04f, // 19 Reflektor Tiefe (v)
+    0.18f, // 20 Rechteck-Reflektor rechts: Hoehe (z)
+    0.07f, // 21 Doppelpunkt-Reflektor links: Punktmass (u/z)
+    0.09f, // 22 Doppelpunkt-Versatz z um Mitten-z (+-)
+    -723.0301f, // 23 Station 0 links x (Ketten-s=60.0 PAK-Ribbon LAB<->Dorf)
+    263.3834f, // 24 Station 0 links y
+    -716.2925f, // 25 Station 0 rechts x
+    256.8287f, // 26 Station 0 rechts y
+    0.799155f, // 27 Station 0 Yaw (= Ribbon-Segmentrichtung)
+    -689.9284f, // 28 Station 1 links x (Ketten-s=107.5 PAK-Ribbon LAB<->Dorf)
+    297.4368f, // 29 Station 1 links y
+    -683.1777f, // 30 Station 1 rechts x
+    290.8956f, // 31 Station 1 rechts y
+    0.801154f, // 32 Station 1 Yaw (= Ribbon-Segmentrichtung)
+    -631.2785f, // 33 Station 2 links x (Ketten-s=190.0 PAK-Ribbon LAB<->Dorf)
+    355.7325f, // 34 Station 2 links y
+    -624.8327f, // 35 Station 2 rechts x
+    348.8906f, // 36 Station 2 rechts y
+    0.755590f, // 37 Station 2 Yaw (= Ribbon-Segmentrichtung)
+    -595.7854f, // 38 Station 3 links x (Ketten-s=230.0 PAK-Ribbon LAB<->Dorf)
+    366.1203f, // 39 Station 3 links y
+    -602.3210f, // 40 Station 3 rechts x
+    359.3640f, // 41 Station 3 rechts y
+    -0.768797f, // 42 Station 3 Yaw (= Ribbon-Segmentrichtung)
+    -512.1848f, // 43 Station 4 links x (Ketten-s=342.5 PAK-Ribbon LAB<->Dorf)
+    291.0277f, // 44 Station 4 links y
+    -518.7840f, // 45 Station 4 rechts x
+    284.3337f, // 46 Station 4 rechts y
+    -0.778266f, // 47 Station 4 Yaw (= Ribbon-Segmentrichtung)
+    -454.9634f, // 48 Station 5 links x (Ketten-s=422.5 PAK-Ribbon LAB<->Dorf)
+    235.1588f, // 49 Station 5 links y
+    -461.5240f, // 50 Station 5 rechts x
+    228.4269f, // 51 Station 5 rechts y
+    -0.772503f, // 52 Station 5 Yaw (= Ribbon-Segmentrichtung)
+    -409.9209f, // 53 Station 6 links x (Ketten-s=485.0 PAK-Ribbon LAB<->Dorf)
+    192.4339f, // 54 Station 6 links y
+    -415.9037f, // 55 Station 6 rechts x
+    185.1836f, // 56 Station 6 rechts y
+    -0.689904f, // 57 Station 6 Yaw (= Ribbon-Segmentrichtung)
+    -370.2367f, // 58 Station 7 links x (Ketten-s=537.5 PAK-Ribbon LAB<->Dorf)
+    157.8372f, // 59 Station 7 links y
+    -376.4495f, // 60 Station 7 rechts x
+    150.7830f, // 61 Station 7 rechts y
+    -0.722058f, // 62 Station 7 Yaw (= Ribbon-Segmentrichtung)
+    -321.9574f, // 63 Station 8 links x (Ketten-s=600.0 PAK-Ribbon LAB<->Dorf)
+    119.0509f, // 64 Station 8 links y
+    -327.3453f, // 65 Station 8 rechts x
+    111.3483f, // 66 Station 8 rechts y
+    -0.610387f, // 67 Station 8 Yaw (= Ribbon-Segmentrichtung)
+    -280.9948f, // 68 Station 9 links x (Ketten-s=650.0 PAK-Ribbon LAB<->Dorf)
+    90.3459f, // 69 Station 9 links y
+    -286.4140f, // 70 Station 9 rechts x
+    82.6654f, // 71 Station 9 rechts y
+    -0.614464f, // 72 Station 9 Yaw (= Ribbon-Segmentrichtung)
+    -242.1813f, // 73 Station 10 links x (Ketten-s=697.5 PAK-Ribbon LAB<->Dorf)
+    62.9739f, // 74 Station 10 links y
+    -247.5914f, // 75 Station 10 rechts x
+    55.2869f, // 76 Station 10 rechts y
+    -0.613270f, // 77 Station 10 Yaw (= Ribbon-Segmentrichtung)
+    -189.3969f, // 78 Station 11 links x (Ketten-s=762.0 PAK-Ribbon LAB<->Dorf)
+    25.9340f, // 79 Station 11 links y
+    -194.7804f, // 80 Station 11 rechts x
+    18.2283f, // 81 Station 11 rechts y
+    -0.609806f, // 82 Station 11 Yaw (= Ribbon-Segmentrichtung)
+    -28.0f, // 83 lotto679 Mitte x (Dorf, NW Sparkasse/Dorfplatz; Validator >=3,2 m frei)
+    -3.0f, // 84 lotto679 Mitte y
+    0.0f, // 85 lotto679 Yaw (Front -v suedlich)
+    3.0f, // 86 Rubbellos-Preis EUR
+    20.0f, // 87 Rubbellos-Cooldown s
+    3.5f, // 88 Meldungsdauer s
+    40.0f, // 89 Gewinnstaffel Schwelle 0 (r<40 Niete 40%)
+    65.0f, // 90 Gewinnstaffel Schwelle 1 (r<65: +2 EUR 25%)
+    85.0f, // 91 Gewinnstaffel Schwelle 2 (r<85: +5 EUR 20%)
+    95.0f, // 92 Gewinnstaffel Schwelle 3 (r<95: +10 EUR 10%)
+    2.0f, // 93 Gewinn +2 EUR
+    5.0f, // 94 Gewinn +5 EUR
+    10.0f, // 95 Gewinn +10 EUR
+    25.0f, // 96 Hauptgewinn +25 EUR (5%)
+    1.20f, // 97 lotto679 Sockel Breite/Tiefe (u/v, bodenbuendig z=0)
+    0.80f, // 98 lotto679 Sockel Tiefe
+    0.06f, // 99 lotto679 Sockel Mitten-z (0..0,12)
+    0.12f, // 100 lotto679 Sockel Hoehe
+    1.10f, // 101 lotto679 Korpus Breite (u)
+    0.70f, // 102 lotto679 Korpus Tiefe (v)
+    0.91f, // 103 lotto679 Korpus Mitten-z (0,12..1,70)
+    1.58f, // 104 lotto679 Korpus Hoehe (gelb)
+    1.24f, // 105 lotto679 Dachstreifen Breite (u, rot, Ueberstand)
+    0.84f, // 106 lotto679 Dachstreifen Tiefe (v)
+    1.78f, // 107 lotto679 Dachstreifen Mitten-z (1,70..1,86)
+    0.16f, // 108 lotto679 Dachstreifen Hoehe (rot)
+    -0.37f, // 109 lotto679 Frontversatz v (Koerpertiefe/2 + Paneltiefe/2, Front -v)
+    0.80f, // 110 Frontfenster blau Breite (u)
+    0.04f, // 111 Frontfenster Tiefe (v)
+    1.08f, // 112 Frontfenster Mitten-z (0,83..1,33)
+    0.50f, // 113 Frontfenster Hoehe
+    0.70f, // 114 Ausgabefach Breite (u, dunkel)
+    0.04f, // 115 Ausgabefach Tiefe (v)
+    0.36f, // 116 Ausgabefach Mitten-z (0,20..0,52)
+    0.32f, // 117 Ausgabefach Hoehe
+    0.56f, // 118 Seitenpanel Versatz u (+-/-, blau)
+    0.04f, // 119 Seitenpanel Dicke (u)
+    0.91f, // 120 Seitenpanel Mitten-z (= Korpusmitte)
+    1.20f, // 121 Seitenpanel Hoehe
+    -0.27f, // 122 Tastenbalken Start u (4 Balken Schritt 0,18)
+    0.72f, // 123 Tastenbalken Mitten-z
+    0.18f, // 124 Tastenbalken Hoehe
+    0.18f, // 125 Tastenbalken Schritt u
+    0.09f, // 126 Tastenbalken Breite (u)
+    0.38f, // 127 Frontschrift-Versatz (Betrag, side -1 = Front -v)
+    0.03f, // 128 Frontschrift RUBBELLOS Pixelmass
+    0.02f, // 129 Frontschrift Dicke (v)
+    1.48f, // 130 Frontschrift Basis-z (Zeile 1,42..1,54 ueber Fenster)
+    -765.0f, // 131 wind679 Mast Mitte x (LAB-Vorhof Ost; Validator >=4,2 m frei)
+    555.0f, // 132 wind679 Mast Mitte y
+    0.30f, // 133 wind679 Steinsockel Hoehe (0..0,30, buendig z=0)
+    0.15f, // 134 wind679 Steinsockel Mitten-z
+    0.70f, // 135 wind679 Steinsockel Breite/Tiefe
+    3.90f, // 136 wind679 Mast Hoehe (0,30..4,20 = 4,2 m gesamt)
+    2.25f, // 137 wind679 Mast Mitten-z
+    0.09f, // 138 wind679 Mast Breite/Tiefe (Stahl)
+    4.14f, // 139 wind679 Mastkopf Mitten-z
+    0.12f, // 140 wind679 Mastkopf Hoehe
+    0.16f, // 141 wind679 Mastkopf Breite/Tiefe
+    4.05f, // 142 Windsack-Angriffshoehe (Achs-z am Mastkopf)
+    1.35f, // 143 Windsack Windrichtung Yaw (Nordost-Achse, Profil ab LAB)
+    0.50f, // 144 Windsack Segmentlaenge (5 Segmente = 2,5 m Sack)
+    0.34f, // 145 Windsack Segment Basisdurchmesser (Rot Weiss Rot Weiss Rot)
+    0.035f, // 146 Windsack Verjüngung je Segment
+    0.05f, // 147 Windsack Ruhe-Durchhangskoeff. (drop = Koeff*i*i, sonnig)
+    0.05f, // 148 Windsack Ruhe-Schwankamplitude (*i lateral, *0,25 vertikal)
+    0.9f, // 149 Windsack Ruhe-Schwankrate (gameClock*)
+    0.004f, // 150 Windsack Sturm-Durchhangskoeff. (straff ausgestreckt, weatherState 2)
+    0.11f, // 151 Windsack Sturm-Flatteramplitude
+    2.6f, // 152 Windsack Sturm-Flatterrate
+    0.7f, // 153 Windsack Phasenversatz je Segment (Wanderwelle)
+    0.0f, // 154 Reserve/Null
+};
+
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -7589,6 +7763,50 @@ static void pfand670HintOverride(void) { job670Hint(0); }
 static void post670HintOverride(void) { job670Hint(1); }
 static void hydrant670HintOverride(void) { job670Hint(2); }
 
+
+
+// 679-RUBBELLOS lotto679: Kauf zu Fuss draussen (strikt !playerInHall(),
+// !drivingBulli wie 666, eigene Guards). X <2,4 m: -3 EUR (nur geld>=3,
+// sonst Meldung), 20 s Cooldown, LCG-Pseudo-Gewinnstaffel (40/25/20/10/5 Prozent).
+static float lottoCd679 __attribute__((section(".bss"))) = 0.0f;
+static unsigned int lottoSeed679 __attribute__((section(".bss")));
+static int lotto679Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int lotto679Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx679 = playerX - k679[83], dy679 = playerY - k679[84];
+    return dx679 * dx679 + dy679 * dy679 <= k679[7];
+}
+static void __attribute__((noinline)) lotto679FrameHook(float dt, unsigned int pressed) {
+    if (lottoCd679 > 0) lottoCd679 -= dt;
+    if (!lotto679Ok() || !lotto679Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (lottoCd679 > 0) { audioTone(2); return; }
+    if (geld < (int)k679[86]) {
+        showMsg("RUBBELLOS: 3 EUR NOETIG!", "", "", "", 255, 120, 110, k679[88], false);
+        audioTone(2); return;
+    }
+    geld -= (int)k679[86];
+    lottoCd679 = k679[87];
+    lottoSeed679 = lottoSeed679 * 1103515245u + 12345u + (unsigned int)geld * 97u;
+    unsigned int r679 = (lottoSeed679 >> 16) % 100u;
+    int win679 = 0;
+    const char *t679 = "RUBBELLOS: LEIDER NIETE!";
+    if (r679 >= (unsigned int)k679[92]) { win679 = (int)k679[96]; t679 = "RUBBELLOS: HAUPTGEWINN +25 EUR!"; }
+    else if (r679 >= (unsigned int)k679[91]) { win679 = (int)k679[95]; t679 = "RUBBELLOS: +10 EUR GEWONNEN!"; }
+    else if (r679 >= (unsigned int)k679[90]) { win679 = (int)k679[94]; t679 = "RUBBELLOS: +5 EUR GEWONNEN!"; }
+    else if (r679 >= (unsigned int)k679[89]) { win679 = (int)k679[93]; t679 = "RUBBELLOS: +2 EUR GEWONNEN!"; }
+    if (win679 > 0) geld += win679;
+    showMsg(t679, "RUBBELLOS-AUTOMAT AM DORFPLATZ", "", "", win679 ? 140 : 200, win679 ? 255 : 220, win679 ? 160 : 255, k679[88], false);
+    audioTone(win679 ? 1 : 2);
+}
+static void __attribute__((noinline)) lotto679HintOverride(void) {
+    if (!lotto679Ok()) return;
+    if (lottoCd679 <= 0.0f && lotto679Near()) strcpy(hintText, "X: RUBBELLOS KAUFEN (3 EUR)");
+}
 
 
 // 637-FUSSBALL fussball637: spielbarer Ball am Bolzplatz (2D-Physik je
@@ -23248,6 +23466,17 @@ static void build678Collisions(void) {
     addCollisionBox(k678[29] + fx678 * k678[45] - fy678 * k678[46], k678[30] + fy678 * k678[45] + fx678 * k678[46], ax678 * k678[64] + ay678 * k678[65], ay678 * k678[64] + ax678 * k678[65]); // rast678 Stein-Huelle
 }
 
+// 679-KOLLISIONEN: Leitpfosten einzeln (beide Seiten), Rubbellos-Huelle,
+// Windsack-Sockel (einmalig in buildVillage).
+static void build679Collisions(void) {
+    for (int s679 = 0; s679 < 12; s679++) {
+        addCollisionBox(k679[23 + s679 * 5], k679[24 + s679 * 5], k679[10], k679[11]);
+        addCollisionBox(k679[25 + s679 * 5], k679[26 + s679 * 5], k679[10], k679[11]);
+    }
+    addCollisionBox(k679[83], k679[84], k679[97], k679[98]);
+    addCollisionBox(k679[131], k679[132], k679[135], k679[135]);
+}
+
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -23882,6 +24111,7 @@ static void buildVillage() {
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
     build646Collisions(); // 646 Stapler/Pokal/Bogen-Kollisionen (einmalig)
     build666Collisions(); // 666 Obststand/Eiswagen-Kollisionen (einmalig)
+    build679Collisions(); // 679 Leitpfosten/Rubbellos/Windsack-Kollisionen (einmalig)
     build678Collisions(); // 678 Heuballen/Zaun/Bank/Stein-Kollisionen (einmalig)
     build675Collisions(); // 675 Schild/Tafel-Kollisionen (einmalig)
     build670Collisions(); // 670 Pfandautomat-Kollision (einmalig)
@@ -34036,6 +34266,7 @@ static void updateGame(float dt, float elapsed) {
     obst666FrameHook(dt, pressed); // 666 Obststand-Kauf
     tafel675FrameHook(dt, pressed); // 675 Entdecker-Tafel +10 EUR
     eis666FrameHook(dt, pressed); // 666 Eiswagen-Kauf
+    lotto679FrameHook(dt, pressed); // 679 Rubbellos-Automat (3 EUR, Gewinnstaffel)
     pfand670FrameHook(dt, pressed); // 670 Flaschenpfand-Automat (+8 EUR)
     post670FrameHook(dt, pressed); // 670 Briefkasten-Postjob (+6 EUR)
     hydrant670FrameHook(dt, pressed); // 670 Hydranten-Druckprobe (+12 EUR)
@@ -36411,6 +36642,7 @@ static void updateGame(float dt, float elapsed) {
     obst666HintOverride(); // 666 Obststand
     tafel675HintOverride(); // 675 Entdecker-Tafel Hinweis
     eis666HintOverride(); // 666 Eiswagen
+    lotto679HintOverride(); // 679 Rubbellos-Automat
     pfand670HintOverride(); // 670 Pfandautomat
     post670HintOverride(); // 670 Briefkasten-Postjob
     hydrant670HintOverride(); // 670 Hydranten-Druckprobe
@@ -53058,6 +53290,84 @@ static void __attribute__((noinline)) rast678Dress() {
 // regulaeren Outdoor-Pass wie 666 (Direktaufrufe im Block, normales
 // Z-Test/Z-Write, 0 X-Ray). Der !hallOccludes478 && outdoor616()-Block
 // guardet strikt !playerInHall + GS_PLAY, LAB innen 100 % sauber.
+// 679-DRESSING: leit679/lotto679/wind679 als opake box610 im regulaeren
+// Outdoor-Pass (normales Z-Test/Z-Write, Spieler/Fahrzeuge verdecken immer
+// sauber, 0 X-Ray, kein Overlay-/GEQUAL-Pass). Aufruf im
+// !hallOccludes478 && outdoor616()-Block nach emit667Dressing (der Block
+// plus emit679Dressing-Guard strikt !playerInHall + GS_PLAY).
+static void __attribute__((noinline)) leit679Dress() {
+    int night679 = (nightAmt > k679[5]) ? 1 : 0;
+    RGBA weiss679 = makeColor(245, 245, 240), kappe679 = makeColor(22, 22, 25);
+    RGBA reflR679 = night679 ? makeColor(255, 244, 200) : makeColor(208, 214, 205);
+    RGBA reflL679 = night679 ? makeColor(255, 178, 92) : makeColor(196, 64, 52);
+    for (int s679 = 0; s679 < 12; s679++) {
+        float yaw679 = k679[23 + s679 * 5 + 4];
+        float nx679 = -sinf(yaw679), ny679 = cosf(yaw679);
+        for (int sd679 = 0; sd679 < 2; sd679++) {
+            float px679 = k679[23 + s679 * 5 + sd679 * 2], py679 = k679[24 + s679 * 5 + sd679 * 2];
+            float dx679 = px679 - viewEye[0], dy679 = py679 - viewEye[1];
+            if (dx679 * dx679 + dy679 * dy679 > k679[4]) continue;
+            box610(px679, py679, k679[9], k679[10], k679[11], k679[8], weiss679, yaw679); // Pfosten weiss
+            box610(px679, py679, k679[13], k679[14], k679[15], k679[12], kappe679, yaw679); // Kappe schwarz abgeschraegt
+            float ro679 = sd679 ? k679[17] : -k679[17];
+            float rx679 = px679 + nx679 * ro679, ry679 = py679 + ny679 * ro679;
+            if (sd679) {
+                box610(rx679, ry679, k679[16], k679[18], k679[19], k679[20], reflR679, yaw679, night679); // Rechteck-Reflektor rechts
+            } else {
+                for (int d679 = -1; d679 <= 1; d679 += 2)
+                    box610(rx679, ry679, k679[16] + (float)d679 * k679[22], k679[21], k679[19], k679[21], reflL679, yaw679, night679); // Doppelpunkt links
+            }
+        }
+    }
+}
+static void __attribute__((noinline)) lotto679Dress() {
+    float dx679 = k679[83] - viewEye[0], dy679 = k679[84] - viewEye[1];
+    if (dx679 * dx679 + dy679 * dy679 > k679[6]) return;
+    float fx679 = cosf(k679[85]), fy679 = sinf(k679[85]);
+    float rx679 = -fy679, ry679 = fx679;
+    RGBA gelb679 = makeColor(245, 190, 40), rot679 = makeColor(205, 36, 32);
+    RGBA blau679 = makeColor(32, 72, 160), dunk679 = makeColor(22, 24, 30);
+    RGBA stein679 = makeColor(150, 148, 140), weiss679 = makeColor(240, 240, 235);
+    float cx679 = k679[83], cy679 = k679[84];
+    box610(cx679, cy679, k679[99], k679[97], k679[98], k679[100], stein679, k679[85]); // Sockel bodenbuendig z=0
+    box610(cx679, cy679, k679[103], k679[101], k679[102], k679[104], gelb679, k679[85]); // Korpus gelb
+    box610(cx679, cy679, k679[107], k679[105], k679[106], k679[108], rot679, k679[85]); // Dachstreifen rot
+    float fpx679 = cx679 + rx679 * k679[109], fpy679 = cy679 + ry679 * k679[109];
+    box610(fpx679, fpy679, k679[112], k679[110], k679[111], k679[113], blau679, k679[85]); // Frontfenster blau
+    box610(fpx679, fpy679, k679[116], k679[114], k679[115], k679[117], dunk679, k679[85]); // Ausgabefach dunkel
+    text675Box(cx679, cy679, k679[130], k679[85], -k679[1], "RUBBELLOS", k679[128], k679[127], k679[129], makeColor(20, 20, 20)); // Frontschrift
+}
+static void __attribute__((noinline)) wind679Dress() {
+    float dx679 = k679[131] - viewEye[0], dy679 = k679[132] - viewEye[1];
+    if (dx679 * dx679 + dy679 * dy679 > k679[6]) return;
+    float wx679 = k679[131], wy679 = k679[132];
+    box610(wx679, wy679, k679[134], k679[135], k679[135], k679[133], makeColor(150, 148, 140), k679[0]); // Steinsockel buendig z=0
+    box610(wx679, wy679, k679[137], k679[138], k679[138], k679[136], makeColor(95, 100, 108), k679[0]); // Stahlmast
+    int storm679 = (weatherState == 2) ? 1 : 0;
+    float drop679 = storm679 ? k679[150] : k679[147];
+    float amp679 = storm679 ? k679[151] : k679[148];
+    float rate679 = storm679 ? k679[152] : k679[149];
+    float fx679 = cosf(k679[143]), fy679 = sinf(k679[143]);
+    float px679 = -fy679, py679 = fx679;
+    RGBA rot679 = makeColor(205, 32, 32), weiss679 = makeColor(240, 240, 235);
+    for (int i679 = 0; i679 < 5; i679++) {
+        float fi679 = (float)i679;
+        float ph679 = gameClock * rate679 - fi679 * k679[153];
+        float along679 = (fi679 + k679[2]) * k679[144];
+        float lat679 = sinf(ph679) * amp679 * fi679;
+        float zz679 = k679[142] - drop679 * fi679 * fi679 + sinf(ph679) * amp679 * k679[2];
+        float dia679 = k679[145] - k679[146] * fi679;
+        float segYaw679 = k679[143] + cosf(ph679) * amp679;
+        box610(wx679 + fx679 * along679 + px679 * lat679, wy679 + fy679 * along679 + py679 * lat679, zz679, k679[144], dia679, dia679, (i679 & 1) ? weiss679 : rot679, segYaw679); // Windsacksegment rot-weiss
+    }
+}
+static void __attribute__((noinline)) emit679Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    leit679Dress();
+    lotto679Dress();
+    wind679Dress();
+}
+
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -54142,6 +54452,7 @@ s_figTex548 = 0; // 548
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
+    emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
     emit677Dressing(); // 677 brake677/rev677/blink677 opak (box610, Outdoor-Pass direkt am Bulli)
