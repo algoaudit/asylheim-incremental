@@ -45,6 +45,95 @@ static void hud480Objective(const char *, const char *, float);
 #include "pV45_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
+// 681-GP-POOL: Float-Werte kalter Funktionen bitgleich hier gebuendelt (.data) statt je Funktion im .lit4-Pool (Spur 681, Muster 644).
+static volatile float k681[677] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 0.62f, 0.989f, 75.0f, 2.39996f, 6.2831853f,
+    12.0f, 6.0f, 55.0f, 1.5f, 88.0f, 58.0f, 16.0f, 20.0f,
+    9999.0f, 100.0f, 3.0f, 1e9f, 0.20f, 0.08f, 0.18f, 0.10f,
+    0.16f, 0.52f, 0.24f, 0.14f, 0.30f, 0.09f, 0.9f, 2.0f,
+    50.0f, 4.8f, 14400.0f, 0.001f, .205f, .165f, 5.5f, 20.5f,
+    9.5f, 17.5f, 19.5f, 3.5f, 4.0f, 2.2f, 8.0f, 0.82f,
+    0.28f, 11.0f, 1.7f, 0.26f, 0.22f, 0.85f, 13.0f, 2.3f,
+    0.06f, 9.0f, 0.15f, 1.15f, 0.4f, 0.37f, 7.0f, 0.01745329f,
+    3.40f, 0.25f, 48.0f, 320.0f, 224.0f, 32768.0f, 2.50f, 1.25f,
+    9.05f, 2.24f, 11.14f, 3.84f, 6.5f, 4.5f, 316.0f, 409.3f,
+    28.0f, 342.0f, 400.3f, 1.578f, 67.7f, 18.0f, 395.5f, 0.55f,
+    0.95f, 0.68f, 0.45f, 0.35f, 284.102f, 0.4454f, 4.02f, 7.25f,
+    5.0f, 0.70f, 1.9f, 140.0f, 0.19f, 0.012f, 0.222f, 0.83f,
+    0.54f, 250.0f, 125.0f, 40.0f, 30.0f, 1000.0f, 300.0f, 62.0f,
+    640.0f, 448.0f, 115.0f, 82.5f, 15.0f, 62.5f, 112.5f, 87.5f,
+    105.0f, 6.84f, 11.35f, 13.50f, 22.99f, 26.75f, 25.0f, 18.55f,
+    14.98f, 6.66f, 23.9f, 34.5f, 2.48f, 26.48f, 25.6f, 8.01f,
+    2.75f, 2.68f, 4.29f, 8.36f, 2.885f, 8.44f, 2.925f, 8.52f,
+    9.35f, 9.6f, 5.6f, 7.5f, 3.85f, 8.5f, 5.55f, 5.47f,
+    5.34f, 8.11f, 7.13f, 4.75f, 0.75f, 11.5f, 11.7f, 9.96f,
+    2.74f, 26.5f, 14.5f, 14.70f, 14.30f, 15.5f, 24.0f, 14.0f,
+    25.5f, 21.5f, 17.58f, 17.42f, 15.6f, 13.9f, 14.9f, 13.98f,
+    13.82f, 10.5f, 9.3f, 18.5f, 19.0f, 21.0f, 17.0f, 30.44f,
+    10.0f, 2.25f, 90.0f, 80.0f, 3.1415f, 13.4f, 70.0f, 110.0f,
+    27.0f, 145.0f, 29.58f, 34.42f, 147.0f, 29.2f, 34.8f, 13.95f,
+    22.0f, 34.0f, 26.0f, 32.0f, 28.75f, 28.7f, 28.8f, 28.85f,
+    14.6f, 14.13f, 60.1f, 25.4f, 23.4f, 24.4f, 1.75f, 60.16f,
+    60.04f, 95.0f, 76.0f, 210.0f, 170.0f, 36.4f, 34.4f, 35.4f,
+    304.0f, 407.9f, 405.9f, 406.9f, 42.0f, 18.85f, 47.0f, 54.0f,
+    38.0f, 33.0f, 17.15f, 16.9f, 53.85f, 44.0f, 44.3f, 52.0f,
+    16.2f, 63.0f, 83.0f, 65.2f, 894.9f, 894.97f, 20.2f, 48.9f,
+    17.7f, 27.9f, 118.0f, 28.45f, 36.05f, 144.0f, 120.0f, 4.25f,
+    21.15f, 16.7f, 21.2f, 16.8f, 12.5f, 11.3f, 0.7711f, 0.5398f,
+    2.4f, 4.3f, 0.12f, 1.27f, 1.14f, 0.99999f, 3.14159265f, 0.07f,
+    0.04f, 0.38f, 0.01f, 36.0f, 2.45f, 1.38f, 99.0f, 3.2f,
+    0.055f, 256.0f, 61.0f, 31.0f, 1.1f, 2.15f, 19.8f, 1.6f,
+    2.1f, 0.6f, 8.4f, 0.015f, 1e-6f, 0.05f, 0.006f, 0.02f,
+    1.62f, 7.35f, 13.45f, 7.45f, 2.02f, 0.03f, 0.004f, 35.0f,
+    255.0f, 0.8f, 5.95f, .77f, .21f, .42f, .025f, .36f,
+    .84f, .64f, 2025.0f, .135f, .035f, .018f, .13f, .095f,
+    .65f, .27f, 5.25f, 2.55f, .34f, 1.4f, 2.35f, .43f,
+    .23f, .67f, 2.27f, 4.6f, 2.22f, 6400.0f, .96f, .39f,
+    .33f, 1.71f, .245f, .085f, 1.77f, 32.85f, .76f, .48f,
+    1.35f, 1.04f, 3.1f, 2.06f, 1.53f, 6.4f, .32f, 1.56f,
+    1.24f, 1.42f, 1.46f, .92f, .46f, 3.55f, 2.9f, 4.46f,
+    1.3f, .93f, .72f, 8.7f, .17f, 1.5708f, 3.45f, .78f,
+    .59f, 422.0f, 614.0f, 340.0f, 470.0f, 632.0f, 440.0f, 56.0f,
+    392.0f, 276.0f, 624.0f, 104.0f, 130.0f, 444.0f, 178.0f, 84.0f,
+    452.0f, 60.0f, 0.999f, 45.0f, 162.0f, 14.44f, 548.0f, 134.0f,
+    180.0f, 137.0f, 164.0f, 92.0f, 460.0f, 318.0f, 112.0f, 315.0f,
+    190.0f, 0.99f, 330.0f, 328.0f, 438.0f, 108.0f, 435.0f, 220.0f,
+    332.0f, 338.0f, 354.0f, 370.0f, 280.0f, 374.0f, 270.0f, 274.0f,
+    580.0f, 490.0f, 420.0f, 404.0f, .87f, 214.0f, 464.0f, 620.0f,
+    408.0f, 412.0f, 196.0f, 343.0f, 3.8f, 63.5f, 512.0f, 511.5f,
+    127.5f, 128.0f, 12.9898f, 78.233f, 37.719f, 0.94f, 5.48f, 0.3310f,
+    0.86f, 16000.0f, 4096.0f, 1.55f, 1.52f, 2.7f, 2.51f, .395f,
+    2.6f, 1.01f, .29f, 2.78f, 1.49f, 5.35f, 5.32f, .11f,
+    1.34f, 1.86f, 2.52f, 2.79f, .235f, 6.65f, 6.52f, 1.67f,
+    6.32f, 3.26f, .51f, 4.52f, 7.6f, 2.76f, 1.39f, 1.36f,
+    2.77f, 4.27f, 6.35f, 5.65f, 1.74f, .69f, .74f, .41f,
+    .31f, 3.77f, .56f, 3.82f, .105f, 1.82f, 9.8f, 1.8f,
+    2.8f, 3.6f, 1.2f, 1.05f, 1.07f, 43.0f, 1.31f, 2.87f,
+    1.73f, 3.41f, 2.23f, 4.13f, 3.71f, 1.5707963f, 1.83f, 0.57f,
+    0.61f, 0.71f, 0.036f, 1.45f, 0.058f, 258.0f, 868.3f, 878.0f,
+    850.0f, 0.001111111f, 160.0f, 4.2f, 2048.0f, 0.58f, 1.37f, 0.045f,
+    57.2957795f, 360.0f, 22.5f, 0.017f, 0.011f, 0.026f, 1.22f, 13.2f,
+    7.2f, 146.0f, 132.0f, 7.84f, 25.2f, 10.24f, 29.0f, 12.25f,
+    37.5f, 42.5f, 44.2f, 42.2f, 0.0174532925f, 1600.0f, 1225.0f, 46.8f,
+    42.4f, 117.0f, 71.25f, 0.675f, 0.595f, 0.803f, 73.85f, 8.32f,
+    71.52f, 7.78f, 73.4f, 2304.0f, 0.065f, 1.65f, 165.0f, 1.57079633f,
+    0.88f, 200.0f, 8.15f, 0.115f, 1.13f, 1.57f, 1.715f, 0.032f,
+    1.16f, 0.185f, 0.078f, 1.473f, 0.062f, 0.088f, 1.535f, 1.495f,
+    0.042f, 0.016f, 0.013f, 0.155f, 1.66f, 0.028f, 1.615f, 1.558f,
+    0.052f, 0.008f, 0.092f, 0.034f, 0.037f, 0.0415f, 0.925f, 1.48f,
+    2.26f, 9728.0f, 8704.0f, 64.0f, 27.75f, 15.3f, 0.0157f, 6.25f,
+    294912.0f, 4.45f, 4.68f, 1.43f, 23.5f, 0.4180f, 821.41f, 545.47f,
+    1.7350f, 455.0f, 32.5f, 441.0f, 417.0f, 379.0f, 355.0f, 1200.0f,
+    5.76f, 0.98f, 0.038f, 0.002f, 0.00000001f, 1.0e18f, 1.0e8f, 1.06f,
+    240.0f, 24.9f, 179.0f, 123.0f, 1010.0f, 1110.0f, 1400.0f, 3.25f,
+    3.3f, 29.5f, 32400.0f, 65.0f, 150.0f, .048f, 0.0001f, 3.14f,
+    1.44f, 0.49f, 2.16f, 1.47f, .785398f, 5.2f, 1.85f, 0.39269908f,
+    0.196f, 11.56f, 0.97f, 3600.0f, 39204.0f, 40000.0f, 28224.0f, 8100.0f,
+    30625.0f, 19600.0f, 1.02f, 1.32f, 0.44f, 0.029f, 0.027f, 0.082f,
+    0.024f, 0.022f, 0.056f, 0.033f, 0.007f, 0.73f, 0.299f, 0.587f,
+    0.114f, 642.7164f, 0.5127852f, 15.7f, 54.3f,
+};
+
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
 /* 397-CODEC HPC1: verlustfreier blockweiser PCM16-(Mono-)Decoder, C++98.
    Format (siehe FORMAT.md): Block = 6-B-Header + Payload, hoechstens
@@ -845,8 +934,8 @@ static unsigned char s_hausBeleg372[2048]; // 372-BELEG: Bits je (Gebaeude, Quel
 // nur der dunkle Rotbraun-Ton (188,138,108); helle Beige/Gruen-Toene
 // bleiben Putz. PAK-Giebel kommen mit Wandfarbe x70 an: dort *10/7.
 static int wallTex412(int r, int g, int b) {
-    float lum412 = 0.299f * (float)r + 0.587f * (float)g + 0.114f * (float)b;
-    return (lum412 < 178.0f && (r - g) >= 22) ? TEX_BRICK : TEX_PLASTER;
+    float lum412 = k681[670] * (float)r + k681[671] * (float)g + k681[672] * (float)b;
+    return (lum412 < k681[382] && (r - g) >= 22) ? TEX_BRICK : TEX_PLASTER;
 }
 static int s_pakHiddenSlabs357[512];
 static int s_numPakHiddenSlabs357  __attribute__((section(".bss")))= 0;
@@ -1018,7 +1107,7 @@ static int addMeshInst(int meshId, float x, float y, float z, float yaw,
     memset(m, 0, sizeof(*m));
     m->meshId = (short)meshId;
     m->x = x + gBuildOffX; m->y = y + gBuildOffY; m->z = z; m->yaw = yaw;
-    if ((meshId == 115 || meshId == 126 || meshId == 137 || meshId == 148 || meshId == 159 || meshId == 166 || meshId == 173 || meshId == MESH_CAR568) && x >= -88.0f && x <= -58.0f && y >= -16.0f && y <= 20.0f) { m->x = 9999.0f; m->y = 9999.0f; m->z = -100.0f; } // 601: Parker-Karosserien in der Tasche hinter der NW-Hauserreihe unterdrueckt (nur Dachbalken/Lichtfragmente durch die Luecke sichtbar = Plattenpaar)
+    if ((meshId == 115 || meshId == 126 || meshId == 137 || meshId == 148 || meshId == 159 || meshId == 166 || meshId == 173 || meshId == MESH_CAR568) && x >= -k681[12] && x <= -k681[13] && y >= -k681[14] && y <= k681[15]) { m->x = k681[16]; m->y = k681[16]; m->z = -k681[17]; } // 601: Parker-Karosserien in der Tasche hinter der NW-Hauserreihe unterdrueckt (nur Dachbalken/Lichtfragmente durch die Luecke sichtbar = Plattenpaar)
     m->sx = sx; m->sy = sy; m->sz = sz;
     m->tr = (uint8)(tr < 0 ? 0 : (tr > 255 ? 255 : tr));
     m->tg = (uint8)(tg < 0 ? 0 : (tg > 255 ? 255 : tg));
@@ -1100,9 +1189,9 @@ static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
 }
 
 static void initDiagTriangle() {
-    diagVerts[0].setX(-3.0f); diagVerts[0].setY(1.5f); diagVerts[0].setZ(0.6f);
-    diagVerts[1].setX(3.0f);  diagVerts[1].setY(1.5f); diagVerts[1].setZ(0.6f);
-    diagVerts[2].setX(0.0f);  diagVerts[2].setY(1.5f); diagVerts[2].setZ(4.6f);
+    diagVerts[0].setX(-k681[18]); diagVerts[0].setY(k681[11]); diagVerts[0].setZ(k681[289]);
+    diagVerts[1].setX(k681[18]);  diagVerts[1].setY(k681[11]); diagVerts[1].setZ(k681[289]);
+    diagVerts[2].setX(k681[0]);  diagVerts[2].setY(k681[11]); diagVerts[2].setZ(k681[331]);
     for (int i = 0; i < 3; i++) diagVerts[i].setColor(255, 50, 50, 255);
 }
 
@@ -1198,9 +1287,9 @@ static void setFrameMatrix(Frame *frame, V3d right, V3d up, V3d at, V3d pos) {
 static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
                       RGBA col, int pattern, RGBA colB) {
     {
-        float cen[3] = {x + gBuildOffX, y + gBuildOffY, z0 + h * 0.5f};
+        float cen[3] = {x + gBuildOffX, y + gBuildOffY, z0 + h * k681[2]};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        int ci = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f, h * 0.5f, 0.0f, col);
+        int ci = appendCpuBox(cen, ax0, ax1, ax2, w * k681[2], d * k681[2], h * k681[2], k681[0], col);
         if (ci >= 0) { cpuBoxes[ci].pattern = pattern; cpuBoxes[ci].colB = colB; }
     }
     Geometry *geo = makeBoxGeometry(w, d, h, col); // 519c (W1): Drucksonde sitzt in makeBoxGeometry selbst
@@ -1215,7 +1304,7 @@ static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
     }
     V3d right = {1, 0, 0}, up = {0, 1, 0}, at = {0, 0, 1};
     // note: for a plain box the basis only needs to be orthonormal
-    V3d pos = {x + gBuildOffX, y + gBuildOffY, z0 + h * 0.5f};
+    V3d pos = {x + gBuildOffX, y + gBuildOffY, z0 + h * k681[2]};
     setFrameMatrix(frame, right, up, at, pos);
     atomic->setGeometry(geo, 0);
     geo->destroy();
@@ -1344,12 +1433,12 @@ static int tex514ByForm(float hx, float hy, float hz,
                         int r, int g, int b, int glow) {
     float mx = hx > hy ? hx : hy; if (hz > mx) mx = hz;
     if (glow) return -1;
-    if (mx > 3.0f || hz > 4.0f) return -1;
-    if (mx < 0.05f) return -1;
-    if (hx < 0.12f && hy < 0.12f && hz > 0.35f) return TEX_METAL;
-    if (hz < 0.10f && mx > 0.35f) return (r - g > 20) ? TEX_WOOD : TEX_STONE;
+    if (mx > k681[18] || hz > k681[44]) return -1;
+    if (mx < k681[293]) return -1;
+    if (hx < k681[266] && hy < k681[266] && hz > k681[91]) return TEX_METAL;
+    if (hz < k681[23] && mx > k681[91]) return (r - g > 20) ? TEX_WOOD : TEX_STONE;
     if (r - g > 25 && g - b > 8) return TEX_WOOD;
-    if (g > r + 15 && g > b + 15 && hz > 0.12f) return TEX_HEDGE;
+    if (g > r + 15 && g > b + 15 && hz > k681[266]) return TEX_HEDGE;
     if (b >= r - 12 && r > g - 25) return TEX_METAL;
     return TEX_PLASTER;
 }
@@ -1360,12 +1449,12 @@ static int tex508ByForm(float hx, float hy, float hz,
                         int r, int g, int b, int glow) {
     float mx = hx > hy ? hx : hy; if (hz > mx) mx = hz;
     if (glow) return -1;
-    if (mx > 3.0f || hz > 4.0f) return -1;
-    if (mx < 0.05f) return -1;
-    if (hx < 0.12f && hy < 0.12f && hz > 0.35f) return TEX_METAL;
-    if (hz < 0.10f && mx > 0.35f) return (r - g > 20) ? TEX_WOOD : TEX_STONE;
+    if (mx > k681[18] || hz > k681[44]) return -1;
+    if (mx < k681[293]) return -1;
+    if (hx < k681[266] && hy < k681[266] && hz > k681[91]) return TEX_METAL;
+    if (hz < k681[23] && mx > k681[91]) return (r - g > 20) ? TEX_WOOD : TEX_STONE;
     if (r - g > 25 && g - b > 8) return TEX_WOOD;
-    if (g > r + 15 && g > b + 15 && hz > 0.12f) return TEX_HEDGE;
+    if (g > r + 15 && g > b + 15 && hz > k681[266]) return TEX_HEDGE;
     if (b >= r - 12 && r > g - 25) return TEX_METAL;
     return TEX_PLASTER;
 }
@@ -1414,7 +1503,7 @@ static void addPart(Figure *fig, Frame **slot, Geometry *geo) {
     // Derive the CPU box from the geometry bounds before releasing.
     if (geo) {
         MorphTarget *mt = &geo->morphTargets[0];
-        float minx = 1e9f, maxx = -1e9f, miny = 1e9f, maxy = -1e9f, minz = 1e9f, maxz = -1e9f;
+        float minx = k681[19], maxx = -k681[19], miny = k681[19], maxy = -k681[19], minz = k681[19], maxz = -k681[19];
         for (int i = 0; i < geo->numVertices; i++) {
             float vx = mt->vertices[i].x, vy = mt->vertices[i].y, vz = mt->vertices[i].z;
             if (vx < minx) minx = vx; if (vx > maxx) maxx = vx;
@@ -1427,8 +1516,8 @@ static void addPart(Figure *fig, Frame **slot, Geometry *geo) {
         float cen[3] = {0, 0, 0};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         int idx = appendCpuBox(cen, ax0, ax1, ax2,
-                               (maxx - minx) * 0.5f, (maxy - miny) * 0.5f,
-                               (maxz - minz) * 0.5f, (maxz + minz) * 0.5f, col);
+                               (maxx - minx) * k681[2], (maxy - miny) * k681[2],
+                               (maxz - minz) * k681[2], (maxz + minz) * k681[2], col);
         if (fig->cpuCount < 7) fig->cpu[fig->cpuCount++] = idx;
     } else if (fig->cpuCount < 7) {
         fig->cpu[fig->cpuCount++] = -1; // 454-heap: Platzhalter haelt Teil-Reihenfolge, fillCpuPart ueberspringt -1
@@ -1454,13 +1543,13 @@ static Figure makeFigure(RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA capCol) {
     fig.cpuCount = 0;
     fig.meshIdx = -1;
     fig.meshOnly = 0;
-    addPart(&fig, &fig.legL, makeBoxGeometry(0.19f, 0.21f, 0.84f, legCol, -0.42f));
-    addPart(&fig, &fig.legR, makeBoxGeometry(0.19f, 0.21f, 0.84f, legCol, -0.42f));
-    addPart(&fig, &fig.armL, makeBoxGeometry(0.16f, 0.18f, 0.70f, bodyCol, -0.35f));
-    addPart(&fig, &fig.armR, makeBoxGeometry(0.16f, 0.18f, 0.70f, bodyCol, -0.35f));
-    addPart(&fig, &fig.body, makeBoxGeometry(0.48f, 0.28f, 0.58f, bodyCol));
-    addPart(&fig, &fig.head, makeBoxGeometry(0.34f, 0.32f, 0.30f, skinCol));
-    addPart(&fig, &fig.cap, makeBoxGeometry(0.40f, 0.38f, 0.09f, capCol));
+    addPart(&fig, &fig.legL, makeBoxGeometry(k681[100], k681[308], k681[312], legCol, -k681[309]));
+    addPart(&fig, &fig.legR, makeBoxGeometry(k681[100], k681[308], k681[312], legCol, -k681[309]));
+    addPart(&fig, &fig.armL, makeBoxGeometry(k681[24], k681[22], k681[97], bodyCol, -k681[91]));
+    addPart(&fig, &fig.armR, makeBoxGeometry(k681[24], k681[22], k681[97], bodyCol, -k681[91]));
+    addPart(&fig, &fig.body, makeBoxGeometry(k681[343], k681[48], k681[517], bodyCol));
+    addPart(&fig, &fig.head, makeBoxGeometry(k681[324], k681[350], k681[28], skinCol));
+    addPart(&fig, &fig.cap, makeBoxGeometry(k681[60], k681[273], k681[29], capCol));
     return fig;
 }
 
@@ -1492,13 +1581,13 @@ static Figure makeFigureCpuOnly(RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA ca
     for (int i = 0; i < 7; i++) fig.cpu[i] = -1;
     fig.meshIdx = -1;
     fig.meshOnly = 0;
-    addPartCpuOnly(&fig, &fig.legL, 0.19f, 0.21f, 0.84f, -0.42f, legCol);
-    addPartCpuOnly(&fig, &fig.legR, 0.19f, 0.21f, 0.84f, -0.42f, legCol);
-    addPartCpuOnly(&fig, &fig.armL, 0.16f, 0.18f, 0.70f, -0.35f, bodyCol);
-    addPartCpuOnly(&fig, &fig.armR, 0.16f, 0.18f, 0.70f, -0.35f, bodyCol);
-    addPartCpuOnly(&fig, &fig.body, 0.48f, 0.28f, 0.58f, 0.0f, bodyCol);
-    addPartCpuOnly(&fig, &fig.head, 0.34f, 0.32f, 0.30f, 0.0f, skinCol);
-    addPartCpuOnly(&fig, &fig.cap, 0.40f, 0.38f, 0.09f, 0.0f, capCol);
+    addPartCpuOnly(&fig, &fig.legL, k681[100], k681[308], k681[312], -k681[309], legCol);
+    addPartCpuOnly(&fig, &fig.legR, k681[100], k681[308], k681[312], -k681[309], legCol);
+    addPartCpuOnly(&fig, &fig.armL, k681[24], k681[22], k681[97], -k681[91], bodyCol);
+    addPartCpuOnly(&fig, &fig.armR, k681[24], k681[22], k681[97], -k681[91], bodyCol);
+    addPartCpuOnly(&fig, &fig.body, k681[343], k681[48], k681[517], k681[0], bodyCol);
+    addPartCpuOnly(&fig, &fig.head, k681[324], k681[350], k681[28], k681[0], skinCol);
+    addPartCpuOnly(&fig, &fig.cap, k681[60], k681[273], k681[29], k681[0], capCol);
     return fig;
 }
 
@@ -1769,12 +1858,12 @@ static int secStateForSec(int sec, float x, float y, int psx, int psy, int cur =
     int d = dx > dy ? dx : dy;
     if (d <= 1) return 0; // eigener + Nachbar-Abschnitt: voll (kein Float nötig)
     float ex = x - playerX, ey = y - playerY;
-    if (d == 2) { float dd650 = ex * ex + ey * ey; if (dd650 < k650[4]) return 0; if (dd650 > k650[5]) return 1; if (cur == 0) return 0; if (cur == 1) return 1; return dd650 < 4096.0f ? 0 : 1; } // 650-Hysterese: <60 m voll, >68 m LOD
+    if (d == 2) { float dd650 = ex * ex + ey * ey; if (dd650 < k650[4]) return 0; if (dd650 > k650[5]) return 1; if (cur == 0) return 0; if (cur == 1) return 1; return dd650 < k681[442] ? 0 : 1; } // 650-Hysterese: <60 m voll, >68 m LOD
     if (cur == 1) return (ex * ex + ey * ey) < k650[6] ? 1 : 2; // 650-Hysterese: LOD haelt bis 190 m
     if (cur == 2) return (ex * ex + ey * ey) < k650[7] ? 1 : 2; // 650-Hysterese: zurueck erst unter 172 m
     // Achsen-Schnelltest: ferne Boxen ohne Multiplikation als aus.
-    if (ex > 180.0f || ex < -180.0f || ey > 180.0f || ey < -180.0f) return 2; // RONNIE58-V58
-    return (ex * ex + ey * ey) < 32400.0f ? 1 : 2; // RONNIE58-V58: < 180 m mindestens LOD
+    if (ex > k681[392] || ex < -k681[392] || ey > k681[392] || ey < -k681[392]) return 2; // RONNIE58-V58
+    return (ex * ex + ey * ey) < k681[634] ? 1 : 2; // RONNIE58-V58: < 180 m mindestens LOD
 }
 static int secStateFor(float x, float y, int psx, int psy, int cur = -1) { // 650
     return secStateForSec(secIndexOf(x, y), x, y, psx, psy, cur);
@@ -1831,16 +1920,16 @@ static bool shape482(int slot,Shape482 &w) {
         const CpuBox &b=cpuBoxes[slot];
         if(b.hidden) return false;
         float z=fabsf(b.ax0[2])*b.hx+fabsf(b.ax1[2])*b.hy+fabsf(b.ax2[2])*b.hz;
-        if(b.cen[2]+z<=0.35f || b.cen[2]-z>=1.15f) return false;
+        if(b.cen[2]+z<=k681[91] || b.cen[2]-z>=k681[59]) return false;
         if(slot<PAK_BOX_WIN_START && !d4Wall482[slot] && b.texSide!=TEX_HEDGE &&
            !labWall482[slot] &&
            !(slot>=dressFirst482 && slot<dressEnd482) &&
-           !(b.pattern==3 && b.hz>0.3f && (b.hx<0.16f || b.hy<0.16f)) &&
-           !(b.pattern==7 && b.hz>2.0f && s_boxHouse[slot]>=0)) return false;
+           !(b.pattern==3 && b.hz>k681[28] && (b.hx<k681[24] || b.hy<k681[24])) &&
+           !(b.pattern==7 && b.hz>k681[31] && s_boxHouse[slot]>=0)) return false;
         w.x=b.cen[0]; w.y=b.cen[1];
         const float *u=fabsf(b.ax0[2])<0.8f?b.ax0:b.ax1;
         float l=sqrtf(u[0]*u[0]+u[1]*u[1]);
-        if(l<0.001f) return false;
+        if(l<k681[35]) return false;
         w.c=u[0]/l; w.s=u[1]/l;
         w.hx=fabsf(b.ax0[0]*w.c+b.ax0[1]*w.s)*b.hx+fabsf(b.ax1[0]*w.c+b.ax1[1]*w.s)*b.hy+fabsf(b.ax2[0]*w.c+b.ax2[1]*w.s)*b.hz;
         w.hy=fabsf(b.ax0[1]*w.c-b.ax0[0]*w.s)*b.hx+fabsf(b.ax1[1]*w.c-b.ax1[0]*w.s)*b.hy+fabsf(b.ax2[1]*w.c-b.ax2[0]*w.s)*b.hz;
@@ -1851,7 +1940,7 @@ static bool shape482(int slot,Shape482 &w) {
         switch(m.meshId) {
         case MESH_STREET_LAMP: case MESH_LAMP568: case MESH_LAMP568_MID: w.hx=w.hy=0.13f; return true; // 568
         case MESH_TREE_OAK: case MESH_TREE_PINE: case MESH_TREE_OAK_HD: case MESH_TREE_PINE_HD:
-            w.hx=w.hy=0.30f; return true;
+            w.hx=w.hy=k681[28]; return true;
         case MESH_HOUSE_A: case MESH_HOUSE_A_HD: case MESH_HOUSE_C_HD: w.hx=3.75f; w.hy=2.83f; break;
         case MESH_HOUSE_B: case MESH_HOUSE_B_HD: w.hx=3.60f; w.hy=2.36f; break;
         case MESH_BARN: w.hx=6.15f; w.hy=3.45f; break;
@@ -2068,7 +2157,7 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
                 memcpy(b->ax1, ax1_408, sizeof(b->ax1));
                 memcpy(b->ax2, ax2_408, sizeof(b->ax2));
                 b->hx = half408[0]; b->hy = half408[1]; b->hz = half408[2];
-                b->czoff = 0.0f;
+                b->czoff = k681[0];
                 b->col = makeColor(rgb408[0], rgb408[1], rgb408[2]);
                 b->pattern = pat408;
                 b->colB = pat408 ? makeColor(rgb408[0] * 82 / 100, rgb408[1] * 82 / 100, rgb408[2] * 82 / 100) : b->col;
@@ -2084,28 +2173,28 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
                     int lsx424 = sec % SEC_COLS, lsy424 = sec / SEC_COLS; // 424-HAEUSER: geladene Sektion statt Episoden-Ziel (pfadunabhaengig deterministisch)
                     float rx0_424 = kWorldMinX + (float)lsx424 * SEC_SIZE, rx1_424 = rx0_424 + SEC_SIZE;
                     float ry0_424 = kWorldMinY + (float)lsy424 * SEC_SIZE, ry1_424 = ry0_424 + SEC_SIZE;
-                    float ndx424 = cen408[0] < rx0_424 ? rx0_424 - cen408[0] : (cen408[0] > rx1_424 ? cen408[0] - rx1_424 : 0.0f);
-                    float ndy424 = cen408[1] < ry0_424 ? ry0_424 - cen408[1] : (cen408[1] > ry1_424 ? cen408[1] - ry1_424 : 0.0f);
+                    float ndx424 = cen408[0] < rx0_424 ? rx0_424 - cen408[0] : (cen408[0] > rx1_424 ? cen408[0] - rx1_424 : k681[0]);
+                    float ndy424 = cen408[1] < ry0_424 ? ry0_424 - cen408[1] : (cen408[1] > ry1_424 ? cen408[1] - ry1_424 : k681[0]);
                     bool nah424 = (secOfX(b->sec) == lsx424 && secOfY(b->sec) == lsy424) ||
-                                  (ndx424 * ndx424 + ndy424 * ndy424 <= 2304.0f); // 424-HAEUSER: Sektions-Rechteck + 48-m-Streifen (402-Regel, sektionslokal)
+                                  (ndx424 * ndx424 + ndy424 * ndy424 <= k681[555]); // 424-HAEUSER: Sektions-Rechteck + 48-m-Streifen (402-Regel, sektionslokal)
                     if (glow408 && pat408 == 0 && tt408 < 0 && ts408 < 0 && rgb408[0] == 255 && rgb408[1] == 196 && rgb408[2] == 105 &&
-                        half408[1] <= 0.09f && half408[0] > 0.30f && half408[0] < 0.80f &&
-                        half408[2] > 0.40f && half408[2] < 0.85f && nah424) {
+                        half408[1] <= k681[29] && half408[0] > k681[28] && half408[0] < k681[305] &&
+                        half408[2] > k681[60] && half408[2] < k681[53] && nah424) {
                         if (s_pakStageB408 >= PAK408_WIN_BOXES) { bad473=true; return; }
                         CpuBox *fr424 = &s_pakStageBox408[s_pakStageB408++];
                         *fr424 = *b;
-                        fr424->hx = half408[0] + 0.09f;
-                        fr424->hy = 0.04f;
-                        fr424->hz = half408[2] + 0.09f;
+                        fr424->hx = half408[0] + k681[29];
+                        fr424->hy = k681[272];
+                        fr424->hz = half408[2] + k681[29];
                         fr424->col = makeColor(84, 72, 58);
                         fr424->colB = fr424->col;
                         fr424->glow = 0;
                         fr424->texSide = -2; // 402-GLAS: Rahmen nur nah emittieren (E4)
                         fr424->rad = sqrtf(fr424->hx * fr424->hx + fr424->hy * fr424->hy + fr424->hz * fr424->hz);
                         // 424-HAEUSER: kein s_boxHouse hier (Staging-Index != Live-Index, Fenster noch alt); Zuordnung im Commit
-                        b->hx = half408[0] - 0.08f;
-                        b->hy = 0.065f;
-                        b->hz = half408[2] - 0.08f;
+                        b->hx = half408[0] - k681[21];
+                        b->hy = k681[556];
+                        b->hz = half408[2] - k681[21];
                         b->rad = sqrtf(b->hx * b->hx + b->hy * b->hy + b->hz * b->hz);
                     }
                 } // 424-HAEUSER
@@ -2563,24 +2652,24 @@ static void publish473() {
                 float v=dx*r.ax1[0]+dy*r.ax1[1];
                 if(fabsf(v*side-r.hy)>gable609[2]) continue;
                 if(fabsf(dx*r.ax0[0]+dy*r.ax0[1])+w.hx>r.hx+gable609[2]) continue;
-                float z=r.cen[2]+side*(float)(signed char)r.col.blue*gable609[4]*0.5f;
+                float z=r.cen[2]+side*(float)(signed char)r.col.blue*gable609[4]*k681[2];
                 if(z>w.cen[2]+w.hz+gable609[3] && z>w.czoff) w.czoff=z;
             }
         }
         for(int i572=0;i572<n572;i572++){ CpuBox &b572=cpuBoxes[PAK_BOX_WIN_START+i572];
             if(b572.pattern!=49){ continue; }
-            int si572=(int)((b572.cen[0]+9728.0f)/128.0f), sj572=(int)((b572.cen[1]+8704.0f)/128.0f);
+            int si572=(int)((b572.cen[0]+k681[593])/k681[433]), sj572=(int)((b572.cen[1]+k681[594])/k681[433]);
             if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
             int cell572=sj572*152+si572; s_next572[i572]=s_head572[cell572]; s_head572[cell572]=(short)(i572+1);
         }
         for(int i650b=0;i650b<n572;i650b++){ CpuBox &b650b=cpuBoxes[PAK_BOX_WIN_START+i650b];
             if(b650b.pattern!=49) continue;
             unsigned int h650b=2166136261u;
-            h650b=(h650b^(unsigned int)(int)(b650b.cen[0]*4.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.cen[1]*4.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.cen[2]*4.0f))*16777619u;
-            h650b=(h650b^(unsigned int)(int)(b650b.hx*16.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.hy*16.0f))*16777619u;
-            h650b=(h650b^(unsigned int)(int)(b650b.ax0[0]*64.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax0[1]*64.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax1[0]*64.0f))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax1[1]*64.0f))*16777619u;
+            h650b=(h650b^(unsigned int)(int)(b650b.cen[0]*k681[44]))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.cen[1]*k681[44]))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.cen[2]*k681[44]))*16777619u;
+            h650b=(h650b^(unsigned int)(int)(b650b.hx*k681[14]))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.hy*k681[14]))*16777619u;
+            h650b=(h650b^(unsigned int)(int)(b650b.ax0[0]*k681[595]))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax0[1]*k681[595]))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax1[0]*k681[595]))*16777619u; h650b=(h650b^(unsigned int)(int)(b650b.ax1[1]*k681[595]))*16777619u;
             h650b|=1u;
-            int si650b=(int)((b650b.cen[0]+9728.0f)/128.0f), sj650b=(int)((b650b.cen[1]+8704.0f)/128.0f);
+            int si650b=(int)((b650b.cen[0]+k681[593])/k681[433]), sj650b=(int)((b650b.cen[1]+k681[594])/k681[433]);
             if(si650b<0)si650b=0; if(si650b>151)si650b=151; if(sj650b<0)sj650b=0; if(sj650b>135)sj650b=135;
             unsigned char nb650b=0;
             for(int k650b=0;k650b<4;k650b++){
@@ -2589,16 +2678,16 @@ static void publish473() {
                 else if(k650b==1){ox650b=-b650b.ax1[0];oy650b=-b650b.ax1[1];mx650b=b650b.cen[0]-b650b.ax1[0]*b650b.hy;my650b=b650b.cen[1]-b650b.ax1[1]*b650b.hy;}
                 else if(k650b==2){ox650b=b650b.ax0[0];oy650b=b650b.ax0[1];mx650b=b650b.cen[0]+ox650b*b650b.hx;my650b=b650b.cen[1]+oy650b*b650b.hx;}
                 else{ox650b=-b650b.ax0[0];oy650b=-b650b.ax0[1];mx650b=b650b.cen[0]-b650b.ax0[0]*b650b.hx;my650b=b650b.cen[1]-b650b.ax0[1]*b650b.hy;}
-                float px650b=mx650b+ox650b*2.2f, py650b=my650b+oy650b*2.2f; bool nach650b=false;
+                float px650b=mx650b+ox650b*k681[45], py650b=my650b+oy650b*k681[45]; bool nach650b=false;
                 for(int sj2=sj650b-1;sj2<=sj650b+1&&!nach650b;sj2++){ if(sj2<0||sj2>135)continue;
                     for(int si2=si650b-1;si2<=si650b+1&&!nach650b;si2++){ if(si2<0||si2>151)continue;
                         for(int j650b=s_head572[sj2*152+si2];j650b!=0;j650b=s_next572[j650b-1]){
                             int qi650b=j650b-1; if(qi650b==i650b)continue;
                             CpuBox &q650b=cpuBoxes[PAK_BOX_WIN_START+qi650b];
                             float dx650b=px650b-q650b.cen[0], dy650b=py650b-q650b.cen[1];
-                            if(dx650b>40.0f||dx650b<-40.0f||dy650b>40.0f||dy650b<-40.0f)continue;
+                            if(dx650b>k681[107]||dx650b<-k681[107]||dy650b>k681[107]||dy650b<-k681[107])continue;
                             float uu650b=dx650b*q650b.ax0[0]+dy650b*q650b.ax0[1], vv650b=dx650b*q650b.ax1[0]+dy650b*q650b.ax1[1];
-                            if(uu650b<=q650b.hx+2.5f&&uu650b>=-q650b.hx-2.5f&&vv650b<=q650b.hy+2.5f&&vv650b>=-q650b.hy-2.5f){ nach650b=true; break; }
+                            if(uu650b<=q650b.hx+k681[70]&&uu650b>=-q650b.hx-k681[70]&&vv650b<=q650b.hy+k681[70]&&vv650b>=-q650b.hy-k681[70]){ nach650b=true; break; }
                         }
                     }
                 }
@@ -2649,15 +2738,15 @@ static void publish473() {
     // Nachbarn ausserhalb des Fussabdrucks bleiben stehen.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &b522d2 = cpuBoxes[i];
-        if(b522d2.cen[2] <= lit623[0] || b522d2.hx >= 45.0f || b522d2.hy >= 45.0f) continue;
+        if(b522d2.cen[2] <= lit623[0] || b522d2.hx >= k681[387] || b522d2.hy >= k681[387]) continue;
         float dx522d2 = b522d2.cen[0] - lit623[1], dy522d2 = b522d2.cen[1] + lit623[2];
         float u522d2 = dx522d2 * lit623[3] + dy522d2 * lit623[4];
         float v522d2 = -dx522d2 * lit623[4] + dy522d2 * lit623[3];
         if(u522d2 >= -lit623[5] && u522d2 <= lit623[5] && v522d2 >= -lit623[6] && v522d2 <= lit623[6]) { b522d2.hidden = 1; continue; }
         if(b522d2.hidden) continue;
-        float umin522d2 = 1e9f, umax522d2 = -1e9f, vmin522d2 = 1e9f, vmax522d2 = -1e9f;
+        float umin522d2 = k681[19], umax522d2 = -k681[19], vmin522d2 = k681[19], vmax522d2 = -k681[19];
         for(int e522d2 = 0; e522d2 < 4; e522d2++) {
-            float su522d2 = (e522d2 & 1) ? 1.0f : -1.0f, sv522d2 = (e522d2 & 2) ? 1.0f : -1.0f;
+            float su522d2 = (e522d2 & 1) ? k681[1] : -k681[1], sv522d2 = (e522d2 & 2) ? k681[1] : -k681[1];
             float cx522d2 = b522d2.cen[0] + su522d2 * b522d2.ax0[0] * b522d2.hx + sv522d2 * b522d2.ax1[0] * b522d2.hy;
             float cy522d2 = b522d2.cen[1] + su522d2 * b522d2.ax0[1] * b522d2.hx + sv522d2 * b522d2.ax1[1] * b522d2.hy;
             float ex522d2 = cx522d2 - lit623[1], ey522d2 = cy522d2 + lit623[2];
@@ -2685,18 +2774,18 @@ static void publish473() {
     // Kirche 23,8 m, deren Fussabdruck-Ecke ~9,3 m vom Turmzentrum.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &b522d2t = cpuBoxes[i];
-        if(b522d2t.cen[2] <= lit623[0] || b522d2t.hx >= 45.0f || b522d2t.hy >= 45.0f) continue;
-        float dx522d2t = b522d2t.cen[0] - lit623[9], dy522d2t = b522d2t.cen[1] + 250.0f;
+        if(b522d2t.cen[2] <= lit623[0] || b522d2t.hx >= k681[387] || b522d2t.hy >= k681[387]) continue;
+        float dx522d2t = b522d2t.cen[0] - lit623[9], dy522d2t = b522d2t.cen[1] + k681[105];
         float u522d2t = dx522d2t * lit623[10] - dy522d2t * lit623[11];
         float v522d2t = dx522d2t * lit623[11] + dy522d2t * lit623[10];
-        if(u522d2t >= -6.5f && u522d2t <= 6.5f && v522d2t >= -6.5f && v522d2t <= 6.5f) { b522d2t.hidden = 1; continue; }
+        if(u522d2t >= -k681[76] && u522d2t <= k681[76] && v522d2t >= -k681[76] && v522d2t <= k681[76]) { b522d2t.hidden = 1; continue; }
         if(b522d2t.hidden) continue;
-        float umin522d2t = 1e9f, umax522d2t = -1e9f, vmin522d2t = 1e9f, vmax522d2t = -1e9f;
+        float umin522d2t = k681[19], umax522d2t = -k681[19], vmin522d2t = k681[19], vmax522d2t = -k681[19];
         for(int e522d2t = 0; e522d2t < 4; e522d2t++) {
-            float su522d2t = (e522d2t & 1) ? 1.0f : -1.0f, sv522d2t = (e522d2t & 2) ? 1.0f : -1.0f;
+            float su522d2t = (e522d2t & 1) ? k681[1] : -k681[1], sv522d2t = (e522d2t & 2) ? k681[1] : -k681[1];
             float cx522d2t = b522d2t.cen[0] + su522d2t * b522d2t.ax0[0] * b522d2t.hx + sv522d2t * b522d2t.ax1[0] * b522d2t.hy;
             float cy522d2t = b522d2t.cen[1] + su522d2t * b522d2t.ax0[1] * b522d2t.hx + sv522d2t * b522d2t.ax1[1] * b522d2t.hy;
-            float ex522d2t = cx522d2t - lit623[9], ey522d2t = cy522d2t + 250.0f;
+            float ex522d2t = cx522d2t - lit623[9], ey522d2t = cy522d2t + k681[105];
             float eu522d2t = ex522d2t * lit623[10] - ey522d2t * lit623[11];
             float ev522d2t = ex522d2t * lit623[11] + ey522d2t * lit623[10];
             if(eu522d2t < umin522d2t) umin522d2t = eu522d2t;
@@ -2704,7 +2793,7 @@ static void publish473() {
             if(ev522d2t < vmin522d2t) vmin522d2t = ev522d2t;
             if(ev522d2t > vmax522d2t) vmax522d2t = ev522d2t;
         }
-        if(umin522d2t <= 3.0f && umax522d2t >= -3.0f && vmin522d2t <= 3.0f && vmax522d2t >= -3.0f) {
+        if(umin522d2t <= k681[18] && umax522d2t >= -k681[18] && vmin522d2t <= k681[18] && vmax522d2t >= -k681[18]) {
             b522d2t.hidden = 1;
             printf("PRE522D2-SCHNITT turm idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
                    i, b522d2t.cen[0], b522d2t.cen[1], b522d2t.hx, b522d2t.hy, b522d2t.hz, b522d2t.pattern,
@@ -2721,11 +2810,11 @@ static void publish473() {
         float dxm522d2 = m522d2.x - lit623[1], dym522d2 = m522d2.y + lit623[2];
         float um522d2 = dxm522d2 * lit623[3] + dym522d2 * lit623[4];
         float vm522d2 = -dxm522d2 * lit623[4] + dym522d2 * lit623[3];
-        float dxt522d2 = m522d2.x - lit623[9], dyt522d2 = m522d2.y + 250.0f;
+        float dxt522d2 = m522d2.x - lit623[9], dyt522d2 = m522d2.y + k681[105];
         float ut522d2 = dxt522d2 * lit623[10] - dyt522d2 * lit623[11];
         float vt522d2 = dxt522d2 * lit623[11] + dyt522d2 * lit623[10];
         if((um522d2 >= -lit623[5] && um522d2 <= lit623[5] && vm522d2 >= -lit623[6] && vm522d2 <= lit623[6]) ||
-           (ut522d2 >= -6.5f && ut522d2 <= 6.5f && vt522d2 >= -6.5f && vt522d2 <= 6.5f)) {
+           (ut522d2 >= -k681[76] && ut522d2 <= k681[76] && vt522d2 >= -k681[76] && vt522d2 <= k681[76])) {
             m522d2.hidden = 1;
             printf("PRE522D2-SCHNITT mesh idx=%d id=%d x=%.1f y=%.1f z=%.1f sx=%.1f sy=%.1f sz=%.1f\n",
                    i, (int)m522d2.meshId, m522d2.x, m522d2.y, m522d2.z, m522d2.sx, m522d2.sy, m522d2.sz);
@@ -2741,15 +2830,15 @@ static void publish473() {
     // LAB-Frame: u -23.0..26.8, v -15.0..18.9 (OSM-Umriss).
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &bLab522 = cpuBoxes[i];
-        if(bLab522.cen[2] <= lit623[0] || bLab522.hx >= 45.0f || bLab522.hy >= 45.0f) continue;
+        if(bLab522.cen[2] <= lit623[0] || bLab522.hx >= k681[387] || bLab522.hy >= k681[387]) continue;
         float dxLab522 = bLab522.cen[0] + lit623[12], dyLab522 = bLab522.cen[1] - lit623[13];
         float uLab522 = dxLab522 * lit623[14] + dyLab522 * lit623[15];
         float vLab522 = -dxLab522 * lit623[15] + dyLab522 * lit623[14];
-        if(uLab522 >= -24.0f && uLab522 <= 27.75f && vLab522 >= -16.0f && vLab522 <= lit623[16]) { bLab522.hidden = 1; continue; }
+        if(uLab522 >= -k681[166] && uLab522 <= k681[596] && vLab522 >= -k681[14] && vLab522 <= lit623[16]) { bLab522.hidden = 1; continue; }
         if(bLab522.hidden) continue;
-        float uminLab522 = 1e9f, umaxLab522 = -1e9f, vminLab522 = 1e9f, vmaxLab522 = -1e9f;
+        float uminLab522 = k681[19], umaxLab522 = -k681[19], vminLab522 = k681[19], vmaxLab522 = -k681[19];
         for(int eLab522 = 0; eLab522 < 4; eLab522++) {
-            float suLab522 = (eLab522 & 1) ? 1.0f : -1.0f, svLab522 = (eLab522 & 2) ? 1.0f : -1.0f;
+            float suLab522 = (eLab522 & 1) ? k681[1] : -k681[1], svLab522 = (eLab522 & 2) ? k681[1] : -k681[1];
             float cxLab522 = bLab522.cen[0] + suLab522 * bLab522.ax0[0] * bLab522.hx + svLab522 * bLab522.ax1[0] * bLab522.hy;
             float cyLab522 = bLab522.cen[1] + suLab522 * bLab522.ax0[1] * bLab522.hx + svLab522 * bLab522.ax1[1] * bLab522.hy;
             float exLab522 = cxLab522 + lit623[12], eyLab522 = cyLab522 - lit623[13];
@@ -2760,7 +2849,7 @@ static void publish473() {
             if(evLab522 < vminLab522) vminLab522 = evLab522;
             if(evLab522 > vmaxLab522) vmaxLab522 = evLab522;
         }
-        if(uminLab522 <= lit623[17] && umaxLab522 >= -lit623[18] && vminLab522 <= lit623[19] && vmaxLab522 >= -15.3f) {
+        if(uminLab522 <= lit623[17] && umaxLab522 >= -lit623[18] && vminLab522 <= lit623[19] && vmaxLab522 >= -k681[597]) {
             bLab522.hidden = 1;
             printf("PRELAB522-SCHNITT box idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
                    i, bLab522.cen[0], bLab522.cen[1], bLab522.hx, bLab522.hy, bLab522.hz, bLab522.pattern,
@@ -2774,7 +2863,7 @@ static void publish473() {
         float dxmLab522 = mLab522.x + lit623[12], dymLab522 = mLab522.y - lit623[13];
         float umLab522 = dxmLab522 * lit623[14] + dymLab522 * lit623[15];
         float vmLab522 = -dxmLab522 * lit623[15] + dymLab522 * lit623[14];
-        if(umLab522 >= -24.0f && umLab522 <= 27.75f && vmLab522 >= -16.0f && vmLab522 <= lit623[16]) {
+        if(umLab522 >= -k681[166] && umLab522 <= k681[596] && vmLab522 >= -k681[14] && vmLab522 <= lit623[16]) {
             mLab522.hidden = 1;
             printf("PRELAB522-SCHNITT mesh idx=%d id=%d x=%.1f y=%.1f z=%.1f\n",
                    i, (int)mLab522.meshId, mLab522.x, mLab522.y, mLab522.z);
@@ -2814,26 +2903,26 @@ static void publish473() {
     // geloggt (PRE522D4-SCHNITT). Bahnsteig (v~7,7) bleibt.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &b522d4 = cpuBoxes[i];
-        if(b522d4.cen[2] <= lit623[0] || b522d4.hx >= 45.0f || b522d4.hy >= 45.0f) continue;
+        if(b522d4.cen[2] <= lit623[0] || b522d4.hx >= k681[387] || b522d4.hy >= k681[387]) continue;
         float dx522d4 = b522d4.cen[0] - lit623[20], dy522d4 = b522d4.cen[1] + lit623[21];
-        float u522d4 = dx522d4 * -0.0157f + dy522d4 * -lit623[22];
-        float v522d4 = -dx522d4 * -lit623[22] + dy522d4 * -0.0157f;
-        if(u522d4 >= -7.5f && u522d4 <= 7.5f && v522d4 >= -lit623[23] && v522d4 <= lit623[23]) { b522d4.hidden = 1; continue; }
+        float u522d4 = dx522d4 * -k681[598] + dy522d4 * -lit623[22];
+        float v522d4 = -dx522d4 * -lit623[22] + dy522d4 * -k681[598];
+        if(u522d4 >= -k681[147] && u522d4 <= k681[147] && v522d4 >= -lit623[23] && v522d4 <= lit623[23]) { b522d4.hidden = 1; continue; }
         if(b522d4.hidden) continue;
-        float umin522d4 = 1e9f, umax522d4 = -1e9f, vmin522d4 = 1e9f, vmax522d4 = -1e9f;
+        float umin522d4 = k681[19], umax522d4 = -k681[19], vmin522d4 = k681[19], vmax522d4 = -k681[19];
         for(int e522d4 = 0; e522d4 < 4; e522d4++) {
-            float su522d4 = (e522d4 & 1) ? 1.0f : -1.0f, sv522d4 = (e522d4 & 2) ? 1.0f : -1.0f;
+            float su522d4 = (e522d4 & 1) ? k681[1] : -k681[1], sv522d4 = (e522d4 & 2) ? k681[1] : -k681[1];
             float cx522d4 = b522d4.cen[0] + su522d4 * b522d4.ax0[0] * b522d4.hx + sv522d4 * b522d4.ax1[0] * b522d4.hy;
             float cy522d4 = b522d4.cen[1] + su522d4 * b522d4.ax0[1] * b522d4.hx + sv522d4 * b522d4.ax1[1] * b522d4.hy;
             float ex522d4 = cx522d4 - lit623[20], ey522d4 = cy522d4 + lit623[21];
-            float eu522d4 = ex522d4 * -0.0157f + ey522d4 * -lit623[22];
-            float ev522d4 = -ex522d4 * -lit623[22] + ey522d4 * -0.0157f;
+            float eu522d4 = ex522d4 * -k681[598] + ey522d4 * -lit623[22];
+            float ev522d4 = -ex522d4 * -lit623[22] + ey522d4 * -k681[598];
             if(eu522d4 < umin522d4) umin522d4 = eu522d4;
             if(eu522d4 > umax522d4) umax522d4 = eu522d4;
             if(ev522d4 < vmin522d4) vmin522d4 = ev522d4;
             if(ev522d4 > vmax522d4) vmax522d4 = ev522d4;
         }
-        if(umin522d4 <= lit623[24] && umax522d4 >= -lit623[24] && vmin522d4 <= 6.25f && vmax522d4 >= -6.25f) {
+        if(umin522d4 <= lit623[24] && umax522d4 >= -lit623[24] && vmin522d4 <= k681[599] && vmax522d4 >= -k681[599]) {
             b522d4.hidden = 1;
             printf("PRE522D4-SCHNITT bahnhof idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
                    i, b522d4.cen[0], b522d4.cen[1], b522d4.hx, b522d4.hy, b522d4.hz, b522d4.pattern,
@@ -2845,9 +2934,9 @@ static void publish473() {
         CpuMeshInst &m522d4 = cpuMeshes[i];
         if(m522d4.hidden || m522d4.z <= lit623[0]) continue;
         float dxm522d4 = m522d4.x - lit623[20], dym522d4 = m522d4.y + lit623[21];
-        float um522d4 = dxm522d4 * -0.0157f + dym522d4 * -lit623[22];
-        float vm522d4 = -dxm522d4 * -lit623[22] + dym522d4 * -0.0157f;
-        if(um522d4 >= -7.5f && um522d4 <= 7.5f && vm522d4 >= -lit623[23] && vm522d4 <= lit623[23]) {
+        float um522d4 = dxm522d4 * -k681[598] + dym522d4 * -lit623[22];
+        float vm522d4 = -dxm522d4 * -lit623[22] + dym522d4 * -k681[598];
+        if(um522d4 >= -k681[147] && um522d4 <= k681[147] && vm522d4 >= -lit623[23] && vm522d4 <= lit623[23]) {
             m522d4.hidden = 1;
             printf("PRE522D4-SCHNITT mesh idx=%d id=%d x=%.1f y=%.1f z=%.1f\n",
                    i, (int)m522d4.meshId, m522d4.x, m522d4.y, m522d4.z);
@@ -2863,7 +2952,7 @@ static void publish473() {
     }
     gPakWallLoad383 = false; // 408-STREAM: Ladephase beendet (wie Frischladung)
     { unsigned int lt473x = latDisp473 ? (cpu_ticks()-latDisp473) : 0; if (lt473x) { ++latN473; latTicks473 += lt473x; if (lt473x > latMax473) latMax473 = lt473x; latDisp473 = 0; } } // 556 Latenz
-    printf("pak section load %d,%d %.2f ms disc=%d rdMs=%.1f\n",s_pakTgtX408,s_pakTgtY408,s_pakTicks408/294912.0f,s_pakDiscSecs408,(double)s_pakRdTicks408/294912.0); // 556 rdMs fflush(stdout); // V22 R1-H11, 556 disc
+    printf("pak section load %d,%d %.2f ms disc=%d rdMs=%.1f\n",s_pakTgtX408,s_pakTgtY408,s_pakTicks408/k681[600],s_pakDiscSecs408,(double)s_pakRdTicks408/k681[600]); // 556 rdMs fflush(stdout); // V22 R1-H11, 556 disc
     index482(1,gPakBoxHi,meshSlot); // 496: Index von 482 am Publish-Punkt neu aufbauen
     s_pakLiveOk408 = 1; // 408-STREAM
 }
@@ -2933,8 +3022,8 @@ static bool stream473(bool force,int x,int y) {
     if (!force && !crossing) {
         float fx=playerX-(kWorldMinX+x*SEC_SIZE), fy=playerY-(kWorldMinY+y*SEC_SIZE);
         float ax=dx<0?fx:SEC_SIZE-fx, ay=dy<0?fy:SEC_SIZE-fy;
-        bool eastWest=fabsf(dx)>0.001f && ax<58.0f;
-        bool northSouth=fabsf(dy)>0.001f && ay<58.0f;
+        bool eastWest=fabsf(dx)>k681[35] && ax<k681[13];
+        bool northSouth=fabsf(dy)>k681[35] && ay<k681[13];
         if (eastWest && (!northSouth || ax*fabsf(dy)<=ay*fabsf(dx))) tx+=dx<0?-1:1;
         else if (northSouth) ty+=dy<0?-1:1;
         if (tx<0 || ty<0 || tx>=SEC_COLS || ty>=SEC_ROWS) {tx=x;ty=y;}
@@ -3115,7 +3204,7 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     memset(d, 0, sizeof(*d));
     d->id = id; d->hx = hx; d->hy = hy; d->dx = dx; d->dy = dy;
     d->ix = ix; d->iy = iy; d->w = w; d->leafH = leafH; d->lockedKind = lockedKind;
-    d->angle = 0.0f; d->openSign = 0.0f; d->side = 0; d->wasOpen = false;
+    d->angle = k681[0]; d->openSign = k681[0]; d->side = 0; d->wasOpen = false;
     static const float kDoorR584[11] = {.5f,.19f,.29f,.53f,.04f,.34f,.028f,.59f,.10f,.09f,.20f}; // 582lit
     float pu[12]; { static const float kPuT584[12] = {0,0,0,0,0,0,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pu[q584] = kPuT584[q584]; } pu[0] = w*kDoorR584[0]; pu[1] = w*kDoorR584[0]; pu[2] = w-kDoorR584[1]; pu[3] = w*kDoorR584[0]; pu[4] = w-kDoorR584[2]; pu[5] = w-kDoorR584[2]; // 582lit
     float pz[12]; { static const float kPzT584[12] = {.04f,0,1.0f,.065f,1.01f,1.01f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pz[q584] = kPzT584[q584]; } pz[1] = leafH*kDoorR584[3]; // 582lit: Vorlage
@@ -3129,7 +3218,7 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     int heim584 = (strcmp(id, "heim-halle") == 0);
     float pvx584[12]; { static const float kPvT584[12] = {0,0,0,0,.12f,-.12f,0,0,0,0,0,0}; for (int q584 = 0; q584 < 12; q584++) pvx584[q584] = kPvT584[q584]; } // 582lit
     if (heim584) {
-        float ext584 = (dx * iy - dy * ix >= 0.0f) ? -1.0f : 1.0f;
+        float ext584 = (dx * iy - dy * ix >= k681[0]) ? -k681[1] : k681[1];
         float gw584 = w * kDoorR584[0], gh584 = leafH * kDoorR584[3], gH584 = leafH * kDoorR584[5];
         static const float kHeim584[20] = {.30f,.44f,.55f,.0225f,.18f,.045f,.85f,.055f,.59f,.34f,.80f,.05f,.028f,.018f,.022f,.070f,.062f,.058f,.056f,.10f}; // 582lit // 593: [15] .085->.070 Stossgriffe buendig am Blatt
         pd[1] = kHeim584[19]; // Glas nur 5 mm vorstehend statt 11 mm
@@ -3172,9 +3261,9 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
         addBoxTex(hx+dx*(w+lit623[0]),hy+dy*(w+lit623[0]),0,lit623[1],lit623[2],leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
         doorTrimPose593(dx,dy);
     }
-    addBoxTex(hx+dx*w*.5f,hy+dy*w*.5f,leafH,w,lit623[2],lit623[3],trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+    addBoxTex(hx+dx*w*k681[2],hy+dy*w*k681[2],leafH,w,lit623[2],lit623[3],trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
     doorTrimPose593(dx,dy);
-    d->col = addWallCol(hx + dx * w * 0.5f, hy + dy * w * 0.5f, w + lit623[4], lit623[5]);
+    d->col = addWallCol(hx + dx * w * k681[2], hy + dy * w * k681[2], w + lit623[4], lit623[5]);
     poseDoor(numDoors);
     numDoors++;
 }
@@ -3187,12 +3276,12 @@ static bool insideEnterableBuilding(float x, float y, int *outBi) {
             || !strcmp(vb->id, "bahnhof");
         if (!enterable) continue;
         bool in522d2;
-        if (vb->yaw != 0.0f) { // 522d2: gedrehte Huelle (Kirche HES-01, Achse 68,5 Grad)
+        if (vb->yaw != k681[0]) { // 522d2: gedrehte Huelle (Kirche HES-01, Achse 68,5 Grad)
             float dxI = x - vb->x, dyI = y - vb->y;
             float cI = cosf(vb->yaw), sI = sinf(vb->yaw);
-            in522d2 = fabsf(dxI * cI + dyI * sI) < vb->w * 0.5f && fabsf(-dxI * sI + dyI * cI) < vb->d * 0.5f;
+            in522d2 = fabsf(dxI * cI + dyI * sI) < vb->w * k681[2] && fabsf(-dxI * sI + dyI * cI) < vb->d * k681[2];
         } else {
-            in522d2 = fabsf(x - vb->x) < vb->w * 0.5f && fabsf(y - vb->y) < vb->d * 0.5f;
+            in522d2 = fabsf(x - vb->x) < vb->w * k681[2] && fabsf(y - vb->y) < vb->d * k681[2];
         }
         if (in522d2) {
             if (outBi) *outBi = vi;
@@ -3413,14 +3502,14 @@ static unsigned int cbtOwnedMaskNow() { // COMBAT-EXPANSION Maske fuer Shop/Save
     return cbtOwnedMaskOf(owned);
 }
 static void cbtResetLive() { // Kampf/Shop ruhig (Laden, Bout-Ende, Neustart)
-    cbtStamina = 100.0f; cbtComboIdx = 0; cbtGapT = 99.0f; cbtComboT = 99.0f;
-    cbtCounterT = 0.0f; cbtDodgeT = 0.0f;
-    cbtGuardHeld = false; cbtGuardEdgeT = 99.0f;
-    cbtBoutActive = false; cbtBoutNpc = -1; cbtBoutMode = 0; cbtNpcActT = 0.0f;
-    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+    cbtStamina = k681[17]; cbtComboIdx = 0; cbtGapT = k681[278]; cbtComboT = k681[278];
+    cbtCounterT = k681[0]; cbtDodgeT = k681[0];
+    cbtGuardHeld = false; cbtGuardEdgeT = k681[278];
+    cbtBoutActive = false; cbtBoutNpc = -1; cbtBoutMode = 0; cbtNpcActT = k681[0];
+    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = k681[0];
     williShopOpen = false; williSel = CBT_KNIFE;
-    weaponSwingT = 0.0f; weaponSwingCd = 0.0f; meleePendT526 = 0.0f; // 526b H1: kein Phantom-Schwung nach Laden
-    tennisThrowT = -1.0f; // TENNISBALL: Wurfpose ruhig (Flug/Baelle bleiben)
+    weaponSwingT = k681[0]; weaponSwingCd = k681[0]; meleePendT526 = k681[0]; // 526b H1: kein Phantom-Schwung nach Laden
+    tennisThrowT = -k681[1]; // TENNISBALL: Wurfpose ruhig (Flug/Baelle bleiben)
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
 // 13 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
@@ -3699,15 +3788,15 @@ static float essenceStarsFor(const float nd[7], float bonus, int rufVal) {
 }
 static float essenceStars() { return essenceStarsFor(needsNow, essenceBonusPt, ruf); }
 static float needAvgNow() {
-    float sum = 0.0f;
+    float sum = k681[0];
     for (int i = 0; i < 7; i++) sum += needsNow[i];
-    return sum / 7.0f;
+    return sum / k681[62];
 }
 static void needBoost(int idx, float amt) {
     if (idx < 0 || idx > 6) return;
     needsNow[idx] += amt;
-    if (needsNow[idx] < 0.0f) needsNow[idx] = 0.0f;
-    if (needsNow[idx] > 100.0f) needsNow[idx] = 100.0f;
+    if (needsNow[idx] < k681[0]) needsNow[idx] = k681[0];
+    if (needsNow[idx] > k681[17]) needsNow[idx] = k681[17];
 }
 static float incomeTimer  __attribute__((section(".bss")))= 0.0f;
 static bool mustHireCaregiver  __attribute__((section(".bss")))= false;      // audit obligation after fines
@@ -3760,7 +3849,7 @@ static void hud480Objective(const char *text, const char *key, float ttlSec) {
     }
     snprintf(hud480ObjKey, sizeof(hud480ObjKey), "%s", key);
     hud480ObjSetAt = gameClock;
-    hud480ObjUntil = gameClock + (ttlSec > 0.0f ? ttlSec : 6.0f);
+    hud480ObjUntil = gameClock + (ttlSec > k681[0] ? ttlSec : k681[9]);
 }
 static void hud486Message(const char *text, float seconds) {
     hud480Objective(text, text, seconds);
@@ -3828,7 +3917,7 @@ static const char *kMsName[10] = {"ERSTE 100 EUR", "ERSTES PERSONAL",
                                   "3000 EUR KASSE", "VOLLAUTOMATISCHES HEIM"};
 static float rufFactorForVal(int r) {
     int c = r < 0 ? 0 : (r > 100 ? 100 : r);
-    return 0.6f + 0.008f * (float)c;
+    return k681[289] + k681[585] * (float)c;
 }
 static float staffPassiveRawFor(const int lv[4], int rufVal) {
     float s = 0.0f;
@@ -3849,7 +3938,7 @@ static int milestoneCountForMask(unsigned int m) {
 static float milestoneMultForCount(int c) {
     if (c < 0) c = 0;
     if (c > 10) c = 10;
-    return 1.0f + ((float)cfgMsBonusProzent / 100.0f) * (float)c;
+    return k681[1] + ((float)cfgMsBonusProzent / k681[17]) * (float)c;
 }
 static float milestoneMult() {
     return milestoneMultForCount(milestoneCountForMask(milestoneMask));
@@ -3861,17 +3950,17 @@ static float staffPassivePerMinEff() { return staffPassiveRawLive() * milestoneM
 static float synTimeFactorForLv(int lv) {
     if (lv < 0) lv = 0;
     if (lv > 3) lv = 3;
-    return 1.0f + ((float)cfgSicherheitProzent / 100.0f) * ((float)lv / 3.0f);
+    return k681[1] + ((float)cfgSicherheitProzent / k681[17]) * ((float)lv / k681[18]);
 }
 static float complaintDelayFactorForLv(int lv) {
     if (lv < 0) lv = 0;
     if (lv > 3) lv = 3;
-    return 1.0f - 0.10f * (float)lv;
+    return k681[1] - k681[23] * (float)lv;
 }
 static float robberyFactorForLv(int lv) {
     if (lv < 0) lv = 0;
     if (lv > 3) lv = 3;
-    return 1.0f - 0.12f * (float)lv;
+    return k681[1] - k681[266] * (float)lv;
 }
 static float botTimer  __attribute__((section(".bss")))= 0.0f;               // Auto-Helfer-Takt
 static int missionDone[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
@@ -5015,14 +5104,14 @@ static float k618[] = {
 static const char *kZoneName618[5] = {"LAB BRAMSCHE-HESEPE", "BAHNHOF HESEPE",
                                       "ORTSAUSGANG WEST", "DORFPLATZ", "REGERSTRASSE"};
 static float roadDist618(float px, float py) { // Abstand zur Regerstrassen-Polyline (596)
-    float best = 1.0e18f;
+    float best = k681[621];
     int n618 = (int)(sizeof(kRoad596Pts) / sizeof(kRoad596Pts[0]));
     for (int i = 1; i < n618; i++) {
         float ax = kRoad596Pts[i - 1][0], ay = kRoad596Pts[i - 1][1];
         float dx = kRoad596Pts[i][0] - ax, dy = kRoad596Pts[i][1] - ay;
         float len2 = dx * dx + dy * dy;
-        float t = len2 > 0.0f ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0.0f;
-        if (t < 0.0f) t = 0.0f; else if (t > 1.0f) t = 1.0f;
+        float t = len2 > k681[0] ? ((px - ax) * dx + (py - ay) * dy) / len2 : k681[0];
+        if (t < k681[0]) t = k681[0]; else if (t > k681[1]) t = k681[1];
         float qx = ax + dx * t - px, qy = ay + dy * t - py;
         float dd = qx * qx + qy * qy;
         if (dd < best) best = dd;
@@ -5454,15 +5543,15 @@ static int airShotNotoriety(int streak) {
 static float aimConeCos(float yaw, float pitch, float dx, float dy, float dz) {
     float cp = cosf(pitch);
     float dist = sqrtf(dx * dx + dy * dy + dz * dz);
-    if (dist < 0.001f) return 1.0f;
+    if (dist < k681[35]) return k681[1];
     return (dx * cosf(yaw) * cp + dy * sinf(yaw) * cp + dz * sinf(pitch)) / dist;
 }
 // Boot-Selbsttest Luftschuss-Staffel + 3D-Kegel (reine Regeln).
 static void runAirStaffelSelfTest() {
     int ok = (airShotNotoriety(6) == 1 && airShotNotoriety(3) == 0
               && evaluateShot(-1) == SHOT_SAFE
-              && aimConeCos(0.0f, 0.0f, 5.0f, 0.0f, -0.6f) > 0.990f
-              && aimConeCos(0.0f, 1.1f, 5.0f, 0.0f, -0.6f) < 0.990f) ? 1 : 0;
+              && aimConeCos(k681[0], k681[0], k681[96], k681[0], -k681[289]) > k681[401]
+              && aimConeCos(k681[0], k681[284], k681[96], k681[0], -k681[289]) < k681[401]) ? 1 : 0;
     printf("air_checks ok=%d streak6=1 streak3=0 cone_ok=%d\n", ok, ok);
     fflush(stdout);
 }
@@ -5475,15 +5564,15 @@ static int consumeRound(int ammo) {
 // attempt fast, from the side later, from behind latest.
 static float noticeDelayFor(float officerYaw, float dx, float dy) {
     float dist = sqrtf(dx * dx + dy * dy);
-    if (dist < 0.001f) return 0.7f;
+    if (dist < k681[35]) return k681[97];
     float toPlayer = atan2f(dy / dist, dx / dist);
-    float diff = fmodf(toPlayer - officerYaw, 6.2831853f);
-    if (diff > 3.14159265f) diff -= 6.2831853f;
-    if (diff < -3.14159265f) diff += 6.2831853f;
+    float diff = fmodf(toPlayer - officerYaw, k681[7]);
+    if (diff > k681[270]) diff -= k681[7];
+    if (diff < -k681[270]) diff += k681[7];
     diff = fabsf(diff);
-    if (diff < 1.2f) return 0.7f;
-    if (diff < 2.2f) return 1.7f;
-    return 2.8f;
+    if (diff < k681[490]) return k681[97];
+    if (diff < k681[45]) return k681[50];
+    return k681[488];
 }
 
 // 512: Fertig gebaute Meldung in msg* uebernehmen (wie der alte Direktpfad).
@@ -5555,7 +5644,7 @@ static const char *notorietyName(int stars) {
 static void funk674(int an674);
 static void addNotoriety(int stars, const char *reason) {
     if (stars <= 0) return;
-    notorietyQuietT = 0.0f;
+    notorietyQuietT = k681[0];
     int before = notorietyStars;
     notorietyStars += stars;
     if (notorietyStars > 6) notorietyStars = 6;
@@ -5569,7 +5658,7 @@ static void addNotoriety(int stars, const char *reason) {
         snprintf(l2, sizeof(l2), "FAHNDUNG %d/6 - %s", notorietyStars,
                  notorietyName(notorietyStars));
         showMsg("POLIZEI-AUFMERKSAMKEIT", l2, reason ? reason : "", "",
-                255, 170, 80, 3.0f, false);
+                255, 170, 80, k681[18], false);
         sfxPlay(SFX_SIREN);
     }
 }
@@ -5625,10 +5714,10 @@ static void ck393ResetPursuer393(int kind, int dead,
         || !atkCd || !shootCd || !downT) return;
     if (kind != NPC_POLICE && kind != NPC_SECURITY
         && kind != NPC_TAXOFFICER) return;
-    if (dead) { *downT = 25.0f; return; } // wie downNpcPerson (25 s)
+    if (dead) { *downT = k681[126]; return; } // wie downNpcPerson (25 s)
     *curX = homeX; *curY = homeY; *yaw = homeYaw;
     *startleX = homeX; *startleY = homeY;
-    *atkCd = 0.0f; *shootCd = 0.0f;
+    *atkCd = k681[0]; *shootCd = k681[0];
 }
 // === 393-CHECKPOINT END ===
 // Spieler bekommt Schaden (Nahkampf, Polizeischuss, Fahrzeug, Fall):
@@ -5636,15 +5725,15 @@ static void ck393ResetPursuer393(int kind, int dead,
 // Bei 0 LP: Krankenhaus -> GS_FAIL -> Checkpoint mit vollen LP.
 static void requestOutcome482(Outcome482 reason) {
     if(gameState!=GS_PLAY || reason==LOAD482) return;
-    outcome482=reason; gameState=GS_FAIL; failTimer=reason==ABORT482?0.01f:3.0f;
+    outcome482=reason; gameState=GS_FAIL; failTimer=reason==ABORT482?k681[274]:k681[18];
     msgSticky=msgModal=false; modalKind=MODAL_NONE;
     if(reason==ARREST482) {
         festnahmeBusseOffen393=ck393BustPending(0,kFestnahmeBusse393);
-        showMsg("FESTGENOMMEN","WACHE . 50 EUR STRAFE","ZURUECK ZUM CHECKPOINT","",255,170,80,3.0f,false);
+        showMsg("FESTGENOMMEN","WACHE . 50 EUR STRAFE","ZURUECK ZUM CHECKPOINT","",255,170,80,k681[18],false);
         sfxPlay(SFX_SIREN);
     } else if(reason==KO482) {
         playerHp=0;
-        showMsg("KRANKENHAUS","DU BIST K.O.","ZURUECK ZUM CHECKPOINT","",255,70,60,3.0f,false);
+        showMsg("KRANKENHAUS","DU BIST K.O.","ZURUECK ZUM CHECKPOINT","",255,70,60,k681[18],false);
         audioTone(2);
     }
 }
@@ -5657,21 +5746,21 @@ static void policeHold482(bool nearOfficer,bool stationary,float dt) {
     else { custody482=0; if((custodyTouch482+=step482)>=1.0f) requestOutcome482(ARREST482); }
 }
 static void hurtPlayer(float dmg, float srcX, float srcY, const char *src) {
-    if (dmg <= 0.0f || gameState != GS_PLAY) return;
+    if (dmg <= k681[0] || gameState != GS_PLAY) return;
     playerHp -= dmg;
-    hurt488=.3f;
+    hurt488=k681[28];
     playerLastHurtAt = gameClock;
     float dx = playerX - srcX, dy = playerY - srcY;
     float d = sqrtf(dx * dx + dy * dy);
-    if (d > 0.001f) {
-        playerX += dx / d * 0.45f;
-        playerY += dy / d * 0.45f;
+    if (d > k681[35]) {
+        playerX += dx / d * k681[90];
+        playerY += dy / d * k681[90];
     }
     printf("player hurt dmg=%.0f hp=%.0f src=%s\n", (double)dmg,
-           (double)(playerHp < 0.0f ? 0.0f : playerHp), src ? src : "?");
+           (double)(playerHp < k681[0] ? k681[0] : playerHp), src ? src : "?");
     fflush(stdout);
-    if (playerHp <= 0.0f) {
-        playerHp = 0.0f;
+    if (playerHp <= k681[0]) {
+        playerHp = k681[0];
         requestOutcome482(KO482);
         return;
     }
@@ -5688,16 +5777,16 @@ static void downNpcPerson(int idx, const char *why) {
     Npc *n = &npcs[idx];
     if (n->dead || n->kind == NPC_RESIDENT) return;
     n->dead = true;
-    n->hp = 0.0f;
-    n->bleedT = 0.0f;
-    n->downT = 25.0f;
+    n->hp = k681[0];
+    n->bleedT = k681[0];
+    n->downT = k681[126];
     n->startled = false;
-    n->alert = 0.0f;
+    n->alert = k681[0];
     if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY) {
         hunt490.officerDown = true; // 525: gefallener Beamter oeffnet Stufe 5-6
         wanted490Event(W490_OFFICER, n->curX, n->curY); // 525: Down-Bonus +2
     }
-    for (int i = 0; i < 3; i++) spawnBlood(n->curX, n->curY, 0.22f);
+    for (int i = 0; i < 3; i++) spawnBlood(n->curX, n->curY, k681[52]);
     printf("npc down idx=%d kind=%s why=%s respawn=25s\n", idx,
            npcLabel(n->kind), why ? why : "?");
     fflush(stdout);
@@ -5708,14 +5797,14 @@ static void downNpcPerson(int idx, const char *why) {
 // 544 W3.2a2: Banner nach 30 s verfallen lassen (Aufruf je Bild aus
 // updateGame; flushPending allein ist nur ereignisgetrieben).
 static void complaintBannerExpire544() {
-    if (msgSticky && !msgModal && complaintBannerSince544 >= 0.0f
-        && gameClock - complaintBannerSince544 >= 30.0f) {
+    if (msgSticky && !msgModal && complaintBannerSince544 >= k681[0]
+        && gameClock - complaintBannerSince544 >= k681[108]) {
         if (complaintCount > 0) {
             complaintDeadRes544 = complaints[0].resIdx;
             complaintDeadAnz544 = complaints[0].anzeige;
         }
-        msgSticky = false; msgPulse = false; msgCount = 0; msgTtl = 0.0f;
-        complaintBannerSince544 = -1.0f;
+        msgSticky = false; msgPulse = false; msgCount = 0; msgTtl = k681[0];
+        complaintBannerSince544 = -k681[1];
         printf("complaint banner expired resident=%s open=%d\n",
                complaintCount > 0 ? npcs[complaints[0].resIdx].name : "?", complaintCount);
         fflush(stdout);
@@ -5728,7 +5817,7 @@ static void flushPending() {
         H512Msg m;
         int i;
         m.count = 0; m.r = pendR; m.g = pendG; m.b = pendB;
-        m.ttl = pendTtl > 0.0f ? pendTtl : 3.0f; m.born = gameClock;
+        m.ttl = pendTtl > k681[0] ? pendTtl : k681[18]; m.born = gameClock;
         for (i = 0; i < pendCount && i < H512_QLINES; i++) {
             h512CopyLine512(m.lines[m.count], pendLines[i]);
             if (m.lines[m.count][0]) m.count++;
@@ -5739,8 +5828,8 @@ static void flushPending() {
     }
     {
         H512Msg m;
-        bool can512 = !msgModal && !msgSticky && !pauseOpen && intro479 <= 0.0f
-            && !williShopOpen && !nb499ShopOpen && gameState == GS_PLAY && msgTtl <= 0.0f; // 512 A2: kein Pop bei offenem 499-Laden
+        bool can512 = !msgModal && !msgSticky && !pauseOpen && intro479 <= k681[0]
+            && !williShopOpen && !nb499ShopOpen && gameState == GS_PLAY && msgTtl <= k681[0]; // 512 A2: kein Pop bei offenem 499-Laden
         if (h512Next512(gameClock, can512, &m)) {
             printf("512q promote t=%.1f q=%d line0=%s\n",
                    (double)gameClock, h512QCount, m.lines[0]);
@@ -5763,10 +5852,10 @@ static int taxRufDeltaFor(int paperStatus) { // Chunk 3 (P1-4): -5/-10 statt -3/
 }
 static float playerDirtyTimer  __attribute__((section(".bss")))= 0.0f; // Roulette-Beschmutzung (Restsekunden, 0 = sauber)
 static float paperWorkRate(bool byCaregiver) {
-    float base = byCaregiver ? 18.0f : 35.0f; // 543 W3.2d: Spieler-Papiere 35/s statt 25/s (100er in ~2,9 s); Betreuer unveraendert
+    float base = byCaregiver ? k681[85] : k681[303]; // 543 W3.2d: Spieler-Papiere 35/s statt 25/s (100er in ~2,9 s); Betreuer unveraendert
     // Tempo-Upgrade wirkt mit; beschmutzt arbeitet der Spieler langsamer.
-    float dirtyF = (!byCaregiver && playerDirtyTimer > 0.0f) ? 0.6f : 1.0f;
-    return base * (1.0f + 0.35f * (float)upTempoLv) * dirtyF * (byCaregiver ? 1.0f : subChannelFactor(&subSt) * razorChannelFactor(&razorSt)); // SUBSTANCE+RAZOR: nur Spieler-Papiere
+    float dirtyF = (!byCaregiver && playerDirtyTimer > k681[0]) ? k681[289] : k681[1];
+    return base * (k681[1] + k681[91] * (float)upTempoLv) * dirtyF * (byCaregiver ? k681[1] : subChannelFactor(&subSt) * razorChannelFactor(&razorSt)); // SUBSTANCE+RAZOR: nur Spieler-Papiere
 }
 // Good care lowers the error rate: neglected residents tick 6x faster.
 static float errorFactorFor(bool hasCare) { return hasCare ? 0.15f : 1.0f; }
@@ -5802,7 +5891,7 @@ static int privWohlstand() {
 // Exponentiales Tages-Risiko: 1% bei 0 EUR, mal exp(Wohlstand/Skala),
 // gedeckelt (CFG: ueberfall_basis_pct / _skala / _max_pct).
 static float raubPctFuer(int wohlstand) {
-    float skala = cfgRaubSkala > 1.0f ? cfgRaubSkala : 1200.0f;
+    float skala = cfgRaubSkala > k681[1] ? cfgRaubSkala : k681[615];
     float p = cfgRaubBasis * expf((float)wohlstand / skala);
     return p > cfgRaubMax ? cfgRaubMax : p;
 }
@@ -5820,9 +5909,9 @@ static bool withdrawalActive() {
     return entzugAktivFuer(stressStatus, entzugTimer);
 }
 static float withdrawalFactor() {
-    if (!withdrawalActive()) return 1.0f;
-    if (stressStatus == 1 && subSt.smokeT > 0.0f) return 0.85f; // SUBSTANCE: Kippe halbiert den Raucher-Entzug-Block
-    return 0.7f; // Entzug: 30% langsamere Kanaele
+    if (!withdrawalActive()) return k681[1];
+    if (stressStatus == 1 && subSt.smokeT > k681[0]) return k681[53]; // SUBSTANCE: Kippe halbiert den Raucher-Entzug-Block
+    return k681[97]; // Entzug: 30% langsamere Kanaele
 }
 static bool gutachtenBestandenFuer(int rollPct) {
     return rollPct < cfgGutachtenPct;
@@ -6022,7 +6111,7 @@ static int roulBigWinHead  __attribute__((section(".bss")))= 0;
 static int rouletteBigWinCount(float now) {
     int n = 0;
     for (int i = 0; i < 8; i++)
-        if (roulBigWinT[i] > -1.0e8f && now - roulBigWinT[i] <= 120.0f) n++;
+        if (roulBigWinT[i] > -k681[622] && now - roulBigWinT[i] <= k681[254]) n++;
     return n;
 }
 static int rouletteNoteBigWin(float now, int net) {
@@ -6033,13 +6122,13 @@ static int rouletteNoteBigWin(float now, int net) {
 }
 // Duschen loescht die Beschmutzung sofort (Naehe zur Dusch-Station).
 static float rouletteDirtyAfterShower(float timer, float distToShower) {
-    if (timer <= 0.0f) return 0.0f;
-    return distToShower < 2.6f ? 0.0f : timer;
+    if (timer <= k681[0]) return k681[0];
+    return distToShower < k681[448] ? k681[0] : timer;
 }
 static float synScareRate(bool broom, bool garlic) {
-    if (broom && garlic) return 34.0f;
-    if (broom || garlic) return 16.0f;
-    return 6.0f;
+    if (broom && garlic) return k681[201];
+    if (broom || garlic) return k681[14];
+    return k681[9];
 }
 static int synInsideCount() {
     int n = 0;
@@ -6064,14 +6153,14 @@ static float potatoSecondsForLv(int lv) {
 static bool eisencodeRollOk(int roll) { return roll < cfgEisencodeChance; }
 static bool nearKitchenSpot() { // LAB522 (LAB-b C16): lokal (8.5,4.5)
     float sx522, sy522;
-    lab522World(8.5f, 4.5f, sx522, sy522);
+    lab522World(k681[149], k681[77], sx522, sy522);
     float dx = playerX - sx522, dy = playerY - sy522;
-    return dx * dx + dy * dy < 7.84f;   // 2,8 m um die Kuechentheke
+    return dx * dx + dy * dy < k681[531];   // 2,8 m um die Kuechentheke
 }
 static bool playerInHall() {
     float lu522, lv522;
     lab522Local(playerX, playerY, lu522, lv522);
-    return fabsf(lu522) <= 14.5f && lv522 >= -9.5f && lv522 <= 9.5f;
+    return fabsf(lu522) <= k681[162] && lv522 >= -k681[40] && lv522 <= k681[40];
 }
 
 // 674-FUNK funk674: atmosphaerische Polizei-Hinweise in der bestehenden
@@ -6102,19 +6191,19 @@ static void funkClear674() {
 static void synResetEvent() {
     synActive = false;
     eisencodeActive = false;
-    eisencodeTimer = 0.0f;
+    eisencodeTimer = k681[0];
     comicActive = false;
-    comicTimer = 0.0f;
+    comicTimer = k681[0];
     comicPhase = 0;
     comicPenaltyDone = false;
     potatoChannel = false;
-    synEventTimer = 0.0f;
-    synNextIn = 150.0f; // nach Checkpoint-Neustart ruhig neu starten
-    synCallCooldown = 0.0f;
+    synEventTimer = k681[0];
+    synNextIn = k681[636]; // nach Checkpoint-Neustart ruhig neu starten
+    synCallCooldown = k681[0];
     repellingNow = false;
     for (int i = 0; i < 3; i++) {
         synIntruders[i].state = SYN_OFF;
-        synIntruders[i].scare = 0.0f;
+        synIntruders[i].scare = k681[0];
         if (synIntruders[i].npcIdx >= 0 && synIntruders[i].npcIdx < numNpcs) {
             npcs[synIntruders[i].npcIdx].curX = npcs[synIntruders[i].npcIdx].homeX;
             npcs[synIntruders[i].npcIdx].curY = npcs[synIntruders[i].npcIdx].homeY;
@@ -6177,7 +6266,7 @@ static void synResolve() {
     synNextIn = cfgSynRepeatDelay;
     if (eisencodeActive) {
         eisencodeActive = false;
-        eisencodeTimer = 0.0f;
+        eisencodeTimer = k681[0];
         triggersSinceVip = 0;
         addGeld(cfgEisencodeBonusGeld);
         ruf = clampRufVal(ruf + cfgEisencodeBonusRuf);
@@ -6185,7 +6274,7 @@ static void synResolve() {
         snprintf(l2, sizeof(l2), "+%d EUR RUF +%d", cfgEisencodeBonusGeld,
                  cfgEisencodeBonusRuf);
         showMsg("STAATSBESUCH GESCHAFFT", "HERR EISENCODE ZUFRIEDEN", l2,
-                "SYNAGOGE SICHER - DANKE", 190, 160, 255, 5.0f, false);
+                "SYNAGOGE SICHER - DANKE", 190, 160, 255, k681[96], false);
         printf("eisencode success bonus_geld=%d bonus_ruf=%d geld=%d ruf=%d\n",
                cfgEisencodeBonusGeld, cfgEisencodeBonusRuf, geld, ruf);
         luaEvent("eisencode_success", cfgEisencodeBonusGeld, cfgEisencodeBonusRuf);
@@ -6198,7 +6287,7 @@ static void synResolve() {
     char l2[44];
     snprintf(l2, sizeof(l2), "+%d EUR RUF +%d", kSynRewardGeld, kSynRewardRuf);
     showMsg("SYNAGOGE WIEDER SICHER", "EINDRINGLINGE SIND WEG", l2,
-            "KEINE GEWALT - ALLES GUT", 120, 255, 140, 5.0f, false);
+            "KEINE GEWALT - ALLES GUT", 120, 255, 140, k681[96], false);
     printf("synagogue resolved reward_geld=%d ruf=%d geld=%d calls=%d\n",
            kSynRewardGeld, kSynRewardRuf, geld, synCalls);
     luaEvent("synagogue_resolved", kSynRewardGeld, kSynRewardRuf);
@@ -6213,17 +6302,17 @@ static void synTimeout() {
         if (s->state == SYN_IN || s->state == SYN_ENTER) {
             s->state = SYN_OFF;
             if (s->npcIdx >= 0 && s->npcIdx < numNpcs) {
-                npcs[s->npcIdx].curX = 0.0f;
-                npcs[s->npcIdx].curY = -25.0f;
+                npcs[s->npcIdx].curX = k681[0];
+                npcs[s->npcIdx].curY = -k681[126];
             }
         }
     }
     synActive = false;
     eisencodeActive = false;
-    synEventTimer = 0.0f;
+    synEventTimer = k681[0];
     synNextIn = cfgSynRepeatDelay;
     showMsg("SYNAGOGE: EINDRINGLINGE ABGEHAUEN", "ZEITLIMIT - KEIN LOHN",
-            "NAECHSTER ALARM KOMMT WIEDER", "", 255, 190, 80, 4.0f, false);
+            "NAECHSTER ALARM KOMMT WIEDER", "", 255, 190, 80, k681[44], false);
     printf("synagogue timeout intruders leave no_reward\n");
     missionVoiceFail(5); // Zeitlimit abgelaufen: Fehlschlag-Zeile
     luaEvent("synagogue_timeout", 0, geld);
@@ -6306,15 +6395,15 @@ static void completePotatoPenalty(bool automatic) {
     potatoActive = false;
     potatoChannel = false;
     potatoHeld = false;
-    potatoProg = 0.0f;
-    potatoAutoT = 0.0f;
+    potatoProg = k681[0];
+    potatoAutoT = k681[0];
     char l2[44], l3[44];
     snprintf(l2, sizeof(l2), "ALLE %d KARTOFFELN GESCHAELT", total);
     snprintf(l3, sizeof(l3), "LOHN: 0,%02d EUR (%d CENT)",
              cfgPotatoLohnCent, cfgPotatoLohnCent);
     showMsg(automatic ? "VOLLAUTOMAT: PFLICHT ERLEDIGT"
                       : "SCHALPFLICHT ERLEDIGT",
-            l2, l3, "LANDKREIS IST ZUFRIEDEN", 120, 255, 140, 5.0f, false);
+            l2, l3, "LANDKREIS IST ZUFRIEDEN", 120, 255, 140, k681[96], false);
     printf("potato penalty done total=%d auto=%d wage_cent=%d geld=%d\n",
            total, automatic ? 1 : 0, cfgPotatoLohnCent, geld);
     fflush(stdout);
@@ -6328,8 +6417,8 @@ static void assignPotatoPenalty() {
     int span = cfgPotatoMax - cfgPotatoMin + 1;
     potatoTotal = cfgPotatoMin + (span > 0 ? rand() % span : 0);
     potatoPeeled = 0;
-    potatoProg = 0.0f;
-    potatoAutoT = 0.0f;
+    potatoProg = k681[0];
+    potatoAutoT = k681[0];
     potatoChannel = false;
     potatoActive = true;
     printf("potato penalty assigned total=%d week=%d peeler_lv=%d\n",
@@ -6343,7 +6432,7 @@ static void assignPotatoPenalty() {
     char l4[44];
     snprintf(l4, sizeof(l4), "LOHN: 0,%02d EUR - VIEL SPASS", cfgPotatoLohnCent);
     showMsg("PFLICHT: KARTOFFELN SCHAELEN", "LANDKREIS-QUOTE VERFEHLT",
-            "KUECHE: VIERECK HALTEN", l4, 255, 190, 80, 6.0f, false);
+            "KUECHE: VIERECK HALTEN", l4, 255, 190, 80, k681[9], false);
     sfxPlay(10); // Sirene: Pflicht zugestellt
     audioTone(2);
 }
@@ -6478,9 +6567,9 @@ static void updateSynagogueEvent(float dt, float elapsed) {
 // Accelerated event test at boot (scratch values, like the tax test):
 // trigger, repel with both items, flee, reward - all logged.
 static void runSynagogueSelfTest() {
-    float scare = 0.0f;
-    for (int s = 0; s < 30 && scare < 100.0f; s++) scare += synScareRate(true, true) * 0.1f;
-    bool fled = scare >= 100.0f;
+    float scare = k681[0];
+    for (int s = 0; s < 30 && scare < k681[17]; s++) scare += synScareRate(true, true) * k681[23];
+    bool fled = scare >= k681[17];
     int rufAfter = clampRufVal(ruf + kSynRewardRuf);
     printf("synagogue_checks shot_wound=%d label_ok=%d rate_ok=%d scare_full=%d\n",
            evaluateShot(NPC_INTRUDER) == SHOT_WASTE ? 1 : 0,
@@ -6521,9 +6610,9 @@ static void setResidentJoined(const char *name, bool announce) {
     npcs[i].curY = npcs[i].homeY;
     npcs[i].yaw = npcs[i].homeYaw;
     npcs[i].paperStatus = PAPER_OPEN;
-    npcs[i].paperProg = 0.0f;
-    needBoost(NEED_ANERK, 6.0f);
-    needBoost(NEED_PRIVAT, 4.0f);
+    npcs[i].paperProg = k681[0];
+    needBoost(NEED_ANERK, k681[9]);
+    needBoost(NEED_PRIVAT, k681[44]);
     printf("resident joined name=%s residents=%d geld=%d\n",
            name, residentCount(), geld);
     fflush(stdout);
@@ -6532,7 +6621,7 @@ static void setResidentJoined(const char *name, bool announce) {
         char l1[44];
         snprintf(l1, sizeof(l1), "EINZUG: %s IST DA", name);
         showMsg(l1, "EIGENES BETT IM SCHLAFZIMMER", "PAPIERE UEBERNEHMEN",
-                "", 120, 255, 140, 3.5f, false);
+                "", 120, 255, 140, k681[43], false);
     }
 }
 // ---- Essence-App: Landkreis-Feedback an die Bewohner --------------
@@ -6550,10 +6639,10 @@ static void essencePushReview(int stars10, const char *text) {
         idx = 3;
     }
     essenceReviews[idx].stars10 = stars10;
-    essenceReviews[idx].timeSec = gameClock > 0.0f ? (int)gameClock : 0;
+    essenceReviews[idx].timeSec = gameClock > k681[0] ? (int)gameClock : 0;
     strncpy(essenceReviews[idx].text, text ? text : "", 43);
     essenceReviews[idx].text[43] = 0;
-    printf("essence review stars=%.1f text=%s\n", stars10 / 10.0, essenceReviews[idx].text);
+    printf("essence review stars=%.1f text=%s\n", stars10 / k681[184], essenceReviews[idx].text);
     fflush(stdout);
 }
 static void essenceSeedReviews() {
@@ -6662,18 +6751,18 @@ static void tanzTrigger() {
 }
 static void tanzResolve() {
     tanzActive = false;
-    tanzTimer = 0.0f;
+    tanzTimer = k681[0];
     tanzStep = 0;
     tanzNextIn = cfgTanzIntervall;
     tanzResolved++;
     essenceResolved++;
-    essenceBonusPt += 0.15f;
-    if (essenceBonusPt > 0.6f) essenceBonusPt = 0.6f;
-    quietUntilClock = gameClock + 180.0f;
-    musicUntilClock = gameClock + 180.0f;
-    needBoost(NEED_MUSIK, 18.0f);
-    needBoost(NEED_RUHE, 14.0f);
-    needBoost(NEED_ANERK, 12.0f);
+    essenceBonusPt += k681[58];
+    if (essenceBonusPt > k681[289]) essenceBonusPt = k681[289];
+    quietUntilClock = gameClock + k681[392];
+    musicUntilClock = gameClock + k681[392];
+    needBoost(NEED_MUSIK, k681[85]);
+    needBoost(NEED_RUHE, k681[167]);
+    needBoost(NEED_ANERK, k681[8]);
     addGeld(cfgTanzGeld);
     ruf = clampRufVal(ruf + cfgTanzRuf);
     char l3[44], l4[44];
@@ -6681,7 +6770,7 @@ static void tanzResolve() {
     snprintf(l4, sizeof(l4), "ESSENCE %.1f* - DANKE FUER RUHE", (double)essenceStars());
     showMsg("TANZ BERUHIGT - MUSIKZEITEN STEHEN", l3,
             "RUHE + MUSIK + ANERKENNUNG STEIGEN", l4,
-            120, 255, 160, 5.0f, false);
+            120, 255, 160, k681[96], false);
     printf("dance resolved steps=3 geld_bonus=%d ruf=%d essence=%.1f needs_avg=%.1f\n",
            cfgTanzGeld, ruf, (double)essenceStars(), (double)needAvgNow());
     fflush(stdout);
@@ -6691,15 +6780,15 @@ static void tanzResolve() {
 }
 static void tanzTimeout() {
     tanzActive = false;
-    tanzTimer = 0.0f;
+    tanzTimer = k681[0];
     tanzStep = 0;
     tanzNextIn = cfgTanzIntervall;
     tanzIgnored++;
     essenceIgnored++;
-    essenceBonusPt -= 0.30f;
-    if (essenceBonusPt < -0.9f) essenceBonusPt = -0.9f;
-    needBoost(NEED_RUHE, -12.0f);
-    needBoost(NEED_ANERK, -8.0f);
+    essenceBonusPt -= k681[28];
+    if (essenceBonusPt < -k681[30]) essenceBonusPt = -k681[30];
+    needBoost(NEED_RUHE, -k681[8]);
+    needBoost(NEED_ANERK, -k681[46]);
     ruf = clampRufVal(ruf - 3);
     printf("dance timeout ignored=%d essence=%.1f ruf=%d needs_avg=%.1f\n",
            tanzIgnored, (double)essenceStars(), ruf, (double)needAvgNow());
@@ -6739,10 +6828,10 @@ static bool tanzAdvance(bool crossPressed, bool circlePressed) {
     luaEvent("dance_step", doneStep, tanzStep);
     audioTone(1);
     if (doneStep == 1) { // Zeiten festlegen: Ruhe-/Musikfenster ab jetzt
-        quietUntilClock = gameClock + 180.0f;
-        musicUntilClock = gameClock + 180.0f;
-        needBoost(NEED_RUHE, 4.0f);
-        needBoost(NEED_MUSIK, 4.0f);
+        quietUntilClock = gameClock + k681[392];
+        musicUntilClock = gameClock + k681[392];
+        needBoost(NEED_RUHE, k681[44]);
+        needBoost(NEED_MUSIK, k681[44]);
     }
     if (tanzStep >= 3) { tanzResolve(); return true; }
     tanzShowStepHint();
@@ -6770,10 +6859,10 @@ static void updateTanzEvent(float dt) {
 // guten/schlechten Pyramiden, die 3 Tanz-Schritte und der Gewalt-Schutz
 // (Taenzer sind Bewohner: SHOT_WASTE, nie ein Lohn fuer Schuesse).
 static void runEssenceSelfTest() {
-    float good[7] = {90.0f, 90.0f, 90.0f, 90.0f, 90.0f, 90.0f, 90.0f};
-    float bad[7] = {30.0f, 30.0f, 30.0f, 30.0f, 30.0f, 30.0f, 30.0f};
-    float sg = essenceStarsFor(good, 0.6f, 90);
-    float sb = essenceStarsFor(bad, -0.6f, 40);
+    float good[7] = {k681[186], k681[186], k681[186], k681[186], k681[186], k681[186], k681[186]};
+    float bad[7] = {k681[108], k681[108], k681[108], k681[108], k681[108], k681[108], k681[108]};
+    float sg = essenceStarsFor(good, k681[289], 90);
+    float sb = essenceStarsFor(bad, -k681[289], 40);
     int stepsOk = danceRequiredButton(0) == TANZ_BTN_CROSS
                && danceRequiredButton(1) == TANZ_BTN_CIRCLE
                && danceRequiredButton(2) == TANZ_BTN_CROSS
@@ -6783,7 +6872,7 @@ static void runEssenceSelfTest() {
     int nonviolentOk = evaluateShot(NPC_RESIDENT) == SHOT_WASTE;
     int needsOk = 1;
     for (int i = 0; i < 7; i++)
-        if (needsNow[i] < 0.0f || needsNow[i] > 100.0f) needsOk = 0;
+        if (needsNow[i] < k681[0] || needsNow[i] > k681[17]) needsOk = 0;
     int starsOk = sg >= cfgEssenceBonusAb && sb < cfgEssenceStrafeUnter;
     printf("essence_checks stars_high=%.1f stars_low=%.1f steps_ok=%d nonviolent_ok=%d needs_ok=%d stars_ok=%d stars=%.1f\n",
            (double)sg, (double)sb, stepsOk, nonviolentOk, needsOk, starsOk,
@@ -6887,7 +6976,7 @@ static float mobAdapterHit(int idx, float dmg, float x, float y, int isShot) {
     int prev = gMobState.level;
     int kind = isShot ? MOB_KIND_HIT_SHOT : MOB_KIND_HIT_MELEE;
     float gain = mobOnResidentHitKind(idx, dmg, x, y, isShot, ruf);
-    if (subStageNow() == 2 && gain > 0.0f) { float cut = gain * 0.2f; mobCalmGlobal(cut, 0.0f); printf("[substance] mob gain cut stage=2 cut=%.1f\n", (double)cut); fflush(stdout); } // SUBSTANCE: betrunken wirkt harmlos (Gain x0,8)
+    if (subStageNow() == 2 && gain > k681[0]) { float cut = gain * k681[20]; mobCalmGlobal(cut, k681[0]); printf("[substance] mob gain cut stage=2 cut=%.1f\n", (double)cut); fflush(stdout); } // SUBSTANCE: betrunken wirkt harmlos (Gain x0,8)
     mobQueueBanner(prev, gMobState.level);
     printf("[mob] provoke kind=%s npc=%d dmg=%.0f gain=%.1f mood=%.1f level=%d chain=%d bark=%s\n",
            mobKindName(kind), idx, (double)dmg, (double)gain,
@@ -6900,7 +6989,7 @@ static float mobAdapterHit(int idx, float dmg, float x, float y, int isShot) {
 static void mobAdapterProvoke(int kind, float x, float y, int severity) {
     int prev = gMobState.level;
     mobProvokeKind(kind, x, y, severity, ruf);
-    if (subStageNow() == 2) { float cut = mobBaseGain(kind) * mobSeverityMult(severity) * 0.2f; if (cut > 0.0f) mobCalmGlobal(cut, 0.0f); } // SUBSTANCE: Gain x0,8 (Adapter-Schaetzung Basis x Severity)
+    if (subStageNow() == 2) { float cut = mobBaseGain(kind) * mobSeverityMult(severity) * k681[20]; if (cut > k681[0]) mobCalmGlobal(cut, k681[0]); } // SUBSTANCE: Gain x0,8 (Adapter-Schaetzung Basis x Severity)
     mobQueueBanner(prev, gMobState.level);
     printf("[mob] provoke kind=%s sev=%d mood=%.1f level=%d chain=%d bark=%s\n",
            mobKindName(kind), severity, (double)gMobState.mood,
@@ -6912,12 +7001,12 @@ static void mobAdapterProvoke(int kind, float x, float y, int severity) {
 // 15 EUR, Stimmung -25, Groll -20. Rueckgabe 1 = KREIS verbraucht.
 static int mobAdapterApologize(int idx) {
     int apologyCost = subStageNow() >= 2 ? 5 : MOB_APOLOGY_COST; // SUBSTANCE: betrunken billiger (5 statt 15 EUR)
-    if (gMobState.mood < 10.0f) return 0;
+    if (gMobState.mood < k681[184]) return 0;
     if (geld < apologyCost) {
         char al1[44];
         snprintf(al1, sizeof(al1), "ENTSCHULDIGUNG KOSTET %d EUR", apologyCost);
         showMsg(al1, "GELD FEHLT - ERST VERDIENEN",
-                "", "", 255, 200, 80, 2.5f, false);
+                "", "", 255, 200, 80, k681[70], false);
         audioTone(2);
         printf("[mob] apology denied npc=%s geld=%d cost=%d\n",
                npcs[idx].name, geld, apologyCost);
@@ -6925,11 +7014,11 @@ static int mobAdapterApologize(int idx) {
         return 1;
     }
     spendMoney(apologyCost, "MEUTE-ENTSCHULDIGUNG");
-    mobCalmGlobal(25.0f, 20.0f);
+    mobCalmGlobal(k681[126], k681[15]);
     char al2[44];
     snprintf(al2, sizeof(al2), "%d EUR FUER KAFFEE UND BLUMEN", apologyCost);
     showMsg("ENTSCHULDIGUNG ANGENOMMEN", al2,
-            mobCalmBark(), "DIE MEUTE ZIEHT AB", 120, 255, 140, 3.5f, false);
+            mobCalmBark(), "DIE MEUTE ZIEHT AB", 120, 255, 140, k681[43], false);
     printf("[mob] apology npc=%s cost=%d mood=%.1f level=%d geld=%d\n",
            npcs[idx].name, apologyCost, (double)gMobState.mood,
            gMobState.level, geld);
@@ -6949,11 +7038,11 @@ static void mobAdapterMemberHit(int i) {
     if (mobIsMember(&gMobState, i) == 0) return;
     dmg = mobTryAttack(&gMobState, i, d);
     if (dmg <= 0) return;
-    lethal = playerHp - (float)dmg <= 0.0f ? 1 : 0;
+    lethal = playerHp - (float)dmg <= k681[0] ? 1 : 0;
     if (lethal) addPenalty("PRUEGELSTRAFE", 10);
     hurtPlayer((float)dmg, n->curX, n->curY, "MEUTE");
-    if (i >= 0 && i < 28) npcPunchT571[i] = 0.32f; // 571: Meute-Schlag sichtbar (FIG550-Punch)
-    poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
+    if (i >= 0 && i < 28) npcPunchT571[i] = k681[350]; // 571: Meute-Schlag sichtbar (FIG550-Punch)
+    poseFigure(&n->fig, n->curX, n->curY, n->yaw, k681[87]);
     printf("[mob] member hit npc=%d dmg=%d hp=%.0f level=%d mood=%.0f lethal=%d bark=%s\n",
            i, dmg, (double)playerHp, gMobState.level,
            (double)gMobState.mood, lethal,
@@ -6962,7 +7051,7 @@ static void mobAdapterMemberHit(int i) {
     if (lethal)
         showMsg("DIE MEUTE HAT DICH", "ZUSAMMENGESCHLAGEN - 10 EUR PRUEGELSTRAFE",
                 "CHECKPOINT LAEDT - MEUTE BERUHIGT SICH", "",
-                255, 70, 60, 3.5f, false);
+                255, 70, 60, k681[43], false);
 }
 static void mobAdapterUpdate(float dt) {
     float xs[MOB_MAX_NPCS], ys[MOB_MAX_NPCS];
@@ -6970,42 +7059,42 @@ static void mobAdapterUpdate(float dt) {
     int i;
     if (mobPendTitle) {
         showMsg(mobPendTitle, mobPendL2 ? mobPendL2 : "",
-                mobPendL3 ? mobPendL3 : "", "", 255, 90, 60, 4.0f, false);
+                mobPendL3 ? mobPendL3 : "", "", 255, 90, 60, k681[44], false);
         mobPendTitle = 0; mobPendL2 = 0; mobPendL3 = 0;
         audioTone(2);
     }
     mobFillArrays(xs, ys, el);
     mobUpdateGlobal(dt, playerX, playerY, xs, ys, el);
     mobShowerCalmT -= dt;
-    if (gMobState.mood > 0.0f && mobShowerCalmT <= 0.0f) {
+    if (gMobState.mood > k681[0] && mobShowerCalmT <= k681[0]) {
         float dx = playerX - kTagesX[3], dy = playerY - kTagesY[3];
-        int shower = dx * dx + dy * dy < 4.0f ? 1 : 0;
+        int shower = dx * dx + dy * dy < k681[44] ? 1 : 0;
         dx = playerX - kTagesX[2]; dy = playerY - kTagesY[2];
-        if (shower || dx * dx + dy * dy < 4.0f) {
-            mobCalmGlobal(shower ? 6.0f : 4.0f, 3.0f);
-            mobShowerCalmT = 2.0f;
+        if (shower || dx * dx + dy * dy < k681[44]) {
+            mobCalmGlobal(shower ? k681[9] : k681[44], k681[18]);
+            mobShowerCalmT = k681[31];
             printf("[mob] calm station=%s mood=%.1f level=%d members=%d\n",
                    shower ? "DUSCHE" : "ESSEN", (double)gMobState.mood,
                    gMobState.level, gMobState.members);
             fflush(stdout);
             if (shower)
                 showMsg(mobCalmBark(), "DUSCHE BERUHIGT DIE MEUTE", "", "",
-                        120, 255, 140, 2.0f, false);
+                        120, 255, 140, k681[31], false);
         }
     }
     mobWaveT -= dt;
-    if (aiming && equippedSlot == 3 && playerHasWeapon && mobWaveT <= 0.0f
+    if (aiming && equippedSlot == 3 && playerHasWeapon && mobWaveT <= k681[0]
         && !drivingBulli) {
         int nearResident = 0;
         for (i = 0; i < MOB_MAX_NPCS; i++) {
             float dx, dy;
             if (!el[i]) continue;
             dx = xs[i] - playerX; dy = ys[i] - playerY;
-            if (dx * dx + dy * dy < 36.0f) nearResident = 1;
+            if (dx * dx + dy * dy < k681[275]) nearResident = 1;
         }
         if (nearResident) {
             mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1);
-            mobWaveT = 3.0f;
+            mobWaveT = k681[18];
         }
     }
 }
@@ -7018,19 +7107,19 @@ static void runMobSelfTest() {
     mobPack(&gMobState, &orig);
     fails = mobSelfTest();
     mobInit(&gMobState);
-    mobProvoke(MOB_KIND_DISTURBANCE, 0.0f, 0.0f, 1);
-    mobOnResidentHit(0, 5.0f, 0.0f, 0.0f);
-    mobUpdate(0.1f);
-    globalOk = gMobState.mood > 15.0f ? 1 : 0;
+    mobProvoke(MOB_KIND_DISTURBANCE, k681[0], k681[0], 1);
+    mobOnResidentHit(0, k681[96], k681[0], k681[0]);
+    mobUpdate(k681[23]);
+    globalOk = gMobState.mood > k681[116] ? 1 : 0;
     mobInit(&gMobState);
-    mobOnResidentHitKind(1, 10.0f, 0.0f, 0.0f, 0, ruf);
-    mobOnResidentHitKind(1, 10.0f, 0.0f, 0.0f, 0, ruf);
-    mobOnResidentHitKind(1, 10.0f, 0.0f, 0.0f, 0, ruf);
+    mobOnResidentHitKind(1, k681[184], k681[0], k681[0], 0, ruf);
+    mobOnResidentHitKind(1, k681[184], k681[0], k681[0], 0, ruf);
+    mobOnResidentHitKind(1, k681[184], k681[0], k681[0], 0, ruf);
     saveCheckpoint();
     moodSaved = gMobState.mood;
     mobInit(&gMobState);
     loadCheckpoint();
-    roundtrip = (gMobState.mood == moodSaved && moodSaved > 30.0f) ? 1 : 0;
+    roundtrip = (gMobState.mood == moodSaved && moodSaved > k681[108]) ? 1 : 0;
     mobUnpack(&orig, &gMobState);
     saveCheckpoint();
     printf("mob_checkpoint_checks roundtrip=%d global_ok=%d selftest_fail=%d mood=%.1f\n",
@@ -7550,10 +7639,10 @@ static float bedAggroMsgT  __attribute__((section(".bss")))= 0.0f;
 static int fireDrinkDay  __attribute__((section(".bss")))= 0; // Chunk 3: Feuerwehr-Alkohol-Bark hoechstens einmal je Spieltag
 static void bedFireDrinkBark(void) {
     if (fireDrinkDay == dayNumber) return;
-    if (!(subSt.alkPeg > 0.0f || subSt.smokeT > 0.0f)) return;
+    if (!(subSt.alkPeg > k681[0] || subSt.smokeT > k681[0])) return;
     fireDrinkDay = dayNumber;
     showMsg("FEUERWEHR NOTIERT: ALKOHOL IM SPIEL", "BRANDGERUCH PLUS KIPPE - AKTE NOTIERT",
-            "", "", 255, 200, 120, 3.0f, false);
+            "", "", 255, 200, 120, k681[18], false);
     printf("bed fire drink bark day=%d peg=%.0f smoke=%.0f\n", dayNumber,
            (double)subSt.alkPeg, (double)subSt.smokeT);
     fflush(stdout);
@@ -7567,15 +7656,15 @@ static int bedAggroActive(int i) {
 static void buildBedArsonVisuals(void) {
     for (int i = 0; i < kBedArsonCount; i++) {
         float bx = kBedArsonX[i], by = kBedArsonY[i];
-        addBox(bx, by, 0.55f, 1.25f, 0.95f, 0.14f, makeColor(38, 32, 29));
+        addBox(bx, by, k681[87], k681[71], k681[88], k681[27], makeColor(38, 32, 29));
         bedCharBox[i] = lastCpuBoxIdx;
         if (bedCharBox[i] >= 0 && bedCharBox[i] < numCpuBoxes)
             cpuBoxes[bedCharBox[i]].hidden = 1;
-        addGlowBox(bx, by, 0.68f, 0.62f, 0.55f, 0.45f, makeColor(255, 138, 36));
+        addGlowBox(bx, by, k681[89], k681[3], k681[87], k681[90], makeColor(255, 138, 36));
         bedFlameBox[i] = lastCpuBoxIdx;
         if (bedFlameBox[i] >= 0 && bedFlameBox[i] < numCpuBoxes)
             cpuBoxes[bedFlameBox[i]].hidden = 1;
-        addBox(bx + 0.15f, by + 0.10f, 1.15f, 0.55f, 0.55f, 0.35f,
+        addBox(bx + k681[58], by + k681[23], k681[59], k681[87], k681[87], k681[91],
                makeColor(112, 112, 118));
         bedSmokeBox[i] = lastCpuBoxIdx;
         if (bedSmokeBox[i] >= 0 && bedSmokeBox[i] < numCpuBoxes)
@@ -7596,26 +7685,26 @@ static void bedArsonSyncVisuals(float elapsed) {
             CpuBox *fb = &cpuBoxes[bedFlameBox[i]];
             fb->hidden = burning ? 0 : 1;
             if (burning) {
-                float fl = 0.82f + 0.28f * sinf(elapsed * 11.0f + (float)i * 1.7f);
-                fb->hx = 0.30f * fl;
-                fb->hy = 0.26f * fl;
-                fb->hz = 0.22f * (0.85f + 0.3f * sinf(elapsed * 13.0f + (float)i * 2.3f));
-                fb->cen[2] = 0.90f + 0.06f * sinf(elapsed * 9.0f + (float)i);
+                float fl = k681[47] + k681[48] * sinf(elapsed * k681[49] + (float)i * k681[50]);
+                fb->hx = k681[28] * fl;
+                fb->hy = k681[51] * fl;
+                fb->hz = k681[52] * (k681[53] + k681[28] * sinf(elapsed * k681[54] + (float)i * k681[55]));
+                fb->cen[2] = k681[30] + k681[56] * sinf(elapsed * k681[57] + (float)i);
             }
         }
         if (bedSmokeBox[i] >= 0 && bedSmokeBox[i] < numCpuBoxes) {
             CpuBox *sb = &cpuBoxes[bedSmokeBox[i]];
             sb->hidden = burning ? 0 : 1;
             if (burning) {
-                sb->cen[0] = kBedArsonX[i] + 0.15f + 0.08f * sinf(elapsed * 0.9f + (float)i);
-                sb->cen[1] = kBedArsonY[i] + 0.10f;
-                sb->cen[2] = 1.15f + fmodf(elapsed * 0.4f + (float)i * 0.37f, 1.0f);
+                sb->cen[0] = kBedArsonX[i] + k681[58] + k681[21] * sinf(elapsed * k681[30] + (float)i);
+                sb->cen[1] = kBedArsonY[i] + k681[23];
+                sb->cen[2] = k681[59] + fmodf(elapsed * k681[60] + (float)i * k681[61], k681[1]);
             }
         }
         if (bedMeshIdx[i] >= 0 && bedMeshIdx[i] < numCpuMeshes) {
             CpuMeshInst *bm = &cpuMeshes[bedMeshIdx[i]];
             if (burning) {
-                bm->tr = (uint8)(105 + (int)(20.0f * sinf(elapsed * 7.0f + (float)i)));
+                bm->tr = (uint8)(105 + (int)(k681[15] * sinf(elapsed * k681[62] + (float)i)));
                 bm->tg = 52;
                 bm->tb = 26;
             } else if (burnt) {
@@ -7639,15 +7728,15 @@ static void bedArsonMarkWitnesses(void) {
         if (n->kind != NPC_RESIDENT || !n->joined || n->dead) continue;
         float dx = playerX - n->curX, dy = playerY - n->curY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (bedArsonIsWitness(d, 1, 0) && bedAggroT[i] <= 0.0f) {
-            bedAggroT[i] = 8.0f;
+        if (bedArsonIsWitness(d, 1, 0) && bedAggroT[i] <= k681[0]) {
+            bedAggroT[i] = k681[46];
             anyNew = 1;
         }
     }
-    if (anyNew && bedAggroMsgT <= 0.0f) {
-        bedAggroMsgT = 6.0f;
+    if (anyNew && bedAggroMsgT <= k681[0]) {
+        bedAggroMsgT = k681[9];
         showMsg("DIE BEWOHNER SIND SAUER!", "DEIN BETT BRENNT - IHRE RUHE AUCH",
-                "LAUF WEG ODER KAEMPFEN", "", 255, 140, 70, 3.0f, false);
+                "LAUF WEG ODER KAEMPFEN", "", 255, 140, 70, k681[18], false);
         printf("bed arson witnesses angry\n");
         fflush(stdout);
     }
@@ -7659,7 +7748,7 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
         int code = evs[e].code;
         if (code == BED_EV_IGNITED) {
             showMsg("BETTBRAND IM SCHLAFRAUM!", "DIE MATTE BRENNT WIE EIN KAMIN",
-                    "QUADRAT AM BETT = LOESCHEN", "", 255, 150, 60, 3.0f, false);
+                    "QUADRAT AM BETT = LOESCHEN", "", 255, 150, 60, k681[18], false);
             printf("bed ignited idx=%d xp=%d\n", evs[e].idx, bedS.xp);
             fflush(stdout);
             bedFireDrinkBark(); // Chunk 3: Brand + Alkohol/Kippe, einmal je Tag
@@ -7667,7 +7756,7 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
             if (evs[e].idx >= 0 && evs[e].idx < 8) mobAdapterProvoke(MOB_KIND_FIRE, kBedArsonX[evs[e].idx], kBedArsonY[evs[e].idx], 1); // GTA-MOB: Brand zieht die Meute an
         } else if (code == BED_EV_SPREAD) {
             showMsg("KETTENBRAND!", "DAS FEUER SPRINGT VON BETT ZU BETT",
-                    "LOESCHEN ODER LAUFEN", "", 255, 140, 60, 3.0f, false);
+                    "LOESCHEN ODER LAUFEN", "", 255, 140, 60, k681[18], false);
             printf("bed chain ignited idx=%d\n", evs[e].idx);
             fflush(stdout);
             bedFireDrinkBark(); // Chunk 3: Brand + Alkohol/Kippe, einmal je Tag
@@ -7678,10 +7767,10 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
                 char l2[44];
                 snprintf(l2, sizeof(l2), "VERSICHERUNG PRUEFT %d EUR", evs[e].aux);
                 showMsg("BETT AUSGEBRANNT", l2, "60 SEKUNDEN RUHE - DANN ZAHLT SIE",
-                        "", 255, 190, 90, 3.5f, false);
+                        "", 255, 190, 90, k681[43], false);
             } else {
                 showMsg("BETT AUSGEBRANNT", "NUR ASCHE BLEIBT UEBRIG",
-                        "REPARATUR: QUADRAT - 20 EUR", "", 255, 190, 90, 3.5f, false);
+                        "REPARATUR: QUADRAT - 20 EUR", "", 255, 190, 90, k681[43], false);
             }
             printf("bed burnt out idx=%d pay=%d xp=%d pending=%d\n", evs[e].idx, evs[e].aux, bedS.xp, bedS.insCash);
             fflush(stdout);
@@ -7690,31 +7779,31 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
             addGeld(evs[e].aux);
             snprintf(l2, sizeof(l2), "VERSICHERUNG ZAHLT %d EUR", evs[e].aux);
             showMsg("BETT AUSGEBRANNT", l2, "WAS FUER EIN ZUFALL - WIE IMMER",
-                    "60 SEKUNDEN RUHE GEHALTEN", 255, 190, 90, 3.5f, false);
+                    "60 SEKUNDEN RUHE GEHALTEN", 255, 190, 90, k681[43], false);
             printf("bed insurance paid amt=%d geld=%d\n", evs[e].aux, geld);
             fflush(stdout);
         } else if (code == BED_EV_INSFORFEIT) {
             char l2[44];
             snprintf(l2, sizeof(l2), "VERSICHERUNG WURDE STUTZIG - %d EUR VERFALLEN", evs[e].aux);
             showMsg("NEUBRAND IN DER HALLE", l2, "ZAHLUNG VERFAELLT",
-                    "", 255, 120, 80, 3.5f, false);
+                    "", 255, 120, 80, k681[43], false);
             printf("bed insurance forfeit amt=%d idx=%d\n", evs[e].aux, evs[e].idx);
             fflush(stdout);
         } else if (code == BED_EV_EXTINGUISHED) {
             showMsg("FEUER GELOESCHT", "HELD DES LANDKREISES - JETZT REINIGEN",
-                    "BETT IST ASCHE - REPARATUR 20 EUR", "", 255, 200, 120, 3.0f, false);
+                    "BETT IST ASCHE - REPARATUR 20 EUR", "", 255, 200, 120, k681[18], false);
             printf("bed extinguished idx=%d\n", evs[e].idx);
             fflush(stdout);
         } else if (code == BED_EV_REPAIRED) {
             showMsg("BETT REPARIERT", "FRISCHE MATTE VOM DISCOUNTER",
-                    "WIE UNBERUEHRT - FAST", "", 120, 255, 140, 3.0f, false);
+                    "WIE UNBERUEHRT - FAST", "", 120, 255, 140, k681[18], false);
             printf("bed repaired idx=%d geld=%d\n", evs[e].idx, geld);
             fflush(stdout);
         } else if (code == BED_EV_LEVELUP) {
             char l2[44];
             snprintf(l2, sizeof(l2), "PERK: %s", bedArsonPerkName(evs[e].aux));
             showMsg("BRANDSTIFTER LEVEL AUFGESTIEGEN!", l2,
-                    "DER LANDKREIS NOTIERT DAS", "", 255, 170, 70, 3.5f, false);
+                    "DER LANDKREIS NOTIERT DAS", "", 255, 170, 70, k681[43], false);
             printf("bed level up level=%d perk=%s xp=%d\n", evs[e].aux,
                    bedArsonPerkName(evs[e].aux), bedS.xp);
             fflush(stdout);
@@ -7726,13 +7815,13 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
                 addGeld(kBedArsonQuestReward[stage - 1]);
                 if (stage == 1)
                     showMsg(l1, "1 BETT ANGEZUENDET", "WEITER: 3 BETTEN VERBRENNEN",
-                            "", 255, 210, 110, 4.0f, false);
+                            "", 255, 210, 110, k681[44], false);
                 else if (stage == 2)
                     showMsg(l1, "3 BETTEN AUSGEBRANNT", "JETZT: KETTENBRAND UEBERLEBEN",
-                            "", 255, 210, 110, 4.0f, false);
+                            "", 255, 210, 110, k681[44], false);
                 else
                     showMsg(l1, "KETTENBRAND UEBERSTANDEN", "DU BIST DER RHEINLANDPIRAT DES FEUERS",
-                            "", 255, 210, 110, 4.0f, false);
+                            "", 255, 210, 110, k681[44], false);
                 printf("bed quest done stage=%d reward=%d\n", stage,
                        kBedArsonQuestReward[stage - 1]);
                 fflush(stdout);
@@ -7742,7 +7831,7 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
             snprintf(l2, sizeof(l2), "%d EUR GEBEN ODER %d EUR BUSSE", kBedArsonEventPay,
                      bedArsonInspectorFine(bedArsonBurntCount(&bedS))); // Chunk 3: Busse skaliert
             showMsg("FEUERWEHRINSPEKTOR DA!", l2, "QUADRAT AM BETT = KASSE REDEN",
-                    "", 255, 200, 80, 4.0f, false);
+                    "", 255, 200, 80, k681[44], false);
             printf("bed inspector arrived\n");
             fflush(stdout);
         } else if (code == BED_EV_EVENTEXPIRED) {
@@ -7752,7 +7841,7 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
             char l3[44];
             snprintf(l3, sizeof(l3), "%d EUR UND RUF-MINUS", fineAmt);
             showMsg("BUSSE WEGEN BRANDGERUCH!", "INSPEKTOR WAR ZU LANGSAM GESTIMMT",
-                    l3, "", 255, 120, 80, 3.5f, false);
+                    l3, "", 255, 120, 80, k681[43], false);
             printf("bed inspector fine amt=%d geld=%d ruf=%d\n", fineAmt, geld, ruf);
             fflush(stdout);
         } else if (code == BED_EV_CHAINSTART) {
@@ -7777,7 +7866,7 @@ static void updateBedArsonTick(float dt, float elapsed, uint32 buttons) {
 
 // Kontext-Hinweis ans unterste Ende der vorhandenen Hinweis-Kette.
 static int bedArsonHintFor(float px, float py, char *buf, int bufSize) {
-    int idx = bedArsonNearestBed(px, py, 2.2f);
+    int idx = bedArsonNearestBed(px, py, k681[45]);
     if (idx < 0 || buf == NULL || bufSize < 8) return 0;
     if (bedS.eventState == BED_EV_ACTIVE) {
         snprintf(buf, (size_t)bufSize, "QUADRAT: INSPEKTOR %d EUR GEBEN", kBedArsonEventPay);
@@ -7797,7 +7886,7 @@ static int bedArsonHintFor(float px, float py, char *buf, int bufSize) {
     }
     if (bedS.igniteIdx == idx) {
         float p = bedArsonHoldProgress(&bedS);
-        snprintf(buf, (size_t)bufSize, "ANZUENDEN %d%% - HALTEN", (int)(p * 100.0f));
+        snprintf(buf, (size_t)bufSize, "ANZUENDEN %d%% - HALTEN", (int)(p * k681[17]));
         return 1;
     }
     strcpy(buf, "QUADRAT HALTEN: BETT ANZUENDEN");
@@ -7886,9 +7975,9 @@ static int gambleDenVisibleNow  __attribute__((section(".bss")))= 0;
 static void gambleDenAxes(float yaw, float ax0[3], float ax1[3], float ax2[3]) {
     float cs = cosf(yaw);
     float sn = sinf(yaw);
-    ax0[0] = cs; ax0[1] = sn; ax0[2] = 0.0f;
-    ax1[0] = -sn; ax1[1] = cs; ax1[2] = 0.0f;
-    ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
+    ax0[0] = cs; ax0[1] = sn; ax0[2] = k681[0];
+    ax1[0] = -sn; ax1[1] = cs; ax1[2] = k681[0];
+    ax2[0] = k681[0]; ax2[1] = k681[0]; ax2[2] = k681[1];
 }
 // LAB-f: Parkstellung = gezeigte Stellung an Spot 0 (KUECHE), aber
 // versteckt. Das Spatial-Boot indiziert die Boxen an der
@@ -7928,9 +8017,9 @@ static int gambleDenAddBox(float dx, float dy, float dz, float yaw,
     float ax0[3], ax1[3], ax2[3];
     int ci;
     if (idx < 0 || idx >= GAMBLE_DEN_TOTAL_BOXES) return -1;
-    cen[0] = 0.0f; cen[1] = -20.0f; cen[2] = -20.0f;
+    cen[0] = k681[0]; cen[1] = -k681[15]; cen[2] = -k681[15];
     gambleDenAxes(yaw, ax0, ax1, ax2);
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f, makeColor(r, g, b));
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0], makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = texTop;
     cpuBoxes[ci].texSide = texSide;
@@ -8004,37 +8093,37 @@ static void gambleDenBuildBoxes() {
     static const float legY[4] = {-0.42f, -0.42f, 0.42f, 0.42f};
     // Tisch: 4 Beine, Zarge, Streben, Holzplatte, Filz (TEX_FELT).
     for (i = 0; i < 4; i++)
-        gambleDenAddBox(legX[i], legY[i], lit623[0], 0.0f, lit623[1], lit623[1], lit623[0], -1, -1, 110, 82, 48, 0);
-    gambleDenAddBox(0.0f, -lit623[2], lit623[3], 0.0f, lit623[4], lit623[5], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
-    gambleDenAddBox(0.0f, lit623[2], lit623[3], 0.0f, lit623[4], lit623[5], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
-    gambleDenAddBox(-0.75f, 0.0f, lit623[3], 0.0f, lit623[5], lit623[2], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
-    gambleDenAddBox(0.75f, 0.0f, lit623[3], 0.0f, lit623[5], lit623[2], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
-    gambleDenAddBox(0.0f, -lit623[2], lit623[7], 0.0f, 0.75f, lit623[8], lit623[8], -1, -1, 96, 70, 42, 0);
-    gambleDenAddBox(0.0f, lit623[2], lit623[7], 0.0f, 0.75f, lit623[8], lit623[8], -1, -1, 96, 70, 42, 0);
-    gambleDenAddBox(0.0f, 0.0f, GAMBLE_TABLE_TOP_Z, 0.0f, GAMBLE_TABLE_HX, GAMBLE_TABLE_HY, lit623[9], TEX_WOOD, TEX_WOOD, 150, 112, 70, 0);
-    gambleDenAddBox(0.0f, 0.0f, GAMBLE_FELT_Z, 0.0f, lit623[4], 0.50f, lit623[10], TEX_FELT, -1, 255, 255, 255, 0);
+        gambleDenAddBox(legX[i], legY[i], lit623[0], k681[0], lit623[1], lit623[1], lit623[0], -1, -1, 110, 82, 48, 0);
+    gambleDenAddBox(k681[0], -lit623[2], lit623[3], k681[0], lit623[4], lit623[5], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(k681[0], lit623[2], lit623[3], k681[0], lit623[4], lit623[5], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(-k681[156], k681[0], lit623[3], k681[0], lit623[5], lit623[2], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(k681[156], k681[0], lit623[3], k681[0], lit623[5], lit623[2], lit623[6], TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(k681[0], -lit623[2], lit623[7], k681[0], k681[156], lit623[8], lit623[8], -1, -1, 96, 70, 42, 0);
+    gambleDenAddBox(k681[0], lit623[2], lit623[7], k681[0], k681[156], lit623[8], lit623[8], -1, -1, 96, 70, 42, 0);
+    gambleDenAddBox(k681[0], k681[0], GAMBLE_TABLE_TOP_Z, k681[0], GAMBLE_TABLE_HX, GAMBLE_TABLE_HY, lit623[9], TEX_WOOD, TEX_WOOD, 150, 112, 70, 0);
+    gambleDenAddBox(k681[0], k681[0], GAMBLE_FELT_Z, k681[0], lit623[4], k681[2], lit623[10], TEX_FELT, -1, 255, 255, 255, 0);
     // Wett-Layout: 36 Zahlenfelder (rot/schwarz) + ROT/SCHWARZ/NULL.
     for (i = 1; i <= 36; i++) {
-        float dx = 0.0f, dy = 0.0f;
+        float dx = k681[0], dy = k681[0];
         gambleLayoutTilePos(i, &dx, &dy);
         if (gambleNumColor(i) == 1)
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, lit623[11], lit623[1], lit623[12], -1, -1, 178, 34, 30, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, k681[0], lit623[11], lit623[1], lit623[12], -1, -1, 178, 34, 30, 0);
         else
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, lit623[11], lit623[1], lit623[12], -1, -1, 30, 30, 36, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, k681[0], lit623[11], lit623[1], lit623[12], -1, -1, 30, 30, 36, 0);
     }
     for (i = 0; i < 3; i++) {
-        float dx = 0.0f, dy = 0.0f, fhx = 0.0f, fhy = 0.0f;
+        float dx = k681[0], dy = k681[0], fhx = k681[0], fhy = k681[0];
         gambleBetFieldPos(i, &dx, &dy, &fhx, &fhy);
         if (i == 0)
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, lit623[13], -1, -1, 178, 34, 30, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, k681[0], fhx, fhy, lit623[13], -1, -1, 178, 34, 30, 0);
         else if (i == 1)
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, lit623[13], -1, -1, 30, 30, 36, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, k681[0], fhx, fhy, lit623[13], -1, -1, 30, 30, 36, 0);
         else
-            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, lit623[13], -1, -1, 18, 110, 52, 0);
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, k681[0], fhx, fhy, lit623[13], -1, -1, 18, 110, 52, 0);
     }
     // Rad: Holzkessel, Messing-Basis, 37 Taschen, Rotor, Nabe, Kugel.
-    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_WHEEL_DRUM_Z, 0.0f, lit623[14], lit623[14], lit623[1], TEX_WOOD, TEX_WOOD, 96, 66, 38, 0);
-    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, lit623[15], 0.0f, lit623[16], lit623[16], lit623[17], -1, -1, 190, 150, 60, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_WHEEL_DRUM_Z, k681[0], lit623[14], lit623[14], lit623[1], TEX_WOOD, TEX_WOOD, 96, 66, 38, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, lit623[15], k681[0], lit623[16], lit623[16], lit623[17], -1, -1, 190, 150, 60, 0);
     for (i = 0; i < GAMBLE_DEN_POCKETS; i++) {
         float ang = gamblePocketAngle(i);
         float dx = GAMBLE_WHEEL_CX + cosf(ang) * GAMBLE_POCKET_RING_R;
@@ -8053,9 +8142,9 @@ static void gambleDenBuildBoxes() {
         float dy = GAMBLE_WHEEL_CY + sinf(yaw) * lit623[16];
         gambleDenAddBox(dx, dy, GAMBLE_ROTOR_Z, yaw, lit623[21], lit623[22], lit623[23], -1, -1, 190, 150, 60, 0);
     }
-    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_ROTOR_Z, 0.0f, lit623[24], lit623[24], lit623[8], -1, -1, 205, 165, 70, 0);
-    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, lit623[25], 0.0f, lit623[26], lit623[26], lit623[27], -1, -1, 220, 180, 80, 0);
-    gambleDenAddBox(GAMBLE_WHEEL_CX + GAMBLE_POCKET_RING_R, GAMBLE_WHEEL_CY, GAMBLE_BALL_Z, 0.0f, lit623[28], lit623[28], lit623[28], -1, -1, 245, 240, 225, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_ROTOR_Z, k681[0], lit623[24], lit623[24], lit623[8], -1, -1, 205, 165, 70, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, lit623[25], k681[0], lit623[26], lit623[26], lit623[27], -1, -1, 220, 180, 80, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX + GAMBLE_POCKET_RING_R, GAMBLE_WHEEL_CY, GAMBLE_BALL_Z, k681[0], lit623[28], lit623[28], lit623[28], -1, -1, 245, 240, 225, 0);
     // Props: Chipstapel (rot/schwarz/gold), lose Chips, Karten, Wuerfel.
     {
         static const float stackX[3] = {0.62f, 0.71f, 0.54f};
@@ -8066,25 +8155,25 @@ static void gambleDenBuildBoxes() {
         int s, k;
         for (s = 0; s < 3; s++) {
             for (k = 0; k < 3; k++) {
-                gambleDenAddBox(stackX[s], stackY[s], GAMBLE_LAYOUT_Z + lit623[29] + (float)k * lit623[30], 0.0f, lit623[9], lit623[9], lit623[29], -1, -1, stackR[s], stackG[s], stackB[s], 0);
+                gambleDenAddBox(stackX[s], stackY[s], GAMBLE_LAYOUT_Z + lit623[29] + (float)k * lit623[30], k681[0], lit623[9], lit623[9], lit623[29], -1, -1, stackR[s], stackG[s], stackB[s], 0);
             }
         }
     }
-    gambleDenAddBox(lit623[14], -lit623[31], GAMBLE_LAYOUT_Z + lit623[32], 0.0f, lit623[5], lit623[5], lit623[13], -1, -1, 178, 34, 30, 0);
-    gambleDenAddBox(lit623[33], -lit623[34], GAMBLE_LAYOUT_Z + lit623[32], 0.0f, lit623[5], lit623[5], lit623[13], -1, -1, 30, 30, 36, 0);
-    gambleDenAddBox(lit623[35], lit623[2], GAMBLE_LAYOUT_Z + lit623[32], 0.0f, lit623[5], lit623[5], lit623[13], -1, -1, 212, 170, 60, 0);
-    gambleDenAddBox(lit623[21], lit623[36], GAMBLE_LAYOUT_Z + lit623[32], 0.0f, lit623[5], lit623[5], lit623[13], -1, -1, 178, 34, 30, 0);
+    gambleDenAddBox(lit623[14], -lit623[31], GAMBLE_LAYOUT_Z + lit623[32], k681[0], lit623[5], lit623[5], lit623[13], -1, -1, 178, 34, 30, 0);
+    gambleDenAddBox(lit623[33], -lit623[34], GAMBLE_LAYOUT_Z + lit623[32], k681[0], lit623[5], lit623[5], lit623[13], -1, -1, 30, 30, 36, 0);
+    gambleDenAddBox(lit623[35], lit623[2], GAMBLE_LAYOUT_Z + lit623[32], k681[0], lit623[5], lit623[5], lit623[13], -1, -1, 212, 170, 60, 0);
+    gambleDenAddBox(lit623[21], lit623[36], GAMBLE_LAYOUT_Z + lit623[32], k681[0], lit623[5], lit623[5], lit623[13], -1, -1, 178, 34, 30, 0);
     gambleDenAddBox(lit623[3], lit623[14], GAMBLE_LAYOUT_Z + lit623[32], lit623[36], lit623[24], lit623[37], lit623[32], -1, -1, 240, 236, 220, 0);
     gambleDenAddBox(lit623[38], lit623[39], GAMBLE_LAYOUT_Z + lit623[40], -lit623[14], lit623[24], lit623[37], lit623[32], -1, -1, 240, 236, 220, 0);
     gambleDenAddBox(lit623[41], lit623[33], GAMBLE_LAYOUT_Z + lit623[42], lit623[43], lit623[24], lit623[37], lit623[32], -1, -1, 235, 230, 215, 0);
     gambleDenAddBox(lit623[44], lit623[1], GAMBLE_LAYOUT_Z + lit623[45], lit623[14], lit623[18], lit623[18], lit623[18], -1, -1, 235, 230, 215, 0);
-    gambleDenAddBox(lit623[46], -lit623[18], GAMBLE_LAYOUT_Z + lit623[45], -0.5f, lit623[18], lit623[18], lit623[18], -1, -1, 235, 230, 215, 0);
+    gambleDenAddBox(lit623[46], -lit623[18], GAMBLE_LAYOUT_Z + lit623[45], -k681[2], lit623[18], lit623[18], lit623[18], -1, -1, 235, 230, 215, 0);
     // Ascher mit Kippe und Flasche (Hinterzimmer wie es leibt und lebt).
-    gambleDenAddBox(lit623[38], lit623[47], GAMBLE_LAYOUT_Z + lit623[48], 0.0f, lit623[24], lit623[24], lit623[45], -1, -1, 45, 45, 48, 0);
-    gambleDenAddBox(lit623[38], lit623[47], GAMBLE_LAYOUT_Z + lit623[19], 0.0f, lit623[49], lit623[49], lit623[12], -1, -1, 150, 148, 140, 0);
+    gambleDenAddBox(lit623[38], lit623[47], GAMBLE_LAYOUT_Z + lit623[48], k681[0], lit623[24], lit623[24], lit623[45], -1, -1, 45, 45, 48, 0);
+    gambleDenAddBox(lit623[38], lit623[47], GAMBLE_LAYOUT_Z + lit623[19], k681[0], lit623[49], lit623[49], lit623[12], -1, -1, 150, 148, 140, 0);
     gambleDenAddBox(lit623[50], lit623[36], GAMBLE_LAYOUT_Z + lit623[22], lit623[51], lit623[24], lit623[12], lit623[12], -1, -1, 240, 236, 220, 0);
-    gambleDenAddBox(-lit623[18], lit623[36], lit623[52], 0.0f, lit623[9], lit623[9], lit623[6], -1, -1, 30, 90, 50, 0);
-    gambleDenAddBox(-lit623[18], lit623[36], lit623[53], 0.0f, lit623[30], lit623[30], lit623[17], -1, -1, 30, 90, 50, 0);
+    gambleDenAddBox(-lit623[18], lit623[36], lit623[52], k681[0], lit623[9], lit623[9], lit623[6], -1, -1, 30, 90, 50, 0);
+    gambleDenAddBox(-lit623[18], lit623[36], lit623[53], k681[0], lit623[30], lit623[30], lit623[17], -1, -1, 30, 90, 50, 0);
     // Figuren: Croupier (Nord) und drei Spieler um den Tisch.
     {
         static const float figX[4] = {0.00f, -0.55f, 0.45f, 1.08f};
@@ -8121,12 +8210,12 @@ static void gambleDenBuildBoxes() {
         }
     }
     // Gluehbirne am Kabel, Schildtafel mit Neon-Leisten (kriminell).
-    gambleDenAddBox(0.0f, 0.0f, lit623[54], 0.0f, lit623[23], lit623[23], lit623[55], -1, -1, 30, 30, 30, 0);
-    gambleDenAddBox(0.0f, 0.0f, lit623[56], 0.0f, lit623[57], lit623[57], lit623[6], -1, -1, 24, 70, 40, 0);
-    gambleDenAddBox(0.0f, 0.0f, lit623[58], 0.0f, lit623[24], lit623[24], lit623[59], -1, -1, 255, 214, 140, 1);
-    gambleDenAddBox(0.0f, lit623[60], lit623[61], 0.0f, lit623[62], lit623[8], lit623[63], -1, -1, 110, 34, 28, 0);
-    gambleDenAddBox(0.0f, lit623[60], lit623[64], 0.0f, lit623[65], lit623[66], lit623[8], -1, -1, 255, 130, 90, 1);
-    gambleDenAddBox(0.0f, lit623[60], lit623[67], 0.0f, lit623[65], lit623[66], lit623[8], -1, -1, 255, 130, 90, 1);
+    gambleDenAddBox(k681[0], k681[0], lit623[54], k681[0], lit623[23], lit623[23], lit623[55], -1, -1, 30, 30, 30, 0);
+    gambleDenAddBox(k681[0], k681[0], lit623[56], k681[0], lit623[57], lit623[57], lit623[6], -1, -1, 24, 70, 40, 0);
+    gambleDenAddBox(k681[0], k681[0], lit623[58], k681[0], lit623[24], lit623[24], lit623[59], -1, -1, 255, 214, 140, 1);
+    gambleDenAddBox(k681[0], lit623[60], lit623[61], k681[0], lit623[62], lit623[8], lit623[63], -1, -1, 110, 34, 28, 0);
+    gambleDenAddBox(k681[0], lit623[60], lit623[64], k681[0], lit623[65], lit623[66], lit623[8], -1, -1, 255, 130, 90, 1);
+    gambleDenAddBox(k681[0], lit623[60], lit623[67], k681[0], lit623[65], lit623[66], lit623[8], -1, -1, 255, 130, 90, 1);
     gambleDenAnimInit(&gambleDenAnim);
     gambleDenHideAll();
     printf("gambling_den built boxes=%d pockets=%d tex_felt=%d ASYLANTEN-CASINO ROULETTE-HINTERZIMMER\n",
@@ -8162,18 +8251,18 @@ static void gambleDenUpdate(float dt) {
         gambleDenMoveBox(GAMBLE_DEN_IDX_POCKET0 + i, dx, dy, GAMBLE_POCKET_Z, ang);
     }
     for (i = 0; i < 4; i++) {
-        float yaw = gambleDenAnim.rotorAngle + (float)i * 1.5707963f;
-        float dx = GAMBLE_WHEEL_CX + cosf(yaw) * 0.10f;
-        float dy = GAMBLE_WHEEL_CY + sinf(yaw) * 0.10f;
+        float yaw = gambleDenAnim.rotorAngle + (float)i * k681[501];
+        float dx = GAMBLE_WHEEL_CX + cosf(yaw) * k681[23];
+        float dy = GAMBLE_WHEEL_CY + sinf(yaw) * k681[23];
         gambleDenMoveBox(GAMBLE_DEN_IDX_ROTOR0 + i, dx, dy, GAMBLE_ROTOR_Z, yaw);
     }
     {
         float dx = GAMBLE_WHEEL_CX + cosf(gambleDenAnim.ballAngle) * gambleDenAnim.ballRadius;
         float dy = GAMBLE_WHEEL_CY + sinf(gambleDenAnim.ballAngle) * gambleDenAnim.ballRadius;
-        gambleDenMoveBox(GAMBLE_DEN_IDX_BALL, dx, dy, GAMBLE_BALL_Z, 0.0f);
+        gambleDenMoveBox(GAMBLE_DEN_IDX_BALL, dx, dy, GAMBLE_BALL_Z, k681[0]);
     }
     for (f = 0; f < GAMBLE_DEN_FIGURES; f++) {
-        float bob = sinf(gambleDenAnim.time * 2.1f + (float)f * 1.7f) * 0.015f;
+        float bob = sinf(gambleDenAnim.time * k681[288] + (float)f * k681[50]) * k681[291];
         for (part = 2; part < 6; part++) {
             int idx = GAMBLE_DEN_IDX_FIGURE0 + f * 6 + part;
             int ci = gambleDenCpu[idx];
@@ -8184,9 +8273,9 @@ static void gambleDenUpdate(float dt) {
     bulbCi = gambleDenCpu[GAMBLE_DEN_IDX_BULB];
     lvl = gambleDenAnim.lampLevel;
     if (bulbCi >= 0 && bulbCi < numCpuBoxes) {
-        cpuBoxes[bulbCi].col.red = (uint8)(255.0f * lvl);
-        cpuBoxes[bulbCi].col.green = (uint8)(214.0f * lvl);
-        cpuBoxes[bulbCi].col.blue = (uint8)(140.0f * lvl);
+        cpuBoxes[bulbCi].col.red = (uint8)(k681[304] * lvl);
+        cpuBoxes[bulbCi].col.green = (uint8)(k681[421] * lvl);
+        cpuBoxes[bulbCi].col.blue = (uint8)(k681[99] * lvl);
     }
 }
 static void gambleDenOnSpin(int winNum) {
@@ -8215,13 +8304,13 @@ static void roulettePropShow(int spot) {
     if (tableCpu >= 0 && tableCpu < numCpuBoxes) {
         cpuBoxes[tableCpu].cen[0] = kRoulettePropX[spot];
         cpuBoxes[tableCpu].cen[1] = kRoulettePropY[spot];
-        cpuBoxes[tableCpu].cen[2] = 0.5f;
+        cpuBoxes[tableCpu].cen[2] = k681[2];
         cpuBoxes[tableCpu].hidden = 0;
     }
     if (wheelCpu >= 0 && wheelCpu < numCpuBoxes) {
         cpuBoxes[wheelCpu].cen[0] = kRoulettePropX[spot];
         cpuBoxes[wheelCpu].cen[1] = kRoulettePropY[spot];
-        cpuBoxes[wheelCpu].cen[2] = 1.06f;
+        cpuBoxes[wheelCpu].cen[2] = k681[623];
         cpuBoxes[wheelCpu].hidden = 0;
     }
     // Casino-Den ersetzt die zwei Alt-Boxen (Tisch + Rad).
@@ -8256,12 +8345,12 @@ static void rouletteTriggerTable() {
     roulettePropShow(rouletteSpot);
     float dx = kRouletteX[rouletteSpot] - playerX;
     float dy = kRouletteY[rouletteSpot] - playerY;
-    int dist = (int)(sqrtf(dx * dx + dy * dy) + 0.5f);
+    int dist = (int)(sqrtf(dx * dx + dy * dy) + k681[2]);
     char l1[44], l2[44];
     snprintf(l1, sizeof(l1), "ILLEGALES ROULETTE: %s", kRouletteName[rouletteSpot]);
     snprintf(l2, sizeof(l2), "TISCH IN %s - %dM", kRouletteName[rouletteSpot], dist);
     showMsg(l1, l2, "R3=SPIELEN LINKS=MELDEN",
-            "ROT/SCHWARZ 1:1 NULL 35:1", 255, 190, 80, 6.0f, false);
+            "ROT/SCHWARZ 1:1 NULL 35:1", 255, 190, 80, k681[9], false);
     printf("roulette triggered spot=%d name=%s x=%.2f y=%.2f dist=%d\n",
            rouletteSpot, kRouletteName[rouletteSpot],
            (double)kRouletteX[rouletteSpot], (double)kRouletteY[rouletteSpot], dist);
@@ -8315,7 +8404,7 @@ static void rouletteSpinTable() {
     int bet = rouletteBet;
     if (geld < stake) {
         showMsg("GELD FEHLT FUER EINSATZ", "ERST GELD VERDIENEN", "", "",
-                255, 200, 80, 2.5f, false);
+                255, 200, 80, k681[70], false);
         audioTone(2);
         return;
     }
@@ -8334,7 +8423,7 @@ static void rouletteSpinTable() {
     if (rouletteNoteBigWin(gameClock, net)) { // Chunk 3 (P1-5): dritter Grossgewinn in 120 s
         mobAdapterProvoke(MOB_KIND_ROULETTE_WIN, playerX, playerY, 3);
         showMsg("DER SAHNT WIEDER AB!", "DREI GROSSE GEWINNE - DIE MEUTE MERKT SICH DAS",
-                "", "", 255, 170, 80, 3.0f, false);
+                "", "", 255, 170, 80, k681[18], false);
         printf("roulette bigwin third net=%d aggr=%d\n", net, rouletteAggr);
         fflush(stdout);
     }
@@ -8349,10 +8438,10 @@ static void rouletteSpinTable() {
     if (scuffleNow) {
         snprintf(l3, sizeof(l3), "BEWOHNER WUETEND! AGGR %d/100", rouletteAggr);
         showMsg(l1, l2, l3, "KREUZ/KREIS TAPPEN - KEINE WAFFE",
-                255, 110, 80, 5.0f, false);
+                255, 110, 80, k681[96], false);
     } else {
         snprintf(l3, sizeof(l3), "AGGR %d/100 ROT/SCHWARZ 1:1 NULL 35:1", rouletteAggr);
-        showMsg(l1, l2, l3, "", 170, 230, 255, 4.5f, false);
+        showMsg(l1, l2, l3, "", 170, 230, 255, k681[77], false);
     }
     printf("roulette spin bet=%d stake=%d win_num=%d color=%d return=%d net=%d aggr=%d geld=%d\n",
            bet, stake, winNum, col, ret, net, rouletteAggr, geld);
@@ -8501,21 +8590,21 @@ static void runRouletteSelfTest() {
     int tapsWin = 15; // 3 Taps je Sekunde in 5 s
     int scuffleWinOk = tapsWin >= cfgRouletteAbwehrTaps && cfgRouletteAbwehrTaps == 12;
     int scuffleLossOk = robbedFrom100 == 35 && cfgRouletteRaubProzent == 35
-        && rouletteDirtyAfterShower(cfgRouletteDirtySek, 1.0f) == 0.0f
-        && rouletteDirtyAfterShower(cfgRouletteDirtySek, 9.0f) > 0.0f
-        && cfgRouletteDirtySek == 20.0f; // Chunk 3: Beschmutzung 20 s (Dusche loescht)
+        && rouletteDirtyAfterShower(cfgRouletteDirtySek, k681[1]) == k681[0]
+        && rouletteDirtyAfterShower(cfgRouletteDirtySek, k681[57]) > k681[0]
+        && cfgRouletteDirtySek == k681[15]; // Chunk 3: Beschmutzung 20 s (Dusche loescht)
     int bigWinOk = 0; // Chunk 3 (P1-5): Dritt-Grossgewinn im 120-s-Fenster
     {
         float saveT[8];
         int saveHead = roulBigWinHead;
-        int saveNet = rouletteNoteBigWin(1000.0f, 20); // klein zaehlt nicht
-        int c0 = rouletteBigWinCount(1000.0f);
+        int saveNet = rouletteNoteBigWin(k681[109], 20); // klein zaehlt nicht
+        int c0 = rouletteBigWinCount(k681[109]);
         for (int i = 0; i < 8; i++) saveT[i] = roulBigWinT[i];
-        int third = rouletteNoteBigWin(1000.0f, 40);
-        third = rouletteNoteBigWin(1010.0f, 40) || third;
-        third = rouletteNoteBigWin(1110.0f, 40) || third; // dritter 110 s spaeter, noch im Fenster
-        int c3 = rouletteBigWinCount(1110.0f);
-        int late = rouletteNoteBigWin(1400.0f, 40);
+        int third = rouletteNoteBigWin(k681[109], 40);
+        third = rouletteNoteBigWin(k681[628], 40) || third;
+        third = rouletteNoteBigWin(k681[629], 40) || third; // dritter 110 s spaeter, noch im Fenster
+        int c3 = rouletteBigWinCount(k681[629]);
+        int late = rouletteNoteBigWin(k681[630], 40);
         bigWinOk = (saveNet == 0 && c0 == 0 && third == 1 && c3 == 3 && late == 0) ? 1 : 0;
         for (int i = 0; i < 8; i++) roulBigWinT[i] = saveT[i];
         roulBigWinHead = saveHead;
@@ -8528,7 +8617,7 @@ static void runRouletteSelfTest() {
            cfgRouletteMeldeStrafe, cfgRouletteMeldeRuf,
            100 - cfgRouletteMeldeStrafe, clampRufVal(70 + cfgRouletteMeldeRuf),
            robbedFrom100, (double)cfgRouletteDirtySek,
-           rouletteDirtyAfterShower(cfgRouletteDirtySek, 1.0f) == 0.0f ? 1 : 0,
+           rouletteDirtyAfterShower(cfgRouletteDirtySek, k681[1]) == k681[0] ? 1 : 0,
            numCpuBoxes);
     fflush(stdout);
 }
@@ -8640,9 +8729,9 @@ static bool resolveLeaf491(int col,float *x,float *y,float rad,float prevx,float
         float rx=*x-d.hx, ry=*y-d.hy;
         float t=clampf(rx*d.ux+ry*d.uy,0,d.w);
         float nx=rx-d.ux*t, ny=ry-d.uy*t, q=nx*nx+ny*ny;
-        float r=rad+.07f;
+        float r=rad+k681[271];
         if (q<r*r) {
-            if (q<.000001f) {
+            if (q<k681[292]) {
                 float side=(prevy-d.hy)*d.ux-(prevx-d.hx)*d.uy;
                 nx=-d.uy; ny=d.ux; q=1;
                 if (side<0) { nx=-nx; ny=-ny; }
@@ -8664,7 +8753,7 @@ static void resolveWalls392(float *px, float *py, float rad,
         const WallCol *wc = &wallCols[i];
         if(!mode && oriented482[i]) continue;
         if (mode) {
-            float wcx = (wc->minX + wc->maxX) * 0.5f, wcy = (wc->minY + wc->maxY) * 0.5f;
+            float wcx = (wc->minX + wc->maxX) * k681[2], wcy = (wc->minY + wc->maxY) * k681[2];
             int wdx = secSX(wcx) - nsx, wdy = secSY(wcy) - nsy;
             if (wdx > 2 || wdx < -2 || wdy > 2 || wdy < -2) continue;
         } else if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
@@ -8673,7 +8762,7 @@ static void resolveWalls392(float *px, float *py, float rad,
         float dx = *px - cx, dy = *py - cy;
         float d2 = dx * dx + dy * dy;
         if (d2 < rad*rad && resolveLeaf491(i,px,py,rad,prevx,prevy)) continue;
-        if (d2 > 0.000001f) {
+        if (d2 > k681[292]) {
             if (d2 < rad * rad) {
                 float d = sqrtf(d2);
                 *px = cx + dx / d * rad;
@@ -8685,7 +8774,7 @@ static void resolveWalls392(float *px, float *py, float rad,
             float down = *py - (wc->minY - rad);
             float up = (wc->maxY + rad) - *py;
             int pick = -1; // 0 links, 1 rechts, 2 unten, 3 oben
-            float best = 0.0f;
+            float best = k681[0];
             if (prevx < wc->minX) { pick = 0; best = left; }
             else if (prevx > wc->maxX) { pick = 1; best = right; }
             if (prevy < wc->minY) { if (pick < 0 || down < best) { pick = 2; best = down; } }
@@ -8726,13 +8815,13 @@ static bool resolvePakWalls482(float *px,float *py,float r,float prevx,float pre
             float d=u*u+v*v;
             if(d>=r*r) continue;
             if(probe) return true;
-            if(d>0.00000001f) {
-                float f=r/sqrtf(d)-1.0f; u*=f; v*=f;
+            if(d>k681[620]) {
+                float f=r/sqrtf(d)-k681[1]; u*=f; v*=f;
             } else {
                 float pa=(prevx-w.x)*w.c+(prevy-w.y)*w.s;
                 float pb=(prevy-w.y)*w.c-(prevx-w.x)*w.s;
                 bool ax=fabsf(pa)>w.hx,ay=fabsf(pb)>w.hy;
-                u=v=0.0f;
+                u=v=k681[0];
                 if(ax!=ay?ax:(w.hx-fabsf(a)<w.hy-fabsf(b)))
                     u=((ax?pa:a)<0?-1:1)*(w.hx+r)-a;
                 else v=((ay?pb:b)<0?-1:1)*(w.hy+r)-b;
@@ -8785,30 +8874,30 @@ static volatile float k651[10] __attribute__((section(".data"))) = {
 static void slide482(float *x,float *y,float r,float ox,float oy) {
     float tx=*x,ty=*y;
     project482(x,y,r,ox,oy);
-    if(fabsf(*x-tx)+fabsf(*y-ty)<0.0001f || (tx==ox && ty==oy)) return;
-    if(fabsf(*x-ox)+fabsf(*y-oy)<0.55f && !blocked482(*x,*y,r)) return;
+    if(fabsf(*x-tx)+fabsf(*y-ty)<k681[638] || (tx==ox && ty==oy)) return;
+    if(fabsf(*x-ox)+fabsf(*y-oy)<k681[87] && !blocked482(*x,*y,r)) return;
     if(!blocked482(tx,oy,r)) { *x=tx; *y=oy; }
     else if(!blocked482(ox,ty,r)) { *x=ox; *y=ty; }
     else { float hx=ox+(tx-ox)*k651[8],hy=oy+(ty-oy)*k651[8]; // 651: halber Tangentialschritt im Eck statt Stillstand/Ecksnap
            project482(&hx,&hy,r,ox,oy);
-           if(fabsf(hx-ox)+fabsf(hy-oy)<0.55f && !blocked482(hx,hy,r)) { *x=hx; *y=hy; }
+           if(fabsf(hx-ox)+fabsf(hy-oy)<k681[87] && !blocked482(hx,hy,r)) { *x=hx; *y=hy; }
            else { *x=ox; *y=oy; } }
 }
 // Three overlapping discs cover nose, cabin and tail, including stolen cars.
 static void vehicleSlide482(float *x,float *y,float ox,float oy,float yaw) {
-    float tx=*x,ty=*y,ax=cosf(yaw)*1.25f,ay=sinf(yaw)*1.25f;
+    float tx=*x,ty=*y,ax=cosf(yaw)*k681[71],ay=sinf(yaw)*k681[71];
     for(int round=0;round<3;round++) {
         float bx=*x,by=*y;
         for(int k=-1;k<=1;k++) {
             float a=*x+k*ax,b=*y+k*ay;
-            project482(&a,&b,1.15f,ox+k*ax,oy+k*ay);
+            project482(&a,&b,k681[59],ox+k*ax,oy+k*ay);
             *x=a-k*ax; *y=b-k*ay;
         }
-        if(fabsf(bx-*x)+fabsf(by-*y)<0.0001f) break;
+        if(fabsf(bx-*x)+fabsf(by-*y)<k681[638]) break;
     }
-    if(fabsf(*x-tx)+fabsf(*y-ty)<0.0001f) return;
-    if(fabsf(*x-ox)+fabsf(*y-oy)>0.70f ||
-       blocked482(*x-ax,*y-ay,1.15f) || blocked482(*x,*y,1.15f) || blocked482(*x+ax,*y+ay,1.15f)) {
+    if(fabsf(*x-tx)+fabsf(*y-ty)<k681[638]) return;
+    if(fabsf(*x-ox)+fabsf(*y-oy)>k681[97] ||
+       blocked482(*x-ax,*y-ay,k681[59]) || blocked482(*x,*y,k681[59]) || blocked482(*x+ax,*y+ay,k681[59])) {
         *x=ox; *y=oy;
     }
 }
@@ -8895,13 +8984,13 @@ static void villageBuy(int typ, int sub) {
     if (typ == 0) { // Bank: Kredit wie der bestehende Spielkern-Kredit
         if (villageKreditOffen()) {
             showMsg("KREDIT IST OFFEN", "ERST MIT START ZAHLEN",
-                    "DANN NEUER KREDIT MOEGLICH", "", 255, 190, 80, 3.0f, false);
+                    "DANN NEUER KREDIT MOEGLICH", "", 255, 190, 80, k681[18], false);
             audioTone(2);
             return;
         }
         if (penaltyCount >= kMaxPenalties) {
             showMsg("ZU VIELE OFFENE POSTEN", "ERST STRAFEN ZAHLEN", "", "",
-                    255, 190, 80, 3.0f, false);
+                    255, 190, 80, k681[18], false);
             audioTone(2);
             return;
         }
@@ -8911,13 +9000,13 @@ static void villageBuy(int typ, int sub) {
         questBankDone = true;
         if (first) ruf = clampRufVal(ruf + 1);
         showMsg("BANKKREDIT GUTGESCHRIEBEN", "BERATER: GESCHAEFT GEMACHT",
-                "SCHULD IM START-PANEL", "", 120, 255, 140, 3.5f, false);
+                "SCHULD IM START-PANEL", "", 120, 255, 140, k681[43], false);
         printf("village buy building=bank item=kredit amount=%d strafe=%d geld=%d first=%d\n",
                cfgBankKredit, cfgBankKreditStrafe, geld, first ? 1 : 0);
         missionVoiceStart(6); // Kredit aufgenommen: Tilgen startet
         luaEvent("village_bank", cfgBankKredit, geld);
         audioTone(1);
-        actionAnimT = 0.35f; // Hand zum Kassieren heben
+        actionAnimT = k681[91]; // Hand zum Kassieren heben
         return;
     }
     if (typ == 2 && sub == 1) { // Verbandskasten im Nahversorger (VIERECK)
@@ -8944,7 +9033,7 @@ static void villageBuy(int typ, int sub) {
         fflush(stdout);
         luaEvent("village_buy", 2, vprice);
         audioTone(1);
-        actionAnimT = 0.35f;
+        actionAnimT = k681[91];
         return;
     }
     if (typ == 2) sub = 0;
@@ -8979,7 +9068,7 @@ static void villageBuy(int typ, int sub) {
     char l2[44];
     snprintf(l2, sizeof(l2), "%s -%dEUR MARGE +%dEUR", itemName, price,
              deliver - price);
-    if (first) showMsg("KAUF ERLEDIGT", l2, "QUEST ERLEDIGT - LIEFERN IM HEIM", "", 120, 255, 140, 3.0f, false); // 544: Erstkauf bleibt Karte (Missionsstart)
+    if (first) showMsg("KAUF ERLEDIGT", l2, "QUEST ERLEDIGT - LIEFERN IM HEIM", "", 120, 255, 140, k681[18], false); // 544: Erstkauf bleibt Karte (Missionsstart)
     else showPill(l2); // 544 W3.2a1
     printf("village buy building=%s item=%s price=%d margin=%d geld=%d stock_r=%d stock_e=%d stock_w=%d stock_s=%d first=%d\n",
            kVillageName[typ], item, price, deliver - price, geld, stockReinigung, stockEssen,
@@ -8987,7 +9076,7 @@ static void villageBuy(int typ, int sub) {
     missionVoiceStart(2); // erster Dorfkauf: Liefermission startet
     luaEvent("village_buy", typ, price);
     audioTone(1);
-    actionAnimT = 0.35f; // Hand zum Bezahlen heben
+    actionAnimT = k681[91]; // Hand zum Bezahlen heben
 }
 // ---- Waffen-Slots: Wechsel, Baumarkt-Kauf und Nahkampf-Schwung ----
 // Ist-Stand (Chunk 3, Kommentar-Fix): ALLE Personen sind verletzbar.
@@ -8999,7 +9088,7 @@ static void villageBuy(int typ, int sub) {
 static void equipWeaponSlot(int slot, bool announce = true) { // 544: announce aus = Aufrufer meldet selbst (Willi-Kauf)
     if (slot < 0 || slot >= CBT_SLOT_COUNT || !weaponOwnedSlot(slot)) return;
     equippedSlot = slot;
-    vmAimBlend = 0.0f;   // frisch aus der Huefte (Ziel-Blend laeuft danach)
+    vmAimBlend = k681[0];   // frisch aus der Huefte (Ziel-Blend laeuft danach)
     char l1[44], l2[44], l3[44];
     snprintf(l1, sizeof(l1), "WAFFE: %s", kWeaponName[slot]);
     if (slot == CBT_PISTOL) {
@@ -9033,7 +9122,7 @@ static void equipWeaponSlot(int slot, bool announce = true) { // 544: announce a
     fflush(stdout);
     luaEvent("weapon_slot", slot, playerAmmo);
     audioTone(1);
-    actionAnimT = 0.35f; // Waffe in die Hand nehmen
+    actionAnimT = k681[91]; // Waffe in die Hand nehmen
 }
 static void cycleWeaponSlot(int dir = 1) {
     int owned = 0;
@@ -9047,12 +9136,12 @@ static void cycleWeaponSlot(int dir = 1) {
         snprintf(l2, sizeof(l2), "%s X%d - D-PAD SCROLLT",
                  kInvName[invSel], invCount[invSel]);
         showMsg("L/R: NUR FAUST BIS JETZT", l2,
-                "WAFFEN: BAUMARKT ODER WILLI", "", 255, 210, 90, 2.2f, false);
+                "WAFFEN: BAUMARKT ODER WILLI", "", 255, 210, 90, k681[45], false);
         printf("select pressed weapon=faust_only inv_sel=%d name=%s\n",
                invSel, kInvName[invSel]);
         fflush(stdout);
         audioTone(0);
-        actionAnimT = 0.35f;
+        actionAnimT = k681[91];
         return;
     }
     for (int step = 1; step <= CBT_SLOT_COUNT; step++) {
@@ -9152,14 +9241,14 @@ static void cbtEndBout(int won) { // K.o. = Aufgabe, Amt zahlt, Gegner steht auf
     int idx = cbtBoutNpc;
     int mode = cbtBoutMode;
     cbtBoutActive = false; cbtBoutNpc = -1;
-    cbtComboIdx = 0; cbtGapT = 99.0f; cbtCounterT = 0.0f;
-    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+    cbtComboIdx = 0; cbtGapT = k681[278]; cbtCounterT = k681[0];
+    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = k681[0];
     if (idx >= 0 && idx < numNpcs) {
         Npc *n = &npcs[idx];
-        n->boxGuardT = 0.0f; n->alert = 0.0f;
-        n->bleedT = 0.0f; n->bleedStacks = 0; n->stunT = 0.0f; n->startled = false;
-        n->tennisImpactT = 0.0f; n->tennisImpactDur = 0.0f; n->tennisImpactHead = 0;
-        if (n->hp < 40.0f) n->hp = 40.0f; // steht aequivalent wieder auf
+        n->boxGuardT = k681[0]; n->alert = k681[0];
+        n->bleedT = k681[0]; n->bleedStacks = 0; n->stunT = k681[0]; n->startled = false;
+        n->tennisImpactT = k681[0]; n->tennisImpactDur = k681[0]; n->tennisImpactHead = 0;
+        if (n->hp < k681[107]) n->hp = k681[107]; // steht aequivalent wieder auf
         if (won) {
             cbtBoxWins++;
             geld += kCbtBoxPrize;
@@ -9176,7 +9265,7 @@ static void cbtEndBout(int won) { // K.o. = Aufgabe, Amt zahlt, Gegner steht auf
 }
 static void cbtStartBout() { // Ring in der Halle: naechster Bewohner boxt/messert
     int best = -1;
-    float bestD = 3.5f;
+    float bestD = k681[43];
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->kind != NPC_RESIDENT || !n->joined || n->dead || n->offStage) continue;
@@ -9193,20 +9282,20 @@ static void cbtStartBout() { // Ring in der Halle: naechster Bewohner boxt/messe
     Npc *bn = &npcs[best];
     cbtBoutActive = true; cbtBoutNpc = best;
     cbtBoutMode = equippedSlot == CBT_KNIFE ? 1 : 0;
-    cbtComboIdx = 0; cbtGapT = 99.0f; cbtCounterT = 0.0f; cbtDodgeT = 0.0f;
-    cbtNpcActT = 1.0f; cbtNpcSeed = 1;
-    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
-    bn->boxStam = 100.0f; bn->boxGuardT = 0.0f; bn->bleedStacks = 0;
-    bn->stunT = 0.0f; bn->alert = 0.0f; bn->bleedT = 0.0f;
-    bn->tennisImpactT = 0.0f; bn->tennisImpactDur = 0.0f; bn->tennisImpactHead = 0;
+    cbtComboIdx = 0; cbtGapT = k681[278]; cbtCounterT = k681[0]; cbtDodgeT = k681[0];
+    cbtNpcActT = k681[1]; cbtNpcSeed = 1;
+    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = k681[0];
+    bn->boxStam = k681[17]; bn->boxGuardT = k681[0]; bn->bleedStacks = 0;
+    bn->stunT = k681[0]; bn->alert = k681[0]; bn->bleedT = k681[0];
+    bn->tennisImpactT = k681[0]; bn->tennisImpactDur = k681[0]; bn->tennisImpactHead = 0;
     if (cbtBoutMode == 1) {
         showMsg(kCbtKnifeName, "R2 = STICH - SCHNELL DOPPELT = SCHNITT",
                 "L2 = BLOCK/PARIEREN - L1 = AUSWEICHEN", "",
-                255, 120, 90, 3.2f, false);
+                255, 120, 90, k681[279], false);
     } else {
         showMsg(kCbtBoxName, "R2 = BOXKETTE IM TAKT SCHLAGEN",
                 "L2 = GUARD - L1 = AUSWEICHEN", "",
-                255, 210, 90, 3.2f, false);
+                255, 210, 90, k681[279], false);
     }
     printf("combat bout start mode=%d npc=%d name=%s slot=%d\n",
            cbtBoutMode, best, bn->name, equippedSlot);
@@ -9217,7 +9306,7 @@ static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwend
     if (slot == CBT_TENNIS) { // TENNISBALL: Verbrauchsgut je 10 EUR, Besitz bleibt
         if (tennisBallCount >= (int)kTennisMaxBalls) { // 529c3/W2: Vorrat voll -> kein Kauf, kein Geldabzug
             showMsg("VORRAT VOLL - 12 TENNISBAELLE", "ERST WERFEN, DANN KAUFEN", "WILLI BLEIBT FREUNDLICH", "",
-                    255, 200, 80, 2.2f, false);
+                    255, 200, 80, k681[45], false);
             printf("willi buy denied slot=%d reason=2 geld=%d balls=%d\n", slot, geld, tennisBallCount);
             fflush(stdout);
             audioTone(2);
@@ -9226,7 +9315,7 @@ static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwend
         int price = cbtShopPrice(slot);
         if (geld < price) {
             showMsg("TENNISBALL KOSTET 10 EUR", "GELD REICHT NICHT", "WILLI BLEIBT FREUNDLICH", "",
-                    255, 200, 80, 2.2f, false);
+                    255, 200, 80, k681[45], false);
             printf("willi buy denied slot=%d reason=1 geld=%d\n", slot, geld);
             fflush(stdout);
             audioTone(2);
@@ -9234,13 +9323,13 @@ static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwend
         }
         geld -= price;
         hasTennisBall = true;
-        tennisBallCount = (int)tennisBallCountClamp((float)tennisBallCount + 1.0f);
+        tennisBallCount = (int)tennisBallCountClamp((float)tennisBallCount + k681[1]);
         cbtBuys++;
         sfxPlay(6);
         char l1[44], l2[44];
         snprintf(l1, sizeof(l1), "GEKAUFT: TENNISBALL X%d", tennisBallCount);
         snprintf(l2, sizeof(l2), "GELD %d EUR - R1 ZIELEN R2 WURF", geld);
-        showMsg(l1, l2, "AMT SIEHT WEG - QUITTUNG IM MUELL", "", 120, 255, 140, 2.5f, false);
+        showMsg(l1, l2, "AMT SIEHT WEG - QUITTUNG IM MUELL", "", 120, 255, 140, k681[70], false);
         printf("willi buy slot=%d balls=%d geld=%d\n", slot, tennisBallCount, geld);
         fflush(stdout);
         luaEvent("willi_buy", slot, geld);
@@ -9737,42 +9826,42 @@ static void meleeResolve526() {
     float viewYaw526 = playerYaw;
     float fx = cosf(viewYaw526), fy = sinf(viewYaw526);
     bool isKnife526 = equippedSlot == CBT_KNIFE;
-    float fistFwd = isKnife526 ? 0.55f : 0.45f;
-    float fistR = isKnife526 ? 0.45f : 0.35f;
+    float fistFwd = isKnife526 ? k681[87] : k681[90];
+    float fistR = isKnife526 ? k681[90] : k681[91];
     float fistX = playerX + fx * fistFwd, fistY = playerY + fy * fistFwd;
     int best = -1;
-    float bestFd = 1e9f;
+    float bestFd = k681[19];
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->offStage || n->dead) continue;
         float dx = n->curX - playerX, dy = n->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.15f || d > 2.2f) continue;
-        if ((dx * fx + dy * fy) / d < 0.25f) continue; // vor der Figur
+        if (d < k681[58] || d > k681[45]) continue;
+        if ((dx * fx + dy * fy) / d < k681[65]) continue; // vor der Figur
         float fdx = n->curX - fistX, fdy = n->curY - fistY;
         float fd = sqrtf(fdx * fdx + fdy * fdy);
-        if (fd > fistR + 0.30f || fd >= bestFd) continue;
+        if (fd > fistR + k681[28] || fd >= bestFd) continue;
         if (!p504LosExact504(playerX, playerY, n->curX, n->curY)) continue; // exakt, ohne Budget
         bestFd = fd;
         best = i;
     }
-    float bestD = 99.0f;
+    float bestD = k681[278];
     if (best >= 0) {
         float bdx = npcs[best].curX - playerX, bdy = npcs[best].curY - playerY;
         bestD = sqrtf(bdx * bdx + bdy * bdy);
     }
     int meleeHunt525 = -1; // 525: synthetische Einsatz-Figur im Nahkampf
     float npcBestD525 = bestD; // 525c: NPC-Distanz getrennt merken (bzw. 2.1 ohne Treffer)
-    float huntBestD525 = 2.1f;
+    float huntBestD525 = k681[288];
     for(int w=1;w<=2;w++) {
         if(w==1 && (!hunt490.unit || hunt490.unitDown)) continue;
         if(w==2 && (!hunt490.unit2 || hunt490.unit2Down)) continue;
         float hx=w==1?hunt490.unitX:hunt490.unit2X, hy=w==1?hunt490.unitY:hunt490.unit2Y;
         float dx=hx-playerX, dy=hy-playerY;
         float d=sqrtf(dx*dx+dy*dy);
-        if(d<0.3f || d>2.1f || d>=huntBestD525) continue;
-        if((dx*fx+dy*fy)/d<0.35f) continue;
-        if(fabsf(dx*fy-dy*fx)>.52f+.28f*d || !p504LosExact504(playerX,playerY,hx,hy)) continue; // 526b: exakt wie NPC-Ziele
+        if(d<k681[28] || d>k681[288] || d>=huntBestD525) continue;
+        if((dx*fx+dy*fy)/d<k681[91]) continue;
+        if(fabsf(dx*fy-dy*fx)>k681[25]+k681[48]*d || !p504LosExact504(playerX,playerY,hx,hy)) continue; // 526b: exakt wie NPC-Ziele
         meleeHunt525=w; huntBestD525=d;
     }
     // 525c: stehen NPC und Einsatzfigur beide im Kegel, gilt das naehere Ziel
@@ -9781,17 +9870,17 @@ static void meleeResolve526() {
         else { meleeHunt525=-1; bestD=npcBestD525; }
     } else if(meleeHunt525>=0) bestD=huntBestD525;
     int boutTarget = (cbtBoutActive && best >= 0 && best == cbtBoutNpc) ? 1 : 0;
-    int tgtGuard = (boutTarget && npcs[best].boxGuardT > 0.0f) ? 1 : 0;
-    int tgtParry = (tgtGuard && npcs[best].boxGuardT > 0.72f) ? 1 : 0;
+    int tgtGuard = (boutTarget && npcs[best].boxGuardT > k681[0]) ? 1 : 0;
+    int tgtParry = (tgtGuard && npcs[best].boxGuardT > k681[362]) ? 1 : 0;
     // 526b: 10 cm Bewegungs-Gnade (Ziel trat im Schwung einen Schritt).
     CbtStrike st = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina,
-                                    quality, (best >= 0 || meleeHunt525 >= 0) ? (bestD > 0.10f ? bestD - 0.10f : 0.0f) : 99.0f,
+                                    quality, (best >= 0 || meleeHunt525 >= 0) ? (bestD > k681[23] ? bestD - k681[23] : k681[0]) : k681[278],
                                     tgtGuard, tgtParry);
     // 526b+V36 (529): nur die Modifikatoren aus V36 uebernehmen.
     // Die Schwung-Buchung (Cooldown/Stamina/Taser) bleibt in
     // meleeSwing (preview526); hier nicht doppelt buchen.
     { float whiffP = subWhiffChance(subStageNow()); // SUBSTANCE: Stufe 3 taumelt (20% Whiff), Mut steckt im Schaden
-      if (whiffP > 0.0f && !st.whiff && subRollPct(&subSt) < (int)(whiffP * 100.0f)) st.whiff = 1;
+      if (whiffP > k681[0] && !st.whiff && subRollPct(&subSt) < (int)(whiffP * k681[17])) st.whiff = 1;
       if (!st.whiff) { st.dmg *= subMeleeFactor(&subSt); // RAZOR: ab 3 Schnitten Mut +10% nur Faust/Messer
         if (equippedSlot == CBT_FIST || equippedSlot == CBT_KNIFE) st.dmg *= razorMeleeFactor(&razorSt); } }
     if (isBox) {
@@ -9812,11 +9901,11 @@ static void meleeResolve526() {
             if (n->offStage || n->dead || !(n->kind == NPC_POLICE || n->kind == NPC_SECURITY)) continue;
             float dx = n->curX - playerX, dy = n->curY - playerY;
             float d = sqrtf(dx * dx + dy * dy);
-            if (d < 0.4f || d > 2.2f || (dx * fx + dy * fy) / d < 0.2f) continue;
-            float sgn = (dx * fy - dy * fx) >= 0 ? 1.0f : -1.0f;
+            if (d < k681[60] || d > k681[45] || (dx * fx + dy * fy) / d < k681[20]) continue;
+            float sgn = (dx * fy - dy * fx) >= 0 ? k681[1] : -k681[1];
             n->startled = true;
-            n->startleX = n->curX - fy * sgn * 0.7f;
-            n->startleY = n->curY + fx * sgn * 0.7f;
+            n->startleX = n->curX - fy * sgn * k681[97];
+            n->startleY = n->curY + fx * sgn * k681[97];
             break;
         }
         audioTone(0);
@@ -9824,8 +9913,8 @@ static void meleeResolve526() {
     }
     if (best < 0 && meleeHunt525 >= 0) { // 525: Nahkampf gegen Einsatz-Figur (HP/Down wie Schuss)
         float hdmg = st.dmg;
-        if (cbtCounterT > 0.0f && isBox) { hdmg *= 1.5f; cbtCounterT = 0.0f; }
-        if (equippedSlot==CBT_BAT && spade488) hdmg*=1.22f;
+        if (cbtCounterT > k681[0] && isBox) { hdmg *= k681[11]; cbtCounterT = k681[0]; }
+        if (equippedSlot==CBT_BAT && spade488) hdmg*=k681[526];
         hunt490Damage(meleeHunt525, hdmg, playerX, playerY);
         printf("melee huntunit which=%d dmg=%.0f\n", meleeHunt525, (double)hdmg); fflush(stdout);
         showPill("EINSATZKRAFT GETROFFEN", meleeHunt525==2?"BUNDESWEHR":"POLIZEI"); // 544 W3.2a1
@@ -9837,11 +9926,11 @@ static void meleeResolve526() {
     Npc *rn = &npcs[best];
     float dx = rn->curX - playerX, dy = rn->curY - playerY;
     float d = sqrtf(dx * dx + dy * dy);
-    if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+    if (d < k681[35]) { dx = k681[0]; dy = k681[1]; d = k681[1]; }
     float dmg = st.dmg;
-    if (cbtCounterT > 0.0f && isBox) { dmg *= 1.5f; cbtCounterT = 0.0f; }
+    if (cbtCounterT > k681[0] && isBox) { dmg *= k681[11]; cbtCounterT = k681[0]; }
     float push = st.push;
-    if (equippedSlot==CBT_BAT && spade488) { dmg*=1.22f;push*=1.35f;weaponSwingCd+=.18f; }
+    if (equippedSlot==CBT_BAT && spade488) { dmg*=k681[526];push*=k681[344];weaponSwingCd+=k681[22]; }
     if (dmg>0) { react488(best,playerX,playerY,2.f+push); luaEvent("combat_hit",best,(int)dmg); }
     if (rn->kind == NPC_INTRUDER) {
         // Eindringlinge: Schrecken + echter Rueckstoss auf ihr Ziel.
@@ -9849,22 +9938,22 @@ static void meleeResolve526() {
             SynIntruder *s = &synIntruders[si];
             if (s->npcIdx != best) continue;
             if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
-            s->scare += equippedSlot == CBT_CROWBAR ? 28.0f
-                      : equippedSlot == CBT_BAT ? 25.0f
-                      : equippedSlot == CBT_GARLIC ? 22.0f
-                      : equippedSlot == CBT_KNIFE ? 18.0f
-                      : equippedSlot == CBT_RING ? 14.0f : 10.0f;
-            if (s->scare > 100.0f) s->scare = 100.0f;
+            s->scare += equippedSlot == CBT_CROWBAR ? k681[80]
+                      : equippedSlot == CBT_BAT ? k681[126]
+                      : equippedSlot == CBT_GARLIC ? k681[200]
+                      : equippedSlot == CBT_KNIFE ? k681[85]
+                      : equippedSlot == CBT_RING ? k681[167] : k681[184];
+            if (s->scare > k681[17]) s->scare = k681[17];
             s->tx += dx / d * push;
             s->ty += dy / d * push;
         }
-        rn->hp -= dmg * 0.5f;
-        rn->atkCd = 0.8f; // 526b: kein sofortiger Gegenschlag im selben Moment
+        rn->hp -= dmg * k681[2];
+        rn->atkCd = k681[305]; // 526b: kein sofortiger Gegenschlag im selben Moment
         if (st.hitKind == CBT_HIT_BLUNT || st.hitKind == CBT_HIT_SHARP)
-            spawnBlood(rn->curX, rn->curY, 0.14f);
+            spawnBlood(rn->curX, rn->curY, k681[27]);
         showPill(st.hitKind == CBT_HIT_SPARK ? "UNTER STROM GESETZT" : st.hitKind == CBT_HIT_STINK ? "STINKHIEB SITZT" : "EINDRINGLING ZURUECKGEDRAENGT"); // 544 W3.2a1
         printf("melee hit npc=%d dmg=%.0f hp=%.0f intruder=1\n", best,
-               (double)dmg * 0.5, (double)rn->hp);
+               (double)dmg * k681[2], (double)rn->hp);
     } else if (boutTarget) {
         // Ring-Kampf: niemand stirbt, K.o. beendet den Bout (siehe Helfer).
         rn->hp -= dmg;
@@ -9877,27 +9966,27 @@ static void meleeResolve526() {
         rn->startleX = rn->curX + dx / d * push;
         rn->startleY = rn->curY + dy / d * push;
         if (rn->kind == NPC_RESIDENT) {
-            if (rn->startleX < -13.2f) rn->startleX = -13.2f;
-            if (rn->startleX > 13.2f) rn->startleX = 13.2f;
-            if (rn->startleY < -7.2f) rn->startleY = -7.2f;
-            if (rn->startleY > 7.2f) rn->startleY = 7.2f;
+            if (rn->startleX < -k681[527]) rn->startleX = -k681[527];
+            if (rn->startleX > k681[527]) rn->startleX = k681[527];
+            if (rn->startleY < -k681[528]) rn->startleY = -k681[528];
+            if (rn->startleY > k681[528]) rn->startleY = k681[528];
         }
         if (st.hitKind == CBT_HIT_SHARP) {
-            spawnBlood(rn->curX, rn->curY, 0.16f);
-            if (st.parried) spawnBlood(rn->curX, rn->curY, 0.10f); // Funken am Stahl
+            spawnBlood(rn->curX, rn->curY, k681[24]);
+            if (st.parried) spawnBlood(rn->curX, rn->curY, k681[23]); // Funken am Stahl
         }
         sfxPlay(16);
         char l1[44];
         cbtHitLabel(l1, sizeof(l1), equippedSlot, kindIdx, st.parried, st.guardBroken, cbtBoutMode);
         char l2[44];
         snprintf(l2, sizeof(l2), "%s LP %.0f", npcLabel(rn->kind),
-                 (double)(rn->hp > 0.0f ? rn->hp : 0.0f));
+                 (double)(rn->hp > k681[0] ? rn->hp : k681[0]));
         showPill(l1, l2); // 544 W3.2a1
         printf("combat bout hit slot=%d kind=%d qual=%d dmg=%.0f hp=%.0f stacks=%d\n",
                equippedSlot, kindIdx, quality, (double)dmg, (double)rn->hp, rn->bleedStacks);
         fflush(stdout);
         if (rn->kind == NPC_RESIDENT) mobAdapterHit(best, dmg, rn->curX, rn->curY, 0); // GTA-MOB: Ringkampf-Treffer provoziert die Meute
-        if (rn->hp <= 0.0f) cbtEndBout(1);
+        if (rn->hp <= k681[0]) cbtEndBout(1);
         printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
         fflush(stdout);
         return;
@@ -9906,7 +9995,7 @@ static void meleeResolve526() {
         // verbluten/sterben, alle anderen fallen um und stehen spaeter
         // wieder auf. Messer-Blutung stapelt jetzt auf dem Ziel.
         rn->hp -= dmg;
-        rn->atkCd = 0.8f; rn->boxGuardT = 0.0f; // 526b: kein Sofort-Konter, Block gebrochen
+        rn->atkCd = k681[305]; rn->boxGuardT = k681[0]; // 526b: kein Sofort-Konter, Block gebrochen
         if (equippedSlot == CBT_KNIFE && st.bleedAdd > 0) {
             rn->bleedStacks = cbtBleedAddStacks(rn->bleedStacks, st.bleedAdd);
             rn->bleedT = cbtBleedSecondsForStacks(rn->bleedStacks);
@@ -9916,24 +10005,24 @@ static void meleeResolve526() {
         rn->startleX = rn->curX + dx / d * push;
         rn->startleY = rn->curY + dy / d * push;
         if (rn->kind == NPC_RESIDENT) {
-            if (rn->startleX < -13.2f) rn->startleX = -13.2f;
-            if (rn->startleX > 13.2f) rn->startleX = 13.2f;
-            if (rn->startleY < -7.2f) rn->startleY = -7.2f;
-            if (rn->startleY > 7.2f) rn->startleY = 7.2f;
+            if (rn->startleX < -k681[527]) rn->startleX = -k681[527];
+            if (rn->startleX > k681[527]) rn->startleX = k681[527];
+            if (rn->startleY < -k681[528]) rn->startleY = -k681[528];
+            if (rn->startleY > k681[528]) rn->startleY = k681[528];
         } else {
-            if (rn->startleX < -146.0f) rn->startleX = -146.0f;
-            if (rn->startleX > 146.0f) rn->startleX = 146.0f;
-            if (rn->startleY < -132.0f) rn->startleY = -132.0f;
-            if (rn->startleY > 16.0f) rn->startleY = 16.0f;
+            if (rn->startleX < -k681[529]) rn->startleX = -k681[529];
+            if (rn->startleX > k681[529]) rn->startleX = k681[529];
+            if (rn->startleY < -k681[530]) rn->startleY = -k681[530];
+            if (rn->startleY > k681[14]) rn->startleY = k681[14];
         }
-        if (st.hitKind == CBT_HIT_SHARP) spawnBlood(rn->curX, rn->curY, 0.16f);
+        if (st.hitKind == CBT_HIT_SHARP) spawnBlood(rn->curX, rn->curY, k681[24]);
         printf("melee hit npc=%d kind=%s dmg=%.0f hp=%.0f knock=%.1f\n",
                best, npcLabel(rn->kind), (double)dmg,
                (double)rn->hp, (double)push);
         fflush(stdout);
         if (rn->kind == NPC_RESIDENT) mobAdapterHit(best, dmg, rn->curX, rn->curY, 0); // GTA-MOB: E-Nahkampf-Treffer provoziert die Meute
         sfxPlay(16);
-        if (rn->hp <= 0.0f) {
+        if (rn->hp <= k681[0]) {
             if (rn->kind == NPC_RESIDENT && rn->joined) {
                 killResident(best);
                 wanted490Event(W490_ASSAULT,rn->curX,rn->curY);
@@ -9950,7 +10039,7 @@ static void meleeResolve526() {
             showPill(l1, l2); // 544 W3.2a1
 // Verletzung
             wanted490Event((rn->kind==NPC_POLICE || rn->kind==NPC_SECURITY)?W490_OFFICER:W490_ASSAULT,rn->curX,rn->curY);
-            rn->alert = 1.0f;
+            rn->alert = k681[1];
         }
         printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
         fflush(stdout);
@@ -9981,10 +10070,10 @@ static bool villageDeliverWerkbank() {
     int reward = villageDeliverFor(1, sub);
     if (stockReinigung > 0) stockReinigung--; else stockWerkzeug--;
     incrDeliveries++;
-    if (sub == 0) needBoost(NEED_SAUBER, 8.0f); else needBoost(NEED_ANERK, 4.0f);
+    if (sub == 0) needBoost(NEED_SAUBER, k681[46]); else needBoost(NEED_ANERK, k681[44]);
     addGeld(reward);
     showMsg("LIEFERUNG WERKBANK", "REINIGUNG/WERKZEUG ABGEGEBEN",
-            "VERSORGUNG LAEUFT", "", 120, 255, 140, 3.0f, false);
+            "VERSORGUNG LAEUFT", "", 120, 255, 140, k681[18], false);
     printf("village deliver place=werkbank item=%s reward=%d geld=%d stock_r=%d stock_w=%d\n",
            item, reward, geld, stockReinigung, stockWerkzeug);
     luaEvent("village_deliver", 1, reward);
@@ -9996,11 +10085,11 @@ static bool villageDeliverKueche() {
     if (stockEssen <= 0) return false;
     stockEssen--;
     incrDeliveries++;
-    needBoost(NEED_ESSEN, 12.0f);
-    needBoost(NEED_ANERK, 4.0f);
+    needBoost(NEED_ESSEN, k681[8]);
+    needBoost(NEED_ANERK, k681[44]);
     addGeld(cfgDeliverKueche);
     showMsg("LIEFERUNG KUECHE", "ESSEN ABGEGEBEN", "BEWOHNER SATT", "",
-            120, 255, 140, 3.0f, false);
+            120, 255, 140, k681[18], false);
     printf("village deliver place=kueche item=essen reward=%d geld=%d stock_e=%d\n",
            cfgDeliverKueche, geld, stockEssen);
     luaEvent("village_deliver", 2, cfgDeliverKueche);
@@ -10047,7 +10136,7 @@ static void afterWealthModal() {
 static bool buyPrivHausTier() {
     if (privHausStufe >= 3) {
         showMsg("VILLA IST MAX", "SCHON ALLES DA", "", "",
-                255, 200, 80, 2.5f, false);
+                255, 200, 80, k681[70], false);
         audioTone(2);
         return false;
     }
@@ -10058,7 +10147,7 @@ static bool buyPrivHausTier() {
                  kPrivHausName[privHausStufe + 1], price);
         snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", price - geld);
         showMsg("PRIVATHAUS", l1, l2, "R3 AN DER TUER = KAUFEN",
-                255, 200, 80, 3.0f, false);
+                255, 200, 80, k681[18], false);
         printf("priv house denied stufe=%d preis=%d geld=%d\n",
                privHausStufe + 1, price, geld);
         audioTone(2);
@@ -10070,7 +10159,7 @@ static bool buyPrivHausTier() {
     snprintf(l2, sizeof(l2), "%s LV%d - %d EUR",
              kPrivHausName[privHausStufe], privHausStufe, price);
     showMsg("PRIVATHAUS GEKAUFT", l2, "R3 AN DER TUER: ZUHAUSE",
-            "WOHLSTAND STEIGT", 120, 255, 140, 3.5f, false);
+            "WOHLSTAND STEIGT", 120, 255, 140, k681[43], false);
     printf("priv house bought stufe=%d preis=%d geld=%d wohlstand=%d\n",
            privHausStufe, price, geld, privWohlstand());
     fflush(stdout);
@@ -10082,7 +10171,7 @@ static bool buyPrivHausTier() {
 static bool buyPrivAutoTier() {
     if (privAutoStufe >= 3) {
         showMsg("LUXUS IST MAX", "SCHON ALLES DA", "", "",
-                255, 200, 80, 2.5f, false);
+                255, 200, 80, k681[70], false);
         audioTone(2);
         return false;
     }
@@ -10093,7 +10182,7 @@ static bool buyPrivAutoTier() {
                  kPrivAutoName[privAutoStufe + 1], price);
         snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", price - geld);
         showMsg("PRIVATAUTO", l1, l2, "VIERECK AM AUTO = KAUFEN",
-                255, 200, 80, 3.0f, false);
+                255, 200, 80, k681[18], false);
         printf("priv car denied stufe=%d preis=%d geld=%d\n",
                privAutoStufe + 1, price, geld);
         audioTone(2);
@@ -10106,7 +10195,7 @@ static bool buyPrivAutoTier() {
     snprintf(l2, sizeof(l2), "%s LV%d - %d EUR",
              kPrivAutoName[privAutoStufe], privAutoStufe, price);
     showMsg("PRIVATAUTO GEKAUFT", l2, "PARKT NEBEN DEM HAUS",
-            "WOHLSTAND STEIGT", 120, 255, 140, 3.5f, false);
+            "WOHLSTAND STEIGT", 120, 255, 140, k681[43], false);
     printf("priv car bought stufe=%d preis=%d geld=%d wohlstand=%d\n",
            privAutoStufe, price, geld, privWohlstand());
     fflush(stdout);
@@ -10151,7 +10240,7 @@ static void homeAction(int sel) {
                 char l1[44], l2[44];
                 snprintf(l1, sizeof(l1), "REPARATUR KOSTET %d EUR", cost);
                 snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", cost - geld);
-                showMsg("EINRICHTEN", l1, l2, "", 255, 200, 80, 3.0f, false);
+                showMsg("EINRICHTEN", l1, l2, "", 255, 200, 80, k681[18], false);
                 printf("priv repair denied kosten=%d geld=%d\n", cost, geld);
                 audioTone(2);
                 return;
@@ -10161,55 +10250,55 @@ static void homeAction(int sel) {
             char l2[44];
             snprintf(l2, sizeof(l2), "SCHADEN WEG - %d EUR", cost);
             showMsg("EINRICHTUNG REPARIERT", l2, "ALLES WIE NEU", "",
-                    120, 255, 140, 3.0f, false);
+                    120, 255, 140, k681[18], false);
             printf("priv repair kosten=%d geld=%d wohlstand=%d\n",
                    cost, geld, privWohlstand());
             luaEvent("home_action", 3, geld);
             audioTone(1);
-            actionAnimT = 0.35f; // Werkzeug in die Hand
+            actionAnimT = k681[91]; // Werkzeug in die Hand
             return;
         }
         buyPrivHausTier();
         return;
     }
-    if (homeCd > 0.0f) {
+    if (homeCd > k681[0]) {
         showMsg("KURZ AUSRUHEN", "GLEICH WIEDER", "", "",
-                200, 220, 255, 2.0f, false);
+                200, 220, 255, k681[31], false);
         audioTone(2);
         return;
     }
-    homeCd = 8.0f;
+    homeCd = k681[46];
     if (sel == 0) {
-        stamina = 1.0f;
+        stamina = k681[1];
         ruf = clampRufVal(ruf + cfgHausSchlafRuf);
         showMsg("AUSGESCHLAFEN", "ENERGIE VOLL", "ZUHAUSE IST AM BESTEN",
-                "", 120, 255, 140, 3.0f, false);
+                "", 120, 255, 140, k681[18], false);
         printf("home sleep stamina=1 ruf=%d geld=%d\n", ruf, geld);
     } else if (sel == 1) {
         int mitVorrat = stockEssen > 0 ? 1 : 0;
         if (mitVorrat) stockEssen--;
-        stamina += 0.4f;
-        if (stamina > 1.0f) stamina = 1.0f;
+        stamina += k681[60];
+        if (stamina > k681[1]) stamina = k681[1];
         ruf = clampRufVal(ruf + cfgHausEssenRuf);
         showMsg("ESSEN ZUHAUSE", mitVorrat ? "VORRAT VERBRAUCHT" : "SNACK GEHABT",
-                "ENERGIE STEIGT", "", 120, 255, 140, 3.0f, false);
+                "ENERGIE STEIGT", "", 120, 255, 140, k681[18], false);
         printf("home eat stock=%d stamina=%.2f ruf=%d\n",
                mitVorrat, (double)stamina, ruf);
     } else {
         int mitVorrat = stockReinigung > 0 ? 1 : 0;
         if (mitVorrat) stockReinigung--;
-        stamina += 0.2f;
-        if (stamina > 1.0f) stamina = 1.0f;
+        stamina += k681[20];
+        if (stamina > k681[1]) stamina = k681[1];
         ruf = clampRufVal(ruf + cfgHausDuscheRuf);
         showMsg("GEDUSCHT", "FRISCH UND MUNTER",
                 mitVorrat ? "SEIFE VERBRAUCHT" : "WASSER LAEUFT",
-                "", 120, 255, 140, 3.0f, false);
+                "", 120, 255, 140, k681[18], false);
         printf("home shower stock=%d stamina=%.2f ruf=%d\n",
                mitVorrat, (double)stamina, ruf);
     }
     luaEvent("home_action", sel, geld);
     audioTone(1);
-    actionAnimT = 0.35f; // Schlafen/Essen/Duschen mit Hand
+    actionAnimT = k681[91]; // Schlafen/Essen/Duschen mit Hand
 }
 static void refreshHomeMenuLines() {
     if (msgCount < 4) msgCount = 4;
@@ -10238,14 +10327,14 @@ static void triggerRobbery() {
     snprintf(l2, sizeof(l2), "WOHLSTAND %d EUR - RISIKO %.0f%%",
              privWohlstand(), (double)pct);
     showMsg("UEBERFALL! EINBRECHER DA", l2, "KREUZ=VERHANDELN VIERECK=ABWEHR",
-            "KREIS=HILFE RUFEN / FLUCHT", 255, 90, 80, 0.0f, true);
+            "KREIS=HILFE RUFEN / FLUCHT", 255, 90, 80, k681[0], true);
     modalKind = MODAL_ROBBERY;
     g544SoftDlg = 1; g544SoftHp544 = playerHp; // 544 W3.2b: weicher Dialog (Welt tickt weiter)
     raubPending = false;
     printf("robbery triggered day=%d wohlstand=%d pct=%.1f\n",
            dayNumber, privWohlstand(), (double)pct);
     fflush(stdout);
-    luaEvent("robbery_triggered", privWohlstand(), (int)(pct + 0.5f));
+    luaEvent("robbery_triggered", privWohlstand(), (int)(pct + k681[2]));
     audioTone(2);
     sfxPlay(10);
 }
@@ -10266,8 +10355,8 @@ static void resolveRobbery(int choice) {
     int roll = rand() % 100;
     int win = roll < chance ? 1 : 0;
     if (choice == 1) {
-        stamina -= 0.3f;
-        if (stamina < 0.0f) stamina = 0.0f;
+        stamina -= k681[28];
+        if (stamina < k681[0]) stamina = k681[0];
     }
     char l1[44], l2[44], l3[44], l4[44];
     int dieb = 0, schadenZuw = 0, folge = 0;
@@ -10322,7 +10411,7 @@ static void resolveRobbery(int choice) {
     luaEvent("robbery_resolved", choice, win);
     closeWealthModal();
     showMsg(l1, l2, l3, l4, win ? 120 : 255, win ? 255 : 170,
-            win ? 140 : 80, 5.0f, false);
+            win ? 140 : 80, k681[96], false);
     if (complaintCount > 0) {
         pendCount = 0;
         openComplaintBanner();
@@ -10351,7 +10440,7 @@ static void subBuyPack() {
         invCount[INV_ZIG]--;
         subAddStock(&subSt, kSubPackSize);
     }
-    if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+    if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = k681[0]; }
     char l2[44];
     snprintf(l2, sizeof(l2), "SCHACHTEL -%d EUR", cost);
     showPill(l2); // 544 W3.2a1
@@ -10362,7 +10451,7 @@ static void subBuyPack() {
     fflush(stdout);
     luaEvent("substance_buy", 1, geld);
     audioTone(1);
-    actionAnimT = 0.35f; // Packung entgegennehmen
+    actionAnimT = k681[91]; // Packung entgegennehmen
 }
 // SUBSTANCE: Bier (kind 2) und Wodka (kind 3) als Inventar-Flaschen.
 static void subBuyDrink(int kind) {
@@ -10381,7 +10470,7 @@ static void subBuyDrink(int kind) {
     }
     geld -= cost;
     invCount[item]++;
-    if (stressStatus == 2) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+    if (stressStatus == 2) { entzugTimer = cfgEntzugSek; entzugToastT = k681[0]; }
     char l2[44];
     snprintf(l2, sizeof(l2), "%s -%d EUR", was, cost);
     showPill(l2); // 544 W3.2a1
@@ -10393,7 +10482,7 @@ static void subBuyDrink(int kind) {
     fflush(stdout);
     luaEvent("substance_buy", kind, geld);
     audioTone(1);
-    actionAnimT = 0.35f;
+    actionAnimT = k681[91];
 }
 // Entzugs-Kaufweg (Bestandsgesicht): 1 = Schachtel, 2 = Bier.
 static void buySupply(int kind) {
@@ -10403,7 +10492,7 @@ static void buySupply(int kind) {
 static void seminarEnroll() {
     if (stressStatus <= 0) {
         showMsg("KEIN SEMINAR NOETIG", "GESUND UND MUNTER", "", "",
-                120, 255, 140, 2.5f, false);
+                120, 255, 140, k681[70], false);
         audioTone(0);
         return;
     }
@@ -10412,7 +10501,7 @@ static void seminarEnroll() {
         snprintf(l2, sizeof(l2), "CHECK-IN %d/%d - DREIECK BERATUNG",
                  seminarCheckins, cfgSeminarTage);
         showMsg("SEMINAR LAEUFT", l2, "MORGEN WIEDERKOMMEN", "",
-                170, 230, 255, 3.0f, false);
+                170, 230, 255, k681[18], false);
         return;
     }
     if (geld < cfgSeminarKosten) {
@@ -10421,7 +10510,7 @@ static void seminarEnroll() {
         snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR",
                  cfgSeminarKosten - geld);
         showMsg("REHA-SEMINAR", l1, l2, "DREIECK AN BERATUNG = BUCHEN",
-                255, 200, 80, 3.0f, false);
+                255, 200, 80, k681[18], false);
         printf("seminar denied kosten=%d geld=%d stress=%d\n",
                cfgSeminarKosten, geld, stressStatus);
         audioTone(2);
@@ -10434,7 +10523,7 @@ static void seminarEnroll() {
     char l2[44];
     snprintf(l2, sizeof(l2), "%d TAGE - JE TAG 1 CHECK-IN", cfgSeminarTage);
     showMsg("SEMINAR GEBUCHT", l2, "DREIECK AN BERATUNG: CHECK-IN",
-            "AM ENDE: GUTACHTEN 60%", 170, 230, 255, 4.0f, false);
+            "AM ENDE: GUTACHTEN 60%", 170, 230, 255, k681[44], false);
     printf("seminar enrolled kosten=%d tage=%d stress=%d geld=%d\n",
            cfgSeminarKosten, cfgSeminarTage, stressStatus, geld);
     fflush(stdout);
@@ -10454,7 +10543,7 @@ static void completeSeminarCheckin() {
         snprintf(l1, sizeof(l1), "CHECK-IN %d/%d GESCHAFFT",
                  seminarCheckins, cfgSeminarTage);
         showMsg("SEMINAR", l1, "MORGEN WIEDERKOMMEN",
-                "DREIECK AN BERATUNG", 170, 230, 255, 3.0f, false);
+                "DREIECK AN BERATUNG", 170, 230, 255, k681[18], false);
         audioTone(1);
         return;
     }
@@ -10465,11 +10554,11 @@ static void completeSeminarCheckin() {
     seminarLastDay = 0;
     if (pass) {
         stressStatus = 0;
-        entzugTimer = 0.0f;
-        entzugToastT = 0.0f;
+        entzugTimer = k681[0];
+        entzugToastT = k681[0];
         ruf = clampRufVal(ruf + 10);
         showMsg("GUTACHTEN BESTANDEN", "HEILUNG GESCHAFFT - RUF +10",
-                "SEMINAR FERTIG", "", 120, 255, 140, 5.0f, false);
+                "SEMINAR FERTIG", "", 120, 255, 140, k681[96], false);
         printf("assessment pass roll=%d stress=0 ruf=%d geld=%d\n",
                roll, ruf, geld);
         fflush(stdout);
@@ -10481,7 +10570,7 @@ static void completeSeminarCheckin() {
         snprintf(l3, sizeof(l3), "SEMINAR NEU: %d EUR", cfgSeminarKosten);
         showMsg("GUTACHTEN NICHT BESTANDEN", "SEMINAR WAR UMSONST", l3,
                 "DREIECK AN BERATUNG = NEU BUCHEN",
-                255, 170, 80, 5.0f, false);
+                255, 170, 80, k681[96], false);
         printf("assessment fail roll=%d pct=%d stress=%d geld=%d restart=1\n",
                roll, cfgGutachtenPct, stressStatus, geld);
         fflush(stdout);
@@ -10493,14 +10582,14 @@ static void seminarInteract() {
     if (!seminarActive) { seminarEnroll(); return; }
     if (seminarLastDay == dayNumber) {
         showMsg("HEUTE SCHON DA", "MORGEN WIEDERKOMMEN", "", "",
-                200, 220, 255, 2.5f, false);
+                200, 220, 255, k681[70], false);
         audioTone(2);
         return;
     }
     seminarChannel = 0;
-    seminarProg = (h518dfSemSavedDay == dayNumber) ? h518dfSemSavedProg : 0.0f; // 518df
+    seminarProg = (h518dfSemSavedDay == dayNumber) ? h518dfSemSavedProg : k681[0]; // 518df
     showMsg("SEMINAR CHECK-IN", "LAEUFT - WARTEN", "KREIS=ABBRECHEN", "",
-            170, 230, 255, 1.4f, false);
+            170, 230, 255, k681[325], false);
     printf("seminar checkin start day=%d nr=%d\n",
            dayNumber, seminarCheckins + 1);
     fflush(stdout);
@@ -10611,27 +10700,27 @@ static void runWealthSelfTest() {
     int bruttoMax = privWohlstandBruttoFuer(3, 3);
     float p0 = raubPctFuer(0), p1200 = raubPctFuer(1200);
     float p4000 = raubPctFuer(4000), pCap = raubPctFuer(100000);
-    int raubOk = p0 > 0.99f && p0 < 1.01f && p1200 > 2.6f && p1200 < 2.9f
-              && p4000 > 26.0f && p4000 < 29.5f
-              && pCap <= cfgRaubMax + 0.01f && pCap > 64.0f
+    int raubOk = p0 > k681[401] && p0 < k681[449] && p1200 > k681[448] && p1200 < k681[358]
+              && p4000 > k681[202] && p4000 < k681[633]
+              && pCap <= cfgRaubMax + k681[274] && pCap > k681[595]
               && p0 < p1200 && p1200 < p4000;
-    int ab0 = raubAbwehrChanceFuer(0.0f), ab1 = raubAbwehrChanceFuer(1.0f);
+    int ab0 = raubAbwehrChanceFuer(k681[0]), ab1 = raubAbwehrChanceFuer(k681[1]);
     int abwehrOk = ab0 == cfgRaubAbwehrBasis && ab1 > ab0 && ab1 <= 95;
     int folgeOk = cfgFolgePct == 70 && (50 < cfgFolgePct)
                && !(80 < cfgFolgePct);
     int gutOk = gutachtenBestandenFuer(59) && !gutachtenBestandenFuer(60)
              && cfgGutachtenPct == 60;
-    int entzugOk = entzugAktivFuer(1, 0.0f) && entzugAktivFuer(2, -1.0f)
-                && !entzugAktivFuer(1, 5.0f) && !entzugAktivFuer(3, 0.0f)
-                && !entzugAktivFuer(0, 0.0f);
+    int entzugOk = entzugAktivFuer(1, k681[0]) && entzugAktivFuer(2, -k681[1])
+                && !entzugAktivFuer(1, k681[96]) && !entzugAktivFuer(3, k681[0])
+                && !entzugAktivFuer(0, k681[0]);
     int saveStress = stressStatus;
     float saveTimer = entzugTimer;
     stressStatus = 1;
-    entzugTimer = 0.0f;
-    int wfOk = withdrawalActive() && withdrawalFactor() > 0.69f
-            && withdrawalFactor() < 0.71f;
-    entzugTimer = 10.0f;
-    wfOk = wfOk && !withdrawalActive() && withdrawalFactor() > 0.99f;
+    entzugTimer = k681[0];
+    int wfOk = withdrawalActive() && withdrawalFactor() > k681[477]
+            && withdrawalFactor() < k681[505];
+    entzugTimer = k681[184];
+    wfOk = wfOk && !withdrawalActive() && withdrawalFactor() > k681[401];
     stressStatus = saveStress;
     entzugTimer = saveTimer;
     int semOk = cfgSeminarKosten == 1500 && cfgSeminarTage >= 3
@@ -10691,7 +10780,7 @@ static void runVillageSelfTest() {
            INV_COUNT, 9,
            INV_KAFFEE == 0 && invCount[0] >= 0 ? 1 : 0,
            clampRufVal(97 + 8) == 100 ? 1 : 0,
-           75.0f + 50.0f > 100.0f ? 1 : 0,
+           k681[5] + k681[32] > k681[17] ? 1 : 0,
            INV_PUTZ == 3 ? 1 : 0, INV_WERKZEUGSET == 4 ? 1 : 0,
            INV_ESSENSKISTE == 5 ? 1 : 0, INV_BESEN == 6 ? 1 : 0,
            INV_KNOBLAUCH == 7 ? 1 : 0, INV_AKTENORDNER == 8 ? 1 : 0);
@@ -10705,12 +10794,12 @@ static void issueWeekPapers() {
         if (n->kind == NPC_CAREGIVER) n->assignedTo = -1;
         if (n->kind != NPC_RESIDENT || !n->joined || n->dead) continue;
         n->careGiverOf = -1;
-        n->paperProg = 0.0f;
+        n->paperProg = k681[0];
         n->paperFaulty = (rand() % 100) < 30;
         n->paperStatus = n->paperFaulty ? PAPER_FAULTY : PAPER_OPEN;
-        n->careWait = 0.0f;
+        n->careWait = k681[0];
         // Ruhiger Start: gestaffelt nach Bewohner, nicht alle auf einmal.
-        n->errIn = 45.0f + (float)(rand() % 30) + (float)((i % 3) * 20);
+        n->errIn = k681[387] + (float)(rand() % 30) + (float)((i % 3) * 20);
         n->complaintsWeek = 0;
     }
     paperChannelNpc = -1;
@@ -10724,8 +10813,8 @@ static void freeCaregiverOf(int resIdx) {
 static void completePaper(int resIdx, bool byPlayer) {
     Npc *r = &npcs[resIdx];
     r->paperStatus = PAPER_DONE;
-    r->paperProg = 100.0f;
-    needBoost(NEED_ANERK, 8.0f);
+    r->paperProg = k681[17];
+    needBoost(NEED_ANERK, k681[46]);
     firstPaperDone = true;
     storyCheck(); // Kapitel 2 kann damit (mit Betreuer) fertig werden
     if (byPlayer) onboardPapers = true;
@@ -10733,7 +10822,7 @@ static void completePaper(int resIdx, bool byPlayer) {
     char l1[44];
     snprintf(l1, sizeof(l1), "PAPIERE FERTIG: %s", r->name);
     showMsg(l1, byPlayer ? "SELBST ERLEDIGT" : "DURCH BETREUER ERLEDIGT",
-            "", "", 120, 255, 140, 3.0f, false);
+            "", "", 120, 255, 140, k681[18], false);
     printf("paper done resident=%s by=%s geld=%d\n", r->name,
            byPlayer ? "player" : "caregiver", geld);
     missionVoiceMid(1); // erste Papiere fertig: Betreuer-Zwischenstand
@@ -10756,7 +10845,7 @@ static bool hireCaregiver(bool loud) {
         if (npcs[i].kind == NPC_CAREGIVER && !npcs[i].hired) { idx = i; break; }
     if (idx < 0) {
         if (loud) showMsg("MAX BETREUER ERREICHT", "", "", "",
-                          255, 200, 80, 2.5f, false);
+                          255, 200, 80, k681[70], false);
         return false;
     }
     // Einheitliche Geldregel: Reicht das Geld nicht (auch bei der
@@ -10767,7 +10856,7 @@ static bool hireCaregiver(bool loud) {
             char l1[44];
             snprintf(l1, sizeof(l1), "BETREUER KOSTET %d EUR", kCaregiverHireCost);
             showMsg(l1, "GELD REICHT NICHT", "", "",
-                    255, 200, 80, 2.5f, false);
+                    255, 200, 80, k681[70], false);
         }
         return false;
     }
@@ -10789,7 +10878,7 @@ static bool hireCaregiver(bool loud) {
     npcs[idx].curY = npcs[idx].homeY;
     mustHireCaregiver = false;
     if (loud) showMsg("BETREUER EINGESTELLT", "L1 AM BEWOHNER ZUWEISEN",
-                      "", "", 120, 255, 140, 3.0f, false);
+                      "", "", 120, 255, 140, k681[18], false);
     printf("caregiver hired idx=%d geld=%d\n", idx, geld);
     luaEvent("caregiver_hired", kCaregiverHireCost, geld);
     if (!creditAmount) audioTone(1);
@@ -10825,13 +10914,13 @@ static void openComplaintBanner(const char *sub) {
 }
 static void popComplaint() {
     for (int i = 1; i < complaintCount; i++) complaints[i - 1] = complaints[i];
-    complaintBannerSince544 = -1.0f; complaintDeadRes544 = -1; // 544 W3.2a2: Front gewechselt
+    complaintBannerSince544 = -k681[1]; complaintDeadRes544 = -1; // 544 W3.2a2: Front gewechselt
     if (complaintCount > 0) complaintCount--;
     if (complaintCount > 0) openComplaintBanner();
     else {
         msgSticky = false;
         msgCount = 0;
-        msgTtl = 0.0f;
+        msgTtl = k681[0];
         msgPulse = false;
         flushPending();
     }
@@ -10852,7 +10941,7 @@ static void invUseItem(int idx) {
     invSyncTools();
     if (invCount[idx] <= 0 && !(idx == INV_ZIG && subSt.zigStock > 0)) { // SUBSTANCE: Rauchen aus dem Vorrat auch ohne Pack
         showMsg("NICHT IM INVENTAR", kInvName[idx], "ERST IN DER WELT SAMMELN",
-                "", 255, 180, 120, 2.5f, false);
+                "", 255, 180, 120, k681[70], false);
         printf("inventory use empty item=%d name=%s\n", idx, kInvName[idx]);
         fflush(stdout);
         audioTone(2);
@@ -10863,29 +10952,29 @@ static void invUseItem(int idx) {
     switch (idx) {
     case INV_KAFFEE:
         invCount[idx]--;
-        invCoffeeT = 15.0f;
+        invCoffeeT = k681[116];
         snprintf(l2, sizeof(l2), "15S SPRINT - NOCH %d", invCount[idx]);
         break;
     case INV_VERBAND:
         invCount[idx]--;
         razorStopBleed(&razorSt); // RAZOR: Verband stoppt die Blutung sofort
         ruf = clampRufVal(ruf + 8);
-        playerHp += 40.0f; // echte Heilung: LP des Protagonisten
-        if (playerHp > 100.0f) playerHp = 100.0f;
+        playerHp += k681[107]; // echte Heilung: LP des Protagonisten
+        if (playerHp > k681[17]) playerHp = k681[17];
         if (complaintCount > 0) popComplaint();
         snprintf(l2, sizeof(l2), "+8 RUF +40 LP %.0f - NOCH %d",
                  (double)playerHp, invCount[idx]);
         break;
     case INV_BENZIN:
-        if (bulliTank >= bulliTankMax() - 1.0f) {
+        if (bulliTank >= bulliTankMax() - k681[1]) {
             used = false;
             snprintf(l2, sizeof(l2), "TANK SCHON VOLL");
         } else {
             invCount[idx]--;
-            bulliTank += 50.0f;
+            bulliTank += k681[32];
             if (bulliTank > bulliTankMax()) bulliTank = bulliTankMax();
             snprintf(l2, sizeof(l2), "TANK %d%% - NOCH %d",
-                     (int)(bulliFuelPercent() + 0.5f), invCount[idx]);
+                     (int)(bulliFuelPercent() + k681[2]), invCount[idx]);
         }
         break;
     case INV_PUTZ: {
@@ -10948,12 +11037,12 @@ static void invUseItem(int idx) {
         if (subChanKind >= 0) {
             used = false;
             snprintf(l2, sizeof(l2), "KANAL LAEUFT SCHON");
-        } else if (subDrinkCdT > 0.0f) {
+        } else if (subDrinkCdT > k681[0]) {
             used = false;
             snprintf(l2, sizeof(l2), "KURZ WARTEN - %.1fS", (double)subDrinkCdT);
         } else {
             subChanKind = dkind;
-            subChanProg = 0.0f;
+            subChanProg = k681[0];
             subChanDur = dkind == 2 ? kSubWodkaChanSek : kSubBierChanSek;
             pauseOpen = false;
             snprintf(l2, sizeof(l2), dkind == 2 ? "WODKA LAEUFT - KREIS BRICHT AB"
@@ -10968,14 +11057,14 @@ static void invUseItem(int idx) {
         } else if (subSt.zigStock <= 0) {
             invCount[idx]--;
             subAddStock(&subSt, kSubPackSize);
-            if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+            if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = k681[0]; }
             snprintf(l2, sizeof(l2), "SCHACHTEL OFFEN - VORRAT %d", subSt.zigStock);
-        } else if (subDrinkCdT > 0.0f) {
+        } else if (subDrinkCdT > k681[0]) {
             used = false;
             snprintf(l2, sizeof(l2), "KURZ WARTEN - %.1fS", (double)subDrinkCdT);
         } else {
             subChanKind = 3;
-            subChanProg = 0.0f;
+            subChanProg = k681[0];
             subChanDur = kSubSmokeChanSek;
             pauseOpen = false;
             snprintf(l2, sizeof(l2), "KIPPE LAEUFT - KREIS BRICHT AB");
@@ -10986,7 +11075,7 @@ static void invUseItem(int idx) {
         if (razorChanActive || subChanKind >= 0) {
             used = false;
             snprintf(l2, sizeof(l2), "KANAL LAEUFT SCHON");
-        } else if (razorSt.cdT > 0.0f) {
+        } else if (razorSt.cdT > k681[0]) {
             used = false;
             snprintf(l2, sizeof(l2), "KURZ WARTEN - %.1fS", (double)razorSt.cdT);
         } else if (razorBlockedNow()) {
@@ -10994,7 +11083,7 @@ static void invUseItem(int idx) {
             snprintf(l2, sizeof(l2), "GEHT GERADE NICHT");
         } else {
             razorChanActive = 1;
-            razorChanProg = 0.0f;
+            razorChanProg = k681[0];
             razorHoldMode = 0; // Inventar-Start laeuft ohne Halten weiter
             razorSfxStage = 0;
             razorDropDone = 0;
@@ -11032,7 +11121,7 @@ static void answerComplaint() {
 static void payComplaint() {
     int cost = complaints[0].anzeige ? cfgComplaintAnzeigeCost : cfgComplaintPayCost;
     spendMoney(cost, "BESCHWERDE");
-    mobCalmGlobal(8.0f, 6.0f); // GTA-MOB: Beschwerde zahlen beruhigt ein Stueck
+    mobCalmGlobal(k681[46], k681[9]); // GTA-MOB: Beschwerde zahlen beruhigt ein Stueck
     ruf = clampRufVal(ruf - 1);
     printf("complaint paid resident=%s cost=%d geld=%d ruf=%d\n",
            npcs[complaints[0].resIdx].name, cost, geld, ruf);
@@ -11100,10 +11189,10 @@ static void runTaxAudit() {
             : (mustHireCaregiver ? "PFLICHT: BETREUER EINSTELLEN (L2)"
             : (fine > 0 ? "LANDKREIS SAGT DANKE FUER DIE MITARBEIT" // Chunk 3: Amtssprache-Bark bei Busse
                         : "ALLES ERLEDIGT - GUT")),
-            fine > 0 ? 255 : 120, fine > 0 ? 120 : 255, 80, 0.0f, true);
+            fine > 0 ? 255 : 120, fine > 0 ? 120 : 255, 80, k681[0], true);
     modalKind = MODAL_TAX;
     g518bcTaxSoft = 1; // 518c: Steuerdialog weich (Welt laeuft weiter, Figur steht)
-    weekTimeLeft = 0.0f; // 518bc-r2 A3: Pruefung laeuft (Checkpoint darin gilt als abgerechnet, s. Load-Guard B14)
+    weekTimeLeft = k681[0]; // 518bc-r2 A3: Pruefung laeuft (Checkpoint darin gilt als abgerechnet, s. Load-Guard B14)
     printf("tax dialog soft open week=%d fine=%d\n", weekNumber, fine);
     fflush(stdout);
     printf("tax audit week=%d done=%d offen=%d fehler=%d busse=%d ruf_delta=%d must_hire=%d essence=%.1f essence_fine=%d\n",
@@ -11113,11 +11202,11 @@ static void runTaxAudit() {
     if (mustHireCaregiver && fine > 0) missionVoiceFail(1);
     else if (villageKreditOffen()) missionVoiceFail(6);
     else if (fine > 0) missionVoiceFail(weekNumber >= 2 ? 8 : 3);
-    essencePushReview((int)(auditStars * 10.0f + 0.5f),
+    essencePushReview((int)(auditStars * k681[184] + k681[2]),
         auditStars < cfgEssenceStrafeUnter ? "Landkreis: Bitte sofort nachbessern"
         : auditStars >= cfgEssenceBonusAb ? "Landkreis lobt ruhiges Heim"
                                           : "Omar: Papiere im Griff, weiter so");
-    luaEvent("essence_week", (int)(auditStars * 10.0f + 0.5f), essenceFine);
+    luaEvent("essence_week", (int)(auditStars * k681[184] + k681[2]), essenceFine);
     luaEvent("tax_week", weekNumber, fine);
     sfxPlay(10); // Sirene: Steuerpruefung laeuft
     modalSignal("tax", fine > 0 ? 2 : 1);
@@ -11126,7 +11215,7 @@ static void confirmTaxAudit() {
     modalKind = MODAL_NONE;
     g518bcTaxSoft = 0; // 518c: weicher Steuerdialog zu
     msgModal = false;
-    msgTtl = 0.0f;
+    msgTtl = k681[0];
     bool cleanWeek = taxDlgFine == 0 && taxDlgOffen == 0 && taxDlgFehler == 0;
     int finishedWeek = weekNumber;
     issueWeekPapers();
@@ -11134,13 +11223,13 @@ static void confirmTaxAudit() {
     weekNumber++;
     incrTaxWeeks++;
     taxWarned = false;
-    taxOfficerLeaveIn = 10.0f;
+    taxOfficerLeaveIn = k681[184];
     printf("tax week issued week=%d geld=%d ruf=%d penalties=%d\n",
            weekNumber, geld, ruf, penaltyCount);
     if (essenceStars() >= cfgEssenceBonusAb) {
         printf("essence bonus week=%d stars=%.1f\n", finishedWeek, (double)essenceStars());
         fflush(stdout);
-        luaEvent("essence_bonus", (int)(essenceStars() * 10.0f + 0.5f), finishedWeek);
+        luaEvent("essence_bonus", (int)(essenceStars() * k681[184] + k681[2]), finishedWeek);
     }
     missionComplete(3);   // Steuerwoche bestanden
     if (!(cleanWeek && finishedWeek >= 2)) missionVoiceStart(8); // Woche 2 startet
@@ -11288,15 +11377,15 @@ static void runTaxSelfTest() {
               && taxFineFor(PAPER_OPEN) == 50; // Chunk 3 (P1-4)
     int rufOk = taxRufDeltaFor(PAPER_OPEN) == -10 && taxRufDeltaFor(PAPER_FAULTY) == -5
               && taxRufDeltaFor(PAPER_DONE) == 0; // Chunk 3 (P1-4)
-    float progA = 0.0f;
-    for (int s = 0; s < 30 && progA < 100.0f; s++) progA += paperWorkRate(true);
-    int statusA = progA >= 100.0f ? PAPER_DONE : PAPER_OPEN;
-    float errCareless = 20.0f, errCared = 20.0f;
+    float progA = k681[0];
+    for (int s = 0; s < 30 && progA < k681[17]; s++) progA += paperWorkRate(true);
+    int statusA = progA >= k681[17] ? PAPER_DONE : PAPER_OPEN;
+    float errCareless = k681[15], errCared = k681[15];
     for (int s = 0; s < 20; s++) {
         errCareless -= errorFactorFor(false);
         errCared -= errorFactorFor(true);
     }
-    int errOk = errCareless <= 0.0f && errCared > 0.0f;
+    int errOk = errCareless <= k681[0] && errCared > k681[0];
     int weekFine = taxFineFor(statusA) + taxFineFor(PAPER_OPEN);
     printf("tax_checks fine=%d ruf=%d care_done=%d error_ok=%d week_fine=%d\n",
            fineOk ? 1 : 0, rufOk ? 1 : 0, statusA == PAPER_DONE ? 1 : 0,
@@ -11361,11 +11450,11 @@ static void kotSpawnPile() {
     if (slot < 0) return;
     int spot = rand() % 8;
     kotPileOn[slot] = true;
-    kotAge[slot] = 0.0f;
-    kotX[slot] = kKotSpotX[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
-    kotY[slot] = kKotSpotY[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
+    kotAge[slot] = k681[0];
+    kotX[slot] = kKotSpotX[spot] + ((float)(rand() % 100) / k681[17] - k681[2]) * k681[325];
+    kotY[slot] = kKotSpotY[spot] + ((float)(rand() % 100) / k681[17] - k681[2]) * k681[325];
     kotRecount();
-    needBoost(NEED_SAUBER, -1.0f);
+    needBoost(NEED_SAUBER, -k681[1]);
     // Chunk 3 (P1-7): ab dem 4. Haufen zusaetzlich Ruf -2 je weiterem Haufen.
     ruf = clampRufVal(ruf - (kotCount >= 4 ? 3 : 1));
     printf("kot_spawn count=%d x=%.1f y=%.1f sauber=%.0f ruf=%d\n",
@@ -11375,39 +11464,39 @@ static void kotSpawnPile() {
 }
 static void kotEndEvent() {
     kotActive = false;
-    kotEmergencyT = 0.0f;
-    kotSpawnT = 0.0f;
+    kotEmergencyT = k681[0];
+    kotSpawnT = k681[0];
     kotComplaintDone = false;
     for (int i = 0; i < kKotMax; i++) kotPileOn[i] = false;
     kotRecount();
-    kotNextIn = kotRandRange(70.0f, 110.0f);
+    kotNextIn = kotRandRange(k681[190], k681[191]);
     showMsg("WC WIEDER FREI", "ALLES WEGGEWISCHT - WC LAEUFT FREI",
             "NUR GESTANK BLEIBT IN DER NASE", "",
-            120, 255, 140, 3.5f, false);
+            120, 255, 140, k681[43], false);
     printf("kot event end cleaned=1 next_in=%.0f geld=%d\n", (double)kotNextIn, geld);
     fflush(stdout);
     saveCheckpoint();
 }
 static void kotTrigger() {
     kotActive = true;
-    kotEmergencyT = 0.0f;
+    kotEmergencyT = k681[0];
     kotComplaintDone = false;
     showMsg("TOILETTE VERSTOPFT", "KOT IM FLUR - HYGIENE SINKT",
             "QUADRAT AM HAUFEN: WEGWISCHEN", "+1 EUR TRINKGELD",
-            255, 140, 60, 4.0f, false);
+            255, 140, 60, k681[44], false);
     printf("kot trigger verstopft\n");
     fflush(stdout);
     audioTone(2);
     kotSpawnPile();
-    kotSpawnT = kotRandRange(7.0f, 9.0f);
+    kotSpawnT = kotRandRange(k681[62], k681[57]);
     saveCheckpoint();
 }
 static void runKotSelfTest() {
-    float lo = kotRandRange(70.0f, 110.0f);
-    float pile = kotRandRange(7.0f, 9.0f);
+    float lo = kotRandRange(k681[190], k681[191]);
+    float pile = kotRandRange(k681[62], k681[57]);
     printf("kot_checks max=%d first_ok=%d pile_ok=%d clean_r=1.5 hygienep=%d\n",
-           kKotMax, (lo >= 70.0f && lo <= 110.0f) ? 1 : 0,
-           (pile >= 7.0f && pile <= 9.0f) ? 1 : 0, -1);
+           kKotMax, (lo >= k681[190] && lo <= k681[191]) ? 1 : 0,
+           (pile >= k681[62] && pile <= k681[57]) ? 1 : 0, -1);
     fflush(stdout);
 }
 static void updateKotEvent(float dt) {
@@ -11498,15 +11587,15 @@ static void demenzPickWrongStation() {
 static void demenzEnd(bool ok) {
     if (demenzIdx >= 0 && demenzIdx < numNpcs) { npcs[demenzIdx].demenz = false; npcs[demenzIdx].demenzPhase = 0; }
     demenzAktiv = false;
-    demenzLeft = 0.0f;
-    demenzStandT = 0.0f;
-    demenzShoutT = 0.0f;
-    demenzNext = 35.0f + (float)(rand() % 21);
+    demenzLeft = k681[0];
+    demenzStandT = k681[0];
+    demenzShoutT = k681[0];
+    demenzNext = k681[303] + (float)(rand() % 21);
     if (ok) {
         demenzFailStreak = 0; // Hilfe loescht die Fehlschlag-Kette
         ruf = clampRufVal(ruf + 6);
         showMsg("HERMANN WIEDER DA", "HERMANN IST ZURUECK AN SEINER STATION",
-                "", "", 120, 255, 140, 3.0f, false);
+                "", "", 120, 255, 140, k681[18], false);
         printf("demenz_ok resident=HERMANN ruf=%d\n", ruf);
         fflush(stdout);
     }
@@ -11630,27 +11719,27 @@ static void westeExplode() {
     westeDeactivate();
     if (!n->dead) killResident(idx);
     int splashes = 8 + (rand() % 5);
-    for (int i = 4; i < splashes; i++) spawnBlood(ex, ey, 0.30f);
+    for (int i = 4; i < splashes; i++) spawnBlood(ex, ey, k681[28]);
     for (int i = 0; i < numNpcs; i++) {
         if (i == idx || npcs[i].dead) continue;
         float dx = npcs[i].curX - ex, dy = npcs[i].curY - ey;
-        if (dx * dx + dy * dy > 12.25f) continue;
-        npcs[i].hp -= 55.0f;
-        if (npcs[i].kind == NPC_RESIDENT && npcs[i].hp <= 0.0f) killResident(i);
-        else if (npcs[i].kind == NPC_INTRUDER && npcs[i].hp <= 0.0f)
+        if (dx * dx + dy * dy > k681[535]) continue;
+        npcs[i].hp -= k681[10];
+        if (npcs[i].kind == NPC_RESIDENT && npcs[i].hp <= k681[0]) killResident(i);
+        else if (npcs[i].kind == NPC_INTRUDER && npcs[i].hp <= k681[0])
             downNpcPerson(i, "weste_explosion");
         else if (npcs[i].kind != NPC_RESIDENT && npcs[i].kind != NPC_INTRUDER
-            && npcs[i].hp < 10.0f) npcs[i].hp = 10.0f;
+            && npcs[i].hp < k681[184]) npcs[i].hp = k681[184];
     }
     float pdx = playerX - ex, pdy = playerY - ey;
-    if (pdx * pdx + pdy * pdy <= 12.25f) playerHp -= 55.0f;
+    if (pdx * pdx + pdy * pdy <= k681[535]) playerHp -= k681[10];
     { // Chunk 3: Druckwelle loescht brennende Betten in 3,5 m (kein Extra-Schaden)
         BedArsonEvent bev[16];
         int bn = 0;
         for (int i = 0; i < kBedArsonCount; i++) {
             if (bedS.st[i] != BED_BRENNEND) continue;
             float bdx = kBedArsonX[i] - ex, bdy = kBedArsonY[i] - ey;
-            if (bdx * bdx + bdy * bdy <= 12.25f)
+            if (bdx * bdx + bdy * bdy <= k681[535])
                 bedArsonExtinguish(&bedS, i, bev, &bn);
         }
         if (bn > 0) bedArsonApplyEvents(bev, bn);
@@ -11660,16 +11749,16 @@ static void westeExplode() {
     snprintf(l3, sizeof(l3), "+%d BLUTSPRITZER", splashes);
     showMsg("KAMIKAZE HOCHGEGANGEN", "BEWOHNER ZERLEGT - MUELLABFUHR",
             l3, "DAS WAR KEIN VERBOTENES FEUERWERK", // Chunk 3: Behoerden-Deutung
-            255, 60, 60, 8.0f, false);
+            255, 60, 60, k681[46], false);
     printf("weste_exploded resident=%s splashes=%d player_hp=%.0f geld=%d stars=%d\n",
            nm, splashes, (double)playerHp, geld, notorietyStars);
     fflush(stdout);
     luaEvent("weste_exploded", idx, splashes);
     audioTone(2);
     weste_nextIn = westeNextDelay();
-    if (playerHp > 0.0f) saveCheckpoint();
-    if (playerHp <= 0.0f) { // lethal event never replaces the recovery point
-        playerHp = 0.0f;
+    if (playerHp > k681[0]) saveCheckpoint();
+    if (playerHp <= k681[0]) { // lethal event never replaces the recovery point
+        playerHp = k681[0];
         requestOutcome482(KO482);
         staatsBusseOffen = false;
         printf("weste player ko\n");
@@ -11706,7 +11795,7 @@ static void westeTrigger(int idx) {
     Npc *n = &npcs[idx];
     westeActive = true;
     westeNpc = idx;
-    weste_countdown = 25.0f;
+    weste_countdown = k681[126];
     n->weste = true;
     n->startled = false;
     if (paperChannelNpc == idx) paperChannelNpc = -1;
@@ -11714,14 +11803,14 @@ static void westeTrigger(int idx) {
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         westeCpu = appendCpuBox(cen0, ax0, ax1, ax2,
-                                0.34f, 0.30f, 0.28f, 0.0f,
+                                k681[324], k681[28], k681[48], k681[0],
                                 makeColor(220, 30, 30));
     }
     char l1[44];
     snprintf(l1, sizeof(l1), "SPRENGWESTE: %s", n->name);
     showMsg(l1, "25 SEKUNDEN - WEG ODER SICHERHEITSDIENST",
             "WESTE BLINKT ROT", "QUADRAT NAH = ENTSCHAERFEN 50%",
-            255, 60, 60, 6.0f, false);
+            255, 60, 60, k681[9], false);
     msgPulse = true;
     printf("weste_countdown start resident=%s seconds=25 x=%.1f y=%.1f\n",
            n->name, (double)n->curX, (double)n->curY);
@@ -11739,12 +11828,12 @@ static void westeUpdate(float dt) {
             return;
         }
         weste_countdown -= dt;
-        if (weste_countdown <= 0.0f) westeExplode();
+        if (weste_countdown <= k681[0]) westeExplode();
         if (!westeActive) return; // Explosion hat deaktiviert (westeNpc = -1)
         { // Chunk 3: Traeger flieht vom brennenden Bett weg (6 m).
             Npc *cn = &npcs[westeNpc];
             int fb = -1;
-            float bd = 36.0f;
+            float bd = k681[275];
             for (int i = 0; i < kBedArsonCount; i++) {
                 if (bedS.st[i] != BED_BRENNEND) continue;
                 float dx = cn->curX - kBedArsonX[i], dy = cn->curY - kBedArsonY[i];
@@ -11753,28 +11842,28 @@ static void westeUpdate(float dt) {
             if (fb >= 0) {
                 float dx = cn->curX - kBedArsonX[fb], dy = cn->curY - kBedArsonY[fb];
                 float d = sqrtf(dx * dx + dy * dy);
-                if (d < 0.001f) { dx = 1.0f; dy = 0.0f; d = 1.0f; }
+                if (d < k681[35]) { dx = k681[1]; dy = k681[0]; d = k681[1]; }
                 cn->startled = true;
-                cn->startleX = cn->curX + dx / d * 3.0f;
-                cn->startleY = cn->curY + dy / d * 3.0f;
-                if (cn->startleX < -13.2f) cn->startleX = -13.2f;
-                if (cn->startleX > 13.2f) cn->startleX = 13.2f;
-                if (cn->startleY < -7.2f) cn->startleY = -7.2f;
-                if (cn->startleY > 7.2f) cn->startleY = 7.2f;
+                cn->startleX = cn->curX + dx / d * k681[18];
+                cn->startleY = cn->curY + dy / d * k681[18];
+                if (cn->startleX < -k681[527]) cn->startleX = -k681[527];
+                if (cn->startleX > k681[527]) cn->startleX = k681[527];
+                if (cn->startleY < -k681[528]) cn->startleY = -k681[528];
+                if (cn->startleY > k681[528]) cn->startleY = k681[528];
             }
         }
         return;
     }
     if (weekNumber < 2) return; // erst nach der ersten Woche
     weste_nextIn -= dt;
-    if (weste_nextIn > 0.0f) return;
+    if (weste_nextIn > k681[0]) return;
     int cand[28];
     int ncand = 0;
     for (int i = 0; i < numNpcs; i++) {
         if (npcs[i].kind == NPC_RESIDENT && npcs[i].joined
             && !npcs[i].dead && !npcs[i].offStage && i != cbtBoutNpc) cand[ncand++] = i;
     }
-    if (ncand <= 0) { weste_nextIn = 10.0f; return; }
+    if (ncand <= 0) { weste_nextIn = k681[184]; return; }
     westeTrigger(cand[rand() % ncand]);
 }
 // Chunk C1-C3 Selbsttest: deterministische reine Regeln (keine Spielfolge).
@@ -11785,49 +11874,49 @@ static void runDarkhumorSelfTest() {
     int pass = 0, fail = 0;
     for (int i = 0; i < 200; i++) {
         float d = westeNextDelay();
-        if (d >= 180.0f && d <= 240.0f) pass++; else fail++;
+        if (d >= k681[392] && d <= k681[624]) pass++; else fail++;
     }
-    { float cd = 25.0f; cd -= 24.9f; if (cd > 0.0f) pass++; else fail++;
-      cd -= 0.2f; if (cd <= 0.0f) pass++; else fail++; }
-    if (3.5f * 3.5f == 12.25f) pass++; else fail++;
-    { bool a = true; int ni = 3; float cd = 5.0f;
-      a = false; ni = -1; cd = 0.0f;
-      if (!a && ni < 0 && cd == 0.0f) pass++; else fail++; }
-    { float left = 20.0f; left -= 20.0f; if (left <= 0.0f) pass++; else fail++; }
+    { float cd = k681[126]; cd -= k681[625]; if (cd > k681[0]) pass++; else fail++;
+      cd -= k681[20]; if (cd <= k681[0]) pass++; else fail++; }
+    if (k681[43] * k681[43] == k681[535]) pass++; else fail++;
+    { bool a = true; int ni = 3; float cd = k681[96];
+      a = false; ni = -1; cd = k681[0];
+      if (!a && ni < 0 && cd == k681[0]) pass++; else fail++; }
+    { float left = k681[15]; left -= k681[15]; if (left <= k681[0]) pass++; else fail++; }
     for (int i = 0; i < 6; i++) {
         bool far = false;
         for (int j = 0; j < 6; j++) {
             float dx = kDemenzX[j] - kDemenzX[i], dy = kDemenzY[j] - kDemenzY[i];
-            if (dx * dx + dy * dy > 4.0f) { far = true; break; }
+            if (dx * dx + dy * dy > k681[44]) { far = true; break; }
         }
         if (far) pass++; else fail++;
     }
     for (int i = 0; i < 200; i++) {
-        float lo = kotRandRange(70.0f, 110.0f);
-        float pile = kotRandRange(7.0f, 9.0f);
-        if (lo >= 70.0f && lo <= 110.0f) pass++; else fail++;
-        if (pile >= 7.0f && pile <= 9.0f) pass++; else fail++;
+        float lo = kotRandRange(k681[190], k681[191]);
+        float pile = kotRandRange(k681[62], k681[57]);
+        if (lo >= k681[190] && lo <= k681[191]) pass++; else fail++;
+        if (pile >= k681[62] && pile <= k681[57]) pass++; else fail++;
     }
-    { float age = 179.0f; age += 2.0f; if (age > 180.0f) pass++; else fail++; }
+    { float age = k681[626]; age += k681[31]; if (age > k681[392]) pass++; else fail++; }
     if (kKotMax == 6) pass++; else fail++;
     { bool on[6] = {false, false, false, false, false, false}; int c = 0;
       for (int i = 0; i < 6; i++) if (on[i]) c++;
       if (c == 0) pass++; else fail++; } // No-Phantom nach Reset
     { CheckpointState t;
-      t.westeActive = true; t.westeNpc = 2; t.weste_countdown = 7.5f;
-      t.weste_nextIn = 123.0f; t.demenzIdx = 1; t.demenzPhase = 2;
-      t.demenzLeft = 9.0f; t.demenzNext = 31.0f;
-      t.demenzTx = -2.6f; t.demenzTy = -2.6f;
-      t.kotActive = true; t.kotPileOn[0] = true; t.kotX[0] = 1.0f;
-      t.kotY[0] = 2.0f; t.kotAge[0] = 42.0f; t.kotNextIn = 55.0f;
-      t.kotSpawnT = 3.0f; t.kotEmergencyT = 12.0f; t.kotComplaintDone = true;
-      bool ok = t.westeActive && t.westeNpc == 2 && t.weste_countdown == 7.5f
-          && t.weste_nextIn == 123.0f && t.demenzIdx == 1 && t.demenzPhase == 2
-          && t.demenzLeft == 9.0f && t.demenzNext == 31.0f
-          && t.demenzTx == -2.6f && t.demenzTy == -2.6f && t.kotActive
-          && t.kotPileOn[0] && t.kotX[0] == 1.0f && t.kotY[0] == 2.0f
-          && t.kotAge[0] == 42.0f && t.kotNextIn == 55.0f
-          && t.kotSpawnT == 3.0f && t.kotEmergencyT == 12.0f
+      t.westeActive = true; t.westeNpc = 2; t.weste_countdown = k681[147];
+      t.weste_nextIn = k681[627]; t.demenzIdx = 1; t.demenzPhase = 2;
+      t.demenzLeft = k681[57]; t.demenzNext = k681[283];
+      t.demenzTx = -k681[448]; t.demenzTy = -k681[448];
+      t.kotActive = true; t.kotPileOn[0] = true; t.kotX[0] = k681[1];
+      t.kotY[0] = k681[31]; t.kotAge[0] = k681[228]; t.kotNextIn = k681[10];
+      t.kotSpawnT = k681[18]; t.kotEmergencyT = k681[8]; t.kotComplaintDone = true;
+      bool ok = t.westeActive && t.westeNpc == 2 && t.weste_countdown == k681[147]
+          && t.weste_nextIn == k681[627] && t.demenzIdx == 1 && t.demenzPhase == 2
+          && t.demenzLeft == k681[57] && t.demenzNext == k681[283]
+          && t.demenzTx == -k681[448] && t.demenzTy == -k681[448] && t.kotActive
+          && t.kotPileOn[0] && t.kotX[0] == k681[1] && t.kotY[0] == k681[31]
+          && t.kotAge[0] == k681[228] && t.kotNextIn == k681[10]
+          && t.kotSpawnT == k681[18] && t.kotEmergencyT == k681[8]
           && t.kotComplaintDone;
       if (ok) pass++; else fail++; }
     printf("darkhumor_c1c3_checks pass=%d fail=%d\n", pass, fail);
@@ -11846,7 +11935,7 @@ static void saveCheckpoint() {
         checkpoint.armed[i] = i < numNpcs ? npcs[i].armed : false;
         checkpoint.npcDead[i] = i < numNpcs ? npcs[i].dead : false;
         checkpoint.npcTaken[i] = i < numNpcs ? npcs[i].taken : false;
-        checkpoint.npcHp[i] = i < numNpcs ? npcs[i].hp : 100.0f;
+        checkpoint.npcHp[i] = i < numNpcs ? npcs[i].hp : k681[17];
     }
     checkpoint.geld = geld;
     checkpoint.ruf = ruf;
@@ -11937,7 +12026,7 @@ static void saveCheckpoint() {
     checkpoint.demenzIdx = demenzIdx;
     checkpoint.demenzPhase = (demenzAktiv && demenzIdx >= 0 && demenzIdx < numNpcs)
         ? npcs[demenzIdx].demenzPhase : 0;
-    checkpoint.demenzLeft = demenzAktiv ? demenzLeft : 0.0f;
+    checkpoint.demenzLeft = demenzAktiv ? demenzLeft : k681[0];
     checkpoint.demenzNext = demenzNext;
     checkpoint.demenzTx = demenzTx;
     checkpoint.demenzTy = demenzTy;
@@ -12569,8 +12658,8 @@ static int addCharMesh(Figure *fig, float x, float y, float yaw, RGBA bodyCol) {
     int tg = 64 + (bodyCol.green >> 1);
     int tb = 64 + (bodyCol.blue >> 1);
     // 1:1-Skala: Mesh nativ 1,76 m hoch, sz 0,989 ergibt sichtbare 1,74 m fuer Spieler und NPCs.
-    int idx = addMeshInst(MESH_CHAR_FULL, x, y, 0.0f, yaw,
-                          0.62f, 1.0f, 0.989f, tr, tg, tb, 75.0f);
+    int idx = addMeshInst(MESH_CHAR_FULL, x, y, k681[0], yaw,
+                          k681[3], k681[1], k681[4], tr, tg, tb, k681[5]);
     fig->meshIdx = idx;
     fig->meshOnly = idx >= 0 ? 1 : 0;
     if (idx >= 0) {
@@ -12579,7 +12668,7 @@ static int addCharMesh(Figure *fig, float x, float y, float yaw, RGBA bodyCol) {
             Actor481 *a = &actors481[actorCount481];
             memset(a, 0, sizeof(*a));
             a->localY = 1;
-            a->phase = fmodf(actorCount481*2.39996f, 6.2831853f);
+            a->phase = fmodf(actorCount481*k681[6], k681[7]);
             cpuMeshes[idx].actor481 = ++actorCount481;
         }
     }
@@ -12597,22 +12686,22 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->kind = kind;
     n->homeX = x; n->homeY = y; n->homeYaw = yaw; n->yaw = yaw;
     n->curX = x; n->curY = y;
-    n->phase = (float)numNpcs * 1.37f;
+    n->phase = (float)numNpcs * k681[518];
     // Only police/security carry a weapon (separate protection rules).
     n->armed = kind == NPC_POLICE || kind == NPC_SECURITY;
     n->weaponMesh526 = -1; // 526a: CC0-Pistole folgt der FK-Hand (Pose unten)
     if (n->armed) {
-        n->weaponMesh526 = addMeshInst(MESH_PISTOL526, x, y, 0.0f, yaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+        n->weaponMesh526 = addMeshInst(MESH_PISTOL526, x, y, k681[0], yaw, k681[1], k681[1], k681[1], 128, 128, 128, k681[5]);
         if (n->weaponMesh526 >= 0 && n->weaponMesh526 < numCpuMeshes) cpuMeshes[n->weaponMesh526].hidden = 1;
     }
-    n->alert = 0.0f;
+    n->alert = k681[0];
     n->startled = false;
     n->startleX = x; n->startleY = y;
     n->weaponCpu = -1; n->weaponCpuB = -1; n->weaponCpuC = -1; n->indicatorCpu = -1;
     n->paperStatus = PAPER_OPEN;
     n->assignedTo = -1;
     n->careGiverOf = -1;
-    n->errIn = 60.0f; // ruhiger Start (erste Beschwerde min. 120 s, siehe oben)
+    n->errIn = k681[385]; // ruhiger Start (erste Beschwerde min. 120 s, siehe oben)
     if (npcName) { strncpy(n->name, npcName, 11); n->name[11] = 0; }
     // Spaete Bewohner (Betten-Ausbau) starten noch nicht eingezogen.
     n->joined = !(kind == NPC_RESIDENT && npcName
@@ -12620,15 +12709,15 @@ static void makeNpc(int kind, float x, float y, float yaw,
                       || strcmp(npcName, "TARIK") == 0
                       || strcmp(npcName, "PRIYA") == 0
                       || strcmp(npcName, "ARJUN") == 0));
-    n->walkAcc = 0.0f;
-    n->hp = 100.0f;
+    n->walkAcc = k681[0];
+    n->hp = k681[17];
     n->dead = false;
     n->taken = false;
-    n->bleedT = 0.0f;
-    n->bleedAcc = 0.0f;
-    n->atkCd = 0.0f;
-    n->shootCd = 1.5f + (float)(numNpcs % 3) * 0.7f;
-    n->downT = 0.0f;
+    n->bleedT = k681[0];
+    n->bleedAcc = k681[0];
+    n->atkCd = k681[0];
+    n->shootCd = k681[11] + (float)(numNpcs % 3) * k681[97];
+    n->downT = k681[0];
     n->demenz = false; n->demenzPhase = 0; // Chunk C2: ruhig starten
     n->weste = false;                      // Chunk C1: keine Weste im Neustart
     // Tax officer, not-yet-hired caregivers and intruders wait
@@ -12640,20 +12729,20 @@ static void makeNpc(int kind, float x, float y, float yaw,
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         n->weaponCpu = appendCpuBox(cen0, ax0, ax1, ax2,
-                                    0.30f, 0.07f, 0.09f, 0.0f,
+                                    k681[28], k681[271], k681[29], k681[0],
                                     makeColor(55, 58, 66));
         n->weaponCpuB = appendCpuBox(cen0, ax0, ax1, ax2,
-                                     0.13f, 0.045f, 0.05f, 0.0f,
+                                     k681[318], k681[519], k681[293], k681[0],
                                      makeColor(40, 42, 48));
         n->weaponCpuC = appendCpuBox(cen0, ax0, ax1, ax2,
-                                     0.07f, 0.06f, 0.14f, 0.0f,
+                                     k681[271], k681[56], k681[27], k681[0],
                                      makeColor(92, 64, 40));
         if (n->weaponCpuC >= 0 && n->weaponCpuC < numCpuBoxes) {
             cpuBoxes[n->weaponCpuC].texTop = TEX_WOOD;
             cpuBoxes[n->weaponCpuC].texSide = TEX_WOOD;
         }
         n->indicatorCpu = appendCpuBox(cen0, ax0, ax1, ax2,
-                                       0.16f, 0.16f, 0.16f, 0.0f,
+                                       k681[24], k681[24], k681[24], k681[0],
                                        makeColor(40, 200, 80));
     }
     numNpcs++;
@@ -12663,7 +12752,7 @@ static void hideCpuBox(int idx) {
     if (idx < 0 || idx >= numCpuBoxes) return;
     CpuBox *b = &cpuBoxes[idx];
     b->hidden = 1;
-    b->cen[0] = 0.0f; b->cen[1] = -20.0f; b->cen[2] = -20.0f;
+    b->cen[0] = k681[0]; b->cen[1] = -k681[15]; b->cen[2] = -k681[15];
 }
 static void hideFigureBoxes(const Figure *fig, int weaponCpu, int indicatorCpu,
                             int weaponCpuB = -1, int weaponCpuC = -1) {
@@ -12736,9 +12825,9 @@ static __attribute__((noinline)) float yawStep655(float cur, float tgt, float ma
     return r655;
 }static __attribute__((noinline)) bool blocked655(float x, float y) { return blocked482(x, y, k655[4]); } // 655: Probe noinline (blocked482-Kette nie in Walker-Funktionen inlinen, GCC3.2.3)
 static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*dt), dt-unabhaengige Zeitkonstante
-    float a = 1.0f - expf(-rate * dt); // 423-FAHRGEFUEHL
-    if (a < 0.0f) a = 0.0f; // 423-FAHRGEFUEHL
-    if (a > 1.0f) a = 1.0f; // 423-FAHRGEFUEHL
+    float a = k681[1] - expf(-rate * dt); // 423-FAHRGEFUEHL
+    if (a < k681[0]) a = k681[0]; // 423-FAHRGEFUEHL
+    if (a > k681[1]) a = k681[1]; // 423-FAHRGEFUEHL
     return a; // 423-FAHRGEFUEHL
 } // 423-FAHRGEFUEHL
 static bool camOcclHide554c  __attribute__((section(".bss")))= false; // 554c: Blendsegment Auge->Figur (Innenraum) aktiv
@@ -12763,79 +12852,79 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     if (intro479>0) { // LAB522 (LAB-b F01): Fahrt lokal (-1.1,-33)->(1.05,-18), Ziel lokal (-0.4..0,-10) im LAB-Frame
         float t=1.f-intro479/9.f;
         t=t*t*(3.f-2.f*t);
-        lab522World(-1.1f+2.15f*t, -33.f+15.f*t, eye[0], eye[1]); eye[2]=6.5f-3.5f*t;
-        lab522World(-.4f+.4f*t, -10.f, tgt[0], tgt[1]); tgt[2]=1.7f;
+        lab522World(-k681[284]+k681[285]*t, -33.f+15.f*t, eye[0], eye[1]); eye[2]=k681[76]-k681[43]*t;
+        lab522World(-k681[60]+k681[60]*t, -10.f, tgt[0], tgt[1]); tgt[2]=k681[50];
         return;
     }
     if (gameState == GS_MENU) {
         // Open approach to the gate. Keep the camera inside the driveway.
         // LAB522 (LAB-b F03): lokal Auge (1.7 sin, -19.8-1.6 cos), Ziel (-2.1+0.6 sin, -8.4)
-        float t=modalAnimT*0.24f;
+        float t=modalAnimT*k681[26];
         float sinT623 = sinf(t); // 623: same arg/value at all 3 uses in menu branch
-        lab522World(1.7f*sinT623, -19.8f-1.6f*cosf(t), eye[0], eye[1]); eye[2]=1.25f+0.22f*sinT623;
-        lab522World(-2.1f+0.6f*sinT623, -8.4f, tgt[0], tgt[1]); tgt[2]=3.5f;
+        lab522World(k681[50]*sinT623, -k681[286]-k681[287]*cosf(t), eye[0], eye[1]); eye[2]=k681[71]+k681[52]*sinT623;
+        lab522World(-k681[288]+k681[289]*sinT623, -k681[290], tgt[0], tgt[1]); tgt[2]=k681[43];
         return;
     }
     // 1:1-Skala GTA-PS2-Weitgefuehl: Fuss dist 4,30 Auge 2,02 Ziel 1,68; Bulli dist 8,40 Auge 3,40 Ziel 1,30.
-    float bob = sinf(walkPhase) * 0.015f * swingAmp * cfgKopfwippen; // 527: Kopfwippen sehr klein (vorher 0,025); 527b: CFG-Schalter
+    float bob = sinf(walkPhase) * k681[291] * swingAmp * cfgKopfwippen; // 527: Kopfwippen sehr klein (vorher 0,025); 527b: CFG-Schalter
     float cp = cosf(viewPitch);
     if (drivingBulli) {
         float cyaw = h518g1CamYaw518(bulliYaw, bulliLook); // 518g1
         float fx2 = cosf(cyaw), fy2 = sinf(cyaw);
-        float dist = 2.2f;
-        float lat509 = 0.0f;
+        float dist = k681[45];
+        float lat509 = k681[0];
         {
             // 509-Fahrkamera: Segment/Wand-Slabtest (0,55 m Aufweitung).
             // Zielabstand 8,40 m, auf ersten Wandkontakt gekuerzt,
             // Minimum 1,10 m (enge Gasse: Kamera am Heck statt in der
             // Wand). Seitenausweichen zur freien Seite bei Enge.
-            float want = 8.4f;
+            float want = k681[290];
             float rdx = -fx2, rdy = -fy2;
             for (int wi = 0; wi < numWallCols; wi++) {
                 const WallCol *wc = &wallCols[wi];
                 if (wc->secSt == 2) continue;
-                float ccx = (wc->minX + wc->maxX) * 0.5f - bulliX;
-                float ccy = (wc->minY + wc->maxY) * 0.5f - bulliY;
-                if (ccx * ccx + ccy * ccy > 144.0f) continue;
-                float tmin = 0.0f, tmax = 8.4f;
+                float ccx = (wc->minX + wc->maxX) * k681[2] - bulliX;
+                float ccy = (wc->minY + wc->maxY) * k681[2] - bulliY;
+                if (ccx * ccx + ccy * ccy > k681[253]) continue;
+                float tmin = k681[0], tmax = k681[290];
                 bool hit = true;
-                if (fabsf(rdx) < 1e-6f) { if (bulliX < wc->minX - 0.55f || bulliX > wc->maxX + 0.55f) hit = false; }
+                if (fabsf(rdx) < k681[292]) { if (bulliX < wc->minX - k681[87] || bulliX > wc->maxX + k681[87]) hit = false; }
                 else {
-                    float t1 = (wc->minX - 0.55f - bulliX) / rdx, t2 = (wc->maxX + 0.55f - bulliX) / rdx;
+                    float t1 = (wc->minX - k681[87] - bulliX) / rdx, t2 = (wc->maxX + k681[87] - bulliX) / rdx;
                     if (t1 > t2) { float tt = t1; t1 = t2; t2 = tt; }
                     if (t1 > tmin) tmin = t1;
                     if (t2 < tmax) tmax = t2;
                 }
                 if (hit) {
-                    if (fabsf(rdy) < 1e-6f) { if (bulliY < wc->minY - 0.55f || bulliY > wc->maxY + 0.55f) hit = false; }
+                    if (fabsf(rdy) < k681[292]) { if (bulliY < wc->minY - k681[87] || bulliY > wc->maxY + k681[87]) hit = false; }
                     else {
-                        float t1 = (wc->minY - 0.55f - bulliY) / rdy, t2 = (wc->maxY + 0.55f - bulliY) / rdy;
+                        float t1 = (wc->minY - k681[87] - bulliY) / rdy, t2 = (wc->maxY + k681[87] - bulliY) / rdy;
                         if (t1 > t2) { float tt = t1; t1 = t2; t2 = tt; }
                         if (t1 > tmin) tmin = t1;
                         if (t2 < tmax) tmax = t2;
                     }
                 }
-                if (hit && tmax >= tmin && tmin <= 8.4f) {
-                    float allow = tmin - 0.10f;
+                if (hit && tmax >= tmin && tmin <= k681[290]) {
+                    float allow = tmin - k681[23];
                     if (allow < want) want = allow;
                 }
             }
-            if (want < 1.10f) want = 1.10f;
-            if (want > 8.4f) want = 8.4f;
+            if (want < k681[284]) want = k681[284];
+            if (want > k681[290]) want = k681[290];
             dist = want;
-            if (dist < 3.2f) {
+            if (dist < k681[279]) {
                 float rx2 = -fy2, ry2 = fx2;
-                float latWant = 0.0f;
+                float latWant = k681[0];
                 for (int sgn = 0; sgn < 2; sgn++) {
-                    float lat = sgn == 0 ? 0.85f : -0.85f;
+                    float lat = sgn == 0 ? k681[53] : -k681[53];
                     float ex = bulliX - fx2 * dist + rx2 * lat;
                     float ey = bulliY - fy2 * dist + ry2 * lat;
                     bool blocked = false;
                     for (int wi = 0; wi < numWallCols && !blocked; wi++) {
                         const WallCol *wc = &wallCols[wi];
                         if (wc->secSt == 2) continue;
-                        if (ex > wc->minX - 0.55f && ex < wc->maxX + 0.55f
-                            && ey > wc->minY - 0.55f && ey < wc->maxY + 0.55f) blocked = true;
+                        if (ex > wc->minX - k681[87] && ex < wc->maxX + k681[87]
+                            && ey > wc->minY - k681[87] && ey < wc->maxY + k681[87]) blocked = true;
                     }
                     if (!blocked) { latWant = lat; break; }
                 }
@@ -12847,21 +12936,21 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
             static float camLat509  __attribute__((section(".bss")))= 0.0f;
             static float camClock509  __attribute__((section(".data")))= -1.0f;
             static float camLastX509  __attribute__((section(".bss")))= 0.0f, camLastY509  __attribute__((section(".bss")))= 0.0f;
-            float dtCam = 0.0f;
-            if (camClock509 >= 0.0f) dtCam = gameClock - camClock509;
-            if (dtCam < 0.0f) dtCam = 0.0f;
-            if (dtCam > 0.05f) dtCam = 0.05f;
+            float dtCam = k681[0];
+            if (camClock509 >= k681[0]) dtCam = gameClock - camClock509;
+            if (dtCam < k681[0]) dtCam = k681[0];
+            if (dtCam > k681[293]) dtCam = k681[293];
             camClock509 = gameClock;
             float jx509 = bulliX - camLastX509, jy509 = bulliY - camLastY509;
             camLastX509 = bulliX; camLastY509 = bulliY;
-            if (camDist509 < 0.0f || jx509 * jx509 + jy509 * jy509 > 9.0f) {
+            if (camDist509 < k681[0] || jx509 * jx509 + jy509 * jy509 > k681[57]) {
                 camDist509 = dist; camLat509 = lat509;
             } else if (dist < camDist509) {
                 camDist509 = dist;
-                camLat509 += (lat509 - camLat509) * ah423Damp(dtCam, 5.0f);
+                camLat509 += (lat509 - camLat509) * ah423Damp(dtCam, k681[96]);
             } else {
-                camDist509 += (dist - camDist509) * ah423Damp(dtCam, 2.2f);
-                camLat509 += (lat509 - camLat509) * ah423Damp(dtCam, 3.0f);
+                camDist509 += (dist - camDist509) * ah423Damp(dtCam, k681[45]);
+                camLat509 += (lat509 - camLat509) * ah423Damp(dtCam, k681[18]);
             }
             dist = camDist509;
             lat509 = camLat509;
@@ -12869,35 +12958,35 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         { float rx2 = -fy2, ry2 = fx2; // 509: Seitenversatz bei Enge
           eye[0] = bulliX - fx2 * dist + rx2 * lat509;
           eye[1] = bulliY - fy2 * dist + ry2 * lat509; }
-        eye[2] = 3.4f + clampf((3.2f - dist) * 0.35f, 0.0f, 0.9f) + h518g1SpeedBoost518(bulliSpeed) * 0.35f + camPitch654; // 509+518g1+654 Kamera-Hoehenfeder mit Gas/Bremse
+        eye[2] = k681[64] + clampf((k681[279] - dist) * k681[91], k681[0], k681[30]) + h518g1SpeedBoost518(bulliSpeed) * k681[91] + camPitch654; // 509+518g1+654 Kamera-Hoehenfeder mit Gas/Bremse
         h518g1BusTarget518(bulliX, bulliY, cyaw, tgt); // 518g1 A1: Ziel aus cyaw
         camClear592(eye, tgt); // 598 (592 P0-1): Fahrzeug zwischen Kamera und Bulli darf das Bild nicht zudecken (Sichtkegel)
         return;
     }
     if (!thirdPerson) {
-        float subJit = (withdrawalActive() && !(stressStatus == 1 && subSt.smokeT > 0.0f)) ? sinf(gameClock * 15.0f) * 0.012f : 0.0f; // SUBSTANCE: Kippe nimmt Entzug-Jitter
-        float razorJit = sinf(gameClock * 17.0f) * 0.006f * razorSt.tremor; // RAZOR: Tremor-Jitter
+        float subJit = (withdrawalActive() && !(stressStatus == 1 && subSt.smokeT > k681[0])) ? sinf(gameClock * k681[116]) * k681[101] : k681[0]; // SUBSTANCE: Kippe nimmt Entzug-Jitter
+        float razorJit = sinf(gameClock * k681[182]) * k681[294] * razorSt.tremor; // RAZOR: Tremor-Jitter
         subJit *= razorJitterFactor(&razorSt); // RAZOR: Entzug-Jitter x(1+tremor*0,6)
-        float subSway = sinf(gameClock * 1.7f) * 0.02f * subSwayFactor(subStageNow()); // SUBSTANCE: Pegel-Sway
-        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + playerJumpZ + bob + subJit + subSway + razorJit;
+        float subSway = sinf(gameClock * k681[50]) * k681[295] * subSwayFactor(subStageNow()); // SUBSTANCE: Pegel-Sway
+        eye[0] = playerX; eye[1] = playerY; eye[2] = k681[296] + playerJumpZ + bob + subJit + subSway + razorJit;
         tgt[0] = playerX + cosf(playerYaw) * cp;
         tgt[1] = playerY + sinf(playerYaw) * cp;
-        tgt[2] = eye[2] + sinf(viewPitch) + subJit - subSway * 0.5f;
+        tgt[2] = eye[2] + sinf(viewPitch) + subJit - subSway * k681[2];
         return;
     }
     float camYaw518 = h518CamYaw(playerYaw); // 518a: freie Schulterkamera statt Figur-Yaw
     float fx = cosf(camYaw518), fy = sinf(camYaw518);
     // Auswaerts-Strahl vom Spieler bis 4,30 m: stoppt vor der ersten Wand,
     // sodass die Kamera nie durch eine duenne 6,20-m-Wand hindurchspringt.
-    float dist = 0.45f; // 518a-r2 B6: Startdistanz = erster Probeschritt (Auge nie weiter in der Wand als noetig)
-    for (float d = 0.45f; d <= 4.30f; d += 0.20f) {
+    float dist = k681[90]; // 518a-r2 B6: Startdistanz = erster Probeschritt (Auge nie weiter in der Wand als noetig)
+    for (float d = k681[90]; d <= k681[265]; d += k681[20]) {
         float cx = playerX + fy * kH518Shoulder - fx * d, cy = playerY - fx * kH518Shoulder - fy * d; // 518a: Probe ab Schulter-Auge
         bool blocked = false;
         for (int wi = 0; wi < numWallCols; wi++) {
             const WallCol *wc = &wallCols[wi];
             if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
-            if (cx > wc->minX - 0.55f && cx < wc->maxX + 0.55f
-                && cy > wc->minY - 0.55f && cy < wc->maxY + 0.55f) {
+            if (cx > wc->minX - k681[87] && cx < wc->maxX + k681[87]
+                && cy > wc->minY - k681[87] && cy < wc->maxY + k681[87]) {
                 blocked = true;
                 break;
             }
@@ -12936,20 +13025,20 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     {
         float plu522, plv522, peu522, pev522;
         lab522Local(playerX, playerY, plu522, plv522);
-        if (plInHall623 && plv522 > -7.35f) {
+        if (plInHall623 && plv522 > -k681[297]) {
             lab522Local(eye[0], eye[1], peu522, pev522);
-            float du665 = peu522 - plu522, dv665 = pev522 - plv522, t665 = 1.0f; // 665: Auge entlang Spieler-Achse in die Hallenbounds ziehen (Azimut bleibt; ersetzt Achsen-Klemmung im Wandfall)
+            float du665 = peu522 - plu522, dv665 = pev522 - plv522, t665 = k681[1]; // 665: Auge entlang Spieler-Achse in die Hallenbounds ziehen (Azimut bleibt; ersetzt Achsen-Klemmung im Wandfall)
             if (du665 >  k665[10] && peu522 >  k665[2]) t665 = ( k665[2] - plu522) / du665;
             if (du665 < -k665[10] && peu522 < -k665[2]) t665 = (-k665[2] - plu522) / du665;
             if (dv665 >  k665[10] && pev522 >  k665[3]) { float tv665 = ( k665[3] - plv522) / dv665; if (tv665 < t665) t665 = tv665; }
             if (dv665 < -k665[10] && pev522 < -k665[3]) { float tv665 = (-k665[3] - plv522) / dv665; if (tv665 < t665) t665 = tv665; }
             if (t665 < k665[4]) t665 = k665[4];
-            if (t665 < 1.0f) { peu522 = plu522 + du665 * t665; pev522 = plv522 + dv665 * t665; }
+            if (t665 < k681[1]) { peu522 = plu522 + du665 * t665; pev522 = plv522 + dv665 * t665; }
             else {
-                if (peu522 < -13.45f) peu522 = -13.45f;
-                if (peu522 >  13.45f) peu522 =  13.45f;
-                if (pev522 <  -7.45f) pev522 =  -7.45f;
-                if (pev522 >   7.45f) pev522 =   7.45f;
+                if (peu522 < -k681[298]) peu522 = -k681[298];
+                if (peu522 >  k681[298]) peu522 =  k681[298];
+                if (pev522 <  -k681[299]) pev522 =  -k681[299];
+                if (pev522 >   k681[299]) pev522 =   k681[299];
             }
             if (peu522 < -k665[2]) peu522 = -k665[2]; if (peu522 > k665[2]) peu522 = k665[2]; // 665: harte Hallenbounds-Garantie (Spieler in der Ecke)
             if (pev522 < -k665[3]) pev522 = -k665[3]; if (pev522 > k665[3]) pev522 = k665[3];
@@ -12957,11 +13046,11 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         }
     }
     float sinPitch623 = sinf(viewPitch); // 623: viewPitch unchanged below in this tail
-    eye[2] = 2.02f + playerJumpZ * 0.85f - sinPitch623 * 1.1f + bob * 0.4f + sinf(gameClock * 1.7f) * 0.03f * subSwayFactor(subStageNow()) + sinf(gameClock * 17.0f) * 0.004f * razorSt.tremor;
-    if (eye[2] < 0.5f) eye[2] = 0.5f;
-    tgt[0] = playerX + fy * kH518Shoulder + fx * 3.0f; // 518a: Blick parallel versetzt
-    tgt[1] = playerY - fx * kH518Shoulder + fy * 3.0f;
-    tgt[2] = k659[4] + playerJumpZ + sinPitch623 * 3.0f; // 659: Ziel tiefer (war 1,68): Fuesse/Bodenhaftung im Bild, Horizont bleibt
+    eye[2] = k681[300] + playerJumpZ * k681[53] - sinPitch623 * k681[284] + bob * k681[60] + sinf(gameClock * k681[50]) * k681[301] * subSwayFactor(subStageNow()) + sinf(gameClock * k681[182]) * k681[302] * razorSt.tremor;
+    if (eye[2] < k681[2]) eye[2] = k681[2];
+    tgt[0] = playerX + fy * kH518Shoulder + fx * k681[18]; // 518a: Blick parallel versetzt
+    tgt[1] = playerY - fx * kH518Shoulder + fy * k681[18];
+    tgt[2] = k659[4] + playerJumpZ + sinPitch623 * k681[18]; // 659: Ziel tiefer (war 1,68): Fuesse/Bodenhaftung im Bild, Horizont bleibt
     // 554c Innenraum: nur bei echtem Innenraum (betretbares Gebaeude oder
     // LAB-Halle). Bei kurzer Probe (dist < 2,20 m; innen fast immer der
     // 0,45-m-Fall grosser Wandspalten-AABBs) steht das Auge mindestens
@@ -12974,42 +13063,42 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     if (insideEnterableBuilding(playerX, playerY, 0) || plInHall623) { // 623
         if (dist < k659[16]) { // 659b: Nah-Framing bis 2,60 m (Respawn-Wandfall: Fuss-Winkel im Bild)
             float distE554 = dist < k659[6] ? k659[6] : dist; // 659: Mindestabstand innen nah (war 1,35)
-            float eyeBlend554 = dist / 1.75f;
-            if (eyeBlend554 < 0.35f) eyeBlend554 = 0.35f;
-            if (eyeBlend554 > 1.0f) eyeBlend554 = 1.0f;
+            float eyeBlend554 = dist / k681[214];
+            if (eyeBlend554 < k681[91]) eyeBlend554 = k681[91];
+            if (eyeBlend554 > k681[1]) eyeBlend554 = k681[1];
             eye[0] = playerX + fy * kH518Shoulder * eyeBlend554 - fx * distE554;
             eye[1] = playerY - fx * kH518Shoulder * eyeBlend554 - fy * distE554;
             {
                 float plu554, plv554, peu554, pev554;
                 lab522Local(playerX, playerY, plu554, plv554);
-                if (plInHall623 && plv554 > -7.35f) { // 623
+                if (plInHall623 && plv554 > -k681[297]) { // 623
                     lab522Local(eye[0], eye[1], peu554, pev554);
-                    if (peu554 < -13.45f) peu554 = -13.45f;
-                    if (peu554 >  13.45f) peu554 =  13.45f;
-                    if (pev554 <  -7.45f) pev554 =  -7.45f;
-                    if (pev554 >   7.45f) pev554 =   7.45f;
+                    if (peu554 < -k681[298]) peu554 = -k681[298];
+                    if (peu554 >  k681[298]) peu554 =  k681[298];
+                    if (pev554 <  -k681[299]) pev554 =  -k681[299];
+                    if (pev554 >   k681[299]) pev554 =   k681[299];
                     lab522World(peu554, pev554, eye[0], eye[1]);
                 }
             }
-            float tgtAhead554 = distE554 * 0.55f;
+            float tgtAhead554 = distE554 * k681[87];
             if (tgtAhead554 < k659[7]) tgtAhead554 = k659[7]; // 659: Vorausblick innen nah (war 0,75)
             { float eyeCap659 = k659[9] + playerJumpZ * k659[10]; if (eye[2] > eyeCap659) eye[2] = eyeCap659; } // 659: Auge innen nah nicht ueber die Figur heben (Fuesse im Bild)
             tgt[0] = playerX + fy * kH518Shoulder * eyeBlend554 + fx * tgtAhead554;
             tgt[1] = playerY - fx * kH518Shoulder * eyeBlend554 + fy * tgtAhead554;
-            tgt[2] = k659[8] + playerJumpZ + sinPitch623 * tgtAhead554 * 0.6f; // 659: Zielbasis innen nah (war 1,25)
+            tgt[2] = k659[8] + playerJumpZ + sinPitch623 * tgtAhead554 * k681[289]; // 659: Zielbasis innen nah (war 1,25)
             camOcclHide554c = true;
             camOcclAx554c = eye[0]; camOcclAy554c = eye[1];
             camOcclBx554c = playerX; camOcclBy554c = playerY;
         } else {
-            tgt[2] = k659[5] + playerJumpZ + sinPitch623 * 3.0f; // 659: Zielbasis innen fern (war 1,45)
+            tgt[2] = k659[5] + playerJumpZ + sinPitch623 * k681[18]; // 659: Zielbasis innen fern (war 1,45)
         }
     }
     // In der hohen LAB-Halle (Binder-Unterkante 5,80 m) Kamera leicht
     // anheben, damit Binder und Deckenlichter im Bild bleiben.
     // Basis bleibt die Kamera (Fuss 4,30 m, Auge 2,02 m, Ziel 1,68 m);
     // die Halle addiert nur +0,35 m auf Auge und Ziel.
-    if (plInHall623) eye[2] += 0.35f; // 623
-    if (plInHall623) tgt[2] += 0.35f; // 623
+    if (plInHall623) eye[2] += k681[91]; // 623
+    if (plInHall623) tgt[2] += k681[91]; // 623
 }
 
 // ---- Ego-Haende und Waffe (nur 1st-Person) ------------------------
@@ -13541,7 +13630,7 @@ static int car574CreateFollowers(int kind, int bodyInst, float x, float y, float
         int role = (int)kCar574Role[id];
         if (role == 2) { if (!midSeen) { midSeen = 1; continue; } } // erstes Mitte-Segment zeichnet der Koerper selbst (Stufe 1)
         else if (role != 1 && role != 5) continue;
-        int inst = addMeshInst((short)id, x, y, 0.0f, yaw, 1.0f, 1.0f, 1.0f, tr, tg, tb, 100.0f);
+        int inst = addMeshInst((short)id, x, y, k681[0], yaw, k681[1], k681[1], k681[1], tr, tg, tb, k681[17]);
         if (inst >= 0 && bodyInst >= 0) cpuMeshes[inst].pair559 = (short)bodyInst;
         if (outIdx && n < 10) outIdx[n] = inst;
         n++;
@@ -13565,7 +13654,7 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
     if (kind < 0 || kind > 6) return; // 583 deaktiviert (Alt-Pfad unten ungenutzt)
     const Car509Dim &d = kCar509Dim[kind];
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
-    float ws = 1.0f; // 559: Raeder in Laufgroesse gebacken
+    float ws = k681[1]; // 559: Raeder in Laufgroesse gebacken
     bool vis509 = nearCar && !(body509 && body509->lodProxy >= 2); // 509w: Stufe 2 = Proxy // 509u: ohne Voll-Karosserie keine Teile (Proxy-Raeder abgedeckt)
     for (int w = 0; w < 4; w++) {
         float ay = w < 2 ? d.axleF : d.axleR;
@@ -13574,18 +13663,18 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
                    w < 2 ? yaw + steer : yaw, spin, ws, vis509 && !(body509 && body509->lodProxy == 1)); // 559: Mitte mit gebackenen Raedern
     }
     for (int s = 0; s < 2; s++) {
-        float side = s ? 1.0f : -1.0f;
+        float side = s ? k681[1] : -k681[1];
         float hy = s ? d.hingeYR : d.hingeYL;
-        float hx = side * (kDoorPlane509[kind] + (doorMnt509 ? doorMnt509[s] : 0.0f)); // 569n: Vollmesh-Ebene statt wid/2
-        float dAng509 = -side * doorAng[s] + (doorTw509 ? doorTw509[s] : 0.0f); // 569r: Instanz-Yaw-Delta
+        float hx = side * (kDoorPlane509[kind] + (doorMnt509 ? doorMnt509[s] : k681[0])); // 569n: Vollmesh-Ebene statt wid/2
+        float dAng509 = -side * doorAng[s] + (doorTw509 ? doorTw509[s] : k681[0]); // 569r: Instanz-Yaw-Delta
         float xf509 = -side * kDoorFront509[kind][s]; // 569r: lokales x der Vorderkanten-Aussenhaut (L+, R-)
         float yf509 = kDoorFrontY509[kind][s];
         float cosD509 = cosf(dAng509), sinD509 = sinf(dAng509);
         float oxLat509 = hx + xf509 - (cosD509 * xf509 + sinD509 * yf509); // 569r: Ursprung, sodass Vorderkante fest am Scharnier bleibt
         float oxAlong509 = hy + yf509 - (-sinD509 * xf509 + cosD509 * yf509);
         bool doorVis509 = vis509 && !(body509 && body509->lodProxy == 1); // 559: Mitte mit gebackener Tuer (vorher V67)
-        car509Inst(doorIdx[s], cx + fx * oxAlong509 + rx * oxLat509, cy + fy * oxAlong509 + ry * oxLat509, 0.0f,
-                   yaw + dAng509, 0.0f, 1.0f, doorVis509); // 509y: Park-Entzerrung // 569r: Scharnier Vorderkante
+        car509Inst(doorIdx[s], cx + fx * oxAlong509 + rx * oxLat509, cy + fy * oxAlong509 + ry * oxLat509, k681[0],
+                   yaw + dAng509, k681[0], k681[1], doorVis509); // 509y: Park-Entzerrung // 569r: Scharnier Vorderkante
     }
 }
 static const float kCarRecess539d[8] = {0.807f, 0.184f, 0.437f, 0.444f, 0.067f, 0.404f, 0.388f, 0.20f}; // 568 kind7 // 539d: Spitze->Leuchtenebene je Typ (KLEIN/LIMO/KOMBI/TRANS/BULLI/POLIZEI/BW), Inventur-Werte
@@ -13598,8 +13687,8 @@ static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
         tg509 = 32 + (bodyCol.green * 85) / 100;
         tb509 = 32 + (bodyCol.blue * 85) / 100;
     }
-    int mesh489=addMeshInst(kCar509Mesh[kind509], cx, cy, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, tr509, tg509, tb509, 100.0f);
-    int partArr489[10]; for (int pf489 = 0; pf489 < 10; pf489++) partArr489[pf489] = -1; car574CreateFollowers(kind509, mesh489, cx, cy, 0.0f, tr509, tg509, tb509, partArr489); // 574a (pV30r: Koerper-Yaw 0)
+    int mesh489=addMeshInst(kCar509Mesh[kind509], cx, cy, k681[0], k681[0], k681[1], k681[1], k681[1], tr509, tg509, tb509, k681[17]);
+    int partArr489[10]; for (int pf489 = 0; pf489 < 10; pf489++) partArr489[pf489] = -1; car574CreateFollowers(kind509, mesh489, cx, cy, k681[0], tr509, tg509, tb509, partArr489); // 574a (pV30r: Koerper-Yaw 0)
     int wall489=addWallCol(cx,cy,d509.len,d509.wid);
     float latF = kCarLightHead509[kind509][1]; // 569n: Vollmesh-Lat (Proxy innen, fern unsichtbar)
     Park489 *p489=0;
@@ -13610,33 +13699,33 @@ static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
     if(p489) { p489->lights[0]=-1; p489->lights[1]=-1; p489->lights[2]=-1; p489->lights[3]=-1; } // 601: keine Park-Leuchtboxen (abgestellte Wagen: Licht aus; Leuchtboxen ohne sichtbare Karosserie wirkten als lose Platten)
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
-    addBoxPTex(cx, cy, 0, 7.0f, 0.7f, 0.9f, frameCol, 3, makeColor(94, 72, 46), -1, TEX_WOOD);
-    addBoxPTex(cx, cy, 0.9f, 7.2f, 0.85f, 0.08f, makeColor(200, 194, 178), 3, makeColor(172, 164, 144), -1, TEX_WOOD);
-    addCollisionBox(cx, cy, 7.2f, 0.9f);
+    addBoxPTex(cx, cy, 0, k681[62], k681[97], k681[30], frameCol, 3, makeColor(94, 72, 46), -1, TEX_WOOD);
+    addBoxPTex(cx, cy, k681[30], k681[528], k681[53], k681[21], makeColor(200, 194, 178), 3, makeColor(172, 164, 144), -1, TEX_WOOD);
+    addCollisionBox(cx, cy, k681[528], k681[30]);
     for (int i = 0; i < nGoods; i++) {
-        float gx = cx - 2.4f + (float)i * 2.4f;
+        float gx = cx - k681[264] + (float)i * k681[264];
         RGBA gc514 = goods[i % 4];
-        addBoxTex(gx, cy, 0.98f, 1.02f, 0.5f, 0.34f, gc514, TEX_PLASTER, TEX_PLASTER); // 514 Waren
-        addBoxTex(gx + ((i % 2) ? 0.18f : -0.18f), cy, 1.32f, 0.62f, 0.44f, 0.26f, gc514, TEX_WOOD, TEX_WOOD); // 514 Warenkarton
-        addBoxTex(gx, cy + 0.26f, 1.05f, 0.7f, 0.03f, 0.18f, makeColor(240, 238, 230), TEX_PLASTER, TEX_PLASTER); // 514 Etikett
+        addBoxTex(gx, cy, k681[617], k681[658], k681[2], k681[324], gc514, TEX_PLASTER, TEX_PLASTER); // 514 Waren
+        addBoxTex(gx + ((i % 2) ? k681[22] : -k681[22]), cy, k681[659], k681[3], k681[660], k681[51], gc514, TEX_WOOD, TEX_WOOD); // 514 Warenkarton
+        addBoxTex(gx, cy + k681[51], k681[491], k681[97], k681[301], k681[22], makeColor(240, 238, 230), TEX_PLASTER, TEX_PLASTER); // 514 Etikett
     }
 }
 // Fenster an einer Horizontalwand (Front/Rueck): Zarge, warmes Glas
 // durch die Wandstaerke, Mittelsteg und Sims. fo=+1 Wandnormal zeigt +y.
 static void addShellWindowH(float cx, float wallY, float fo, float winW, float winH, float z0) {
     RGBA trim = makeColor(92, 76, 58);
-    addBox(cx, wallY + fo * 0.20f, z0 - 0.08f, winW + 0.18f, 0.10f, winH + 0.16f, trim);
-    addGlowBox(cx, wallY, z0, winW, 0.52f, winH, makeColor(255, 196, 105));
-    addBox(cx, wallY - fo * 0.20f, z0, 0.08f, 0.10f, winH, trim);
-    addBox(cx, wallY + fo * 0.24f, z0 - 0.14f, winW + 0.30f, 0.14f, 0.09f,
+    addBox(cx, wallY + fo * k681[20], z0 - k681[21], winW + k681[22], k681[23], winH + k681[24], trim);
+    addGlowBox(cx, wallY, z0, winW, k681[25], winH, makeColor(255, 196, 105));
+    addBox(cx, wallY - fo * k681[20], z0, k681[21], k681[23], winH, trim);
+    addBox(cx, wallY + fo * k681[26], z0 - k681[27], winW + k681[28], k681[27], k681[29],
            makeColor(150, 146, 136));
 }
 // Fenster an einer Vertikalwand (Seite): gleiche Sprache, gedreht.
 static void addShellWindowV(float wallX, float cy, float side, float winW, float winH, float z0) {
     RGBA trim = makeColor(92, 76, 58);
-    addBox(wallX + side * 0.20f, cy, z0 - 0.08f, 0.10f, winW + 0.18f, winH + 0.16f, trim);
-    addGlowBox(wallX, cy, z0, 0.52f, winW, winH, makeColor(255, 196, 105));
-    addBox(wallX + side * 0.24f, cy, z0 - 0.14f, 0.14f, winW + 0.30f, 0.09f,
+    addBox(wallX + side * k681[20], cy, z0 - k681[21], k681[23], winW + k681[22], winH + k681[24], trim);
+    addGlowBox(wallX, cy, z0, k681[25], winW, winH, makeColor(255, 196, 105));
+    addBox(wallX + side * k681[26], cy, z0 - k681[27], k681[27], winW + k681[28], k681[29],
            makeColor(150, 146, 136));
 }
 // Betretbare Huelle am Ort (Kirche/Schule/Bahnhof/Privathaus): Waende
@@ -13668,13 +13757,13 @@ static int addBoxK522d2(float u, float v, float z0, float wu, float dv, float h,
                         RGBA col, int pattern, RGBA colB, int texTop, int texSide, int glow) {
     float wx, wy;
     float cen[3];
-    float ax0[3] = {s_kircheCos522d2, s_kircheSin522d2, 0.0f};
-    float ax1[3] = {-s_kircheSin522d2, s_kircheCos522d2, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {s_kircheCos522d2, s_kircheSin522d2, k681[0]};
+    float ax1[3] = {-s_kircheSin522d2, s_kircheCos522d2, k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     kircheWelt522d2(u, v, &wx, &wy);
-    cen[0] = wx; cen[1] = wy; cen[2] = z0 + h * 0.5f;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, wu * 0.5f, dv * 0.5f, h * 0.5f, 0.0f, col);
+    cen[0] = wx; cen[1] = wy; cen[2] = z0 + h * k681[2];
+    ci = appendCpuBox(cen, ax0, ax1, ax2, wu * k681[2], dv * k681[2], h * k681[2], k681[0], col);
     if (ci < 0) return -1;
     cpuBoxes[ci].pattern = pattern;
     cpuBoxes[ci].colB = colB;
@@ -13688,25 +13777,25 @@ static int addBoxK522d2(float u, float v, float z0, float wu, float dv, float h,
 static void addWallK522d2(float u, float v, float wu, float dv, float h, RGBA col, RGBA colB, int texSide) {
     float wx, wy, ex, ey;
     int colW;
-    addBoxK522d2(u, v, 0.0f, wu, dv, h, col, 7, colB, -1, texSide, 0);
+    addBoxK522d2(u, v, k681[0], wu, dv, h, col, 7, colB, -1, texSide, 0);
     kircheWelt522d2(u, v, &wx, &wy);
-    ex = fabsf(s_kircheCos522d2) * wu * 0.5f + fabsf(s_kircheSin522d2) * dv * 0.5f;
-    ey = fabsf(s_kircheSin522d2) * wu * 0.5f + fabsf(s_kircheCos522d2) * dv * 0.5f;
-    colW = addWallCol(wx, wy, ex * 2.0f, ey * 2.0f);
+    ex = fabsf(s_kircheCos522d2) * wu * k681[2] + fabsf(s_kircheSin522d2) * dv * k681[2];
+    ey = fabsf(s_kircheSin522d2) * wu * k681[2] + fabsf(s_kircheCos522d2) * dv * k681[2];
+    colW = addWallCol(wx, wy, ex * k681[31], ey * k681[31]);
     if (colW >= 0 && colW < MAX_WALL_COLS) oriented482[colW] = 1; // Muster oriented482 (Typ7/476)
 }
 static void addTileColK522d2(float u, float v, float wu, float dv) {
-    int nu = (int)(wu / 0.9f) + 1, nv = (int)(dv / 0.9f) + 1;
+    int nu = (int)(wu / k681[30]) + 1, nv = (int)(dv / k681[30]) + 1;
     for (int iu = 0; iu < nu; iu++) {
         for (int iv = 0; iv < nv; iv++) {
-            float tu = u - wu * 0.5f + (iu + 0.5f) * wu / nu;
-            float tv = v - dv * 0.5f + (iv + 0.5f) * dv / nv;
+            float tu = u - wu * k681[2] + (iu + k681[2]) * wu / nu;
+            float tv = v - dv * k681[2] + (iv + k681[2]) * dv / nv;
             float tw = wu / nu, td = dv / nv;
             float wx, wy, ex, ey;
             kircheWelt522d2(tu, tv, &wx, &wy);
-            ex = fabsf(s_kircheCos522d2) * tw * 0.5f + fabsf(s_kircheSin522d2) * td * 0.5f;
-            ey = fabsf(s_kircheSin522d2) * tw * 0.5f + fabsf(s_kircheCos522d2) * td * 0.5f;
-            addCollisionBox(wx, wy, ex * 2.0f + 0.08f, ey * 2.0f + 0.08f);
+            ex = fabsf(s_kircheCos522d2) * tw * k681[2] + fabsf(s_kircheSin522d2) * td * k681[2];
+            ey = fabsf(s_kircheSin522d2) * tw * k681[2] + fabsf(s_kircheCos522d2) * td * k681[2];
+            addCollisionBox(wx, wy, ex * k681[31] + k681[21], ey * k681[31] + k681[21]);
         }
     }
 }
@@ -13784,25 +13873,25 @@ static void buildKirche522d2(const VillageBuilding *b) {
     s_kircheX522d2 = b->x; s_kircheY522d2 = b->y;
     s_kircheCos522d2 = cosf(b->yaw); s_kircheSin522d2 = sinf(b->yaw);
     // Boden (Kirchenmuster Typ 4 wie in der achsparallelen Huelle).
-    addBoxK522d2(0.0f, 0.0f, -lit88[4], b->w, b->d, lit88[5], makeColor(172, 164, 148), 4, makeColor(134, 128, 115), TEX_STONE, -1, 0); // Boden wie Kirchengrund in buildEnterableShell
+    addBoxK522d2(k681[0], k681[0], -lit88[4], b->w, b->d, lit88[5], makeColor(172, 164, 148), 4, makeColor(134, 128, 115), TEX_STONE, -1, 0); // Boden wie Kirchengrund in buildEnterableShell
     // Langwaende NW (+v) und SE (-v), SW-Giebelwand, NE-Tuerwand mit Luecke.
-    addWallK522d2(0.0f, hd, b->w + wt, wt, wallH, wall, wallB, TEX_PLASTER);
-    addWallK522d2(0.0f, -hd, b->w + wt, wt, wallH, wall, wallB, TEX_PLASTER);
-    addWallK522d2(-hw, 0.0f, wt, b->d, wallH, wall, wallB, TEX_PLASTER);
+    addWallK522d2(k681[0], hd, b->w + wt, wt, wallH, wall, wallB, TEX_PLASTER);
+    addWallK522d2(k681[0], -hd, b->w + wt, wt, wallH, wall, wallB, TEX_PLASTER);
+    addWallK522d2(-hw, k681[0], wt, b->d, wallH, wall, wallB, TEX_PLASTER);
     addWallK522d2(hw, -lit88[6], wt, lit88[7], wallH, wall, wallB, TEX_PLASTER);
     addWallK522d2(hw, lit88[6], wt, lit88[7], wallH, wall, wallB, TEX_PLASTER);
-    addBoxK522d2(hw, 0.0f, lit88[8], wt, lit88[9], wallH - lit88[8], wallB, 0, wallB, -1, -1, 0); // Sturz
+    addBoxK522d2(hw, k681[0], lit88[8], wt, lit88[9], wallH - lit88[8], wallB, 0, wallB, -1, -1, 0); // Sturz
     // Decke unter der Traufe (Innenraum geschlossen).
-    addBoxK522d2(0.0f, 0.0f, wallH - lit88[5], b->w, b->d, lit88[5], makeColor(196, 182, 158), 0, makeColor(196, 182, 158), -1, -1, 0);
+    addBoxK522d2(k681[0], k681[0], wallH - lit88[5], b->w, b->d, lit88[5], makeColor(196, 182, 158), 0, makeColor(196, 182, 158), -1, -1, 0);
     // Gestuftes Satteldach entlang der Achse (First bei v=0, Summe 10,641 m).
-    addBoxK522d2(0.0f, 0.0f, wallH, b->w + lit88[0], b->d * lit88[10], sT, roofA, 7, roofB, TEX_ROOF, TEX_ROOF, 0);
-    addBoxK522d2(0.0f, 0.0f, wallH + sT, b->w + lit88[11], b->d * lit88[12], sT, roofC, 7, roofD, TEX_ROOF, TEX_ROOF, 0);
-    addBoxK522d2(0.0f, 0.0f, wallH + lit88[13] * sT, b->w + lit88[14], b->d * lit88[15], sT, roofA, 7, roofB, TEX_ROOF, TEX_ROOF, 0);
+    addBoxK522d2(k681[0], k681[0], wallH, b->w + lit88[0], b->d * lit88[10], sT, roofA, 7, roofB, TEX_ROOF, TEX_ROOF, 0);
+    addBoxK522d2(k681[0], k681[0], wallH + sT, b->w + lit88[11], b->d * lit88[12], sT, roofC, 7, roofD, TEX_ROOF, TEX_ROOF, 0);
+    addBoxK522d2(k681[0], k681[0], wallH + lit88[13] * sT, b->w + lit88[14], b->d * lit88[15], sT, roofA, 7, roofB, TEX_ROOF, TEX_ROOF, 0);
     // Giebelstufen an beiden Endwaenden.
     for (i = 0; i < 3; i++) {
         float gw = b->d - lit88[16] - i * lit88[17];
-        addBoxK522d2(hw + lit88[18], 0.0f, wallH + i * sT, lit88[19], gw, sT, wallB, 0, wallB, -1, -1, 0);
-        addBoxK522d2(-hw - lit88[18], 0.0f, wallH + i * sT, lit88[11], gw, sT, wallB, 0, wallB, -1, -1, 0);
+        addBoxK522d2(hw + lit88[18], k681[0], wallH + i * sT, lit88[19], gw, sT, wallB, 0, wallB, -1, -1, 0);
+        addBoxK522d2(-hw - lit88[18], k681[0], wallH + i * sT, lit88[11], gw, sT, wallB, 0, wallB, -1, -1, 0);
     }
     // Kirchenfenster: je Langwand drei hohe Leuchtfenster mit Zarge,
     // eines ueber der Tuer, zwei an der SW-Wand.
@@ -13814,12 +13903,12 @@ static void buildKirche522d2(const VillageBuilding *b) {
         addBoxK522d2(-hw - lit88[21], s * lit88[29], lit88[22], lit88[14], lit88[23], lit88[24], trim, 0, trim, -1, -1, 0);
         addBoxK522d2(-hw - lit88[25], s * lit88[29], lit88[26], lit88[5], lit88[27], lit88[28], winGlass, 0, winGlass, -1, -1, 1);
     }
-    addBoxK522d2(hw + lit88[21], 0.0f, lit88[30], lit88[14], lit88[31], lit88[32], trim, 0, trim, -1, -1, 0);
-    addBoxK522d2(hw + lit88[25], 0.0f, lit88[33], lit88[5], lit88[23], lit88[34], winGlass, 0, winGlass, -1, -1, 1);
+    addBoxK522d2(hw + lit88[21], k681[0], lit88[30], lit88[14], lit88[31], lit88[32], trim, 0, trim, -1, -1, 0);
+    addBoxK522d2(hw + lit88[25], k681[0], lit88[33], lit88[5], lit88[23], lit88[34], winGlass, 0, winGlass, -1, -1, 1);
     // Strebepfeiler an beiden Langwaenden (Altbau-Motiv, orientiert).
     for (s = -1; s <= 1; s += 2) {
         for (i = -1; i <= 1; i += 2) {
-            addBoxK522d2(i * lit88[35], s * (hd + lit88[36]), 0.0f, lit88[37], lit88[38], lit88[39], wallB, 0, wallB, -1, TEX_PLASTER, 0);
+            addBoxK522d2(i * lit88[35], s * (hd + lit88[36]), k681[0], lit88[37], lit88[38], lit88[39], wallB, 0, wallB, -1, TEX_PLASTER, 0);
             addTileColK522d2(i * lit88[35], s * (hd + lit88[36]), lit88[37], lit88[38]);
         }
     }
@@ -13827,37 +13916,37 @@ static void buildKirche522d2(const VillageBuilding *b) {
     // ueber die 2,0-m-Luecke in +v-Richtung, Innenraum in -u-Richtung.
     {
         float hx, hy;
-        kircheWelt522d2(hw, -1.0f, &hx, &hy);
+        kircheWelt522d2(hw, -k681[1], &hx, &hy);
         registerDoor(b->id, hx, hy, -s_kircheSin522d2, s_kircheCos522d2,
                      -s_kircheCos522d2, -s_kircheSin522d2,
                      lit88[13], lit88[8], 0, makeColor(58, 48, 38), makeColor(255, 196, 105));
     }
     // Tuerzargen, Vordach mit Leuchtlippe, Stufen vor der Schwelle.
-    addBoxK522d2(hw + lit88[19], -1.0f, 0.0f, lit88[14], lit88[18], lit88[8], trim, 0, trim, -1, -1, 0);
-    addBoxK522d2(hw + lit88[19], 1.0f, 0.0f, lit88[14], lit88[18], lit88[8], trim, 0, trim, -1, -1, 0);
-    addBoxK522d2(hw + lit88[19], 0.0f, lit88[40], lit88[14], lit88[41], lit88[18], trim, 0, trim, -1, -1, 0);
-    addBoxK522d2(hw + lit88[38], 0.0f, lit88[42], lit88[43], lit88[44], lit88[5], makeColor(150, 86, 68), 0, makeColor(150, 86, 68), -1, -1, 0);
-    addBoxK522d2(hw + lit88[45], 0.0f, lit88[46], lit88[5], lit88[44], lit88[19], makeColor(195, 21, 34), 0, makeColor(195, 21, 34), -1, -1, 1);
-    addBoxK522d2(hw + lit88[2], 0.0f, 0.0f, lit88[47], lit88[48], lit88[49], makeColor(150, 144, 128), 0, makeColor(150, 144, 128), TEX_STONE, -1, 0);
-    addBoxK522d2(hw + lit88[43], 0.0f, 0.0f, lit88[50], lit88[51], lit88[52], makeColor(150, 144, 128), 0, makeColor(150, 144, 128), TEX_STONE, -1, 0);
+    addBoxK522d2(hw + lit88[19], -k681[1], k681[0], lit88[14], lit88[18], lit88[8], trim, 0, trim, -1, -1, 0);
+    addBoxK522d2(hw + lit88[19], k681[1], k681[0], lit88[14], lit88[18], lit88[8], trim, 0, trim, -1, -1, 0);
+    addBoxK522d2(hw + lit88[19], k681[0], lit88[40], lit88[14], lit88[41], lit88[18], trim, 0, trim, -1, -1, 0);
+    addBoxK522d2(hw + lit88[38], k681[0], lit88[42], lit88[43], lit88[44], lit88[5], makeColor(150, 86, 68), 0, makeColor(150, 86, 68), -1, -1, 0);
+    addBoxK522d2(hw + lit88[45], k681[0], lit88[46], lit88[5], lit88[44], lit88[19], makeColor(195, 21, 34), 0, makeColor(195, 21, 34), -1, -1, 1);
+    addBoxK522d2(hw + lit88[2], k681[0], k681[0], lit88[47], lit88[48], lit88[49], makeColor(150, 144, 128), 0, makeColor(150, 144, 128), TEX_STONE, -1, 0);
+    addBoxK522d2(hw + lit88[43], k681[0], k681[0], lit88[50], lit88[51], lit88[52], makeColor(150, 144, 128), 0, makeColor(150, 144, 128), TEX_STONE, -1, 0);
     // Vorplatz (ersetzt P33-Kirchenvorhof am Altstand): Pflaster, Poller
     // mit Kette, zwei Laternen.
-    addBoxK522d2(hw + lit88[44], 0.0f, -lit88[52], lit88[24], lit88[53], lit88[54], makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
+    addBoxK522d2(hw + lit88[44], k681[0], -lit88[52], lit88[24], lit88[53], lit88[54], makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
     for (i = 0; i < 2; i++) {
         for (s = -1; s <= 1; s += 2) {
             float pu = hw + lit88[55] + i * lit88[17];
-            addBoxK522d2(pu, s * lit88[56], 0.0f, lit88[49], lit88[49], lit88[43], makeColor(172, 166, 152), 0, makeColor(172, 166, 152), -1, -1, 0);
+            addBoxK522d2(pu, s * lit88[56], k681[0], lit88[49], lit88[49], lit88[43], makeColor(172, 166, 152), 0, makeColor(172, 166, 152), -1, -1, 0);
             addTileColK522d2(pu, s * lit88[56], lit88[57], lit88[57]);
         }
     }
     for (s = -1; s <= 1; s += 2) {
-        addBoxK522d2(hw + lit88[44], s * lit88[44], 0.0f, lit88[58], lit88[58], lit88[59], makeColor(46, 58, 50), 0, makeColor(46, 58, 50), -1, -1, 0);
+        addBoxK522d2(hw + lit88[44], s * lit88[44], k681[0], lit88[58], lit88[58], lit88[59], makeColor(46, 58, 50), 0, makeColor(46, 58, 50), -1, -1, 0);
         addBoxK522d2(hw + lit88[44], s * lit88[44], lit88[59], lit88[11], lit88[11], lit88[60], makeColor(255, 214, 140), 0, makeColor(255, 214, 140), -1, -1, 1);
         addTileColK522d2(hw + lit88[44], s * lit88[44], lit88[11], lit88[11]);
     }
     // Kirchenweg: Streifen entlang der Achse ab der Tuer, dann ostwaerts
     // zur Lisztstrasse (Fahrbahnmitte ~30 m oestlich, s. BERICHT_522d2).
-    addBoxK522d2(hw + lit88[53], 0.0f, -lit88[52], lit88[61], lit88[13], lit88[54], makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
+    addBoxK522d2(hw + lit88[53], k681[0], -lit88[52], lit88[61], lit88[13], lit88[54], makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
     addBoxTex(lit88[62], -lit88[63], -lit88[52], lit88[64], lit88[13], lit88[54], makeColor(176, 168, 150), TEX_STONE, -1); // WEICH-7: endet an der Lisztstr.-Westkante (~149,8), nicht auf Fahrbahnmitte
     // Innenraum: Altar, Baenke, Teppich (eigenbau, achsparallel-Teil oben).
     buildKircheInnen522d2(b);
@@ -13879,24 +13968,24 @@ static void buildKirche522d2(const VillageBuilding *b) {
         s_kircheX522d2 = lit88[65]; s_kircheY522d2 = -lit88[66];
         s_kircheCos522d2 = lit88[67]; s_kircheSin522d2 = -lit88[68]; // WEICH-6: Achse -22,4 Grad (LoD2-Ecken), nicht -46,4
         // Sockel + Schaftwaende (orientierte Kollision wie Kirche).
-        addBoxK522d2(0.0f, 0.0f, -lit88[69], lit88[35], lit88[35], 1.0f, stoneB, 7, stoneB, TEX_STONE, -1, 0);
-        addTileColK522d2(0.0f, 0.0f, lit88[35], lit88[35]);
-        addWallK522d2(0.0f, lit88[70], lit88[71], lit88[72], lit88[73], stone, stoneB, TEX_STONE);
-        addWallK522d2(0.0f, -lit88[70], lit88[71], lit88[72], lit88[73], stone, stoneB, TEX_STONE);
-        addWallK522d2(lit88[70], 0.0f, lit88[72], lit88[74], lit88[73], stone, stoneB, TEX_STONE);
-        addWallK522d2(-lit88[70], 0.0f, lit88[72], lit88[74], lit88[73], stone, stoneB, TEX_STONE);
+        addBoxK522d2(k681[0], k681[0], -lit88[69], lit88[35], lit88[35], k681[1], stoneB, 7, stoneB, TEX_STONE, -1, 0);
+        addTileColK522d2(k681[0], k681[0], lit88[35], lit88[35]);
+        addWallK522d2(k681[0], lit88[70], lit88[71], lit88[72], lit88[73], stone, stoneB, TEX_STONE);
+        addWallK522d2(k681[0], -lit88[70], lit88[71], lit88[72], lit88[73], stone, stoneB, TEX_STONE);
+        addWallK522d2(lit88[70], k681[0], lit88[72], lit88[74], lit88[73], stone, stoneB, TEX_STONE);
+        addWallK522d2(-lit88[70], k681[0], lit88[72], lit88[74], lit88[73], stone, stoneB, TEX_STONE);
         // Schlitzfenster an den Langseiten des Schafts.
         for (s2 = -1; s2 <= 1; s2 += 2) {
-            addBoxK522d2(0.0f, s2 * lit88[75], lit88[76], lit88[77], lit88[18], lit88[31], dark, 0, dark, -1, -1, 0);
-            addBoxK522d2(0.0f, s2 * lit88[75], lit88[78], lit88[77], lit88[18], lit88[31], dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(k681[0], s2 * lit88[75], lit88[76], lit88[77], lit88[18], lit88[31], dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(k681[0], s2 * lit88[75], lit88[78], lit88[77], lit88[18], lit88[31], dark, 0, dark, -1, -1, 0);
         }
         // Turmtuer an der +v-Seite (zur Kirche hin), geschlossen, mit Stufe.
         addBoxK522d2(-lit88[34], lit88[75], lit88[69], lit88[31], lit88[18], lit88[70], makeColor(36, 30, 24), 0, makeColor(36, 30, 24), -1, -1, 0);
         addBoxK522d2(-lit88[34], lit88[79], lit88[19], lit88[80], lit88[5], lit88[81], woodT, 0, woodT, -1, TEX_WOOD, 0);
-        addBoxK522d2(-lit88[34], lit88[82], 0.0f, lit88[32], lit88[50], lit88[49], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+        addBoxK522d2(-lit88[34], lit88[82], k681[0], lit88[32], lit88[50], lit88[49], stoneL, 0, stoneL, TEX_STONE, -1, 0);
         addTileColK522d2(-lit88[34], lit88[82], lit88[32], lit88[50]);
         // Glockenstube: Kern, Eckpfeiler, Schalloeffnungen je Seite.
-        addBoxK522d2(0.0f, 0.0f, lit88[73], lit88[83], lit88[83], lit88[71], core, 0, core, TEX_STONE, -1, 0);
+        addBoxK522d2(k681[0], k681[0], lit88[73], lit88[83], lit88[83], lit88[71], core, 0, core, TEX_STONE, -1, 0);
         for (sx = -1; sx <= 1; sx += 2) {
             for (sy = -1; sy <= 1; sy += 2) {
                 addBoxK522d2(sx * lit88[84], sy * lit88[84], lit88[73], lit88[50], lit88[50], lit88[71], stoneL, 0, stoneL, TEX_STONE, -1, 0);
@@ -13904,26 +13993,26 @@ static void buildKirche522d2(const VillageBuilding *b) {
         }
         for (s2 = -1; s2 <= 1; s2 += 2) {
             // +v/-v-Seiten: Oeffnung, Mittelpfeiler, Bogenband, Sohlbank.
-            addBoxK522d2(0.0f, s2 * lit88[84], lit88[85], lit88[48], lit88[0], lit88[86], dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(k681[0], s2 * lit88[84], lit88[85], lit88[48], lit88[0], lit88[86], dark, 0, dark, -1, -1, 0);
             addBoxK522d2(-lit88[38], s2 * lit88[87], lit88[85], lit88[49], lit88[18], lit88[86], stoneL, 0, stoneL, -1, -1, 0);
             addBoxK522d2(lit88[38], s2 * lit88[87], lit88[85], lit88[49], lit88[18], lit88[86], stoneL, 0, stoneL, -1, -1, 0);
-            addBoxK522d2(0.0f, s2 * lit88[29], lit88[88], lit88[89], lit88[2], lit88[72], stoneL, 0, stoneL, TEX_STONE, -1, 0);
-            addBoxK522d2(0.0f, s2 * lit88[29], lit88[90], lit88[89], lit88[2], lit88[91], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(k681[0], s2 * lit88[29], lit88[88], lit88[89], lit88[2], lit88[72], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(k681[0], s2 * lit88[29], lit88[90], lit88[89], lit88[2], lit88[91], stoneL, 0, stoneL, TEX_STONE, -1, 0);
             // +u/-u-Seiten.
-            addBoxK522d2(s2 * lit88[84], 0.0f, lit88[85], lit88[0], lit88[48], lit88[86], dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(s2 * lit88[84], k681[0], lit88[85], lit88[0], lit88[48], lit88[86], dark, 0, dark, -1, -1, 0);
             addBoxK522d2(s2 * lit88[87], -lit88[38], lit88[85], lit88[18], lit88[49], lit88[86], stoneL, 0, stoneL, -1, -1, 0);
             addBoxK522d2(s2 * lit88[87], lit88[38], lit88[85], lit88[18], lit88[49], lit88[86], stoneL, 0, stoneL, -1, -1, 0);
-            addBoxK522d2(s2 * lit88[29], 0.0f, lit88[88], lit88[2], lit88[89], lit88[72], stoneL, 0, stoneL, TEX_STONE, -1, 0);
-            addBoxK522d2(s2 * lit88[29], 0.0f, lit88[90], lit88[2], lit88[89], lit88[91], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(s2 * lit88[29], k681[0], lit88[88], lit88[2], lit88[89], lit88[72], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(s2 * lit88[29], k681[0], lit88[90], lit88[2], lit88[89], lit88[91], stoneL, 0, stoneL, TEX_STONE, -1, 0);
         }
         // Gesims, gestufter Helm (Zeltform) bis 30,6 m, Turmkreuz.
-        addBoxK522d2(0.0f, 0.0f, lit88[92], lit88[93], lit88[93], lit88[0], stoneL, 0, stoneL, TEX_STONE, -1, 0);
+        addBoxK522d2(k681[0], k681[0], lit88[92], lit88[93], lit88[93], lit88[0], stoneL, 0, stoneL, TEX_STONE, -1, 0);
         for (i = 0; i < 5; i++) {
             float sz = lit88[94] - lit88[95] * i;
-            addBoxK522d2(0.0f, 0.0f, lit88[96] + lit88[97] * i, sz, sz, lit88[97], helmA, 7, helmB, TEX_ROOF, TEX_ROOF, 0);
+            addBoxK522d2(k681[0], k681[0], lit88[96] + lit88[97] * i, sz, sz, lit88[97], helmA, 7, helmB, TEX_ROOF, TEX_ROOF, 0);
         }
-        addBoxK522d2(0.0f, 0.0f, lit88[98], lit88[99], lit88[99], lit88[100], goldT, 0, goldT, -1, -1, 0);
-        addBoxK522d2(0.0f, 0.0f, lit88[101], lit88[47], lit88[52], lit88[52], goldT, 0, goldT, -1, -1, 0);
+        addBoxK522d2(k681[0], k681[0], lit88[98], lit88[99], lit88[99], lit88[100], goldT, 0, goldT, -1, -1, 0);
+        addBoxK522d2(k681[0], k681[0], lit88[101], lit88[47], lit88[52], lit88[52], goldT, 0, goldT, -1, -1, 0);
         s_kircheX522d2 = saveX; s_kircheY522d2 = saveY;
         s_kircheCos522d2 = saveC; s_kircheSin522d2 = saveS;
     }
@@ -13946,8 +14035,8 @@ static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap
     bool isBahnhof = !strcmp(b->id, "bahnhof");
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
-    float foB = b->tuerNord ? 1.0f : -1.0f;
-    float doorY = y + foB * d * 0.5f, otherY = y - foB * d * 0.5f;
+    float foB = b->tuerNord ? k681[1] : -k681[1];
+    float doorY = y + foB * d * k681[2], otherY = y - foB * d * k681[2];
     RGBA flCol = isKirche ? makeColor(172, 164, 148)
                : isSchule ? makeColor(196, 192, 178)
                : makeColor(168, 146, 112);
@@ -13956,16 +14045,16 @@ static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap
     int flTex = isKirche ? TEX_STONE : isSchule ? TEX_FLOOR_TILE : TEX_WOOD;
     addBoxPTex(x, y, -lit623[0], w, d, lit623[1], flCol, flPat, flColB, flTex, -1); // Boden
     const float wt = lit623[2];
-    float segW = (w - gap) * 0.5f;
-    addWallBoxPTex(x - gap * 0.5f - segW * 0.5f, doorY, segW, wt, wallH, wall, 7, wallB, TEX_PLASTER);
-    addWallBoxPTex(x + gap * 0.5f + segW * 0.5f, doorY, segW, wt, wallH, wall, 7, wallB, TEX_PLASTER);
-    addBox(x, doorY, 2.50f, gap + lit623[3], wt, wallH - 2.50f, wallB); // Sturz ueber der 2,50-m-Tuer
+    float segW = (w - gap) * k681[2];
+    addWallBoxPTex(x - gap * k681[2] - segW * k681[2], doorY, segW, wt, wallH, wall, 7, wallB, TEX_PLASTER);
+    addWallBoxPTex(x + gap * k681[2] + segW * k681[2], doorY, segW, wt, wallH, wall, 7, wallB, TEX_PLASTER);
+    addBox(x, doorY, k681[70], gap + lit623[3], wt, wallH - k681[70], wallB); // Sturz ueber der 2,50-m-Tuer
     addBox(x, doorY + foB * lit623[4], lit623[5], gap + lit623[6], lit623[7], lit623[8], makeColor(92, 76, 58));
     addWallBoxPTex(x, otherY, w, wt, wallH, wall, 7, wallB, TEX_PLASTER);
-    addWallBoxPTex(x - w * 0.5f, y, wt, d, wallH, wall, 7, wallB, TEX_PLASTER);
-    addWallBoxPTex(x + w * 0.5f, y, wt, d, wallH, wall, 7, wallB, TEX_PLASTER);
+    addWallBoxPTex(x - w * k681[2], y, wt, d, wallH, wall, 7, wallB, TEX_PLASTER);
+    addWallBoxPTex(x + w * k681[2], y, wt, d, wallH, wall, 7, wallB, TEX_PLASTER);
     // Fenster: Front zwei, Rueckseite eins/zwei, Seiten je nach Typ.
-    float winH = isKirche ? lit623[9] : 1.25f, winZ = isKirche ? lit623[10] : 1.00f; // Kirche: hohe Bogenfenster im 9,5-m-Schiff
+    float winH = isKirche ? lit623[9] : k681[71], winZ = isKirche ? lit623[10] : k681[1]; // Kirche: hohe Bogenfenster im 9,5-m-Schiff
     float winW = isKirche ? lit623[11] : lit623[12];
     for (int wi = 0; wi < 2; wi++)
         addShellWindowH(x + (wi == 0 ? -w * lit623[13] : w * lit623[13]), doorY, foB, winW, winH, winZ);
@@ -13973,37 +14062,37 @@ static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap
     if (!isBahnhof) addShellWindowH(x + w * lit623[3], otherY, -foB, winW, winH, winZ);
     int sideWins = isKirche ? 2 : 1;
     for (int s2 = 0; s2 < 2; s2++) {
-        float sx3 = s2 == 0 ? -1.0f : 1.0f;
+        float sx3 = s2 == 0 ? -k681[1] : k681[1];
         for (int k2 = 0; k2 < sideWins; k2++) {
-            float wy3 = y + (sideWins == 1 ? 0.0f : (k2 == 0 ? -d * lit623[3] : d * lit623[3]));
-            addShellWindowV(x + sx3 * w * 0.5f, wy3, sx3, winW, winH, winZ);
+            float wy3 = y + (sideWins == 1 ? k681[0] : (k2 == 0 ? -d * lit623[3] : d * lit623[3]));
+            addShellWindowV(x + sx3 * w * k681[2], wy3, sx3, winW, winH, winZ);
         }
     }
     // Obergeschoss-Reihe (Schule/Privathaus): Unterkante 4,45 m,
     // nur wenn die neue Wandhoehe (6,8-7,2 m) sie traegt.
-    if (!isKirche && wallH > 6.0f) {
+    if (!isKirche && wallH > k681[9]) {
         for (int wi = 0; wi < 2; wi++)
             addShellWindowH(x + (wi == 0 ? -w * lit623[13] : w * lit623[13]), doorY, foB, winW, winH, lit623[15]);
         addShellWindowH(x - w * lit623[14], otherY, -foB, winW, winH, lit623[15]);
     }
     if (isKirche) { // Fenster ueber der Eingangstuer im Giebel (ueber der 2,50-m-Tuer)
-        addBox(x, doorY + foB * lit623[4], lit623[16], lit623[11], lit623[7], 1.50f, makeColor(92, 76, 58));
+        addBox(x, doorY + foB * lit623[4], lit623[16], lit623[11], lit623[7], k681[11], makeColor(92, 76, 58));
         addGlowBox(x, doorY, lit623[17], lit623[18], lit623[19], lit623[20], makeColor(255, 196, 105));
     }
     // Sockelleisten innen (dunkles Holz entlang Rueck- und Seitenwaenden)
     RGBA woodD = makeColor(96, 72, 46);
-    addBox(x, otherY - foB * (wt * 0.5f + lit623[0]), 0.0f, w - lit623[6], lit623[7], lit623[21], woodD);
-    addBox(x - (w * 0.5f - wt * 0.5f - lit623[0]), y, 0.0f, lit623[7], d - lit623[6], lit623[21], woodD);
-    addBox(x + (w * 0.5f - wt * 0.5f - lit623[0]), y, 0.0f, lit623[7], d - lit623[6], lit623[21], woodD);
+    addBox(x, otherY - foB * (wt * k681[2] + lit623[0]), k681[0], w - lit623[6], lit623[7], lit623[21], woodD);
+    addBox(x - (w * k681[2] - wt * k681[2] - lit623[0]), y, k681[0], lit623[7], d - lit623[6], lit623[21], woodD);
+    addBox(x + (w * k681[2] - wt * k681[2] - lit623[0]), y, k681[0], lit623[7], d - lit623[6], lit623[21], woodD);
     // Decke + Leuchten (Dachplatten liegen darueber)
     addBox(x, y, wallH - lit623[1], w - lit623[7], d - lit623[7], lit623[7], makeColor(206, 198, 180));
     if (isKirche) {
         for (int li2 = 0; li2 < 3; li2++)
             addGlowBox(x, y + foB * (d * lit623[22] - (float)li2 * d * lit623[22]), wallH - lit623[23],
-                       lit623[24], 0.5f, lit623[7], makeColor(255, 214, 140));
+                       lit623[24], k681[2], lit623[7], makeColor(255, 214, 140));
     } else {
-        addGlowBox(x - w * 0.25f, y, wallH - lit623[13], lit623[25], lit623[26], lit623[7], makeColor(255, 214, 140));
-        addGlowBox(x + w * 0.25f, y, wallH - lit623[13], lit623[25], lit623[26], lit623[7], makeColor(255, 214, 140));
+        addGlowBox(x - w * k681[65], y, wallH - lit623[13], lit623[25], lit623[26], lit623[7], makeColor(255, 214, 140));
+        addGlowBox(x + w * k681[65], y, wallH - lit623[13], lit623[25], lit623[26], lit623[7], makeColor(255, 214, 140));
     }
     // Gestuftes Satteldach mit First und Giebelstufen (wie Dorf-Laeden):
     // Anstieg 34 % der Wandhoehe (Schule/haus1 First ~9,1-9,7 m,
@@ -14011,7 +14100,7 @@ static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap
     float roofRise = wallH * lit623[27];
     if (roofRise < lit623[24]) roofRise = lit623[24];
     float rT1 = roofRise * lit623[27], rT2 = roofRise * lit623[28], rT3 = roofRise * lit623[3];
-    addBoxPTex(x, y, wallH, w + 0.5f, d * lit623[29], rT1, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
+    addBoxPTex(x, y, wallH, w + k681[2], d * lit623[29], rT1, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
     addBoxPTex(x, y, wallH + rT1, w + lit623[23], d * lit623[30], rT2, roofB, 7, roofA, TEX_ROOF, TEX_ROOF);
     addBoxPTex(x, y, wallH + rT1 + rT2, w + lit623[7], d * lit623[27], rT3, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
     addBox(x, y, wallH + rT1 + rT2 + rT3, w + lit623[7], lit623[13], lit623[7], makeColor(96, 82, 70)); // Firstkappe
@@ -14023,16 +14112,16 @@ static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap
     // Eingang: Stufen, Vordach mit Leuchtkante, Seitenpfosten, Tuer.
     addBox(x, doorY + foB * lit623[26], -lit623[37], gap + lit623[6], lit623[38], lit623[7], makeColor(150, 146, 136));
     addBox(x, doorY + foB * lit623[27], lit623[39], gap + lit623[4], lit623[26], lit623[1], makeColor(168, 164, 152));
-    addBox(x, doorY + foB * lit623[26], lit623[40], gap + lit623[34], 1.0f, lit623[1], roofB); // Vordach ueber der 2,50-m-Tuer
+    addBox(x, doorY + foB * lit623[26], lit623[40], gap + lit623[34], k681[1], lit623[1], roofB); // Vordach ueber der 2,50-m-Tuer
     addGlowBox(x, doorY + foB * lit623[41], lit623[42], gap + lit623[34], lit623[1], lit623[35], makeColor(255, 214, 140));
-    addBox(x - (gap * 0.5f + lit623[28]), doorY + foB * lit623[38], 0.0f, lit623[43], lit623[43], lit623[40], makeColor(92, 76, 58));
-    addBox(x + (gap * 0.5f + lit623[28]), doorY + foB * lit623[38], 0.0f, lit623[43], lit623[43], lit623[40], makeColor(92, 76, 58));
+    addBox(x - (gap * k681[2] + lit623[28]), doorY + foB * lit623[38], k681[0], lit623[43], lit623[43], lit623[40], makeColor(92, 76, 58));
+    addBox(x + (gap * k681[2] + lit623[28]), doorY + foB * lit623[38], k681[0], lit623[43], lit623[43], lit623[40], makeColor(92, 76, 58));
     RGBA leafCol = isKirche ? makeColor(86, 62, 38)
                  : isSchule ? makeColor(52, 72, 86)
                  : makeColor(82, 62, 42);
     if (lockedKind >= 0) // physisches Tuerblatt (lockedKind -1: kein Blatt)
-        registerDoor(b->id, x - gap * 0.5f, doorY, 1.0f, 0.0f, 0.0f, -foB,
-                     gap, 2.50f, lockedKind, leafCol, makeColor(255, 196, 105));
+        registerDoor(b->id, x - gap * k681[2], doorY, k681[1], k681[0], k681[0], -foB,
+                     gap, k681[70], lockedKind, leafCol, makeColor(255, 196, 105));
 }
 // Einrichtung im betretbaren Gebaeude am Ort: Kirche (Slot 5, Altar/
 // Baenke), Schule (6, Tafel/Pulte) und Bahnhof (7, Schalter/Baenke).
@@ -14048,64 +14137,64 @@ static void buildPublicInterior(const VillageBuilding *b, int slot) {
         0.38f, 1.6f, 2.4f, 2.2f, 1.4f, 1.5708f, 0.28f, 2.15f,
     };
     float ix = b->x, iy = b->y, iw = b->w, id2 = b->d;
-    float foB = b->tuerNord ? 1.0f : -1.0f;
-    float iotherY = iy - foB * id2 * 0.5f;
+    float foB = b->tuerNord ? k681[1] : -k681[1];
+    float iotherY = iy - foB * id2 * k681[2];
     RGBA woodL = makeColor(178, 152, 108);
     if (slot == 5) { // Kirche: Altar mit Kreuz, Bankreihen, Mittelgang
         float ay = iotherY + foB * lit623[0];
-        addBoxTex(ix, ay, 0.0f, lit623[1], 1.0f, lit623[2], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Altar
+        addBoxTex(ix, ay, k681[0], lit623[1], k681[1], lit623[2], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Altar
         addBoxTex(ix, ay, lit623[2], lit623[3], lit623[0], lit623[4], makeColor(245, 242, 235), TEX_PLASTER, TEX_PLASTER); // 508 Altartuch
         addCollisionBox(ix, ay, lit623[3], lit623[5]);
         float cy2 = ay + foB * lit623[6];
         addGlowBox(ix, cy2, lit623[7], lit623[8], lit623[4], lit623[9], makeColor(255, 214, 140));
         addGlowBox(ix, cy2, lit623[10], lit623[11], lit623[4], lit623[8], makeColor(255, 214, 140));
-        addBox(ix, iy, lit623[12], lit623[13], id2 - 3.0f, lit623[14], makeColor(150, 92, 70)); // Mittelgang
+        addBox(ix, iy, lit623[12], lit623[13], id2 - k681[18], lit623[14], makeColor(150, 92, 70)); // Mittelgang
         for (int r2 = 0; r2 < 3; r2++) {
             float by2 = iy + foB * (lit623[15] - (float)r2 * lit623[16]);
             for (int c2 = 0; c2 < 2; c2++) {
                 float bx2 = ix + (c2 == 0 ? -lit623[17] : lit623[17]);
-                addMeshInst(MESH_BENCH, bx2, by2, 0.0f, b->tuerNord ? lit623[18] : 0.0f,
-                            lit623[15], lit623[15], lit623[19], 128, 122, 120, 30.0f);
-                addCollisionBox(bx2, by2, 2.0f, lit623[20]);
+                addMeshInst(MESH_BENCH, bx2, by2, k681[0], b->tuerNord ? lit623[18] : k681[0],
+                            lit623[15], lit623[15], lit623[19], 128, 122, 120, k681[108]);
+                addCollisionBox(bx2, by2, k681[31], lit623[20]);
             }
         }
-        addGlowBox(ix - lit623[15], ay + foB * lit623[21], lit623[22], lit623[23], lit623[23], 0.5f, makeColor(255, 196, 105));
-        addGlowBox(ix + lit623[15], ay + foB * lit623[21], lit623[22], lit623[23], lit623[23], 0.5f, makeColor(255, 196, 105));
+        addGlowBox(ix - lit623[15], ay + foB * lit623[21], lit623[22], lit623[23], lit623[23], k681[2], makeColor(255, 196, 105));
+        addGlowBox(ix + lit623[15], ay + foB * lit623[21], lit623[22], lit623[23], lit623[23], k681[2], makeColor(255, 196, 105));
         // Bilder an den Seitenwaenden (innere Flaeche)
-        addBoxTex(ix - iw * 0.5f + lit623[24], iy, lit623[25], lit623[4], lit623[16], lit623[19], makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
-        addBoxTex(ix + iw * 0.5f - lit623[24], iy, lit623[25], lit623[4], lit623[16], lit623[19], makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
+        addBoxTex(ix - iw * k681[2] + lit623[24], iy, lit623[25], lit623[4], lit623[16], lit623[19], makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
+        addBoxTex(ix + iw * k681[2] - lit623[24], iy, lit623[25], lit623[4], lit623[16], lit623[19], makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
     } else if (slot == 6) { // Schule: Tafel, Lehrer-Pult, Schueler-Pulte
-        float by3 = iotherY + foB * 1.0f;
+        float by3 = iotherY + foB * k681[1];
         addBoxTex(ix, by3 - foB * lit623[11], lit623[6], lit623[26], lit623[8], lit623[27], makeColor(85, 130, 110), TEX_WOOD, TEX_WOOD); // 508 Tafel
         addBoxTex(ix, by3 - foB * lit623[28], lit623[29], lit623[30], lit623[31], lit623[32], woodL, TEX_WOOD, TEX_WOOD); // 508
-        addBoxTex(ix, by3, 0.0f, lit623[16], lit623[33], lit623[34], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Lehrer-Pult
+        addBoxTex(ix, by3, k681[0], lit623[16], lit623[33], lit623[34], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Lehrer-Pult
         addCollisionBox(ix, by3, lit623[15], lit623[35]);
         for (int r2 = 0; r2 < 2; r2++) {
             float dy2 = iy + foB * (lit623[35] - (float)r2 * lit623[15]);
             for (int c2 = 0; c2 < 3; c2++) {
                 float dx2 = ix - lit623[3] + (float)c2 * lit623[3];
-                addBoxTex(dx2, dy2, 0.0f, lit623[36], lit623[37], lit623[38], woodL, TEX_WOOD, TEX_WOOD); // 508 Pult
-                addBoxTex(dx2, dy2 + foB * lit623[11], 0.0f, lit623[5], lit623[39], lit623[22], makeColor(210, 185, 140), TEX_WOOD, TEX_WOOD); // 508 Schulbank
-                addCollisionBox(dx2, dy2, 1.5f, lit623[35]);
+                addBoxTex(dx2, dy2, k681[0], lit623[36], lit623[37], lit623[38], woodL, TEX_WOOD, TEX_WOOD); // 508 Pult
+                addBoxTex(dx2, dy2 + foB * lit623[11], k681[0], lit623[5], lit623[39], lit623[22], makeColor(210, 185, 140), TEX_WOOD, TEX_WOOD); // 508 Schulbank
+                addCollisionBox(dx2, dy2, k681[11], lit623[35]);
             }
         }
-        addMeshInst(MESH_POT, ix - iw * lit623[40], iotherY + foB * lit623[33], 0.0f, 0.0f,
-                    2.0f, 2.0f, lit623[41], 133, 138, 128, 30.0f);
+        addMeshInst(MESH_POT, ix - iw * lit623[40], iotherY + foB * lit623[33], k681[0], k681[0],
+                    k681[31], k681[31], lit623[41], 133, 138, 128, k681[108]);
         addBox(ix + iw * lit623[39], iotherY - foB * lit623[24], lit623[35], lit623[41], lit623[32], lit623[19], makeColor(214, 208, 186));
     } else { // Bahnhof: Fahrkartenschalter, Baenke, Fahrplan, Uhr
-        addBoxTex(ix - iw * lit623[39], iy, 0.0f, lit623[9], id2 - lit623[42], lit623[2], makeColor(115, 128, 155), TEX_METAL, TEX_METAL); // 508 Schalter
-        addGlowBox(ix - iw * lit623[39], iy, 1.25f, lit623[21], id2 - lit623[1], 0.5f, makeColor(190, 220, 235));
+        addBoxTex(ix - iw * lit623[39], iy, k681[0], lit623[9], id2 - lit623[42], lit623[2], makeColor(115, 128, 155), TEX_METAL, TEX_METAL); // 508 Schalter
+        addGlowBox(ix - iw * lit623[39], iy, k681[71], lit623[21], id2 - lit623[1], k681[2], makeColor(190, 220, 235));
         addCollisionBox(ix - iw * lit623[39], iy, lit623[0], id2 - lit623[43]);
         for (int r2 = 0; r2 < 2; r2++) {
             float by3 = iy - lit623[44] + (float)r2 * lit623[3];
-            addMeshInst(MESH_BENCH, ix + iw * lit623[39], by3, 0.0f, lit623[45],
-                        lit623[15], lit623[15], lit623[19], 131, 126, 120, 30.0f);
-            addCollisionBox(ix + iw * lit623[39], by3, lit623[20], 2.0f);
+            addMeshInst(MESH_BENCH, ix + iw * lit623[39], by3, k681[0], lit623[45],
+                        lit623[15], lit623[15], lit623[19], 131, 126, 120, k681[108]);
+            addCollisionBox(ix + iw * lit623[39], by3, lit623[20], k681[31]);
         }
-        addBoxTex(ix, iotherY - foB * lit623[24], lit623[9], 3.0f, lit623[32], lit623[5], makeColor(248, 248, 244), TEX_PLASTER, TEX_PLASTER); // 508 Fahrplan
-        addGlowBox(ix, iy + foB * (id2 * 0.5f - lit623[46]), lit623[47], lit623[21], lit623[32], lit623[21], makeColor(255, 214, 140));
-        addMeshInst(MESH_POT, ix + iw * lit623[40], iotherY + foB * lit623[33], 0.0f, 0.0f,
-                    lit623[16], lit623[16], lit623[44], 133, 138, 128, 30.0f);
+        addBoxTex(ix, iotherY - foB * lit623[24], lit623[9], k681[18], lit623[32], lit623[5], makeColor(248, 248, 244), TEX_PLASTER, TEX_PLASTER); // 508 Fahrplan
+        addGlowBox(ix, iy + foB * (id2 * k681[2] - lit623[46]), lit623[47], lit623[21], lit623[32], lit623[21], makeColor(255, 214, 140));
+        addMeshInst(MESH_POT, ix + iw * lit623[40], iotherY + foB * lit623[33], k681[0], k681[0],
+                    lit623[16], lit623[16], lit623[44], 133, 138, 128, k681[108]);
     }
 }
 // Privathaus-Einrichtung am Ort (Huelle aus buildEnterableShell):
@@ -14123,32 +14212,32 @@ static void buildPrivHausInterior(const VillageBuilding *b) {
         1.15f, 0.08f, 1.2f,
     };
     float ix = b->x, iy = b->y;
-    addMeshInst(MESH_BED, ix - lit623[0], iy - lit623[1], 0.0f, 0.0f, lit623[2], lit623[3], lit623[4], 131, 128, 133, 30.0f);
+    addMeshInst(MESH_BED, ix - lit623[0], iy - lit623[1], k681[0], k681[0], lit623[2], lit623[3], lit623[4], 131, 128, 133, k681[108]);
     addCollisionBox(ix - lit623[0], iy - lit623[1], lit623[5], lit623[6]);
     addBoxTex(ix + lit623[7], iy - lit623[8], lit623[9], lit623[10], lit623[11], lit623[12], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 514 Tischplatte
     addBoxTex(ix + lit623[7], iy - lit623[8], lit623[13], lit623[2], lit623[4], lit623[14], makeColor(170, 130, 85), TEX_WOOD, TEX_WOOD); // 514 Tischzarge
-    for (int tl514 = 0; tl514 < 4; tl514++) addBoxTex(ix + lit623[7] + ((tl514 & 1) ? lit623[15] : -lit623[15]), iy - lit623[8] + ((tl514 & 2) ? lit623[16] : -lit623[16]), 0.0f, lit623[17], lit623[17], lit623[13], makeColor(150, 110, 70), TEX_WOOD, TEX_WOOD); // 514 Tischbein
+    for (int tl514 = 0; tl514 < 4; tl514++) addBoxTex(ix + lit623[7] + ((tl514 & 1) ? lit623[15] : -lit623[15]), iy - lit623[8] + ((tl514 & 2) ? lit623[16] : -lit623[16]), k681[0], lit623[17], lit623[17], lit623[13], makeColor(150, 110, 70), TEX_WOOD, TEX_WOOD); // 514 Tischbein
     addCollisionBox(ix + lit623[7], iy - lit623[8], lit623[18], lit623[19]);
-    addBoxTex(ix + lit623[20], iy - lit623[20], 0.0f, lit623[21], lit623[22], lit623[23], makeColor(150, 175, 215), TEX_PLASTER, TEX_PLASTER); // 508 Sofa
-    addBoxTex(ix + lit623[20], iy - lit623[24], 0.0f, lit623[21], lit623[7], lit623[22], makeColor(140, 165, 200), TEX_PLASTER, TEX_PLASTER); // 508 Sofaruecken
-    addCollisionBox(ix + lit623[20], iy - lit623[25], 2.5f, lit623[26]);
-    addBoxTex(ix + lit623[27], iy + lit623[9], 0.0f, lit623[28], 3.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD); // Kuechenzeile
-    addCollisionBox(ix + lit623[27], iy + lit623[9], 1.0f, lit623[29]);
-    addBoxTex(ix - 3.5f, iy + lit623[9], 0.0f, 1.5f, 1.5f, lit623[30], makeColor(200, 230, 235), TEX_FLOOR_TILE, -1); // 508 Dusche
-    addGlowBox(ix - 3.5f, iy + lit623[9], 1.5f, lit623[19], lit623[31], 0.5f, makeColor(255, 214, 140));
-    addCollisionBox(ix - 3.5f, iy + lit623[2], lit623[32], lit623[7]);
-    addBoxTex(ix, iy - 0.5f, lit623[33], lit623[0], 2.0f, lit623[34], makeColor(205, 140, 110), TEX_PLASTER, -1); // 508 Teppich
+    addBoxTex(ix + lit623[20], iy - lit623[20], k681[0], lit623[21], lit623[22], lit623[23], makeColor(150, 175, 215), TEX_PLASTER, TEX_PLASTER); // 508 Sofa
+    addBoxTex(ix + lit623[20], iy - lit623[24], k681[0], lit623[21], lit623[7], lit623[22], makeColor(140, 165, 200), TEX_PLASTER, TEX_PLASTER); // 508 Sofaruecken
+    addCollisionBox(ix + lit623[20], iy - lit623[25], k681[70], lit623[26]);
+    addBoxTex(ix + lit623[27], iy + lit623[9], k681[0], lit623[28], k681[18], k681[1], makeColor(178, 58, 46), -1, TEX_WOOD); // Kuechenzeile
+    addCollisionBox(ix + lit623[27], iy + lit623[9], k681[1], lit623[29]);
+    addBoxTex(ix - k681[43], iy + lit623[9], k681[0], k681[11], k681[11], lit623[30], makeColor(200, 230, 235), TEX_FLOOR_TILE, -1); // 508 Dusche
+    addGlowBox(ix - k681[43], iy + lit623[9], k681[11], lit623[19], lit623[31], k681[2], makeColor(255, 214, 140));
+    addCollisionBox(ix - k681[43], iy + lit623[2], lit623[32], lit623[7]);
+    addBoxTex(ix, iy - k681[2], lit623[33], lit623[0], k681[31], lit623[34], makeColor(205, 140, 110), TEX_PLASTER, -1); // 508 Teppich
     addBoxTex(ix+lit623[27],iy+lit623[9],1,lit623[35],lit623[36],lit623[37],makeColor(217,202,177),TEX_STONE,-1);
     addBox(ix+lit623[27],iy+lit623[19],lit623[38],lit623[39],lit623[40],lit623[41],makeColor(50,58,63));
     addBoxTex(ix+lit623[42],iy+lit623[9],lit623[43],lit623[44],lit623[45],lit623[46],makeColor(188,151,108),-1,TEX_WOOD);
     addGlowBox(ix+lit623[47],iy+lit623[9],lit623[32],lit623[48],lit623[49],lit623[50],makeColor(252,215,156));
-    addMeshInst(MESH_POT, ix - lit623[26], iy + lit623[51], 0.0f, 0.0f, 2.0f, 2.0f, lit623[6], 133, 138, 128, 30.0f);
-    addBoxTex(ix + lit623[32], iy - lit623[51], 0.0f, lit623[52], lit623[52], lit623[34], makeColor(90, 85, 80), TEX_METAL, TEX_METAL); // 514 Lampenfuss
+    addMeshInst(MESH_POT, ix - lit623[26], iy + lit623[51], k681[0], k681[0], k681[31], k681[31], lit623[6], 133, 138, 128, k681[108]);
+    addBoxTex(ix + lit623[32], iy - lit623[51], k681[0], lit623[52], lit623[52], lit623[34], makeColor(90, 85, 80), TEX_METAL, TEX_METAL); // 514 Lampenfuss
     addBoxTex(ix + lit623[32], iy - lit623[51], lit623[34], lit623[34], lit623[34], lit623[26], makeColor(120, 115, 110), TEX_METAL, TEX_METAL); // 514 Lampenschaft
     addBoxTex(ix + lit623[32], iy - lit623[51], lit623[2], lit623[53], lit623[53], lit623[7], makeColor(250, 225, 175), TEX_PLASTER, TEX_PLASTER); // 514 Lampenschirm
     addBoxTex(ix + lit623[32], iy - lit623[51], lit623[54], lit623[7], lit623[7], lit623[34], makeColor(210, 185, 140), TEX_PLASTER, TEX_PLASTER); // 514 Schirmkappe
-    addBoxTex(ix - lit623[18], iy - lit623[55], lit623[56], lit623[6], lit623[57], 1.0f, makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
-    addBoxTex(ix + lit623[58], iy - lit623[55], lit623[56], lit623[6], lit623[57], 1.0f, makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
+    addBoxTex(ix - lit623[18], iy - lit623[55], lit623[56], lit623[6], lit623[57], k681[1], makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
+    addBoxTex(ix + lit623[58], iy - lit623[55], lit623[56], lit623[6], lit623[57], k681[1], makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
 }
 // Detail je Mesh-Haus (11 Boxen = 132 Dreiecke zusaetzlich zum
 // 240/222-Dreiecke-Mesh): Vordach mit Leuchtkante, Haustuerlampe,
@@ -14166,34 +14255,34 @@ static void addHouseDetail(const VillageBuilding *b, int hm, float mw, float md,
         0.12f, 3.05f, 0.10f, 0.74f,
     };
     float sx = b->w / mw, sy = b->d / md;
-    float dir = b->tuerNord ? 1.0f : -1.0f;
-    float flip = b->tuerNord ? 1.0f : -1.0f;
+    float dir = b->tuerNord ? k681[1] : -k681[1];
+    float flip = b->tuerNord ? k681[1] : -k681[1];
     float doorOffX = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[0] : lit623[1];
     float doorOffY = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[2] : lit623[3];
-    float chimOffX = (hm == MESH_HOUSE_C_HD) ? 0.0f : ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? lit623[1] : -lit623[4]); // 566f: C-Schornstein x=0
+    float chimOffX = (hm == MESH_HOUSE_C_HD) ? k681[0] : ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? lit623[1] : -lit623[4]); // 566f: C-Schornstein x=0
     float chimTopZ = ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[5] : lit623[6]) * hsz; // Schornstein in neuer Vertikalskalierung
-        float cdx611 = b->x, cdy611 = b->y + 12.0f; // 611: Schornstein nahe Ortskern (0,-12) sammeln
-        if (fx611SmokeState[2] < 6.0f && cdx611 * cdx611 + cdy611 * cdy611 < 55.0f * 55.0f) {
+        float cdx611 = b->x, cdy611 = b->y + k681[8]; // 611: Schornstein nahe Ortskern (0,-12) sammeln
+        if (fx611SmokeState[2] < k681[9] && cdx611 * cdx611 + cdy611 * cdy611 < k681[10] * k681[10]) {
             int cn611 = (int)fx611SmokeState[2];
             fx611Chim[cn611][0] = b->x + flip * chimOffX * sx; fx611Chim[cn611][1] = b->y; fx611Chim[cn611][2] = chimTopZ;
-            fx611SmokeState[2] += 1.0f;
+            fx611SmokeState[2] += k681[1];
         }
     float dx2 = b->x + flip * doorOffX * sx;
     float fy2 = b->y + dir * doorOffY * sy;
     RGBA roofD = makeColor(120, 74, 58), stone = makeColor(150, 146, 136);
-    addBoxTex(dx2, fy2 + dir * lit623[7], lit623[8] * hsz, 1.5f, lit623[9], lit623[10], makeColor(215, 150, 115), TEX_ROOF, TEX_ROOF); // 508 Vordach
-    addGlowBox(dx2, fy2 + dir * lit623[11], lit623[12] * hsz, 1.5f, lit623[13], lit623[14], makeColor(255, 196, 105));
+    addBoxTex(dx2, fy2 + dir * lit623[7], lit623[8] * hsz, k681[11], lit623[9], lit623[10], makeColor(215, 150, 115), TEX_ROOF, TEX_ROOF); // 508 Vordach
+    addGlowBox(dx2, fy2 + dir * lit623[11], lit623[12] * hsz, k681[11], lit623[13], lit623[14], makeColor(255, 196, 105));
     addGlowBox(dx2 - flip * lit623[15], fy2 + dir * lit623[14], lit623[16] * hsz, lit623[17], lit623[18], lit623[19],
                makeColor(255, 214, 140)); // Haustuerlampe
     float bedX = dx2 + flip * lit623[20]; // Blumenbeet neben der Tuer
-    addBoxTex(bedX, fy2 + dir * lit623[7], 0.0f, lit623[21], 0.5f, lit623[17], makeColor(160, 135, 95), TEX_GRAVEL, TEX_GRAVEL); // 508 Beet
+    addBoxTex(bedX, fy2 + dir * lit623[7], k681[0], lit623[21], k681[2], lit623[17], makeColor(160, 135, 95), TEX_GRAVEL, TEX_GRAVEL); // 508 Beet
     addBoxTex(bedX, fy2 + dir * lit623[7], lit623[17], lit623[22], lit623[23], lit623[24], makeColor(120, 180, 100), TEX_HEDGE, TEX_HEDGE); // 508 Strauch
     addGlowBox(bedX - lit623[25], fy2 + dir * lit623[7], lit623[25], lit623[14], lit623[14], lit623[14], makeColor(214, 84, 84));
     addGlowBox(bedX + lit623[25], fy2 + dir * lit623[7], lit623[25], lit623[14], lit623[14], lit623[14], makeColor(240, 214, 110));
     addBoxTex(dx2, fy2 + dir * lit623[26], -lit623[27], lit623[28], lit623[29], lit623[30], stone, TEX_STONE, -1); // 508 Schrittplatten
     addBoxTex(dx2, fy2 + dir * lit623[31], -lit623[27], lit623[28], lit623[29], lit623[30], makeColor(205, 200, 188), TEX_STONE, -1); // 508
-    float pipeX = b->x - flip * (b->w * 0.5f - lit623[24]); // Fallrohr Front-Ecke
-    addBoxTex(pipeX, fy2 + dir * lit623[32], 0.0f, lit623[32], lit623[32], lit623[33] * hsz, makeColor(140, 145, 150), TEX_METAL, TEX_METAL); // 508 Fallrohr
+    float pipeX = b->x - flip * (b->w * k681[2] - lit623[24]); // Fallrohr Front-Ecke
+    addBoxTex(pipeX, fy2 + dir * lit623[32], k681[0], lit623[32], lit623[32], lit623[33] * hsz, makeColor(140, 145, 150), TEX_METAL, TEX_METAL); // 508 Fallrohr
     addBoxTex(b->x + flip * chimOffX * sx, b->y, chimTopZ - lit623[34], lit623[35], lit623[35], lit623[24], stone, TEX_STONE, TEX_STONE); // 508 Schornsteinkappe
 }
 // 476: facade coordinates in metres, origin at the entrance, +Y into shop.
@@ -14223,72 +14312,72 @@ struct Shop476 {
     }
     void panel(int slot,float u,float v,float z,float w) const {
         float h=w*63.f/(slot==SIGN_SPARKASSE?191.f:slot==SIGN_BAUMARKT?163.f:255.f);
-        part(u,v,z-h*.5f-.06f,w+.12f,.15f,h+.12f,makeColor(42,52,59));
-        v-=.095f;
-        addSignQuad(slot,x+c*u-s*v,y+s*u+c*v,z,w,h,a-1.57079633f);
+        part(u,v,z-h*k681[2]-k681[56],w+k681[266],k681[58],h+k681[266],makeColor(42,52,59));
+        v-=k681[319];
+        addSignQuad(slot,x+c*u-s*v,y+s*u+c*v,z,w,h,a-k681[559]);
     }
     void front(int kind,float width,bool full) const {
         RGBA red=makeColor(199,25,38), dark=makeColor(40,54,64), silver=makeColor(183,195,201);
         RGBA trim=kind==1?red:dark;
-        float half=width*.5f;
+        float half=width*k681[2];
         // Glazing, transoms and shopfront piers. Preserve the Armenian plaque.
         for(int side=-1;side<=1;side+=2) {
-            float m=side*(half+.75f)*.5f, span=half-1.55f;
-            float sill=kind==1?1.52f:.39f;
-            part(m,-.25f,sill,span,.13f,2.7f-sill,trim,TEX_STONE); // 514
-            part(m,-.34f,sill+.09f,span-.2f,.07f,2.51f-sill,makeColor(114,159,171),-1,true);
+            float m=side*(half+k681[156])*k681[2], span=half-k681[443];
+            float sill=kind==1?k681[444]:k681[335];
+            part(m,-k681[65],sill,span,k681[318],k681[445]-sill,trim,TEX_STONE); // 514
+            part(m,-k681[324],sill+k681[29],span-k681[20],k681[271],k681[446]-sill,makeColor(114,159,171),-1,true);
             for(int j=-1;j<=1;j++)
-                part(m+j*span*.245f,-.395f,sill+.05f,.07f,.06f,2.6f-sill,trim,TEX_STONE); // 514
-            part(side*1.01f,-.29f,0,.18f,.22f,2.78f,trim,TEX_STONE); // 514 Pfeiler
+                part(m+j*span*k681[338],-k681[447],sill+k681[293],k681[271],k681[56],k681[448]-sill,trim,TEX_STONE); // 514
+            part(side*k681[449],-k681[450],0,k681[22],k681[52],k681[451],trim,TEX_STONE); // 514 Pfeiler
             if(kind==0) {
-                part(m,-.24f,5.25f,span,.12f,1.49f,silver);
-                part(m,-.32f,5.35f,span-.21f,.08f,1.27f,makeColor(108,149,164),-1,true);
-                part(m,-.38f,5.32f,.11f,.06f,1.34f,dark);
+                part(m,-k681[26],k681[322],span,k681[266],k681[452],silver);
+                part(m,-k681[350],k681[453],span-k681[308],k681[21],k681[267],makeColor(108,149,164),-1,true);
+                part(m,-k681[273],k681[454],k681[455],k681[56],k681[456],dark);
             }
         }
-        part(0,-.29f,2.55f,2.22f,.22f,.22f,trim,TEX_STONE); // 514 Sturzbox
-        if(full) part(0,-.19f,0,1.86f,.1f,2.52f,makeColor(67,100,112));
+        part(0,-k681[450],k681[323],k681[332],k681[52],k681[52],trim,TEX_STONE); // 514 Sturzbox
+        if(full) part(0,-k681[100],0,k681[457],k681[23],k681[458],makeColor(67,100,112));
         if(kind==1) {
-            part(0,-.26f,2.79f,width,.18f,3.8f,silver,TEX_METAL);
+            part(0,-k681[51],k681[459],width,k681[22],k681[428],silver,TEX_METAL);
             for(int j=-2;j<=2;j++) if(j)
-                part(j*width*.235f,-.4f,0,.43f,.43f,6.65f,makeColor(154,75,53),TEX_BRICK);
-            part(0,-1.55f+k660[12],6.52f,width+.4f,3.55f-k660[13],.19f,dark,TEX_METAL); // 660: schwebende Pergola-Platte -> buendige Dachkante
-            for(int j=-2;j<=2;j++) part(j*width*.22f,-1.67f+k660[12],6.32f,.13f,3.26f-k660[13],.2f,silver); // 660
-            panel(SIGN_BAUMARKT,0,-.51f,4.52f,full?7.6f:5.95f);
+                part(j*width*k681[460],-k681[60],0,k681[327],k681[327],k681[461],makeColor(154,75,53),TEX_BRICK);
+            part(0,-k681[443]+k660[12],k681[462],width+k681[60],k681[357]-k660[13],k681[100],dark,TEX_METAL); // 660: schwebende Pergola-Platte -> buendige Dachkante
+            for(int j=-2;j<=2;j++) part(j*width*k681[52],-k681[463]+k660[12],k681[464],k681[318],k681[465]-k660[13],k681[20],silver); // 660
+            panel(SIGN_BAUMARKT,0,-k681[466],k681[467],full?k681[468]:k681[306]);
         } else if(kind==0) {
-            part(0,-.64f,2.76f,width,1.39f,.21f,dark);
-            part(0,-1.36f,2.77f,width,.08f,.18f,red,-1,true);
-            panel(SIGN_SPARKASSE,0,-.36f,4.27f,full?6.35f:5.65f);
-            part(-1.5f,-.51f,.12f,.77f,.32f,1.74f,red);
-            part(-1.5f,-.69f,.92f,.54f,.07f,.46f,dark);
-            part(-1.5f,-.74f,.99f,.41f,.05f,.31f,makeColor(146,218,230),-1,true);
+            part(0,-k681[313],k681[469],width,k681[470],k681[308],dark);
+            part(0,-k681[471],k681[472],width,k681[21],k681[22],red,-1,true);
+            panel(SIGN_SPARKASSE,0,-k681[311],k681[473],full?k681[474]:k681[475]);
+            part(-k681[11],-k681[466],k681[266],k681[307],k681[350],k681[476],red);
+            part(-k681[11],-k681[477],k681[355],k681[104],k681[271],k681[356],dark);
+            part(-k681[11],-k681[478],k681[401],k681[479],k681[293],k681[480],makeColor(146,218,230),-1,true);
         } else {
-            part(0,-.46f,3.77f,width,1.1f,.56f,dark);
-            part(0,-1.04f,3.82f,width,.08f,.105f,makeColor(42,223,246),-1,true);
+            part(0,-k681[356],k681[481],width,k681[284],k681[482],dark);
+            part(0,-k681[345],k681[483],width,k681[21],k681[484],makeColor(42,223,246),-1,true);
         }
     }
     void apron(float u,float v,float width,float depth,int tex) const {
         int start=numCpuBoxes;
-        part(u,v,-.205f,width,depth,.165f,makeColor(152,151,144));
+        part(u,v,-k681[36],width,depth,k681[37],makeColor(152,151,144));
         if(numCpuBoxes>start) cpuBoxes[start].texTop=tex;
     }
     void pumps(float width,float depth,bool full) const {
         RGBA mint=makeColor(106,192,178), navy=makeColor(28,56,66), led=makeColor(39,225,249);
-        float shift=full?0.f:.58f, base=full?4.45f:4.68f; // 586: Ortskern-Dach 0,02 ueber Shop-Dachplatte (4,66), kein Durchstoss des Schildbands (3,77..4,33)
-        float edge=shift-depth*.5f;
-        part(0,shift,base,width,depth,.58f,navy,TEX_METAL);
-        part(0,edge,base+.04f,width,.1f,.12f,led,-1,true);
-        part(0,shift,base-.06f,width-.33f,depth-.34f,.09f,makeColor(203,210,207),TEX_METAL); // 508 A1: Baldachin/Band an Shop476-Pumpen
-        panel(SIGN_TANKSTELLE,0,edge-.13f,base+.21f,full?6.4f:3.82f);
+        float shift=full?0.f:k681[517], base=full?k681[601]:k681[602]; // 586: Ortskern-Dach 0,02 ueber Shop-Dachplatte (4,66), kein Durchstoss des Schildbands (3,77..4,33)
+        float edge=shift-depth*k681[2];
+        part(0,shift,base,width,depth,k681[517],navy,TEX_METAL);
+        part(0,edge,base+k681[272],width,k681[23],k681[266],led,-1,true);
+        part(0,shift,base-k681[56],width-k681[336],depth-k681[324],k681[29],makeColor(203,210,207),TEX_METAL); // 508 A1: Baldachin/Band an Shop476-Pumpen
+        panel(SIGN_TANKSTELLE,0,edge-k681[318],base+k681[308],full?k681[349]:k681[483]);
         for(int i=-1;i<=1;i+=2) {
             float u=i*(full?6.f:2.f);
-            part(u,0,.025f,1.22f,.80f,.14f,navy,TEX_METAL); // 508 A1 Sockel // 586: schmaler (Pumpenreihe frei von der Fahrbahn)
-            part(u,0,.15f,.93f,.62f,1.83f,makeColor(255,135,35),TEX_METAL,false,full); // 514 Pumpenkoerper orange
-            part(u,-.34f,1.15f,.76f,.09f,.64f,navy,TEX_METAL); // 508 A1 Anzeigeumfeld
-            part(u,-.40f,1.43f,.52f,.05f,.24f,makeColor(187,231,222),-1,true);
-            part(u+.52f,0,.39f,.095f,.27f,1.37f,navy,TEX_METAL); // 508 A1 Schlauchbox
-            part(u,0,base-.1f,1.1f,.46f,.06f,makeColor(250,248,213),-1,true);
-            part(i*(full?8.f:5.48f),.68f,0,.34f,.36f,base,mint,TEX_METAL,false,true); // 508 A1: Saeule an Shop476-Pumpen
+            part(u,0,k681[310],k681[526],k681[305],k681[27],navy,TEX_METAL); // 508 A1 Sockel // 586: schmaler (Pumpenreihe frei von der Fahrbahn)
+            part(u,0,k681[58],k681[361],k681[3],k681[502],makeColor(255,135,35),TEX_METAL,false,full); // 514 Pumpenkoerper orange
+            part(u,-k681[324],k681[59],k681[342],k681[29],k681[313],navy,TEX_METAL); // 508 A1 Anzeigeumfeld
+            part(u,-k681[60],k681[603],k681[25],k681[293],k681[26],makeColor(187,231,222),-1,true);
+            part(u+k681[25],0,k681[335],k681[319],k681[321],k681[518],navy,TEX_METAL); // 508 A1 Schlauchbox
+            part(u,0,base-k681[23],k681[284],k681[356],k681[56],makeColor(250,248,213),-1,true);
+            part(i*(full?8.f:k681[438]),k681[89],0,k681[324],k681[311],base,mint,TEX_METAL,false,true); // 508 A1: Saeule an Shop476-Pumpen
         }
     }
 };
@@ -14340,8 +14429,8 @@ static Kind493 kind493(const VillageBuilding *b) {
     if(b->typ==4) return HOME493;
     if(b->w*b->d>=570 || b->w>=42) return HALL493;
     if(b->w>=23 && b->d>=7) return BARN493;
-    if(b->hoehe<=3.2f && b->d<=6.5f && b->w>=4.5f && b->w<=11) return CARPORT493; // 505 (R1-S2b.2)
-    if(b->d<=4.2f && b->w<=9 && b->hoehe<=3.5f) return GARAGE493;
+    if(b->hoehe<=k681[279] && b->d<=k681[76] && b->w>=k681[77] && b->w<=11) return CARPORT493; // 505 (R1-S2b.2)
+    if(b->d<=k681[515] && b->w<=9 && b->hoehe<=k681[43]) return GARAGE493;
     return HOME493;
 #endif
 }
@@ -14375,9 +14464,9 @@ struct Frame522d3 {
     }
     void wallCol(float u, float v, float w, float d) const {
         float px, py; pt(u, v, px, py);
-        float ex = fabsf(c) * w * .5f + fabsf(s) * d * .5f;
-        float ey = fabsf(s) * w * .5f + fabsf(c) * d * .5f;
-        int ci = addWallCol(px, py, ex * 2.0f, ey * 2.0f);
+        float ex = fabsf(c) * w * k681[2] + fabsf(s) * d * k681[2];
+        float ey = fabsf(s) * w * k681[2] + fabsf(c) * d * k681[2];
+        int ci = addWallCol(px, py, ex * k681[31], ey * k681[31]);
         if (ci >= 0) oriented482[ci] = 1;
     }
     void colAt(float u, float v, float w, float d) const {
@@ -14386,18 +14475,18 @@ struct Frame522d3 {
                         fabsf(s) * w + fabsf(c) * d);
     }
     void tiles(float L, float B) const {
-        int nx = 1 + (int)(L / 3.0f), ny = 1 + (int)(B / 3.0f);
+        int nx = 1 + (int)(L / k681[18]), ny = 1 + (int)(B / k681[18]);
         float dw = L / nx, dd = B / ny;
         for (int i = 0; i < nx; i++) for (int j = 0; j < ny; j++)
-            colAt((i + .5f) * dw - .5f * L, (j + .5f) * dd - .5f * B, dw, dd);
+            colAt((i + k681[2]) * dw - k681[2] * L, (j + k681[2]) * dd - k681[2] * B, dw, dd);
     }
 };
 // Kulissen-Block: Wandkasten + Dachplatte + Kachel-Kollision.
 static void block522d3(float cx, float cy, float angDeg, float L, float B,
                        float H, RGBA wall, RGBA roof, int texSide) {
-    Frame522d3 f(cx, cy, angDeg * 0.01745329f);
+    Frame522d3 f(cx, cy, angDeg * k681[63]);
     f.box(0, 0, 0, L, B, H, wall, -1, texSide, 0, 0);
-    f.box(0, 0, H, L + 0.3f, B + 0.3f, 0.3f, roof, TEX_ROOF, -1, 0, 0);
+    f.box(0, 0, H, L + k681[28], B + k681[28], k681[28], roof, TEX_ROOF, -1, 0, 0);
     f.tiles(L, B);
 }
 static void buildSchule522d3(const VillageBuilding *b) {
@@ -14596,30 +14685,30 @@ static void buildFeuerwehr522d4(const VillageBuilding *b) {
     // Tore an die verbaute Front, keine zweite Huelle. Die alte
     // Kulisse (feuerwehr-kern) und das alte Tor entfallen (s. unten).
     (void)b;
-    Frame522d4 f(lit623[0], -284.102f, -0.4454f);
+    Frame522d4 f(lit623[0], -k681[92], -k681[93]);
     const float tu = lit623[1];
     RGBA tor = makeColor(178, 40, 32), torD = makeColor(120, 28, 22);
     RGBA band = makeColor(238, 240, 236);
     for (int t = 0; t < 2; t++) {
-        float vv = t == 0 ? 3.5f : 11.0f;
+        float vv = t == 0 ? k681[43] : k681[49];
         int tn = f.box(tu, vv, 0, lit623[2], lit623[3], lit623[4], tor, -1, -1, 0, 0); // Torblatt
         if (tn >= 0) d4Wall482[tn] = 1;
         for (int s2 = 0; s2 < 3; s2++)
-            f.box(tu + lit623[5], vv, 0.5f + s2 * lit623[6], lit623[7], lit623[4], lit623[8], torD, -1, -1, 0, 0);
+            f.box(tu + lit623[5], vv, k681[2] + s2 * lit623[6], lit623[7], lit623[4], lit623[8], torD, -1, -1, 0, 0);
         f.box(tu + lit623[8], vv, lit623[9], lit623[10], lit623[11], lit623[12], band, -1, -1, 0, 0); // Oberlichtkante
-        f.box(tu + lit623[12], vv, 4.02f, lit623[12], 0.5f, lit623[13], makeColor(255, 80, 60), -1, -1, 0, 1); // Warnleuchte
+        f.box(tu + lit623[12], vv, k681[94], lit623[12], k681[2], lit623[13], makeColor(255, 80, 60), -1, -1, 0, 1); // Warnleuchte
         // Tor-Kollision: markierte CpuBox (shape482), keine WallCol
     }
     for (int p2 = 0; p2 < 3; p2++) {
-        float vv = p2 == 0 ? lit623[14] : (p2 == 1 ? 7.25f : lit623[15]);
-        int pn2 = f.box(tu, vv, 0, lit623[16], lit623[17], 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 0, 0); // 522d4fix: Pattern 0 (KSK-Boden-Cull, s. Bericht)
+        float vv = p2 == 0 ? lit623[14] : (p2 == 1 ? k681[95] : lit623[15]);
+        int pn2 = f.box(tu, vv, 0, lit623[16], lit623[17], k681[44], makeColor(196, 192, 178), -1, TEX_PLASTER, 0, 0); // 522d4fix: Pattern 0 (KSK-Boden-Cull, s. Bericht)
         if (pn2 >= 0) d4Wall482[pn2] = 1;
         // Pfeiler-Kollision markiert (s. o.)
     }
-    f.box(tu + lit623[18], 7.25f, lit623[4], lit623[19], lit623[20], lit623[21], band, -1, -1, 0, 0); // Sturz/Balance
-    f.box(tu + lit623[22], 7.25f, lit623[23], lit623[12], lit623[24], lit623[25], tor, -1, -1, 0, 0); // Schildband FEUERWEHR (rot, kein Text-Slot)
-    f.box(tu + lit623[22], 7.25f - 5.0f, lit623[23], lit623[26], lit623[27], lit623[25], band, -1, -1, 0, 0);
-    f.box(tu + lit623[22], 7.25f + 5.0f, lit623[23], lit623[26], lit623[27], lit623[25], band, -1, -1, 0, 0);
+    f.box(tu + lit623[18], k681[95], lit623[4], lit623[19], lit623[20], lit623[21], band, -1, -1, 0, 0); // Sturz/Balance
+    f.box(tu + lit623[22], k681[95], lit623[23], lit623[12], lit623[24], lit623[25], tor, -1, -1, 0, 0); // Schildband FEUERWEHR (rot, kein Text-Slot)
+    f.box(tu + lit623[22], k681[95] - k681[96], lit623[23], lit623[26], lit623[27], lit623[25], band, -1, -1, 0, 0);
+    f.box(tu + lit623[22], k681[95] + k681[96], lit623[23], lit623[26], lit623[27], lit623[25], band, -1, -1, 0, 0);
 }
 static void buildBahnhof522d4(const VillageBuilding *b) {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
@@ -14648,18 +14737,18 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
     RGBA roofB = makeColor(74, 78, 90); // 522e: anthrazit wie Hauptdach (DOP)
     f.box(0, 0, -lit623[5], W, D, lit623[6], makeColor(196, 192, 178), TEX_STONE, -1, 1, 0); // Boden
-    float segW = (W - gap) * 0.5f;
+    float segW = (W - gap) * k681[2];
     // Ostwand (+v, Bahnsteigseite) mit Tuerluecke.
-    f.wall(-gap * 0.5f - segW * 0.5f, D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
-    f.wall(gap * 0.5f + segW * 0.5f, D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
-    f.box(0, D * 0.5f, 2.50f, gap + lit623[7], wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0); // Sturz
+    f.wall(-gap * k681[2] - segW * k681[2], D * k681[2], segW, wt, wallH, wall, wallB, TEX_PLASTER);
+    f.wall(gap * k681[2] + segW * k681[2], D * k681[2], segW, wt, wallH, wall, wallB, TEX_PLASTER);
+    f.box(0, D * k681[2], k681[70], gap + lit623[7], wt, wallH - k681[70], wallB, -1, TEX_PLASTER, 0, 0); // Sturz
     // Westwand (-v, Strassenzugang): offene Luecke ohne Tuerblatt.
-    f.wall(-gap * 0.5f - segW * 0.5f, -D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
-    f.wall(gap * 0.5f + segW * 0.5f, -D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
-    f.box(0, -D * 0.5f, 2.50f, gap + lit623[7], wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0);
+    f.wall(-gap * k681[2] - segW * k681[2], -D * k681[2], segW, wt, wallH, wall, wallB, TEX_PLASTER);
+    f.wall(gap * k681[2] + segW * k681[2], -D * k681[2], segW, wt, wallH, wall, wallB, TEX_PLASTER);
+    f.box(0, -D * k681[2], k681[70], gap + lit623[7], wt, wallH - k681[70], wallB, -1, TEX_PLASTER, 0, 0);
     // Giebelwaende N/S (u -/+).
-    f.wall(-W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
-    f.wall(W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
+    f.wall(-W * k681[2], 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
+    f.wall(W * k681[2], 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
     // 522e: Fassade mit Sockel, Gesims und Fenstern mit Zargen
     // (Kirchen-Sprache): Erdgeschoss Ost/West gerahmt, Obergeschoss
     // Scheiben, Giebel Erdgeschoss + Dachfenster im Prisma. Glas warm
@@ -14670,29 +14759,29 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
         RGBA sock522e = makeColor(100, 94, 84);
         RGBA glas522e = makeColor(255, 196, 105);
         for (int s2 = -1; s2 <= 1; s2 += 2) {
-            float so522e = s2 * (D * 0.5f + lit623[8]);
-            f.box(-lit623[9], so522e, 0.0f, lit623[10], lit623[11], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
-            f.box(lit623[9], so522e, 0.0f, lit623[10], lit623[11], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
-            f.box(s2 * (W * 0.5f + lit623[8]), 0, 0.0f, lit623[11], D + lit623[13], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
-            f.box(0, s2 * (D * 0.5f + lit623[14]), wallH - lit623[15], W + lit623[4], lit623[16], lit623[17], sock522e, -1, TEX_STONE, 0, 0); // Gesims Langseiten
+            float so522e = s2 * (D * k681[2] + lit623[8]);
+            f.box(-lit623[9], so522e, k681[0], lit623[10], lit623[11], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(lit623[9], so522e, k681[0], lit623[10], lit623[11], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(s2 * (W * k681[2] + lit623[8]), 0, k681[0], lit623[11], D + lit623[13], lit623[12], sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(0, s2 * (D * k681[2] + lit623[14]), wallH - lit623[15], W + lit623[4], lit623[16], lit623[17], sock522e, -1, TEX_STONE, 0, 0); // Gesims Langseiten
             for (int s3 = -1; s3 <= 1; s3 += 2) {
-                f.box(s3 * lit623[18], s2 * (D * 0.5f + lit623[19]), lit623[20], lit623[21], lit623[22], lit623[23], trim522e, -1, -1, 0, 0); // Zarge EG
-                f.box(s3 * lit623[18], s2 * (D * 0.5f + lit623[24]), lit623[25], lit623[26], lit623[6], lit623[27], glas522e, -1, -1, 0, 1); // Scheibe EG
-                f.box(s3 * lit623[28], s2 * (D * 0.5f + lit623[19]), lit623[29], 1.00f, lit623[6], 1.25f, glas522e, -1, -1, 0, 1); // Scheibe OG
-                f.box(s3 * lit623[30], s2 * (D * 0.5f + lit623[19]), lit623[29], 1.00f, lit623[6], 1.25f, glas522e, -1, -1, 0, 1);
+                f.box(s3 * lit623[18], s2 * (D * k681[2] + lit623[19]), lit623[20], lit623[21], lit623[22], lit623[23], trim522e, -1, -1, 0, 0); // Zarge EG
+                f.box(s3 * lit623[18], s2 * (D * k681[2] + lit623[24]), lit623[25], lit623[26], lit623[6], lit623[27], glas522e, -1, -1, 0, 1); // Scheibe EG
+                f.box(s3 * lit623[28], s2 * (D * k681[2] + lit623[19]), lit623[29], k681[1], lit623[6], k681[71], glas522e, -1, -1, 0, 1); // Scheibe OG
+                f.box(s3 * lit623[30], s2 * (D * k681[2] + lit623[19]), lit623[29], k681[1], lit623[6], k681[71], glas522e, -1, -1, 0, 1);
             }
-            f.box(s2 * (W * 0.5f + lit623[17]), 0, 1.0f, lit623[6], lit623[25], lit623[27], glas522e, -1, -1, 0, 1); // Giebel EG
-            f.box(s2 * (W * 0.5f), 0, 9.05f, lit623[6], lit623[31], lit623[32], glas522e, -1, -1, 0, 1); // Giebel Dachfenster
+            f.box(s2 * (W * k681[2] + lit623[17]), 0, k681[1], lit623[6], lit623[25], lit623[27], glas522e, -1, -1, 0, 1); // Giebel EG
+            f.box(s2 * (W * k681[2]), 0, k681[72], lit623[6], lit623[31], lit623[32], glas522e, -1, -1, 0, 1); // Giebel Dachfenster
         }
         // Tuerzargen Ost (Bahnsteigtuer): zwei Pfosten + Sturzleiste.
-        f.box(-lit623[20], D * 0.5f + lit623[22], 0.0f, lit623[33], lit623[15], 2.50f, trim522e, -1, -1, 0, 0);
-        f.box(lit623[20], D * 0.5f + lit623[22], 0.0f, lit623[33], lit623[15], 2.50f, trim522e, -1, -1, 0, 0);
-        f.box(0, D * 0.5f + lit623[22], 2.50f, 2.24f, lit623[15], lit623[33], trim522e, -1, -1, 0, 0);
+        f.box(-lit623[20], D * k681[2] + lit623[22], k681[0], lit623[33], lit623[15], k681[70], trim522e, -1, -1, 0, 0);
+        f.box(lit623[20], D * k681[2] + lit623[22], k681[0], lit623[33], lit623[15], k681[70], trim522e, -1, -1, 0, 0);
+        f.box(0, D * k681[2] + lit623[22], k681[70], k681[73], lit623[15], lit623[33], trim522e, -1, -1, 0, 0);
     }
     // Decke + Leuchten.
     f.box(0, 0, wallH - lit623[6], W - lit623[22], D - lit623[22], lit623[22], makeColor(206, 198, 180), -1, -1, 0, 0);
-    f.box(-2.5f, 0, wallH - lit623[34], lit623[35], lit623[12], lit623[22], makeColor(255, 214, 140), -1, -1, 0, 1);
-    f.box(2.5f, 0, wallH - lit623[34], lit623[35], lit623[12], lit623[22], makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(-k681[70], 0, wallH - lit623[34], lit623[35], lit623[12], lit623[22], makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(k681[70], 0, wallH - lit623[34], lit623[35], lit623[12], lit623[22], makeColor(255, 214, 140), -1, -1, 0, 1);
     // 522e: Echtes Satteldach statt Box-Treppe: Giebelprisma
     // (Pattern 8, emitGable412 wie bei PAK-Hausern) + zwei geneigte
     // Dachplatten + Firstkasten. First 11,14 m, Traufe 8,21 m (LoD2),
@@ -14702,17 +14791,17 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     {
         int gn522e = f.box(0, 0, wallH, W - lit623[22], D - lit623[7], lit623[36], wall, -1, TEX_PLASTER, 8, 0);
         if (gn522e >= 0) cpuBoxes[gn522e].rad += lit623[37]; // 412: Spitzecken im Cull-Radius
-        float eaveV522e = D * 0.5f + lit623[38], eaveZ522e = wallH - lit623[24];
-        float ridgeZ522e = 11.14f;
+        float eaveV522e = D * k681[2] + lit623[38], eaveZ522e = wallH - lit623[24];
+        float ridgeZ522e = k681[74];
         float slope522e = sqrtf(eaveV522e * eaveV522e + (ridgeZ522e - eaveZ522e) * (ridgeZ522e - eaveZ522e));
         float cosA522e = eaveV522e / slope522e, sinA522e = (ridgeZ522e - eaveZ522e) / slope522e;
         for (int s2 = -1; s2 <= 1; s2 += 2) {
             float cen522e[3];
             float px522e, py522e;
-            f.pt(0, s2 * eaveV522e * 0.5f, px522e, py522e);
+            f.pt(0, s2 * eaveV522e * k681[2], px522e, py522e);
             cen522e[0] = px522e; cen522e[1] = py522e;
-            cen522e[2] = (ridgeZ522e + eaveZ522e) * 0.5f;
-            float axA522e[3] = {f.c, f.s, 0.0f};
+            cen522e[2] = (ridgeZ522e + eaveZ522e) * k681[2];
+            float axA522e[3] = {f.c, f.s, k681[0]};
             float axB522e[3], axN522e[3];
             if (s2 > 0) { // Osthang: Achse hangabwaerts (+v), Normale ost/oben
                 axB522e[0] = -f.s * cosA522e; axB522e[1] = f.c * cosA522e; axB522e[2] = -sinA522e;
@@ -14722,7 +14811,7 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
                 axN522e[0] = f.s * sinA522e; axN522e[1] = -f.c * sinA522e; axN522e[2] = cosA522e;
             }
             int sn522e = appendCpuBox(cen522e, axA522e, axB522e, axN522e,
-                                      (W + lit623[21]) * 0.5f, slope522e * 0.5f, lit623[39], 0.0f,
+                                      (W + lit623[21]) * k681[2], slope522e * k681[2], lit623[39], k681[0],
                                       s2 > 0 ? makeColor(86, 90, 102) : makeColor(74, 78, 90));
             if (sn522e >= 0) {
                 cpuBoxes[sn522e].pattern = 0;
@@ -14733,66 +14822,66 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
         f.box(0, 0, ridgeZ522e - lit623[22], W + lit623[40], lit623[41], lit623[17], makeColor(54, 58, 68), -1, -1, 0, 0); // Firstkasten
     }
     // Haupttuer Ost (Bahnsteig): Scharnier u=-gap/2 bei v=+D/2.
-    float hx, hy; f.pt(-gap * 0.5f, D * 0.5f, hx, hy);
-    registerDoor(b->id, hx, hy, f.c, f.s, f.s, -f.c, gap, 2.50f, 0,
+    float hx, hy; f.pt(-gap * k681[2], D * k681[2], hx, hy);
+    registerDoor(b->id, hx, hy, f.c, f.s, f.s, -f.c, gap, k681[70], 0,
                  makeColor(82, 62, 42), makeColor(255, 196, 105));
-    f.box(0, D * 0.5f + lit623[12], -lit623[42], gap + lit623[13], lit623[32], lit623[22], makeColor(150, 146, 136), -1, -1, 0, 0);
-    f.box(0, D * 0.5f + lit623[12], lit623[43], gap + lit623[31], 1.0f, lit623[6], roofB, TEX_ROOF, -1, 0, 0);
+    f.box(0, D * k681[2] + lit623[12], -lit623[42], gap + lit623[13], lit623[32], lit623[22], makeColor(150, 146, 136), -1, -1, 0, 0);
+    f.box(0, D * k681[2] + lit623[12], lit623[43], gap + lit623[31], k681[1], lit623[6], roofB, TEX_ROOF, -1, 0, 0);
     // Stationsschilder Ost/West (Slot 20 = BAHNHOF HESEPE).
     for (int s2 = -1; s2 <= 1; s2 += 2) {
-        float vv = s2 * (D * 0.5f + lit623[15]);
-        f.box(0, vv, 3.84f, lit623[44], lit623[16], lit623[45], makeColor(238, 240, 236), -1, -1, 0, 0); // 522e: Schildband 11:1 wie Zelle 20
-        float sx3, sy3; f.pt(0, s2 * (D * 0.5f + lit623[13]), sx3, sy3);
+        float vv = s2 * (D * k681[2] + lit623[15]);
+        f.box(0, vv, k681[75], lit623[44], lit623[16], lit623[45], makeColor(238, 240, 236), -1, -1, 0, 0); // 522e: Schildband 11:1 wie Zelle 20
+        float sx3, sy3; f.pt(0, s2 * (D * k681[2] + lit623[13]), sx3, sy3);
         addSignQuad(20, sx3, sy3, lit623[46], lit623[47], lit623[48], s2 > 0 ? ANG + lit623[49] : ANG - lit623[49]); // 522e: Zelle waere 11:1 (addSignTextRun)
     }
     // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
     // Schalter an der Nordwand (u=-W/2): Osttuer -> Raummitte -> Westtuer frei.
-    int sn = f.box(-W * 0.5f + lit623[26], lit623[31], 0, lit623[50], 6.5f, lit623[20], makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
+    int sn = f.box(-W * k681[2] + lit623[26], lit623[31], 0, lit623[50], k681[76], lit623[20], makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
     if (sn >= 0) d4Wall482[sn] = 1;
     // Schalter-Kollision markiert (s. wall)
     // Baenke als markierte Boxen (Sitz+Lehne, Kollision ueber shape482).
     int bn;
-    bn = f.box(-lit623[51], 0.5f, 0, 2.0f, lit623[12], lit623[12], makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
+    bn = f.box(-lit623[51], k681[2], 0, k681[31], lit623[12], lit623[12], makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
-    bn = f.box(lit623[51], 0.5f, 0, 2.0f, lit623[12], lit623[12], makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
+    bn = f.box(lit623[51], k681[2], 0, k681[31], lit623[12], lit623[12], makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
-    f.box(lit623[51], -D * 0.5f + lit623[7], lit623[32], 3.0f, lit623[22], lit623[52], makeColor(248, 248, 244), -1, -1, 0, 0); // 522d4-A2: aus West-Tuer-Achse
-    f.box(-lit623[51], D * 0.5f - lit623[53], lit623[54], lit623[55], lit623[22], lit623[55], makeColor(255, 214, 140), -1, -1, 0, 1); // 522d4-A2: aus Ost-Tuer-Achse
+    f.box(lit623[51], -D * k681[2] + lit623[7], lit623[32], k681[18], lit623[22], lit623[52], makeColor(248, 248, 244), -1, -1, 0, 0); // 522d4-A2: aus West-Tuer-Achse
+    f.box(-lit623[51], D * k681[2] - lit623[53], lit623[54], lit623[55], lit623[22], lit623[55], makeColor(255, 214, 140), -1, -1, 0, 1); // 522d4-A2: aus Ost-Tuer-Achse
     // Zugang West: Vorplatz + Weg zur Strasse (DOP-Pfad).
-    f.box(0, -D * 0.5f - lit623[56], -lit623[5], 9.0f, 4.5f, lit623[22], makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
-    Frame522d4 weg(316.0f, -409.3f, -lit623[16]);
-    weg.box(0, 0, -lit623[5], 28.0f, lit623[57], lit623[22], makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
+    f.box(0, -D * k681[2] - lit623[56], -lit623[5], k681[57], k681[77], lit623[22], makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
+    Frame522d4 weg(k681[78], -k681[79], -lit623[16]);
+    weg.box(0, 0, -lit623[5], k681[80], lit623[57], lit623[22], makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
     // Bahnsteig HES-04: 67,7 m laengs Gleis, Oberkante 0,25 m (begehbar, Review-A1).
-    Frame522d4 st(342.0f, -400.3f, -1.578f);
-    st.box(0, 0, -lit623[58], 67.7f, lit623[36], lit623[59], makeColor(150, 146, 138), TEX_STONE, -1, 0, 0);
-    st.box(0, lit623[60], 0.25f, 67.7f, lit623[4], lit623[42], makeColor(240, 240, 238), -1, -1, 0, 0);
+    Frame522d4 st(k681[81], -k681[82], -k681[83]);
+    st.box(0, 0, -lit623[58], k681[84], lit623[36], lit623[59], makeColor(150, 146, 138), TEX_STONE, -1, 0, 0);
+    st.box(0, lit623[60], k681[65], k681[84], lit623[4], lit623[42], makeColor(240, 240, 238), -1, -1, 0, 0);
     st.box(lit623[61], 0, -lit623[58], lit623[62], lit623[36], lit623[33], makeColor(150, 146, 138), TEX_STONE, -1, 0, 0); // Rampe Sued
     // Wartehalle bei HES-02: 4 Pfosten + Dach + Bank (Ersatz p54-alt).
     for (int i2 = 0; i2 < 4; i2++) {
-        float uu = (i2 & 1) ? 4.5f : -4.5f, vv = (i2 & 2) ? lit623[32] : -lit623[32];
-        int pn = st.box(uu, vv, 0.25f, lit623[33], lit623[33], lit623[63], makeColor(92, 96, 100), -1, -1, 0, 0);
+        float uu = (i2 & 1) ? k681[77] : -k681[77], vv = (i2 & 2) ? lit623[32] : -lit623[32];
+        int pn = st.box(uu, vv, k681[65], lit623[33], lit623[33], lit623[63], makeColor(92, 96, 100), -1, -1, 0, 0);
         if (pn >= 0) d4Wall482[pn] = 1;
         // Pfosten-Kollision markiert
     }
     st.box(0, 0, lit623[64], lit623[65], lit623[66], lit623[33], makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
-    float wx2, wy2; st.pt(0.0f, -lit623[38], wx2, wy2);
-    addMeshInst(MESH_BENCH, wx2, wy2, 0.25f, ANG, lit623[67], lit623[67], lit623[26], 137, 131, 122, 58.0f);
+    float wx2, wy2; st.pt(k681[0], -lit623[38], wx2, wy2);
+    addMeshInst(MESH_BENCH, wx2, wy2, k681[65], ANG, lit623[67], lit623[67], lit623[26], 137, 131, 122, k681[13]);
     // 522e: zweite Bank suedlich + Stationsschilder unter dem
     // Wartehallen-Dach (beidseitig entlang der Gleisachse lesbar).
     {
-        float bx522e, by522e; st.pt(18.0f, -lit623[38], bx522e, by522e);
-        addMeshInst(MESH_BENCH, bx522e, by522e, 0.25f, ANG, lit623[67], lit623[67], lit623[26], 137, 131, 122, 58.0f);
+        float bx522e, by522e; st.pt(k681[85], -lit623[38], bx522e, by522e);
+        addMeshInst(MESH_BENCH, bx522e, by522e, k681[65], ANG, lit623[67], lit623[67], lit623[26], 137, 131, 122, k681[13]);
         float hNx, hNy, hSx, hSy;
         st.pt(-lit623[68], 0, hNx, hNy); st.pt(lit623[68], 0, hSx, hSy);
         addSignQuad(20, hNx, hNy, lit623[63], lit623[57], lit623[69], lit623[49]);
         addSignQuad(20, hSx, hSy, lit623[63], lit623[57], lit623[69], -lit623[49]);
     }
     // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
-    addBox(lit623[70], -395.5f, 0.25f, lit623[16], lit623[16], lit623[63], makeColor(92, 96, 100));
+    addBox(lit623[70], -k681[86], k681[65], lit623[16], lit623[16], lit623[63], makeColor(92, 96, 100));
     if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < MAX_CPU_BOXES) d4Wall482[lastCpuBoxIdx] = 1; // Stele markiert
-    addBox(lit623[70], -395.5f, lit623[71], lit623[22], 3.0f, lit623[55], makeColor(23, 58, 107)); // 522e: Stele-Schildtafel groesser
-    addSignQuad(20, lit623[72], -395.5f, lit623[73], lit623[56], lit623[12], 0.0f); // 522e: zur Tafel gedreht (Normalen +-x) // 586: Quad-Mitte auf Tafelmitte (2,62..3,32)
-    addSignQuad(20, lit623[74], -395.5f, lit623[73], lit623[56], lit623[12], lit623[75]); // 522e
+    addBox(lit623[70], -k681[86], lit623[71], lit623[22], k681[18], lit623[55], makeColor(23, 58, 107)); // 522e: Stele-Schildtafel groesser
+    addSignQuad(20, lit623[72], -k681[86], lit623[73], lit623[56], lit623[12], k681[0]); // 522e: zur Tafel gedreht (Normalen +-x) // 586: Quad-Mitte auf Tafelmitte (2,62..3,32)
+    addSignQuad(20, lit623[74], -k681[86], lit623[73], lit623[56], lit623[12], lit623[75]); // 522e
     // 586: Wartehaeuschen-Verglasung (West+Enden, Ost offen zum
     // Gleis), Fahrkartenautomat, 2 Bahnsteig-lampen, gelber
     // Warnstreifen neben der weissen Kante, Stele-Schildrahmen.
@@ -14899,7 +14988,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         bool isKirche = !strcmp(b->id, "kirche");
         if (!strcmp(b->id, "schule")) { buildSchule522d3(b); return; } // 522d3: gedrehte Huelle HES-10
         if (!strcmp(b->id, "bahnhof")) { buildBahnhof522d4(b); return; } // 522d4: Empfangsgebaude HES-03 orientiert
-        float wallH = isKirche ? 9.5f : (!strcmp(b->id, "haus1") ? lit623[0] : (!strcmp(b->id, "schule") ? lit623[1] : lit623[2])); // Kirche 9,5 m, Schule 7,2 m, haus1 6,8 m, Bahnhof 5,4 m (Spieler ~1,75 m)
+        float wallH = isKirche ? k681[40] : (!strcmp(b->id, "haus1") ? lit623[0] : (!strcmp(b->id, "schule") ? lit623[1] : lit623[2])); // Kirche 9,5 m, Schule 7,2 m, haus1 6,8 m, Bahnhof 5,4 m (Spieler ~1,75 m)
         RGBA roofA = isKirche ? makeColor(84, 90, 104) : makeColor(170, 98, 76);
         RGBA roofB = isKirche ? makeColor(70, 76, 90) : makeColor(146, 82, 64);
         // Tuerblatt: haus1 gesperrt bis Stufe 1 (lockedKind 1), sonst offen.
@@ -14913,22 +15002,22 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // beide Gebaeude kehren oben ueber buildKirche522d2/buildSchule522d3 zurueck.
         if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
             buildPublicInterior(b, 7);
-            addBox(x, y + d * 0.5f + lit623[4], lit623[5], lit623[5], lit623[6], 0.75f, makeColor(238, 240, 236)); // Schildband zur 5,4-m-Fassade
-            addSignTextRun(x, y + d * 0.5f + lit623[7], lit623[8], lit623[9], "BAHNHOF HESEPE",
+            addBox(x, y + d * k681[2] + lit623[4], lit623[5], lit623[5], lit623[6], k681[156], makeColor(238, 240, 236)); // Schildband zur 5,4-m-Fassade
+            addSignTextRun(x, y + d * k681[2] + lit623[7], lit623[8], lit623[9], "BAHNHOF HESEPE",
                            makeColor(23, 58, 107), 1);
-            addBox(x - lit623[10], y + d * 0.5f + lit623[4], 0, lit623[6], lit623[6], lit623[5], makeColor(92, 96, 100));
-            addBox(x + lit623[10], y + d * 0.5f + lit623[4], 0, lit623[6], lit623[6], lit623[5], makeColor(92, 96, 100));
+            addBox(x - lit623[10], y + d * k681[2] + lit623[4], 0, lit623[6], lit623[6], lit623[5], makeColor(92, 96, 100));
+            addBox(x + lit623[10], y + d * k681[2] + lit623[4], 0, lit623[6], lit623[6], lit623[5], makeColor(92, 96, 100));
             // R12: Bahnsteigdach auf vier Saeulen vor der Nordfront
             // (Front +y) plus Fahrplantafel an der Wand.
-            addBox(x - lit623[11], y + d * 0.5f + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
-            addBox(x - lit623[14], y + d * 0.5f + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
-            addBox(x + lit623[14], y + d * 0.5f + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
-            addBox(x + lit623[11], y + d * 0.5f + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
-            addBoxTex(x, y + d * 0.5f + lit623[10], lit623[13], lit623[15], lit623[16], lit623[12], makeColor(116, 122, 134), TEX_ROOF, TEX_METAL); // 514b Bahnsteigdach texturiert
-            addBoxTex(x, y + d * 0.5f + lit623[17], lit623[18], 10.0f, lit623[19], lit623[20], makeColor(86, 90, 98), TEX_METAL, TEX_METAL); // 514b Dachtraufe (Oberkante 3,26 ueber Dach 3,24, kein Z-Kampf)
-            addBox(x + lit623[21], y + d * 0.5f + lit623[4], lit623[22], lit623[23], lit623[24], lit623[14], makeColor(238, 240, 236));
-            addBox(x + lit623[21], y + d * 0.5f + lit623[25], lit623[26], lit623[27], lit623[28], lit623[24], makeColor(23, 58, 107));
-            addBox(x + lit623[21], y + d * 0.5f + lit623[25], 1.25f, lit623[27], lit623[28], lit623[24], makeColor(23, 58, 107));
+            addBox(x - lit623[11], y + d * k681[2] + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
+            addBox(x - lit623[14], y + d * k681[2] + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
+            addBox(x + lit623[14], y + d * k681[2] + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
+            addBox(x + lit623[11], y + d * k681[2] + lit623[10], 0, lit623[12], lit623[12], lit623[13], makeColor(92, 96, 100));
+            addBoxTex(x, y + d * k681[2] + lit623[10], lit623[13], lit623[15], lit623[16], lit623[12], makeColor(116, 122, 134), TEX_ROOF, TEX_METAL); // 514b Bahnsteigdach texturiert
+            addBoxTex(x, y + d * k681[2] + lit623[17], lit623[18], k681[184], lit623[19], lit623[20], makeColor(86, 90, 98), TEX_METAL, TEX_METAL); // 514b Dachtraufe (Oberkante 3,26 ueber Dach 3,24, kein Z-Kampf)
+            addBox(x + lit623[21], y + d * k681[2] + lit623[4], lit623[22], lit623[23], lit623[24], lit623[14], makeColor(238, 240, 236));
+            addBox(x + lit623[21], y + d * k681[2] + lit623[25], lit623[26], lit623[27], lit623[28], lit623[24], makeColor(23, 58, 107));
+            addBox(x + lit623[21], y + d * k681[2] + lit623[25], k681[71], lit623[27], lit623[28], lit623[24], makeColor(23, 58, 107));
         } else { // haus1: Privathaus-Einrichtung am Ort
             buildPrivHausInterior(b);
         }
@@ -14941,28 +15030,28 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // AABB um das gedrehte Rechteck. PS2-tauglich bei 1000+ Haeusern.
         hausBelegInitTables357(); // 357-HAUSBELEG
         float cy7 = cosf(b->yaw), sy7 = sinf(b->yaw);
-        float ax0[3] = {cy7, sy7, 0.0f}, ax1[3] = {-sy7, cy7, 0.0f}, ax2[3] = {0.0f, 0.0f, 1.0f};
-        float wallH = b->hoehe > 0.5f ? b->hoehe * lit623[29] : lit623[30]; // OSM-Massstab angehoben (vorher 3,0-3,8 m)
-        float minH7 = (w * d >= 120.0f) ? 6.5f : lit623[30]; // Mindesthoehe: Wohnhaus 5,8 m, grosse Grundrisse 6,5 m
+        float ax0[3] = {cy7, sy7, k681[0]}, ax1[3] = {-sy7, cy7, k681[0]}, ax2[3] = {k681[0], k681[0], k681[1]};
+        float wallH = b->hoehe > k681[2] ? b->hoehe * lit623[29] : lit623[30]; // OSM-Massstab angehoben (vorher 3,0-3,8 m)
+        float minH7 = (w * d >= k681[254]) ? k681[76] : lit623[30]; // Mindesthoehe: Wohnhaus 5,8 m, grosse Grundrisse 6,5 m
         if (wallH < minH7) wallH = minH7;
         float rise7 = d * lit623[31]; if (rise7 < lit623[32]) rise7 = lit623[32]; if (rise7 > lit623[33]) rise7 = lit623[33]; // 412-AUSSENHAUS: Dachanstieg wie PAK-Generator
-        float slp7 = sqrtf((d * 0.5f + lit623[34]) * (d * 0.5f + lit623[34]) + rise7 * rise7); // 412: Sparrenlaenge
-        float band7 = lit623[35] + (rise7 * lit623[34] - lit623[4] * slp7) / (d * 0.5f + lit623[34]); // 412: Traufband bis 0,10 m unter die PAK-Dachplatten-Unterseite
-        float cenW[3] = {x, y, wallH * 0.5f - lit623[24]};
-        int wi7 = appendCpuBox(cenW, ax0, ax1, ax2, w * 0.5f, d * 0.5f,
-                               wallH * 0.5f + lit623[24] + band7, 0.0f, wall); // 412-AUSSENHAUS: Wandkasten bis Traufe (schliesst 0,55-m-Schlitz)
+        float slp7 = sqrtf((d * k681[2] + lit623[34]) * (d * k681[2] + lit623[34]) + rise7 * rise7); // 412: Sparrenlaenge
+        float band7 = lit623[35] + (rise7 * lit623[34] - lit623[4] * slp7) / (d * k681[2] + lit623[34]); // 412: Traufband bis 0,10 m unter die PAK-Dachplatten-Unterseite
+        float cenW[3] = {x, y, wallH * k681[2] - lit623[24]};
+        int wi7 = appendCpuBox(cenW, ax0, ax1, ax2, w * k681[2], d * k681[2],
+                               wallH * k681[2] + lit623[24] + band7, k681[0], wall); // 412-AUSSENHAUS: Wandkasten bis Traufe (schliesst 0,55-m-Schlitz)
         if (wi7 >= 0) {
             cpuBoxes[wi7].pattern = 9; // 493: single draw owner, include roof in cull sphere
-            float top493=(b->hoehe>.5f?b->hoehe:lit623[36])+lit623[30]-cenW[2];
-            float r493=sqrtf((w*.5f+lit623[37])*(w*.5f+lit623[37])+(d*.5f+lit623[38])*(d*.5f+lit623[38])+top493*top493);
+            float top493=(b->hoehe>k681[2]?b->hoehe:lit623[36])+lit623[30]-cenW[2];
+            float r493=sqrtf((w*k681[2]+lit623[37])*(w*k681[2]+lit623[37])+(d*k681[2]+lit623[38])*(d*k681[2]+lit623[38])+top493*top493);
             if(cpuBoxes[wi7].rad<r493)cpuBoxes[wi7].rad=r493;
             cpuBoxes[wi7].texSide = wallTex412(b->wr, b->wg, b->wb); // 412-AUSSENHAUS: Putz/Klinker massstaeblich
             s_boxHouse[wi7] = (short)s_curHouse357; // 357-HAUSBELEG
             cpuBoxes[wi7].colB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
         }
         float cenR[3] = {x, y, wallH + lit623[39]};
-        int slab7 = appendCpuBox(cenR, ax0, ax1, ax2, w * 0.5f + lit623[40], d * 0.5f + lit623[40],
-                     lit623[38], 0.0f, sign); // 357-HAUSBELEG: Slot fuer Suppression
+        int slab7 = appendCpuBox(cenR, ax0, ax1, ax2, w * k681[2] + lit623[40], d * k681[2] + lit623[40],
+                     lit623[38], k681[0], sign); // 357-HAUSBELEG: Slot fuer Suppression
         if (slab7 >= 0 && wi7 >= 0) cpuBoxes[slab7].hidden=1; // 493: metadata only
         if (slab7 >= 0) s_boxHouse[slab7] = (short)s_curHouse357; // 357-HAUSBELEG
         if (slab7 >= 0) cpuBoxes[slab7].texTop = TEX_ROOF; // 412-AUSSENHAUS: Fallback-Dachplatte als Ziegel
@@ -14971,8 +15060,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
             s7e->bIdx = s_curHouse357; s7e->wallIdx = wi7; s7e->slabIdx = slab7;
             s7e->x = x; s7e->y = y; s7e->w = w; s7e->d = d; s7e->yaw = b->yaw;
         }
-        float ex7 = fabsf(cy7) * w * 0.5f + fabsf(sy7) * d * 0.5f;
-        float ey7 = fabsf(sy7) * w * 0.5f + fabsf(cy7) * d * 0.5f;
+        float ex7 = fabsf(cy7) * w * k681[2] + fabsf(sy7) * d * k681[2];
+        float ey7 = fabsf(sy7) * w * k681[2] + fabsf(cy7) * d * k681[2];
         // Preserve the coarse sight-line test, but move against the rotated facade.
         // Keep the 357 ridge keys for ownership of streamed roof pieces.
         if (!strcmp(b->id,"osm0068") || !strcmp(b->id,"osm1090")) {
@@ -14983,12 +15072,12 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         }
         if(kind493(b)==CARPORT493){
             for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2){
-                float a=s*(w*.5f-lit623[25]),c=t*(d*.5f-lit623[25]);
+                float a=s*(w*k681[2]-lit623[25]),c=t*(d*k681[2]-lit623[25]);
                 addCollisionBox(x+a*cy7-c*sy7,y+a*sy7+c*cy7,lit623[41],lit623[41]);
             }
             return;
         }
-        int col482=addWallCol(x,y,ex7*2.0f,ey7*2.0f);
+        int col482=addWallCol(x,y,ex7*k681[31],ey7*k681[31]);
         if(col482>=0 && wi7>=0) oriented482[col482]=1;
         return;
     }
@@ -14997,18 +15086,18 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         if (!strcmp(b->id, "sportheim")) { buildSport522d3(b); return; } // 522d3: Spielfeld HES-12 + Sportheim
         static int houseIdx  __attribute__((section(".bss")))= 0;
         int hmPar566f = houseIdx++; int hm = (s_curHouse357 % 3 == 0) ? MESH_HOUSE_C_HD : ((hmPar566f % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD); // 566f: Kit-Walmdach (seed%3==0) Typ C, sonst V68-Paritaet
-        float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 7.5f : lit623[42];
+        float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? k681[147] : lit623[42];
         float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? lit623[43] : lit623[8];
-        float hyaw = b->tuerNord ? 0.0f : lit623[44];
+        float hyaw = b->tuerNord ? k681[0] : lit623[44];
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
         // 523 MASSSTAB: A ist nativ in Metern gebaut (Vordach 2,54 nativ) -> uniform zum Grundriss;
         // B ist nativ vertikal gestaucht -> Traufe/First auf LoD2 (5,9/8,2 m). Vorher A 1,90 / B 2,05 (Tuer ~4 m).
         float hsz523 = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? (w / mw) : lit623[45];
-        if (hsz523 < 1.0f) hsz523 = 1.0f;
+        if (hsz523 < k681[1]) hsz523 = k681[1];
         if ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) && hsz523 > lit623[32]) hsz523 = lit623[32];
         float hsz = hsz523; // 523 MASSSTAB: A uniform w/mw, B 1,82 (Kit folgt ueber hOverride in emitCpuMeshFast)
         hausBelegInitTables357(); // 357-HAUSBELEG
-        int hMesh357 = addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f); // 357-HAUSBELEG
+        int hMesh357 = addMeshInst(hm, x, y, k681[0], hyaw, w / mw, d / md, hsz, tr, tg, tb, k681[17]); // 357-HAUSBELEG
         if (hMesh357 >= 0) s_meshHouse[hMesh357] = (short)s_curHouse357; // 357-HAUSBELEG
         addCollisionBox(x, y, w, d);
         if(hMesh357>=0)return; // 493: kit includes joinery, glow, gutters and chimney
@@ -15022,8 +15111,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
                 static const float kWinA[3][2] = {{-2.4f, 1.55f}, {-0.9f, 1.55f}, {2.3f, 1.55f}};
                 static const float kWinB[5][2] = {{-2.2f, 1.05f}, {-2.2f, 2.35f}, {0.4f, 2.35f}, {2.2f, 2.35f}, {0.4f, 1.05f}};
                 bool hA = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD);
-                float sxG = w / (hA ? 7.5f : lit623[42]), syG = d / (hA ? lit623[43] : lit623[8]);
-                float fyG = y + (b->tuerNord ? 1.0f : -1.0f) *
+                float sxG = w / (hA ? k681[147] : lit623[42]), syG = d / (hA ? lit623[43] : lit623[8]);
+                float fyG = y + (b->tuerNord ? k681[1] : -k681[1]) *
                             (((hA ? lit623[46] : lit623[47]) - lit623[48]) * syG);
                 int nWin = hA ? 3 : 5;
                 for (int wi = 0; wi < nWin; wi++) {
@@ -15057,16 +15146,16 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBoxTex(x, y, k617[64], k617[62], k617[62], k617[63], makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 617b Oberschale
         addBoxTex(x, y, k617[67], k617[65], k617[65], k617[66], makeColor(215, 210, 195), TEX_STONE, TEX_STONE); // 617b Duesenkrone
         addCollisionBox(x, y, lit623[21], lit623[21]);
-        addMeshInst(MESH_BENCH, x - w * 0.5f + k617[38], y - d * 0.5f + k617[39], 0.0f,
-                    0.0f, lit623[52], lit623[52], lit623[23], 137, 131, 122, 58.0f);
-        addCollisionBox(x - w * 0.5f + k617[38], y - d * 0.5f + k617[39], lit623[52], lit623[53]);
-        addMeshInst(MESH_BENCH, x + w * 0.5f - k617[38], y + d * 0.5f - k617[39], 0.0f,
-                    lit623[44], lit623[52], lit623[52], lit623[23], 137, 131, 122, 58.0f);
-        addCollisionBox(x + w * 0.5f - k617[38], y + d * 0.5f - k617[39], lit623[52], lit623[53]);
-        float dx6 = x + w * 0.5f - k617[37], dy6 = y - d * 0.5f + k617[37];
+        addMeshInst(MESH_BENCH, x - w * k681[2] + k617[38], y - d * k681[2] + k617[39], k681[0],
+                    k681[0], lit623[52], lit623[52], lit623[23], 137, 131, 122, k681[13]);
+        addCollisionBox(x - w * k681[2] + k617[38], y - d * k681[2] + k617[39], lit623[52], lit623[53]);
+        addMeshInst(MESH_BENCH, x + w * k681[2] - k617[38], y + d * k681[2] - k617[39], k681[0],
+                    lit623[44], lit623[52], lit623[52], lit623[23], 137, 131, 122, k681[13]);
+        addCollisionBox(x + w * k681[2] - k617[38], y + d * k681[2] - k617[39], lit623[52], lit623[53]);
+        float dx6 = x + w * k681[2] - k617[37], dy6 = y - d * k681[2] + k617[37];
         tree349Relocate(&dx6, &dy6); // 349-FAHRBAHN
-        addMeshInst(MESH_TREE_OAK, dx6, dy6, 0.0f,
-                    lit623[54], lit623[55], lit623[55], lit623[52], 107, 121, 98, 100.0f); // Dorfplatz-Eiche 10,5 m
+        addMeshInst(MESH_TREE_OAK, dx6, dy6, k681[0],
+                    lit623[54], lit623[55], lit623[55], lit623[52], 107, 121, 98, k681[17]); // Dorfplatz-Eiche 10,5 m
         addCollisionBox(dx6, dy6, lit623[53], lit623[53]);
         return;
     }
@@ -15086,34 +15175,34 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     }
     const float wh = b->typ == 0 ? lit623[1] : b->typ == 1 ? lit623[56] : b->typ == 2 ? lit623[57] : lit623[58]; // Wandhoehe je Typ in Metern
     const float wt = lit623[39], gap = lit623[3]; // Bank 7,2 m, Thomas Philipps 6,7 m, Markt 5,2 m, Tankstelle 4,35 m; Innendecke folgt wh
-    float doorY = b->tuerNord ? y + d * 0.5f : y - d * 0.5f;
-    float otherY = b->tuerNord ? y - d * 0.5f : y + d * 0.5f;
+    float doorY = b->tuerNord ? y + d * k681[2] : y - d * k681[2];
+    float otherY = b->tuerNord ? y - d * k681[2] : y + d * k681[2];
     RGBA wallB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
     {   // Frontwand mit Tuerluecke (1,8 m) + Sturz; Blatt haengt im System.
-        float segW = (w - gap) * 0.5f;
-        addWallBoxPTex(x - gap * 0.5f - segW * 0.5f, doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
-        addWallBoxPTex(x + gap * 0.5f + segW * 0.5f, doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
-        addBoxTex(x, doorY, 2.50f, gap + lit623[20], wt, wh - 2.50f, wallB, TEX_BRICK, TEX_BRICK); // 514 Sturz Ziegel
+        float segW = (w - gap) * k681[2];
+        addWallBoxPTex(x - gap * k681[2] - segW * k681[2], doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
+        addWallBoxPTex(x + gap * k681[2] + segW * k681[2], doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
+        addBoxTex(x, doorY, k681[70], gap + lit623[20], wt, wh - k681[70], wallB, TEX_BRICK, TEX_BRICK); // 514 Sturz Ziegel
     }
     addWallBoxPTex(x, otherY, w, wt, wh, wall, 7, wallB, TEX_BRICK);
-    addWallBoxPTex(x - w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
-    addWallBoxPTex(x + w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
+    addWallBoxPTex(x - w * k681[2], y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
+    addWallBoxPTex(x + w * k681[2], y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
     addBox(x, doorY, wh, gap + lit623[59], wt, lit623[39], sign); // Sturz in Funktionsfarbe
     float outOff = b->tuerNord ? lit623[7] : -lit623[7];
-    float signZ = b->typ == 0 ? lit623[60] : b->typ == 1 ? 4.25f : b->typ == 3 ? lit623[61] : lit623[62]; // Schildband-Mitte (3,9-4,6 m)
+    float signZ = b->typ == 0 ? lit623[60] : b->typ == 1 ? k681[255] : b->typ == 3 ? lit623[61] : lit623[62]; // Schildband-Mitte (3,9-4,6 m)
     if(b->typ==2) {
     addBoxPTex(x, doorY + outOff, signZ - lit623[59], w * lit623[63], lit623[24], lit623[37], sign, 6,
             makeColor(b->sr * 80 / 100, b->sg * 80 / 100, b->sb * 80 / 100), -1, -1); // Schildband: Farbe (Atlas-Quad folgt)
     addBox(x, doorY + outOff, signZ - lit623[64], w * lit623[63] + lit623[59], lit623[12], lit623[4], makeColor(216, 178, 92)); // Goldleiste
     }
     {   // Physische Tuer (Blatt/Glas/Griff) + Sockelbaender an der Front.
-        float foB2 = b->tuerNord ? 1.0f : -1.0f;
-        addBox(x - w * lit623[64], doorY + foB2 * lit623[59], 0.0f, w * lit623[65], lit623[19], lit623[34], makeColor(88, 82, 74));
-        addBox(x + w * lit623[64], doorY + foB2 * lit623[59], 0.0f, w * lit623[65], lit623[19], lit623[34], makeColor(88, 82, 74));
-        registerDoor(b->id, x - gap * 0.5f, doorY, 1.0f, 0.0f, 0.0f, -foB2,
-                     gap, 2.50f, 0, makeColor(58, 48, 38), makeColor(255, 196, 105));
+        float foB2 = b->tuerNord ? k681[1] : -k681[1];
+        addBox(x - w * lit623[64], doorY + foB2 * lit623[59], k681[0], w * lit623[65], lit623[19], lit623[34], makeColor(88, 82, 74));
+        addBox(x + w * lit623[64], doorY + foB2 * lit623[59], k681[0], w * lit623[65], lit623[19], lit623[34], makeColor(88, 82, 74));
+        registerDoor(b->id, x - gap * k681[2], doorY, k681[1], k681[0], k681[0], -foB2,
+                     gap, k681[70], 0, makeColor(58, 48, 38), makeColor(255, 196, 105));
     }
-    if(b->typ!=3) { float foF596 = b->tuerNord ? 1.0f : -1.0f; // 596: Vorhof zur Regerstrasse
+    if(b->typ!=3) { float foF596 = b->tuerNord ? k681[1] : -k681[1]; // 596: Vorhof zur Regerstrasse
         addBoxPTex(x, doorY + foF596 * cockpit613[6], -lit623[66], cockpit613[4], cockpit613[5], lit623[9], makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1);
     }
     if(b->typ!=2) {
@@ -15195,20 +15284,20 @@ static void buildVillageBuilding(const VillageBuilding *b) {
                           kTp586C[i586][3]==1?TEX_METAL:(kTp586C[i586][3]==2?TEX_STONE:-1),
                           kTp586C[i586][4]!=0);
         }
-        float slW660 = w + lit623[67] - (b->typ == 1 ? k660[0] : 0.0f); // 660: Baumarkt-Platte buendig (PAK-Wand versetzt)
-        float slD660 = d + lit623[67] - (b->typ == 1 ? k660[1] : 0.0f); // 660
+        float slW660 = w + lit623[67] - (b->typ == 1 ? k660[0] : k681[0]); // 660: Baumarkt-Platte buendig (PAK-Wand versetzt)
+        float slD660 = d + lit623[67] - (b->typ == 1 ? k660[1] : k681[0]); // 660
         addBoxTex(x,y,wh,slW660,slD660,lit623[68],makeColor(54,63,69),TEX_METAL,-1);
         if(b->typ==0) addBox(x,y,wh+lit623[68],w-lit623[38],d-lit623[38],lit623[69],makeColor(89,91,92));
     } else {
     // Gestuftes Satteldach auf den Waenden (drei Platten + First) mit
     // Giebelstufen vorn und Wandabschluss hinten; Dachbild wie Haeuser.
     {
-        float foB = b->tuerNord ? 1.0f : -1.0f;
+        float foB = b->tuerNord ? k681[1] : -k681[1];
         RGBA roofA = makeColor(170, 98, 76), roofB2 = makeColor(146, 82, 64);
         RGBA roofC = makeColor(150, 86, 68), roofD = makeColor(128, 72, 56);
         float roofRiseS = wh * lit623[69]; // Dach bis ~6,7 m (Tankstelle) bzw. 9,7 m (Bank)
         float sT1 = roofRiseS * lit623[69], sT2 = roofRiseS * lit623[31], sT3 = roofRiseS * lit623[20];
-        addBoxPTex(x, y, wh, w + 0.5f, d * lit623[70], sT1, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
+        addBoxPTex(x, y, wh, w + k681[2], d * lit623[70], sT1, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
         addBoxPTex(x, y, wh + sT1, w + lit623[34], d * lit623[63], sT2, roofC, 7, roofD, TEX_ROOF, TEX_ROOF);
         addBoxPTex(x, y, wh + sT1 + sT2, w + lit623[24], d * lit623[34], sT3, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
         addBox(x, y, wh + sT1 + sT2 + sT3, w + lit623[24], lit623[71], lit623[24], makeColor(110, 64, 52)); // Firstkappe
@@ -15224,33 +15313,33 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         for (int wi = 0; wi < 2; wi++) {
             float wx2 = x + (wi == 0 ? -w * lit623[34] : w * lit623[34]);
             addBox(wx2, doorY + foB * lit623[73], lit623[74], lit623[75], lit623[24], lit623[76], winTrim); // Schaufenster bis 2,07 m
-            addGlowBox(wx2, doorY + foB * 0.25f, lit623[49], lit623[77], lit623[19], 1.25f, winGlass);
-            addBox(wx2, doorY + foB * lit623[34], lit623[49], lit623[4], lit623[9], 1.25f, winTrim);
+            addGlowBox(wx2, doorY + foB * k681[65], lit623[49], lit623[77], lit623[19], k681[71], winGlass);
+            addBox(wx2, doorY + foB * lit623[34], lit623[49], lit623[4], lit623[9], k681[71], winTrim);
         }
         for (int si = 0; si < 2; si++) {
-            float so = si == 0 ? -1.0f : 1.0f;
-            addBox(x + so * (w * 0.5f + lit623[73]), y, lit623[74], lit623[24], lit623[78], lit623[76], winTrim);
-            addGlowBox(x + so * (w * 0.5f + 0.25f), y, lit623[49], lit623[19], lit623[79], 1.25f, winGlass);
+            float so = si == 0 ? -k681[1] : k681[1];
+            addBox(x + so * (w * k681[2] + lit623[73]), y, lit623[74], lit623[24], lit623[78], lit623[76], winTrim);
+            addGlowBox(x + so * (w * k681[2] + k681[65]), y, lit623[49], lit623[19], lit623[79], k681[71], winGlass);
         }
         if (b->typ == 0) { // Bank-Obergeschoss: Fensterreihe ueber dem Schildband (Unterkante 5,08 m)
             for (int wi = 0; wi < 2; wi++) {
                 float wx3 = x + (wi == 0 ? -w * lit623[34] : w * lit623[34]);
                 addBox(wx3, doorY + foB * lit623[73], lit623[80], lit623[75], lit623[24], lit623[81], winTrim);
-                addGlowBox(wx3, doorY + foB * 0.25f, lit623[82], lit623[77], lit623[19], lit623[83], winGlass);
+                addGlowBox(wx3, doorY + foB * k681[65], lit623[82], lit623[77], lit623[19], lit623[83], winGlass);
                 addBox(wx3, doorY + foB * lit623[34], lit623[82], lit623[4], lit623[9], lit623[83], winTrim);
             }
         }
         // Eingang: Zargen, Vordach in Funktionsfarbe (Lippe leuchtet
         // nachts in der Ladenfarbe) und zwei Stufen vor der Tuer.
-        addBox(x - lit623[84], doorY + foB * lit623[59], 0, lit623[6], lit623[24], 2.50f, winTrim); // Zargen zur 2,50-m-Tuer
-        addBox(x + lit623[84], doorY + foB * lit623[59], 0, lit623[6], lit623[24], 2.50f, winTrim);
+        addBox(x - lit623[84], doorY + foB * lit623[59], 0, lit623[6], lit623[24], k681[70], winTrim); // Zargen zur 2,50-m-Tuer
+        addBox(x + lit623[84], doorY + foB * lit623[59], 0, lit623[6], lit623[24], k681[70], winTrim);
         addBox(x, doorY + foB * lit623[59], lit623[85], lit623[86], lit623[24], lit623[6], winTrim);
         addBox(x, doorY + foB * lit623[63], lit623[87], lit623[46], lit623[88], lit623[19], // Vordach/Markise ueber der Tuer
                makeColor(sign.red * 70 / 100, sign.green * 70 / 100, sign.blue * 70 / 100));
         addGlowBox(x, doorY + foB * lit623[89], lit623[90], lit623[46], lit623[19], lit623[59], sign);
         addBox(x - lit623[22], doorY + foB * lit623[38], lit623[91], lit623[19], lit623[53], lit623[19], winTrim);
         addBox(x + lit623[22], doorY + foB * lit623[38], lit623[91], lit623[19], lit623[53], lit623[19], winTrim);
-        addBox(x, doorY + foB * lit623[63], -lit623[92], 2.0f, 0.75f, lit623[24], makeColor(150, 146, 136));
+        addBox(x, doorY + foB * lit623[63], -lit623[92], k681[31], k681[156], lit623[24], makeColor(150, 146, 136));
         addBox(x, doorY + foB * lit623[31], lit623[4], lit623[3], lit623[37], lit623[24], makeColor(168, 164, 152));
     }
     // Lesbares Atlas-Schild buendig vor dem Schildband (Quad unten).
@@ -15263,8 +15352,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     if (b->typ == 1) { // 596: saubere Putzflaeche statt Fremdschrift-Wandbild (Thomas Philipps)
         // (Westsegment der Nordwand, buendig ausserhalb; Wand-Kollision
         // und Schildband bleiben unveraendert, keine neue Kollision).
-        float segW = (w - gap) * 0.5f;
-        float plaqX = x - gap * 0.5f - segW * 0.5f;
+        float segW = (w - gap) * k681[2];
+        float plaqX = x - gap * k681[2] - segW * k681[2];
         float plaqY = doorY + (b->tuerNord ? lit623[95] : -lit623[95]);
         addBoxTex(plaqX, plaqY, lit623[6], lit623[96], lit623[4], lit623[97], // 386: w=h*1023/255
                   makeColor(232, 226, 210), -1, TEX_PLASTER);
@@ -15273,23 +15362,23 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     }
     {   // Innenraum am Ort: Decke unter dem Dach, Leuchten, Bilder an
         // der Rueckwand, Sockelleisten. Waende/Fussboden stehen oben.
-        float iotherY2 = y + (b->tuerNord ? -d * 0.5f : d * 0.5f);
+        float iotherY2 = y + (b->tuerNord ? -d * k681[2] : d * k681[2]);
         addBoxTex(x, y, wh - lit623[19], w - lit623[24], d - lit623[24], lit623[24], makeColor(240, 235, 220), -1, TEX_PLASTER); // 508 Decke
-        addGlowBox(x - w * 0.25f, y, wh - lit623[41], lit623[10], lit623[63], lit623[24], makeColor(255, 214, 140));
-        addGlowBox(x + w * 0.25f, y, wh - lit623[41], lit623[10], lit623[63], lit623[24], makeColor(255, 214, 140));
+        addGlowBox(x - w * k681[65], y, wh - lit623[41], lit623[10], lit623[63], lit623[24], makeColor(255, 214, 140));
+        addGlowBox(x + w * k681[65], y, wh - lit623[41], lit623[10], lit623[63], lit623[24], makeColor(255, 214, 140));
         float picOff = b->tuerNord ? lit623[101] : -lit623[101];
         addBoxTex(x - w * lit623[34], iotherY2 + picOff, lit623[32], lit623[3], lit623[19], lit623[23], makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508
         addBoxTex(x + w * lit623[34], iotherY2 + picOff, lit623[32], lit623[3], lit623[19], lit623[23], makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508
         RGBA woodD2 = makeColor(96, 72, 46);
-        addBoxTex(x, iotherY2 + picOff, 0.0f, w - lit623[37], lit623[24], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508 Sockelleiste
-        addBoxTex(x - (w * 0.5f - lit623[20]), y, 0.0f, lit623[24], d - lit623[37], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508
-        addBoxTex(x + (w * 0.5f - lit623[20]), y, 0.0f, lit623[24], d - lit623[37], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508
+        addBoxTex(x, iotherY2 + picOff, k681[0], w - lit623[37], lit623[24], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508 Sockelleiste
+        addBoxTex(x - (w * k681[2] - lit623[20]), y, k681[0], lit623[24], d - lit623[37], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508
+        addBoxTex(x + (w * k681[2] - lit623[20]), y, k681[0], lit623[24], d - lit623[37], lit623[53], makeColor(175, 140, 95), TEX_WOOD, TEX_WOOD); // 508
     }
-    gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Einrichtung am Ort (absolute Gebaeude-Koordinaten)
+    gBuildOffX = k681[0]; gBuildOffY = k681[0]; // Einrichtung am Ort (absolute Gebaeude-Koordinaten)
     // Empfang und Kassen an den vorhandenen Theken, Laufwege frei.
     if (b->typ == 0 || b->typ == 1 || b->typ == 3) {
-        float tx = b->typ == 0 ? -21.15f : b->typ == 1 ? -lit623[102] : lit623[103]; // 596
-        float ty = b->typ == 0 ? -16.7f : b->typ == 1 ? -lit623[104] : lit623[105]; // 596
+        float tx = b->typ == 0 ? -k681[256] : b->typ == 1 ? -lit623[102] : lit623[103]; // 596
+        float ty = b->typ == 0 ? -k681[257] : b->typ == 1 ? -lit623[104] : lit623[105]; // 596
         float face = b->tuerNord ? 1.f : -1.f;
         RGBA graphite = makeColor(43,50,53);
         addBox(tx,ty,lit623[23],lit623[106],lit623[107],lit623[108],graphite);
@@ -15299,58 +15388,58 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBox(tx+lit623[118],ty+face*lit623[71],lit623[23],lit623[95],lit623[68],lit623[24],graphite);
     }
     if (b->typ == 0) { // Bank: kurze Theke mit Durchgang in der Mitte
-        addBoxTex(-22.0f, -16.7f, 0, lit623[119], 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
-        addBoxTex(-16.0f, -16.7f, 0, lit623[119], 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
-        addBoxTex(-22.0f, -16.7f, 1.0f, lit623[120], lit623[32], lit623[24], makeColor(230, 190, 105), TEX_WOOD, -1); // 508 Bankplatte
-        addBoxTex(-16.0f, -16.7f, 1.0f, lit623[120], lit623[32], lit623[24], makeColor(230, 190, 105), TEX_WOOD, -1); // 508 Bankplatte
-        addCollisionBox(-22.0f, -16.7f, lit623[120], lit623[32]);
-        addCollisionBox(-16.0f, -16.7f, lit623[120], lit623[32]);
-        addBoxTex(-21.2f, -14.7f, 0, lit623[63], lit623[63], 0.5f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Hocker
-        addBoxTex(-16.8f, -14.7f, 0, lit623[63], lit623[63], 0.5f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Hocker
-        addBoxTex(-23.4f, -18.0f, 0, lit623[23], lit623[54], lit623[121], makeColor(140, 145, 155), TEX_METAL, TEX_METAL); // 508 Geraet
-        addBoxTex(-14.6f, -12.5f, 0, lit623[53], lit623[53], lit623[70], makeColor(130, 175, 110), TEX_PLASTER, TEX_HEDGE); // 508 Pflanzentopf
+        addBoxTex(-k681[200], -k681[257], 0, lit623[119], k681[1], k681[1], makeColor(58, 64, 78), -1, TEX_WOOD);
+        addBoxTex(-k681[14], -k681[257], 0, lit623[119], k681[1], k681[1], makeColor(58, 64, 78), -1, TEX_WOOD);
+        addBoxTex(-k681[200], -k681[257], k681[1], lit623[120], lit623[32], lit623[24], makeColor(230, 190, 105), TEX_WOOD, -1); // 508 Bankplatte
+        addBoxTex(-k681[14], -k681[257], k681[1], lit623[120], lit623[32], lit623[24], makeColor(230, 190, 105), TEX_WOOD, -1); // 508 Bankplatte
+        addCollisionBox(-k681[200], -k681[257], lit623[120], lit623[32]);
+        addCollisionBox(-k681[14], -k681[257], lit623[120], lit623[32]);
+        addBoxTex(-k681[258], -k681[163], 0, lit623[63], lit623[63], k681[2], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Hocker
+        addBoxTex(-k681[259], -k681[163], 0, lit623[63], lit623[63], k681[2], makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 508 Hocker
+        addBoxTex(-k681[212], -k681[85], 0, lit623[23], lit623[54], lit623[121], makeColor(140, 145, 155), TEX_METAL, TEX_METAL); // 508 Geraet
+        addBoxTex(-k681[208], -k681[260], 0, lit623[53], lit623[53], lit623[70], makeColor(130, 175, 110), TEX_PLASTER, TEX_HEDGE); // 508 Pflanzentopf
         // Bild an der Rueckwand (Streifen wie ein Kurschart, nur Deko).
-        addBoxP(-19.0f, -lit623[122], lit623[63], lit623[21], lit623[24], lit623[70], makeColor(214, 208, 186), 2, makeColor(120, 130, 120));
+        addBoxP(-k681[180], -lit623[122], lit623[63], lit623[21], lit623[24], lit623[70], makeColor(214, 208, 186), 2, makeColor(120, 130, 120));
     } else if (b->typ == 1) { // Baumarkt: zwei Regalreihen + Theke
         static const RGBA goodsA[4] = {{178, 58, 46}, {198, 152, 64}, {61, 107, 122}, {120, 120, 125}};
-        villageShelf(-7.0f, -lit623[123], wood, goodsA, 3);
-        villageShelf(-7.0f, -9.5f, wood, goodsA + 1, 3);
-        addBoxTex(-2.0f, -lit623[104], 0, lit623[21], 1.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD);
-        addBoxTex(-2.0f, -lit623[104], 1.0f, lit623[16], lit623[22], lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Thekenplatte
-        addCollisionBox(-2.0f, -lit623[104], lit623[16], lit623[22]);
-        addBoxTex(-10.0f, -11.3f, 0, lit623[14], lit623[70], lit623[70], makeColor(215, 180, 130), TEX_WOOD, TEX_WOOD); // 508 Kiste
+        villageShelf(-k681[62], -lit623[123], wood, goodsA, 3);
+        villageShelf(-k681[62], -k681[40], wood, goodsA + 1, 3);
+        addBoxTex(-k681[31], -lit623[104], 0, lit623[21], k681[1], k681[1], makeColor(178, 58, 46), -1, TEX_WOOD);
+        addBoxTex(-k681[31], -lit623[104], k681[1], lit623[16], lit623[22], lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Thekenplatte
+        addCollisionBox(-k681[31], -lit623[104], lit623[16], lit623[22]);
+        addBoxTex(-k681[184], -k681[261], 0, lit623[14], lit623[70], lit623[70], makeColor(215, 180, 130), TEX_WOOD, TEX_WOOD); // 508 Kiste
     } else if (b->typ == 2) { // Nahversorger: Regale + Kasse
         static const RGBA goodsB[4] = {{70, 150, 80}, {220, 160, 70}, {200, 90, 70}, {120, 170, 200}};
         villageShelf(lit623[30], lit623[54], wood, goodsB, 3);
         villageShelf(lit623[30], -lit623[23], wood, goodsB + 2, 3);
-        addBoxTex(11.0f, -lit623[91], 0, 3.0f, lit623[23], 1.0f, makeColor(70, 150, 80), -1, TEX_WOOD);
-        addBoxTex(11.0f, -lit623[91], 1.0f, lit623[33], 1.25f, lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Kassenplatte
-        addCollisionBox(11.0f, -lit623[91], lit623[33], 1.25f);
-        addBox(lit623[124], -lit623[91], lit623[23], 0.5f, lit623[39], lit623[39], makeColor(23, 26, 23));
+        addBoxTex(k681[49], -lit623[91], 0, k681[18], lit623[23], k681[1], makeColor(70, 150, 80), -1, TEX_WOOD);
+        addBoxTex(k681[49], -lit623[91], k681[1], lit623[33], k681[71], lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Kassenplatte
+        addCollisionBox(k681[49], -lit623[91], lit623[33], k681[71]);
+        addBox(lit623[124], -lit623[91], lit623[23], k681[2], lit623[39], lit623[39], makeColor(23, 26, 23));
         addBoxTex(lit623[125], -lit623[91], lit623[23], lit623[38], lit623[37], lit623[34], makeColor(240, 170, 80), TEX_WOOD, TEX_WOOD); // 508 Orangenkiste
         addBoxTex(lit623[126], -lit623[91], lit623[23], lit623[38], lit623[37], lit623[34], makeColor(140, 210, 130), TEX_WOOD, TEX_WOOD); // 508 Gemuesebox
     } else { // Tankstelle: Shop-Theke innen, Vorplatz/Zapfsaeulen draussen
-        addBoxTex(20.0f, lit623[105], 0, 4.0f, lit623[27], 1.0f, makeColor(220, 120, 40), -1, TEX_WOOD);
-        addBoxTex(20.0f, lit623[105], 1.0f, lit623[11], lit623[83], lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Shopplatte
-        addCollisionBox(20.0f, lit623[105], lit623[11], lit623[83]);
+        addBoxTex(k681[15], lit623[105], 0, k681[44], lit623[27], k681[1], makeColor(220, 120, 40), -1, TEX_WOOD);
+        addBoxTex(k681[15], lit623[105], k681[1], lit623[11], lit623[83], lit623[24], makeColor(242, 238, 225), TEX_PLASTER, -1); // 508 Shopplatte
+        addCollisionBox(k681[15], lit623[105], lit623[11], lit623[83]);
         static const RGBA goodsC[4] = {{200, 200, 205}, {220, 120, 40}, {90, 140, 190}, {150, 150, 155}};
         addBoxTex(lit623[127], lit623[128], 0, lit623[46], lit623[53], lit623[27], wood, -1, TEX_WOOD);
         addBoxTex(lit623[129], lit623[128], lit623[27], lit623[130], lit623[106], lit623[34], goodsC[1], TEX_PLASTER, TEX_PLASTER); // 514 Waren
         addBoxTex(lit623[129], lit623[128], lit623[32], lit623[54], lit623[65], lit623[4], makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
-        addBoxTex(18.0f, lit623[128], lit623[27], lit623[130], lit623[106], lit623[34], goodsC[2], TEX_PLASTER, TEX_PLASTER); // 514 Waren
-        addBoxTex(18.0f, lit623[128], lit623[32], lit623[54], lit623[65], lit623[4], makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
+        addBoxTex(k681[85], lit623[128], lit623[27], lit623[130], lit623[106], lit623[34], goodsC[2], TEX_PLASTER, TEX_PLASTER); // 514 Waren
+        addBoxTex(k681[85], lit623[128], lit623[32], lit623[54], lit623[65], lit623[4], makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
         addCollisionBox(lit623[127], lit623[128], lit623[91], lit623[70]);
-        gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Tankstellen-Vorplatz bleibt aussen
+        gBuildOffX = k681[0]; gBuildOffY = k681[0]; // Tankstellen-Vorplatz bleibt aussen
         // Vorplatz, Saeulen, Dach, zwei Zapfsaeulen, Preisschild, Auto.
-        addBoxPTex(20, lit623[131], -lit623[28], 13.0f, lit623[132], lit623[51], makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // 605: Vorhof kompakt 13x2,4 m (SO-Ecke vorher ueber Reger-Fahrbahn); 596: Vorhof-Regerbezug // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
+        addBoxPTex(20, lit623[131], -lit623[28], k681[54], lit623[132], lit623[51], makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // 605: Vorhof kompakt 13x2,4 m (SO-Ecke vorher ueber Reger-Fahrbahn); 596: Vorhof-Regerbezug // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
         { int s488=numCpuBoxes; pumpFirst488[0]=s488+4; pumpFirst488[1]=s488+11;
-        Shop476(20,lit623[133],0).pumps(lit623[134],3.0f,false); // 586/W7.17: Reihe noerdlich, Koerper/Sockel/Kollision frei von der Hauptstrasse (Kante -29,5)
+        Shop476(20,lit623[133],0).pumps(lit623[134],k681[18],false); // 586/W7.17: Reihe noerdlich, Koerper/Sockel/Kollision frei von der Hauptstrasse (Kante -29,5)
         pumpEnd488[0]=pumpFirst488[0]+7<numCpuBoxes?pumpFirst488[0]+7:numCpuBoxes; // V22 R3-H7
         pumpEnd488[1]=pumpFirst488[1]+7<numCpuBoxes?pumpFirst488[1]+7:numCpuBoxes; // V22 R3-H7
-        pumpX488[0]=18.0f+gBuildOffX; pumpY488[0]=lit623[133]+gBuildOffY; // 596
-        pumpX488[1]=22.0f+gBuildOffX; pumpY488[1]=lit623[133]+gBuildOffY; // 596
-        pumpWall488[0]=addWallCol(18.0f,lit623[133],lit623[23],lit623[74]); // 596 // 586: Tiefe = Koerper (.62), Suedkante -29,36 frei
-        pumpWall488[1]=addWallCol(22.0f,lit623[133],lit623[23],lit623[74]); // 596
+        pumpX488[0]=k681[85]+gBuildOffX; pumpY488[0]=lit623[133]+gBuildOffY; // 596
+        pumpX488[1]=k681[200]+gBuildOffX; pumpY488[1]=lit623[133]+gBuildOffY; // 596
+        pumpWall488[0]=addWallCol(k681[85],lit623[133],lit623[23],lit623[74]); // 596 // 586: Tiefe = Koerper (.62), Suedkante -29,36 frei
+        pumpWall488[1]=addWallCol(k681[200],lit623[133],lit623[23],lit623[74]); // 596
         for(int p=0;p<2;p++) for(int j=pumpFirst488[p];j<pumpEnd488[p];j++) paint488[p][j-pumpFirst488[p]]=cpuBoxes[j].col;
         } // 496: 488-Tracking an Shop476-Pumpen
         // 586: Tankstellen-Applique (Tabelle, achsgleich): Dach-
@@ -15388,13 +15477,13 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // 586/W7.17: Wagen laengs an der Hofgasse parken statt am
         // Vorplatz (nur 1,15 m tief: Laengswagen ragte 1,9 m in die
         // Hauptstrasse). Tuerzugang am Vorplatz bleibt frei.
-        int limo559 = addMeshInst(kCar559NearA[0], 20.0f, lit623[142], 0.0f, lit623[143], 1.0f, 1.0f, 1.0f, // 559
-                    116, 121, 131, 100.0f); // 559
-        car574CreateFollowers(0, limo559, 20.0f, lit623[142], 0.0f, 116, 121, 131, 0); // 574a: LIMO-Folgen (statisch)
+        int limo559 = addMeshInst(kCar559NearA[0], k681[15], lit623[142], k681[0], lit623[143], k681[1], k681[1], k681[1], // 559
+                    116, 121, 131, k681[17]); // 559
+        car574CreateFollowers(0, limo559, k681[15], lit623[142], k681[0], 116, 121, 131, 0); // 574a: LIMO-Folgen (statisch)
         addCollisionBox(lit623[122], lit623[144], lit623[16], lit623[72]);
-        addCollisionBox(21.5f, lit623[145], lit623[33], lit623[72]); // 605: Rotations-AABB zweigeteilt (vorher SO-Ecke 1,43 m ab Reger-Mittellinie = auf der Fahrbahn)
+        addCollisionBox(k681[169], lit623[145], lit623[33], lit623[72]); // 605: Rotations-AABB zweigeteilt (vorher SO-Ecke 1,43 m ab Reger-Mittellinie = auf der Fahrbahn)
     }
-    gBuildOffX = 0.0f; gBuildOffY = 0.0f;
+    gBuildOffX = k681[0]; gBuildOffY = k681[0];
 }
 // ---- PORT-DRESSING: fehlende Module der
 // Repo-Linie auf der aktiven VPS-Linie nachruesten: B68-
@@ -15409,9 +15498,9 @@ static void buildVillageBuilding(const VillageBuilding *b) {
 static void portAxesYaw(float yaw, float ax0[3], float ax1[3], float ax2[3]) {
     float cs = cosf(yaw);
     float sn = sinf(yaw);
-    ax0[0] = cs; ax0[1] = sn; ax0[2] = 0.0f;
-    ax1[0] = -sn; ax1[1] = cs; ax1[2] = 0.0f;
-    ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
+    ax0[0] = cs; ax0[1] = sn; ax0[2] = k681[0];
+    ax1[0] = -sn; ax1[1] = cs; ax1[2] = k681[0];
+    ax2[0] = k681[0]; ax2[1] = k681[0]; ax2[2] = k681[1];
 }
 struct PortGuardAdapter : public GtaGfxGuardHost {
     virtual int addBox(float cx, float cy, float cz, float yaw,
@@ -15517,9 +15606,9 @@ static int portHe3dAddBox(void *ctx, float cx, float cy, float cz,
                           float hx, float hy, float hz,
                           int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     float wx584 = cx, wy584 = cy;
     int ci;
     (void)ctx;
@@ -15529,7 +15618,7 @@ static int portHe3dAddBox(void *ctx, float cx, float cy, float cz,
         ax1[0] = -kLab522S; ax1[1] = kLab522C;
     }
     cen[0] = wx584; cen[1] = wy584; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = tex508ByForm(hx, hy, hz, r, g, b, glow); // 508
@@ -15625,13 +15714,13 @@ static int vcHostAddBox(void *ctx, float cx, float cy, float cz,
                         float hx, float hy, float hz,
                         int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -15689,9 +15778,9 @@ static int p31HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     // 584: p31-LAB-Oberlichter (Gruppe A, z=4,65 an y=+/-8,15) in den
@@ -15711,7 +15800,7 @@ static int p31HostAddBox(void *ctx, float cx, float cy, float cz,
         if (fabsf(cx - rcx658) <= k658[64 + hr658 * 4] && fabsf(cy - rcy658) <= k658[65 + hr658 * 4]) hide658 = 1;
     }
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -15757,13 +15846,13 @@ static int ccHostAddBox(void *ctx, float cx, float cy, float cz,
                         float hx, float hy, float hz,
                         int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = tex514ByForm(hx, hy, hz, r, g, b, glow); // 514
@@ -15867,13 +15956,13 @@ static int p19HostAddBox(void *ctx, float cx, float cy, float cz,
                          int texId, int r, int g, int b, int glow) {
     { union { float f; unsigned u; } uc; uc.f = cx; unsigned ux = uc.u; uc.f = cy; if (ux == 0xC189999Au && uc.u == 0xC11CCCCDu) { uc.u = 0xC1300000u; cx = uc.f; uc.u = 0xC1780000u; cy = uc.f; } } // V84: Hofbox (P19-Yard) von der Bankfront am Geldautomaten an die Westseite der Sparkasse versetzt (Front komplett frei)
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -15932,13 +16021,13 @@ static int p29HostAddBox(void *ctx, float cx, float cy, float cz,
                          int r, int g, int b, int glow) {
     if (cx > k660[7] && cx < k660[8] && cy > k660[9] && cy < k660[10]) return -1; // 660: P29-Geister (Bike-Dach/Torhaus) im Altort aus
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = tex514ByForm(hx, hy, hz, r, g, b, glow); // 514
@@ -15998,13 +16087,13 @@ static int p30HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz, int texId,
                          int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16063,19 +16152,19 @@ static int p33HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = tex514ByForm(hx, hy, hz, r, g, b, glow); // 514
     cpuBoxes[ci].texSide = cpuBoxes[ci].texTop; // 514
     cpuBoxes[ci].glow = glow ? 1 : 0;
-    if (cx >= 37.5f && cx <= 42.5f && cy >= -44.2f && cy <= -42.2f) cpuBoxes[ci].hidden = 1; // 522d2: P33-Kirchenvorhof Altstand (40,-49.5) - neu am HES-01 gebaut
+    if (cx >= k681[536] && cx <= k681[537] && cy >= -k681[538] && cy <= -k681[539]) cpuBoxes[ci].hidden = 1; // 522d2: P33-Kirchenvorhof Altstand (40,-49.5) - neu am HES-01 gebaut
     return ci;
 }
 static P33State g_p33State;
@@ -16136,13 +16225,13 @@ static int p34HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16203,13 +16292,13 @@ static int gp35HostAddBox(void *ctx, float cx, float cy, float cz,
                           float hx, float hy, float hz,
                           int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16271,13 +16360,13 @@ static int p36HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16337,13 +16426,13 @@ static int p37HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16404,15 +16493,15 @@ static void p37BootHook() {
 static int p38HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
-    if (cy > -12.0f && cy < -10.0f && cx <= -15.0f) cx -= 30.0f; // 596: Altglas-Insel (P38-Altstand) von der neuen Bankfront auf die West-Verge
+    if (cy > -k681[8] && cy < -k681[184] && cx <= -k681[116]) cx -= k681[108]; // 596: Altglas-Insel (P38-Altstand) von der neuen Bankfront auf die West-Verge
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16473,13 +16562,13 @@ static int p39HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16554,8 +16643,8 @@ static int p40HostAddBox(void *ctx, float cx, float cy, float cz,
     float spt;
     int ci;
     (void)ctx;
-    yw = yawDeg * 0.0174532925f;
-    pt = pitchDeg * 0.0174532925f;
+    yw = yawDeg * k681[540];
+    pt = pitchDeg * k681[540];
     cyw = cosf(yw);
     syw = sinf(yw);
     cpt = cosf(pt);
@@ -16565,12 +16654,12 @@ static int p40HostAddBox(void *ctx, float cx, float cy, float cz,
     ax0[2] = spt;
     ax1[0] = -syw;
     ax1[1] = cyw;
-    ax1[2] = 0.0f;
+    ax1[2] = k681[0];
     ax2[0] = -spt * cyw;
     ax2[1] = -spt * syw;
     ax2[2] = cpt;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16632,13 +16721,13 @@ static int p41HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16700,13 +16789,13 @@ static int gp43HostAddBox(void *ctx, float cx, float cy, float cz,
                           float hx, float hy, float hz,
                           int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16766,13 +16855,13 @@ static int gp44HostAddBox(void *ctx, float cx, float cy, float cz,
                           float hx, float hy, float hz,
                           int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16840,13 +16929,13 @@ static int bh56HostAddBox(void *ctx, float cx, float cy, float cz,
                           float hx, float hy, float hz,
                           int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16909,13 +16998,13 @@ static int rm45HostAddBox(void *ctx, float cx, float cy, float cz,
                           float hx, float hy, float hz,
                           int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -16977,13 +17066,13 @@ static int gp46HostAddBox(void *ctx, float cx, float cy, float cz,
                           float hx, float hy, float hz,
                           int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17047,13 +17136,13 @@ static int p52HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17115,13 +17204,13 @@ static int p47HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17183,13 +17272,13 @@ static int p49HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17250,19 +17339,19 @@ static int p51HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
     cpuBoxes[ci].texSide = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
     cpuBoxes[ci].glow = glow ? 1 : 0;
-    if (cx >= 46.8f && cx <= 50.0f && cy >= -44.2f && cy <= -42.4f) cpuBoxes[ci].hidden = 1; // 522d2: P51-Kirchenbogen Altstand (48.5,-43.3) aus (Neuaufstellung offen)
+    if (cx >= k681[543] && cx <= k681[32] && cy >= -k681[538] && cy <= -k681[544]) cpuBoxes[ci].hidden = 1; // 522d2: P51-Kirchenbogen Altstand (48.5,-43.3) aus (Neuaufstellung offen)
     return ci;
 }
 static P51State g_p51State;
@@ -17319,13 +17408,13 @@ static int p50HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17387,13 +17476,13 @@ static int p54HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17459,13 +17548,13 @@ static int p53HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17529,13 +17618,13 @@ static int p55HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17606,13 +17695,13 @@ static int p57HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17684,13 +17773,13 @@ static int p58HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17727,23 +17816,23 @@ static void p58BootHook() {
     { // 505: Streben unter den Sued-Balkonen + Dachfuge + Hofplatte (p58-Turm (117,74))
         static const float deckZ505[3]={2.45f,5.05f,7.45f};
         for(int di=0;di<3;di++)for(int sj=-1;sj<=1;sj+=2){
-            float sx5=117.0f+sj*1.9f;
-            float cen5[3]={sx5,71.25f,deckZ505[di]-0.675f};
-            float ax5[3]={1.0f,0.0f,0.0f};
-            float ay5[3]={0.0f,0.595f,-0.803f};
-            float az5[3]={0.0f,0.803f,0.595f};
-            int ci5=appendCpuBox(cen5,ax5,ay5,az5,0.05f,0.84f,0.05f,0.0f,makeColor(70,74,78));
+            float sx5=k681[545]+sj*k681[98];
+            float cen5[3]={sx5,k681[546],deckZ505[di]-k681[547]};
+            float ax5[3]={k681[1],k681[0],k681[0]};
+            float ay5[3]={k681[0],k681[548],-k681[549]};
+            float az5[3]={k681[0],k681[549],k681[548]};
+            int ci5=appendCpuBox(cen5,ax5,ay5,az5,k681[293],k681[312],k681[293],k681[0],makeColor(70,74,78));
             if(ci5>=0){cpuBoxes[ci5].texTop=TEX_METAL;cpuBoxes[ci5].texSide=TEX_METAL;}
         }
-        float axI5[3]={1.0f,0.0f,0.0f},ayI5[3]={0.0f,1.0f,0.0f},azI5[3]={0.0f,0.0f,1.0f};
-        float cenJ5[3]={117.0f,73.85f,8.32f};
-        int ciJ5=appendCpuBox(cenJ5,axI5,ayI5,azI5,2.48f,0.38f,0.10f,0.0f,makeColor(84,86,92));
+        float axI5[3]={k681[1],k681[0],k681[0]},ayI5[3]={k681[0],k681[1],k681[0]},azI5[3]={k681[0],k681[0],k681[1]};
+        float cenJ5[3]={k681[545],k681[550],k681[551]};
+        int ciJ5=appendCpuBox(cenJ5,axI5,ayI5,azI5,k681[132],k681[273],k681[23],k681[0],makeColor(84,86,92));
         if(ciJ5>=0){cpuBoxes[ciJ5].texTop=TEX_METAL;cpuBoxes[ciJ5].texSide=TEX_METAL;}
-        float cenF5[3]={117.0f,71.52f,7.78f};
-        int ciF5=appendCpuBox(cenF5,axI5,ayI5,azI5,2.48f,0.05f,0.32f,0.0f,makeColor(96,98,104));
+        float cenF5[3]={k681[545],k681[552],k681[553]};
+        int ciF5=appendCpuBox(cenF5,axI5,ayI5,azI5,k681[132],k681[293],k681[350],k681[0],makeColor(96,98,104));
         if(ciF5>=0){cpuBoxes[ciF5].texTop=TEX_METAL;cpuBoxes[ciF5].texSide=TEX_METAL;}
-        float cenA5[3]={117.0f,73.4f,0.0f};
-        int ciA5=appendCpuBox(cenA5,axI5,ayI5,azI5,3.8f,3.6f,0.06f,0.0f,makeColor(150,146,136));
+        float cenA5[3]={k681[545],k681[554],k681[0]};
+        int ciA5=appendCpuBox(cenA5,axI5,ayI5,azI5,k681[428],k681[489],k681[56],k681[0],makeColor(150,146,136));
         if(ciA5>=0){cpuBoxes[ciA5].texTop=TEX_STONE;cpuBoxes[ciA5].texSide=TEX_STONE;}
     }
     g_p58Enabled = 1;
@@ -17777,13 +17866,13 @@ static int p59HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17847,13 +17936,13 @@ static int gp60HostAddBox(void *ctx, float cx, float cy, float cz,
                           float hx, float hy, float hz,
                           int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17918,13 +18007,13 @@ static int p61HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -17989,13 +18078,13 @@ static int p62HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int r, int g, int b, int texId, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18079,13 +18168,13 @@ static int p70HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18151,13 +18240,13 @@ static int p69HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18223,13 +18312,13 @@ static int p68HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18296,13 +18385,13 @@ static int p72HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18370,13 +18459,13 @@ static int p73HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18442,13 +18531,13 @@ static int p75HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18520,13 +18609,13 @@ static int p71HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18594,13 +18683,13 @@ static int p74HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18668,13 +18757,13 @@ static int p76HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18742,13 +18831,13 @@ static int p77HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18820,13 +18909,13 @@ static int p78HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18897,13 +18986,13 @@ static int p79HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -18975,13 +19064,13 @@ static int p80HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -19047,13 +19136,13 @@ static int p67HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -19117,13 +19206,13 @@ static int p64HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -19186,13 +19275,13 @@ static int p65HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -19259,13 +19348,13 @@ static int p66HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -19330,13 +19419,13 @@ static int p63HostAddBox(void *ctx, float cx, float cy, float cz,
                          float hx, float hy, float hz,
                          int texId, int r, int g, int b, int glow) {
     float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float ax0[3] = {k681[1], k681[0], k681[0]};
+    float ax1[3] = {k681[0], k681[1], k681[0]};
+    float ax2[3] = {k681[0], k681[0], k681[1]};
     int ci;
     (void)ctx;
     cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, k681[0],
                       makeColor(r, g, b));
     if (ci < 0) return -1;
     cpuBoxes[ci].texTop = (texId < 0) ? tex508ByForm(hx, hy, hz, r, g, b, glow) : texId; // 508
@@ -19592,24 +19681,24 @@ static float t349Y[1024];
 static int t349N  __attribute__((section(".bss")))= 0;
 static int tree349Free(float x, float y) {
     int i;
-    if (x < kWorldMinX + 1.0f || x > kWorldMaxX - 1.0f ||
-        y < kWorldMinY + 1.0f || y > kWorldMaxY - 1.0f) return 0;
+    if (x < kWorldMinX + k681[1] || x > kWorldMaxX - k681[1] ||
+        y < kWorldMinY + k681[1] || y > kWorldMaxY - k681[1]) return 0;
     for (i = 0; i < kNumOsmRoadSegs; i++) {
         const OsmRoadSeg *sg = &kOsmRoadSegs[i];
         float mnx = sg->x1 < sg->x2 ? sg->x1 : sg->x2;
         float mxx = sg->x1 < sg->x2 ? sg->x2 : sg->x1;
         float mny = sg->y1 < sg->y2 ? sg->y1 : sg->y2;
         float mxy = sg->y1 < sg->y2 ? sg->y2 : sg->y1;
-        if (x < mnx - 6.0f || x > mxx + 6.0f || y < mny - 6.0f || y > mxy + 6.0f) continue;
+        if (x < mnx - k681[9] || x > mxx + k681[9] || y < mny - k681[9] || y > mxy + k681[9]) continue;
         float dx = sg->x2 - sg->x1, dy = sg->y2 - sg->y1;
         float len2 = dx * dx + dy * dy;
-        if (len2 < 0.25f) continue;
+        if (len2 < k681[65]) continue;
         float len = sqrtf(len2);
         float ux = dx / len, uy = dy / len;
         float u = (x - sg->x1) * ux + (y - sg->y1) * uy;
         float v = -(x - sg->x1) * uy + (y - sg->y1) * ux;
         int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
-        float hw = t349RoadW[kl] * 0.5f + 0.8f;
+        float hw = t349RoadW[kl] * k681[2] + k681[305];
         if (u >= -hw && u <= len + hw && v >= -hw && v <= hw) return 0;
     }
     for (i = 0; i < (int)(sizeof(t349Rects) / sizeof(t349Rects[0])); i++) {
@@ -19622,20 +19711,20 @@ static int tree349Free(float x, float y) {
         const VillageBuilding *b = &kVillageBuildings[i];
         if (b->typ == 6) continue; // Dorfplatz-Pflaster traegt seinen Baum
         float dx = x - b->x, dy = y - b->y;
-        float rr = (b->w + b->d) * 0.71f + 1.5f;
+        float rr = (b->w + b->d) * k681[505] + k681[11];
         if (dx * dx + dy * dy > rr * rr) continue;
         float lx, ly;
-        if (b->yaw == 0.0f) { lx = dx; ly = dy; }
+        if (b->yaw == k681[0]) { lx = dx; ly = dy; }
         else {
             float c = cosf(b->yaw), s = sinf(b->yaw);
             lx = dx * c + dy * s; ly = -dx * s + dy * c;
         }
-        float mx = b->w * 0.5f + k656[0], my = b->d * 0.5f + k656[0]; // 656: 1,5 m statt 0,8 m (Kronen frei von Waenden)
+        float mx = b->w * k681[2] + k656[0], my = b->d * k681[2] + k656[0]; // 656: 1,5 m statt 0,8 m (Kronen frei von Waenden)
         if (lx >= -mx && lx <= mx && ly >= -my && ly <= my) return 0;
     }
     for (i = 0; i < t349N; i++) {
         float dx = x - t349X[i], dy = y - t349Y[i];
-        if (dx * dx + dy * dy < 6.25f) return 0;
+        if (dx * dx + dy * dy < k681[599]) return 0;
     }
     // 628: Parkwagen- + Reger-Korridor-Guard (Baum<->Wagen 0; k628[3..6], Wagen ab k628[7], Reger ab k628[99])
     volatile float *cp628 = &k628[7];
@@ -19680,7 +19769,7 @@ static void tree349Relocate(float *px, float *py) {
     if (tree349Free(x0, y0)) { tree349Register(x0, y0); return; }
     for (ri = 0; ri < 19; ri++) {
         for (k = 0; k < 16; k++) {
-            float ang = (float)k * 0.39269908f + (float)ri * 0.65f;
+            float ang = (float)k * k681[647] + (float)ri * k681[320];
             float nx = x0 + cosf(ang) * radii[ri];
             float ny = y0 + sinf(ang) * radii[ri];
             if (tree349Free(nx, ny)) {
@@ -19692,9 +19781,9 @@ static void tree349Relocate(float *px, float *py) {
     // nie auf der Fahrbahn lassen, sondern weiter draussen suchen.
     for (ri = 0; ri < 19; ri++) {
         for (k = 0; k < 16; k++) {
-            float ang = (float)k * 0.39269908f + (float)ri * 0.65f + 0.196f;
-            float nx = x0 + cosf(ang) * (radii[ri] + 90.0f);
-            float ny = y0 + sinf(ang) * (radii[ri] + 90.0f);
+            float ang = (float)k * k681[647] + (float)ri * k681[320] + k681[648];
+            float nx = x0 + cosf(ang) * (radii[ri] + k681[186]);
+            float ny = y0 + sinf(ang) * (radii[ri] + k681[186]);
             if (tree349Free(nx, ny)) {
                 *px = nx; *py = ny; tree349Register(nx, ny); return;
             }
@@ -21001,12 +21090,12 @@ static int tree383Free658(float x, float y) { // 658: tree349Free (Welt/Strassen
         float rr = (b->w + b->d) * k658[88] + k658[89];
         if (dx * dx + dy * dy > rr * rr) continue;
         float lx, ly;
-        if (b->yaw == 0.0f) { lx = dx; ly = dy; }
+        if (b->yaw == k681[0]) { lx = dx; ly = dy; }
         else {
             float c = cosf(b->yaw), s = sinf(b->yaw);
             lx = dx * c + dy * s; ly = -dx * s + dy * c;
         }
-        float mx = b->w * 0.5f + k658[21], my = b->d * 0.5f + k658[21];
+        float mx = b->w * k681[2] + k658[21], my = b->d * k681[2] + k658[21];
         if (lx >= -mx && lx <= mx && ly >= -my && ly <= my) return 0; // Gebaeude-OBB +1,2 m (inkl. typ6 Platz)
     }
     { float tw658 = clampf((x - k658[27]) / (k658[29] - k658[27]), k628[0], k628[1]);
@@ -22367,23 +22456,23 @@ static void buildLand478() {
     for (int i=0;i<plotCount478;i++) {
         const Plot478 &p=plots478[i];
         if (p.use==Pole478) {
-            if(addMeshInst(MESH_LAMP568,p.x,p.y,-0.2f,p.yaw,0.70f,0.7f,1.9f,95,96,98,140.0f)>=0) // 568
-                addCollisionBox(p.x,p.y,0.3f,0.3f);
+            if(addMeshInst(MESH_LAMP568,p.x,p.y,-k681[20],p.yaw,k681[97],k681[97],k681[98],95,96,98,k681[99])>=0) // 568
+                addCollisionBox(p.x,p.y,k681[28],k681[28]);
             continue;
         }
         CpuBox &b=landBox478[i];
         float c=cosf(p.yaw),s=sinf(p.yaw);
         b.ax0[0]=c; b.ax0[1]=s; b.ax1[0]=-s; b.ax1[1]=c; b.ax2[2]=1;
-        b.cen[0]=p.x; b.cen[1]=p.y; b.cen[2]=-0.19f;
-        b.hx=p.w*0.5f; b.hy=p.d*0.5f; b.hz=0.012f;
+        b.cen[0]=p.x; b.cen[1]=p.y; b.cen[2]=-k681[100];
+        b.hx=p.w*k681[2]; b.hy=p.d*k681[2]; b.hz=k681[101];
         b.texTop=TEX_FIELD478; b.texSide=-1; b.col=makeColor(134,111,72);
         if (p.use==Yard478) {
             b.texTop=(i&1)?TEX_GRAVEL:TEX_STONE; b.col=makeColor(147,136,116);
         } else if (p.use==Ditch478) {
-            b.texTop=-1; b.col=makeColor(49,71,61); b.cen[2]=-0.222f;
+            b.texTop=-1; b.col=makeColor(49,71,61); b.cen[2]=-k681[102];
         } else if (p.use==Hedge478 || p.use==Fence478) {
             bool hedge=p.use==Hedge478;
-            b.hz=hedge?0.83f:0.54f; b.cen[2]=b.hz-0.25f;
+            b.hz=hedge?k681[103]:k681[104]; b.cen[2]=b.hz-k681[65];
             b.texTop=b.texSide=hedge?TEX_HEDGE:TEX_WOOD;
             b.col=hedge?makeColor(71,97,46):makeColor(122,95,60);
             if (fabsf(sinf(p.yaw))>fabsf(cosf(p.yaw))) addCollisionBox(p.x,p.y,p.d,p.w); else addCollisionBox(p.x,p.y,p.w,p.d); // V22 R1-H09: gedrehte Zaeune
@@ -22413,10 +22502,10 @@ static void buildOsmWorld() {
 #if SEC_COLS == 34 && SEC_ROWS == 25
     // Expanded packs carry their terrain in the sector blobs.
     RGBA grass = makeColor(118, 134, 100);
-    for (float gy2 = kWorldMinY; gy2 < kWorldMaxY; gy2 += 250.0f) {
-        for (float gx2 = kWorldMinX; gx2 < kWorldMaxX; gx2 += 250.0f) {
-            float cenG[3] = {gx2 + 125.0f, gy2 + 125.0f, -lit623[0]};
-            int gi390 = appendCpuBox(cenG, axA, axB, axC, 125.0f, 125.0f, lit623[1], 0.0f, grass);
+    for (float gy2 = kWorldMinY; gy2 < kWorldMaxY; gy2 += k681[105]) {
+        for (float gx2 = kWorldMinX; gx2 < kWorldMaxX; gx2 += k681[105]) {
+            float cenG[3] = {gx2 + k681[106], gy2 + k681[106], -lit623[0]};
+            int gi390 = appendCpuBox(cenG, axA, axB, axC, k681[106], k681[106], lit623[1], k681[0], grass);
             if (gi390 >= 0) cpuBoxes[gi390].texTop = TEX_GRASS; // 390-gras: Umland statt einfarbiger Platte
         }
     }
@@ -22425,13 +22514,13 @@ static void buildOsmWorld() {
         const OsmRoadSeg *sg = &kOsmRoadSegs[i];
         float dxr = sg->x2 - sg->x1, dyr = sg->y2 - sg->y1;
         float len = sqrtf(dxr * dxr + dyr * dyr);
-        if (len < 0.5f) continue;
+        if (len < k681[2]) continue;
         float uy = dyr / len, ux = dxr / len;
-        float a0[3] = {ux, uy, 0.0f}, a1[3] = {-uy, ux, 0.0f}, a2[3] = {0.0f, 0.0f, 1.0f};
+        float a0[3] = {ux, uy, k681[0]}, a1[3] = {-uy, ux, k681[0]}, a2[3] = {k681[0], k681[0], k681[1]};
         int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
-        float cenS[3] = {(sg->x1 + sg->x2) * 0.5f, (sg->y1 + sg->y2) * 0.5f, -lit623[2]};
-        int ri403 = appendCpuBox(cenS, a0, a1, a2, len * 0.5f + roadW[kl] * 0.5f,
-                     roadW[kl] * 0.5f, lit623[3], 0.0f, roadC[kl]);
+        float cenS[3] = {(sg->x1 + sg->x2) * k681[2], (sg->y1 + sg->y2) * k681[2], -lit623[2]};
+        int ri403 = appendCpuBox(cenS, a0, a1, a2, len * k681[2] + roadW[kl] * k681[2],
+                     roadW[kl] * k681[2], lit623[3], k681[0], roadC[kl]);
         if (ri403 >= 0) cpuBoxes[ri403].texTop = kl <= 2 ? TEX_ROAD478 : TEX_GRAVEL; // 403-belag
     }
     // R12: Strassenlaternen an jeder 4. OSM-Strasse (Arm zur Strasse)
@@ -22442,14 +22531,14 @@ static void buildOsmWorld() {
         const OsmRoadSeg *sg = &kOsmRoadSegs[i];
         float dxr = sg->x2 - sg->x1, dyr = sg->y2 - sg->y1;
         float len = sqrtf(dxr * dxr + dyr * dyr);
-        if (len < 2.0f) continue;
+        if (len < k681[31]) continue;
         float ux = dxr / len, uy = dyr / len;
         int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
-        float side = ((i / 4) % 2 == 0) ? 1.0f : -1.0f;
-        float lx = (sg->x1 + sg->x2) * 0.5f - uy * (roadW[kl] * 0.5f + lit623[4]) * side;
-        float ly = (sg->y1 + sg->y2) * 0.5f + ux * (roadW[kl] * 0.5f + lit623[4]) * side;
+        float side = ((i / 4) % 2 == 0) ? k681[1] : -k681[1];
+        float lx = (sg->x1 + sg->x2) * k681[2] - uy * (roadW[kl] * k681[2] + lit623[4]) * side;
+        float ly = (sg->y1 + sg->y2) * k681[2] + ux * (roadW[kl] * k681[2] + lit623[4]) * side;
         float lyaw = atan2f(-uy * side, -ux * side); // 549: lokales +X (Leuchtenarm) zeigt zur Strasse
-        addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, lit623[5], lit623[5], lit623[6], 128, 128, 128, 58.0f); // 568
+        addMeshInst(MESH_LAMP568, lx, ly, k681[0], lyaw, lit623[5], lit623[5], lit623[6], 128, 128, 128, k681[13]); // 568
     }
     for (int vi = 0; vi < kNumVillageBuildings; vi++) {
         const VillageBuilding *vb = &kVillageBuildings[vi];
@@ -22457,14 +22546,14 @@ static void buildOsmWorld() {
         unsigned hsh = (unsigned)vi * 2654435761u;
         if (((hsh >> 8) & 3u) != 0u) continue; // jeder 4. Aussenbau
         float c7 = cosf(vb->yaw), s7 = sinf(vb->yaw);
-        float ex7 = fabsf(c7) * vb->w * 0.5f + fabsf(s7) * vb->d * 0.5f;
-        float ey7 = fabsf(s7) * vb->w * 0.5f + fabsf(c7) * vb->d * 0.5f;
-        float sgx = (hsh & 1u) ? 1.0f : -1.0f, sgy = (hsh & 2u) ? 1.0f : -1.0f;
+        float ex7 = fabsf(c7) * vb->w * k681[2] + fabsf(s7) * vb->d * k681[2];
+        float ey7 = fabsf(s7) * vb->w * k681[2] + fabsf(c7) * vb->d * k681[2];
+        float sgx = (hsh & 1u) ? k681[1] : -k681[1], sgy = (hsh & 2u) ? k681[1] : -k681[1];
         float tx = vb->x + sgx * (ex7 + lit623[7]), ty = vb->y + sgy * (ey7 + lit623[7]);
         tree349Relocate(&tx, &ty); // 349-FAHRBAHN
         int tm = (hsh & 4u) ? MESH_TREE_PINE : MESH_TREE_OAK;
         float ts = (tm == MESH_TREE_OAK ? lit623[8] : lit623[9]) + (float)((hsh >> 12) & 3u) * lit623[10]; // Eiche 10,5-11,9 m, Tanne 10,2-11,8 m
-        addMeshInst(tm, tx, ty, 0.0f, (float)((hsh >> 16) & 255u) / 40.0f, ts * lit623[11], ts * lit623[11], ts, 107, 121, 98, 100.0f);
+        addMeshInst(tm, tx, ty, k681[0], (float)((hsh >> 16) & 255u) / k681[107], ts * lit623[11], ts * lit623[11], ts, 107, 121, 98, k681[17]);
         addCollisionBox(tx, ty, lit623[12], lit623[12]);
     }
     printf("osm world ready roads=%d boxes=%d bounds=%.0f..%.0f/%.0f..%.0f\n",
@@ -23030,7 +23119,7 @@ static void buildVillage() {
     RGBA pave = makeColor(168, 160, 140);
     // Torweg (Verlaengerung des Heim-Hauptwegs) und Ost-West-Strasse.
     // Asphalt/Platten mit Stein-Muster, Mittellinie in hellem Gelb.
-    addBoxTex(0, -27.0f, -lit623[0], lit623[1], 10.0f, k656[90], makeColor(160, 152, 130), TEX_STONE, -1); // 656: Torweg-OK +0,02 (war -0,02, 1 cm ueber Gehwegplatten = Flimmern)
+    addBoxTex(0, -k681[192], -lit623[0], lit623[1], k681[184], k656[90], makeColor(160, 152, 130), TEX_STONE, -1); // 656: Torweg-OK +0,02 (war -0,02, 1 cm ueber Gehwegplatten = Flimmern)
     {   // R10: Hauptstrasse 300 m in 10-m-Asphaltplatten mit Naehten,
         // Gehwege in 6-m-Platten, Bordsteine in 10-m-Stuecken,
         // Kanaldeckel und Ablaufgitter (viele kleine Boxen statt
@@ -23039,17 +23128,17 @@ static void buildVillage() {
         RGBA paveB = makeColor(150, 142, 122), curbC = makeColor(188, 182, 166);
         // 605: Bord-/Pflaster-Segmente auf der Regerstrasse West (S1/S2) ausgelassen (validate605).
         for (int si = 0; si < 30; si++) {
-            float cx3 = -145.0f + (float)si * 10.0f;
+            float cx3 = -k681[193] + (float)si * k681[184];
             // 596: Asphaltplatten entfallen - echte Regerstrasse (PAK/kOsmRoadSegs) traegt den Verkehr
             // 596: Plattennaht entfaellt mit den Platten
-            if (si != 8 && si != 9) addBox(cx3, -29.58f, -lit623[3], 10.0f, lit623[4], lit623[5], curbC);
-            if (si != 7 && si != 8) addBox(cx3, -34.42f, -lit623[3], 10.0f, lit623[4], lit623[5], curbC);
+            if (si != 8 && si != 9) addBox(cx3, -k681[194], -lit623[3], k681[184], lit623[4], lit623[5], curbC);
+            if (si != 7 && si != 8) addBox(cx3, -k681[195], -lit623[3], k681[184], lit623[4], lit623[5], curbC);
         }
         for (int si = 0; si < 50; si++) {
-            float cx3 = -147.0f + (float)si * 6.0f;
-            if (si != 14 && si != 15) addBoxPTex(cx3, -29.2f, -lit623[2], 6.0f, lit623[6], lit623[7],
+            float cx3 = -k681[196] + (float)si * k681[9];
+            if (si != 14 && si != 15) addBoxPTex(cx3, -k681[197], -lit623[2], k681[9], lit623[6], lit623[7],
                        (si % 2 == 0) ? pave : paveB, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-            if (si != 12 && si != 13 && si != 14) addBoxPTex(cx3, -34.8f, -lit623[2], 6.0f, lit623[6], lit623[7],
+            if (si != 12 && si != 13 && si != 14) addBoxPTex(cx3, -k681[198], -lit623[2], k681[9], lit623[6], lit623[7],
                        (si % 2 == 0) ? paveB : pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         }
         // 596: Kanaldeckel/Gullys auf alter Fahrbahn entfallen (584-Tabelle entfernt)
@@ -23070,17 +23159,17 @@ static void buildVillage() {
     // LAB-03; Zaun-Geometrie bleibt als Kulisse bis C4 stehen).
     // Hecken entlang der Zaunlinie (Torluecke x -2..2 bleibt frei)
     for (int hi = 0; hi < 8; hi++) {
-        float hx3 = hi == 0 ? k626[30] : hi < 4 ? -19.0f + (float)hi * 4.5f : 5.5f + (float)(hi - 4) * 4.5f; // 626: Hecke0 westlich der Bucht (war in B1/B2, s. validate626)
+        float hx3 = hi == 0 ? k626[30] : hi < 4 ? -k681[180] + (float)hi * k681[77] : k681[38] + (float)(hi - 4) * k681[77]; // 626: Hecke0 westlich der Bucht (war in B1/B2, s. validate626)
         RGBA hedgeC = makeColor(62 + (hi % 3) * 8, 96 + (hi % 2) * 10, 58);
-        addBoxPTex(hx3, -13.95f, -lit623[2], lit623[1], lit623[8], lit623[9], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE); // Hecke: CC0-Heckenbild
+        addBoxPTex(hx3, -k681[199], -lit623[2], lit623[1], lit623[8], lit623[9], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE); // Hecke: CC0-Heckenbild
     }
     // Hintergrundbauten und Suedost-Haeuser bekommen Grundrisse.
-    addCollisionBox(0, 18.5f, 22.0f, 6.0f);
-    addCollisionBox(-34.0f, 6.0f, 7.0f, 20.0f);
-    addCollisionBox(19.0f, -19.5f, 5.0f, 4.0f);
-    addCollisionBox(26.0f, -20.0f, 5.0f, 4.0f);
-    addCollisionBox(26.0f, lit623[10], 9.0f, 3.0f);
-    addCollisionBox(26.0f, 6.0f, 9.0f, 3.0f);
+    addCollisionBox(0, k681[179], k681[200], k681[9]);
+    addCollisionBox(-k681[201], k681[9], k681[62], k681[15]);
+    addCollisionBox(k681[180], -k681[42], k681[96], k681[44]);
+    addCollisionBox(k681[202], -k681[15], k681[96], k681[44]);
+    addCollisionBox(k681[202], lit623[10], k681[57], k681[18]);
+    addCollisionBox(k681[202], k681[9], k681[57], k681[18]);
     if (!gPakGeoTried) { // V22 R1-H05: PAK-Probe fuer Fallback-Gates (buildVillage laeuft vor init473)
         FILE *pf473=openGeometry473();
         if (pf473) { gPakProbeOk473=pakReadHeader(pf473); fclose(pf473); }
@@ -23108,20 +23197,20 @@ static void buildVillage() {
         float busXY[2][2] = {{k658[45], k658[46]}, {k658[47], k658[48]}}; // 658: 508West/Ost von Haustueren weg auf freie Gehweg-Flaechen
         for (int bi2 = 0; bi2 < 2; bi2++) {
             float bx3 = busXY[bi2][0], by3 = busXY[bi2][1];
-            float bdir = (by3 > -32.0f) ? 1.0f : -1.0f;
+            float bdir = (by3 > -k681[203]) ? k681[1] : -k681[1];
             addBoxTex(bx3 - lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(120, 126, 132), TEX_METAL, TEX_METAL);
             addBoxTex(bx3 + lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(120, 126, 132), TEX_METAL, TEX_METAL);
             addBoxTex(bx3, by3, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(125, 175, 130), TEX_METAL, -1);
-            addBoxTex(bx3, by3 + bdir * lit623[14], lit623[15], 3.0f, lit623[16], lit623[2], makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail oben
-            addBoxTex(bx3, by3 + bdir * lit623[14], 0.50f, 3.0f, lit623[16], lit623[2], makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail unten
-            addBoxTex(bx3 - 0.75f, by3 + bdir * lit623[14], lit623[17], lit623[18], lit623[19], lit623[20], makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas links
-            addBoxTex(bx3 + 0.75f, by3 + bdir * lit623[14], lit623[17], lit623[18], lit623[19], lit623[20], makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas rechts
+            addBoxTex(bx3, by3 + bdir * lit623[14], lit623[15], k681[18], lit623[16], lit623[2], makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail oben
+            addBoxTex(bx3, by3 + bdir * lit623[14], k681[2], k681[18], lit623[16], lit623[2], makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail unten
+            addBoxTex(bx3 - k681[156], by3 + bdir * lit623[14], lit623[17], lit623[18], lit623[19], lit623[20], makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas links
+            addBoxTex(bx3 + k681[156], by3 + bdir * lit623[14], lit623[17], lit623[18], lit623[19], lit623[20], makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas rechts
             addBoxTex(bx3, by3 + bdir * lit623[14], lit623[17], lit623[21], lit623[3], lit623[20], makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Mittelsteg
-            addBoxTex(bx3, by3 + bdir * 0.50f, lit623[22], lit623[23], lit623[24], lit623[25], makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514 Plakat
+            addBoxTex(bx3, by3 + bdir * k681[2], lit623[22], lit623[23], lit623[24], lit623[25], makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514 Plakat
             for (int sl508 = 0; sl508 < 3; sl508++)
                 addBoxTex(bx3, by3 + bdir * lit623[4] - bdir * lit623[26] + bdir * (float)sl508 * lit623[26], lit623[27], lit623[28], lit623[29], lit623[3], makeColor(205, 175, 130), TEX_WOOD, TEX_WOOD);
-            addBoxTex(bx3 - 1.0f, by3 + bdir * lit623[4], 0, lit623[2], lit623[30], lit623[27], makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
-            addBoxTex(bx3 + 1.0f, by3 + bdir * lit623[4], 0, lit623[2], lit623[30], lit623[27], makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
+            addBoxTex(bx3 - k681[1], by3 + bdir * lit623[4], 0, lit623[2], lit623[30], lit623[27], makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
+            addBoxTex(bx3 + k681[1], by3 + bdir * lit623[4], 0, lit623[2], lit623[30], lit623[27], makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
             addCollisionBox(bx3 - lit623[11], by3, lit623[31], lit623[31]);
             addCollisionBox(bx3 + lit623[11], by3, lit623[31], lit623[31]);
         }
@@ -23132,7 +23221,7 @@ static void buildVillage() {
         static const char *nameSignText[3] = {"OSTLANDSTRASSE", "UEFFELNER STRASSE", "IM REHHAGEN"};
         for (int ni = 0; ni < 3; ni++) {
             float nx = nameSignX[ni], ny = nameSignY[ni];
-            addBoxTex(nx, ny, 0, lit623[5], lit623[5], 2.0f, makeColor(145, 150, 155), TEX_METAL, TEX_METAL); // 508
+            addBoxTex(nx, ny, 0, lit623[5], lit623[5], k681[31], makeColor(145, 150, 155), TEX_METAL, TEX_METAL); // 508
             addBoxTex(nx, ny, lit623[32], lit623[33], lit623[2], lit623[34], makeColor(246, 246, 242), TEX_PLASTER, TEX_PLASTER); // 508
             addSignTextRun(nx, ny - lit623[16], lit623[35], lit623[36], nameSignText[ni],
                            makeColor(24, 84, 44), 0);
@@ -23153,9 +23242,9 @@ static void buildVillage() {
                 tree349Relocate(&tx, &ty); // 349-FAHRBAHN
                 RGBA leaf = leafPal[i % 4];
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-                float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (1.0f + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
+                float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (k681[1] + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
                 int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
-                addMeshInst(tm, tx, ty, 0.0f, (float)i * lit623[39], ts * lit623[40], ts * lit623[40], ts, ttr, ttg, ttb, 100.0f);
+                addMeshInst(tm, tx, ty, k681[0], (float)i * lit623[39], ts * lit623[40], ts * lit623[40], ts, ttr, ttg, ttb, k681[17]);
                 addCollisionBox(tx, ty, lit623[34], lit623[34]);
             }
         }
@@ -23167,8 +23256,8 @@ static void buildVillage() {
                 {45, -29.05f, -1}, {-45, -29.05f, -1}, {37, -34.75f, 1}, {-37, -34.75f, 1}};
             for (int i = 0; i < 10; i++) {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
-                float lyaw = ld < 0.0f ? lit623[41] : 0.0f;
-                addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, lit623[42], lit623[42], lit623[43], 128, 128, 128, 58.0f); // 568
+                float lyaw = ld < k681[0] ? lit623[41] : k681[0];
+                addMeshInst(MESH_LAMP568, lx, ly, k681[0], lyaw, lit623[42], lit623[42], lit623[43], 128, 128, 128, k681[13]); // 568
                 addGlowBox(lx, ly, lit623[44], lit623[21], lit623[21], lit623[21], makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
                 addCollisionBox(lx, ly, lit623[45], lit623[45]);
@@ -23180,16 +23269,16 @@ static void buildVillage() {
             for (int i = 0; i < 2; i++) {
                 float bx2 = benchX[i];
                 for (int bi = 0; bi < 3; bi++)
-                    addMeshInst(MESH_BENCH, bx2 - 0.75f + (float)bi * 0.75f, -28.75f, 0.0f, 0.0f,
-                                lit623[37], lit623[37], lit623[46], 137, 131, 122, 58.0f);
-                addCollisionBox(bx2, -28.7f, lit623[37], lit623[34]);
-                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, lit623[47], lit623[47], lit623[11], 128, 128, 128, 58.0f);
-                addCollisionBox(bx2 + 1.5f, -28.8f, lit623[8], lit623[8]);
+                    addMeshInst(MESH_BENCH, bx2 - k681[156] + (float)bi * k681[156], -k681[204], k681[0], k681[0],
+                                lit623[37], lit623[37], lit623[46], 137, 131, 122, k681[13]);
+                addCollisionBox(bx2, -k681[205], lit623[37], lit623[34]);
+                addMeshInst(MESH_TRASH_BIN, bx2 + k681[11], -k681[206], k681[0], k681[0], lit623[47], lit623[47], lit623[11], 128, 128, 128, k681[13]);
+                addCollisionBox(bx2 + k681[11], -k681[206], lit623[8], lit623[8]);
             }
         }
         // Hydrant + Stromkasten auf dem Nord-Gruenstreifen.
-        hydrant614[0] = addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, lit623[48], lit623[43], lit623[43], lit623[23], 128, 128, 128, 58.0f);
-        addCollisionBox(6.5f, -28.85f, 0.5f, 0.5f);
+        hydrant614[0] = addMeshInst(MESH_HYDRANT, k681[76], -k681[207], k681[0], lit623[48], lit623[43], lit623[43], lit623[23], 128, 128, 128, k681[13]);
+        addCollisionBox(k681[76], -k681[207], k681[2], k681[2]);
     {   // 618: Markt-Vorhof-Deko (Stehtische + Schirme, Blumenkuebel).
         // Direkt an der Markt-Fassade (tuerNord), beidseits der Tuer:
         // laeuft der Regerstrasse (Halbbreite 2,75 m) mit Abstand voraus
@@ -23211,7 +23300,7 @@ static void buildVillage() {
                 float fs618 = (float)s618;
                 float px618 = mb618->x + fs618 * k618[48]; // Blumenkuebel
                 float py618 = doorY618 + k618[49];
-                addBox(px618, py618, 0.0f, k618[50], k618[51], k618[52], mau618);
+                addBox(px618, py618, k681[0], k618[50], k618[51], k618[52], mau618);
                 addBox(px618, py618, k618[52], k618[50] * k618[113], k618[51] * k618[113], k618[60], erd618);
                 addBox(px618 - k618[116], py618, k618[52], k618[114], k618[115], k618[61], gr1_618);
                 addBox(px618 + k618[116], py618, k618[52], k618[114], k618[115], k618[61], gr2_618);
@@ -23219,7 +23308,7 @@ static void buildVillage() {
                 addCollisionBox(px618, py618, k618[50] * k618[62], k618[51] * k618[62]);
                 float tx618 = mb618->x + fs618 * k618[53]; // Stehtisch mit Schirm
                 float ty618 = doorY618 + k618[54];
-                addBox(tx618, ty618, 0.0f, k618[117], k618[117], k618[60], pfo618);
+                addBox(tx618, ty618, k681[0], k618[117], k618[117], k618[60], pfo618);
                 addBox(tx618, ty618, k618[60], k618[59], k618[59], k618[56], pfo618);
                 addBox(tx618, ty618, k618[56], k618[55], k618[55], k618[60], pla618);
                 addBox(tx618, ty618, k618[56], k618[59], k618[59], k618[58] - k618[56], pfo618);
@@ -23231,13 +23320,13 @@ static void buildVillage() {
             }
         }
     }
-        addMeshInst(MESH_UTILITY_BOX, k656[82], k656[83], 0.0f, 0.0f, lit623[6], lit623[6], 1.0f, 128, 128, 128, 58.0f); // 656: vor Haus5-Fassade -> Luecke Haus5/Haus20 (2,0 m Wand, 2,3 m Fahrbahn)
+        addMeshInst(MESH_UTILITY_BOX, k656[82], k656[83], k681[0], k681[0], lit623[6], lit623[6], k681[1], 128, 128, 128, k681[13]); // 656: vor Haus5-Fassade -> Luecke Haus5/Haus20 (2,0 m Wand, 2,3 m Fahrbahn)
         addCollisionBox(k656[82], k656[83], lit623[8], lit623[27]);
         // Verkehrshelfer: Leitkegel am Torweg/Parkplatz, Schranke an der
         // Parkplatzeinfahrt, Stromkasten an der Tankstelle, Schild am Tor.
-        addMeshInst(MESH_CONE, -lit623[49], -lit623[50], 0.0f, 0.0f, lit623[11], lit623[11], lit623[11], 128, 128, 128, 58.0f);
-        addMeshInst(MESH_CONE, lit623[51], -13.9f, 0.0f, lit623[52], lit623[11], lit623[11], lit623[11], 128, 128, 128, 58.0f);
-        addMeshInst(MESH_CONE, -lit623[53], -lit623[54], 0.0f, lit623[47], lit623[11], lit623[11], lit623[11], 128, 128, 128, 58.0f);
+        addMeshInst(MESH_CONE, -lit623[49], -lit623[50], k681[0], k681[0], lit623[11], lit623[11], lit623[11], 128, 128, 128, k681[13]);
+        addMeshInst(MESH_CONE, lit623[51], -k681[173], k681[0], lit623[52], lit623[11], lit623[11], lit623[11], 128, 128, 128, k681[13]);
+        addMeshInst(MESH_CONE, -lit623[53], -lit623[54], k681[0], lit623[47], lit623[11], lit623[11], lit623[11], 128, 128, 128, k681[13]);
     // 615: umfahrbare Strassenrand-Props (Regerstrassen-Verge, Tankstellenzufahrt, Bahnhofsvorplatz;
     // Koordinaten aus k615, ausserhalb der Reger-Fahrbahn und getrennt von den 614-Hydranten).
     for (int i615 = 0; i615 < 12; i615++) {
@@ -23252,41 +23341,41 @@ static void buildVillage() {
         props615[i615].hy = cpuMeshes[prop615Id[i615]].y;
         props615[i615].hyaw = cpuMeshes[prop615Id[i615]].yaw;
     }
-        addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, lit623[46], lit623[46], lit623[46], 195, 160, 130, 58.0f);
-        addCollisionBox(-14.6f, -10.5f, 0.5f, lit623[10]);
-        addMeshInst(MESH_UTILITY_BOX, k656[84], k656[85], 0.0f, lit623[31], lit623[47], lit623[47], 1.0f, 128, 128, 128, 58.0f); // 656: vor Haus21-Ostfenstern -> freie Flaeche NO (7,9 m)
+        addMeshInst(MESH_BARRIER, -k681[208], -k681[177], k681[0], k681[0], lit623[46], lit623[46], lit623[46], 195, 160, 130, k681[13]);
+        addCollisionBox(-k681[208], -k681[177], k681[2], lit623[10]);
+        addMeshInst(MESH_UTILITY_BOX, k656[84], k656[85], k681[0], lit623[31], lit623[47], lit623[47], k681[1], 128, 128, 128, k681[13]); // 656: vor Haus21-Ostfenstern -> freie Flaeche NO (7,9 m)
         addCollisionBox(k656[84], k656[85], lit623[11], lit623[46]);
-        addMeshInst(MESH_STREET_SIGN, lit623[56], -lit623[55], 0.0f, -lit623[57], 1.0f, 1.0f, lit623[58], 150, 160, 170, 58.0f);
+        addMeshInst(MESH_STREET_SIGN, lit623[56], -lit623[55], k681[0], -lit623[57], k681[1], k681[1], lit623[58], 150, 160, 170, k681[13]);
         addCollisionBox(lit623[56], -lit623[55], lit623[48], lit623[48]);
-        addSignQuad(SIGN549_PARK, lit623[56], -14.13f, lit623[32], lit623[59], lit623[60], -lit623[57]); // 549 Parken am Tor
+        addSignQuad(SIGN549_PARK, lit623[56], -k681[209], lit623[32], lit623[59], lit623[60], -lit623[57]); // 549 Parken am Tor
         // 549-Ortstafeln entfernt (V60/W1): DIN-Schilder 310/311 von 558 ersetzen sie.
         // 558c DIN-Ortsschilder (nach Vorlage aus der Parallel-Linie):
         // je Tor 310 zur einfahrenden Seite, 311 rueckwaertig, eigene Pfosten.
-        addBox(-60.1f, -25.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
-        addBox(-60.1f, -23.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
-        addBox(-60.1f, -24.4f, 1.75f, lit623[2], 2.5f, lit623[38], makeColor(30, 32, 36));
-        addCollisionBox(-60.1f, -25.4f, lit623[45], lit623[45]);
-        addCollisionBox(-60.1f, -23.4f, lit623[45], lit623[45]);
-        addOrts558Quad(ORTS558_HESEPE310, -60.16f, -24.4f, lit623[62], lit623[28], lit623[43], lit623[41]);
-        addOrts558Quad(ORTS558_HESEPE311, -60.04f, -24.4f, lit623[62], lit623[28], lit623[43], 0.0f);
+        addBox(-k681[210], -k681[211], k681[0], lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(-k681[210], -k681[212], k681[0], lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(-k681[210], -k681[213], k681[214], lit623[2], k681[70], lit623[38], makeColor(30, 32, 36));
+        addCollisionBox(-k681[210], -k681[211], lit623[45], lit623[45]);
+        addCollisionBox(-k681[210], -k681[212], lit623[45], lit623[45]);
+        addOrts558Quad(ORTS558_HESEPE310, -k681[215], -k681[213], lit623[62], lit623[28], lit623[43], lit623[41]);
+        addOrts558Quad(ORTS558_HESEPE311, -k681[216], -k681[213], lit623[62], lit623[28], lit623[43], k681[0]);
         // 585-A: Ortsrand-West-Boden. Westlich des Schildes fehlt die PAK-Grundflaechen-Sektion (blaue Leere ab Schildkante).
         // 656: OK jetzt -0.10/-0.14 (2/6 cm unter Strasse -0.08, Stufe 19/23 cm -> geglaettet, kein Z-Fight: Fallback -0.25). // Ergaenzungs-Gras 7-11 cm unter Fallback-Gras (OK -0.25) und 26 cm unter Strasse (OK -0.08): kein Z-Fighting, Strasse bleibt frei. Nah-Box in Schild-Sektion, Fern-Box dahinter.
-        addBoxTex(-95.0f, -30.0f, k656[133], 76.0f, 100.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A nah: x -133..-57, y -80..20, OK -0.10 (656)
-        addBoxTex(-210.0f, -30.0f, k656[134], 170.0f, 100.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A fern: x -295..-125, y -80..20, OK -0.14 (656)
-        addBox(58.0f, -36.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100)); // 558c: Osttor suedlich der Fahrbahn (Nordseite war von der Hausfront verdeckt)
-        addBox(58.0f, -34.4f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
-        addBox(58.0f, -35.4f, 1.75f, lit623[2], 2.5f, lit623[38], makeColor(30, 32, 36));
-        addCollisionBox(58.0f, -36.4f, lit623[45], lit623[45]);
-        addCollisionBox(58.0f, -34.4f, lit623[45], lit623[45]);
-        addOrts558Quad(ORTS558_HESEPE310, lit623[65], -35.4f, lit623[62], lit623[28], lit623[43], 0.0f);
-        addOrts558Quad(ORTS558_HESEPE311, lit623[66], -35.4f, lit623[62], lit623[28], lit623[43], lit623[41]);
-        addBox(304.0f, -407.9f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
-        addBox(304.0f, -405.9f, 0.0f, lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
-        addBox(304.0f, -406.9f, 1.75f, lit623[2], 2.5f, lit623[38], makeColor(30, 32, 36));
-        addCollisionBox(304.0f, -407.9f, lit623[45], lit623[45]);
-        addCollisionBox(304.0f, -405.9f, lit623[45], lit623[45]);
-        addOrts558Quad(ORTS558_BRAMSCHE310, lit623[67], -406.9f, lit623[62], lit623[28], lit623[43], lit623[41]);
-        addOrts558Quad(ORTS558_BRAMSCHE311, lit623[68], -406.9f, lit623[62], lit623[28], lit623[43], 0.0f);
+        addBoxTex(-k681[217], -k681[108], k656[133], k681[218], k681[17], lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A nah: x -133..-57, y -80..20, OK -0.10 (656)
+        addBoxTex(-k681[219], -k681[108], k656[134], k681[220], k681[17], lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1); // 585-A fern: x -295..-125, y -80..20, OK -0.14 (656)
+        addBox(k681[13], -k681[221], k681[0], lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100)); // 558c: Osttor suedlich der Fahrbahn (Nordseite war von der Hausfront verdeckt)
+        addBox(k681[13], -k681[222], k681[0], lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(k681[13], -k681[223], k681[214], lit623[2], k681[70], lit623[38], makeColor(30, 32, 36));
+        addCollisionBox(k681[13], -k681[221], lit623[45], lit623[45]);
+        addCollisionBox(k681[13], -k681[222], lit623[45], lit623[45]);
+        addOrts558Quad(ORTS558_HESEPE310, lit623[65], -k681[223], lit623[62], lit623[28], lit623[43], k681[0]);
+        addOrts558Quad(ORTS558_HESEPE311, lit623[66], -k681[223], lit623[62], lit623[28], lit623[43], lit623[41]);
+        addBox(k681[224], -k681[225], k681[0], lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(k681[224], -k681[226], k681[0], lit623[5], lit623[5], lit623[61], makeColor(92, 96, 100));
+        addBox(k681[224], -k681[227], k681[214], lit623[2], k681[70], lit623[38], makeColor(30, 32, 36));
+        addCollisionBox(k681[224], -k681[225], lit623[45], lit623[45]);
+        addCollisionBox(k681[224], -k681[226], lit623[45], lit623[45]);
+        addOrts558Quad(ORTS558_BRAMSCHE310, lit623[67], -k681[227], lit623[62], lit623[28], lit623[43], lit623[41]);
+        addOrts558Quad(ORTS558_BRAMSCHE311, lit623[68], -k681[227], lit623[62], lit623[28], lit623[43], k681[0]);
     }
     // 508: Item-Pickups als geformte Gegenstaende (siehe buildPickup508).
     {
@@ -23301,7 +23390,7 @@ static void buildVillage() {
         // Rueckgasse hinter der zweiten Hausreihe (y=-49).
         // 596: Nordring-/Verbindungs-Asphalt entfaellt (echte Strassen: Reger/Liszt/Offenbach)
         // 605: Gehweg-Westplatte entfernt (kreuzte die Regerstrasse West diagonal, validate605).
-        addBoxTex(42.0f, -18.85f, -lit623[2], 28.0f, lit623[46], lit623[7], pave, TEX_STONE, -1);
+        addBoxTex(k681[228], -k681[229], -lit623[2], k681[80], lit623[46], lit623[7], pave, TEX_STONE, -1);
         // 596: Rueckgasse-West-Platte entfernt (keine echte Strasse)
         // 536a: Nordring-Aussenstuecke (Mitte +/-70, x 56..84) entfallen - sie
         // liefen hinter dem letzten Haus (x=+/-52) ins Feld (s. BERICHT_536).
@@ -23328,13 +23417,13 @@ static void buildVillage() {
             if (gb->typ != 4) continue;
             if (!strcmp(gb->id, "kirche") || !strcmp(gb->id, "schule") ||
                 !strcmp(gb->id, "bahnhof")) continue;
-            if (gb->y > -20.0f) continue;
-            float frontDir = gb->tuerNord ? 1.0f : -1.0f;
-            float hedgeOff = (gb->y < -47.0f) ? lit623[5] : 0.75f; // 586/W7.17: 2. Reihe (Hofgasse) buendig statt 0,75 m vor der Wand auf der Gasse
-            if (gb->y < -54.0f) continue; // 586/W7.17: haus45/46 Gartenstreifen zur Rueckgasse nur 0,2 m - keine Hecke auf der Gasse
-            float hedgeY = gb->y + frontDir * (gb->d * 0.5f + hedgeOff);
-            float segs2[2][2] = {{gb->x - gb->w * 0.5f - lit623[48], gb->x - lit623[69]},
-                                 {gb->x + lit623[69], gb->x + gb->w * 0.5f + lit623[48]}};
+            if (gb->y > -k681[15]) continue;
+            float frontDir = gb->tuerNord ? k681[1] : -k681[1];
+            float hedgeOff = (gb->y < -k681[230]) ? lit623[5] : k681[156]; // 586/W7.17: 2. Reihe (Hofgasse) buendig statt 0,75 m vor der Wand auf der Gasse
+            if (gb->y < -k681[231]) continue; // 586/W7.17: haus45/46 Gartenstreifen zur Rueckgasse nur 0,2 m - keine Hecke auf der Gasse
+            float hedgeY = gb->y + frontDir * (gb->d * k681[2] + hedgeOff);
+            float segs2[2][2] = {{gb->x - gb->w * k681[2] - lit623[48], gb->x - lit623[69]},
+                                 {gb->x + lit623[69], gb->x + gb->w * k681[2] + lit623[48]}};
             for (int si = 0; si < 2; si++) {
                 float cuts[14];
                 int nCut = 0;
@@ -23351,24 +23440,24 @@ static void buildVillage() {
                     cuts[b2 + 1] = v;
                 }
                 for (int a = 0; a + 1 < nCut; a++) {
-                    float mid = (cuts[a] + cuts[a + 1]) * 0.5f;
+                    float mid = (cuts[a] + cuts[a + 1]) * k681[2];
                     bool inGap = false;
                     for (int ci = 0; ci < 6; ci++)
                         if (mid > gardenGap[ci][0] && mid < gardenGap[ci][1]) inGap = true;
                     float len = cuts[a + 1] - cuts[a];
-                    if (inGap || len < 0.25f) continue;
-                    float cx2 = (cuts[a] + cuts[a + 1]) * 0.5f;
+                    if (inGap || len < k681[65]) continue;
+                    float cx2 = (cuts[a] + cuts[a + 1]) * k681[2];
                     RGBA hedgeC = makeColor(58 + (gi % 3) * 8, 92 + (gi % 2) * 10, 54);
-                    addBoxPTex(cx2, hedgeY, 0.0f, len, lit623[45], lit623[8], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE);
-                    addCollisionBox(cx2, hedgeY, len, 0.5f);
+                    addBoxPTex(cx2, hedgeY, k681[0], len, lit623[45], lit623[8], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE);
+                    addCollisionBox(cx2, hedgeY, len, k681[2]);
                 }
             }
         }
         // Seitenhecken am Torweg (Gartenkorridor Heim -> Dorfstrasse).
-        addBoxPTex(-lit623[13], -21.0f, 0.0f, lit623[45], 12.0f, lit623[8], makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(lit623[13], -21.0f, 0.0f, lit623[45], 12.0f, lit623[8], makeColor(66, 100, 60), 0, makeColor(66, 100, 60), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(-lit623[13], -21.0f, 0.5f, 12.0f);
-        addCollisionBox(lit623[13], -21.0f, 0.5f, 12.0f);
+        addBoxPTex(-lit623[13], -k681[181], k681[0], lit623[45], k681[8], lit623[8], makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addBoxPTex(lit623[13], -k681[181], k681[0], lit623[45], k681[8], lit623[8], makeColor(66, 100, 60), 0, makeColor(66, 100, 60), TEX_HEDGE, TEX_HEDGE);
+        addCollisionBox(-lit623[13], -k681[181], k681[2], k681[8]);
+        addCollisionBox(lit623[13], -k681[181], k681[2], k681[8]);
     }
     {   // Weitere Baeume in den Frontluecken, Laternen dichter an
         // beiden Gehwegseiten und geparkte Autos an den Ringstrassen.
@@ -23380,9 +23469,9 @@ static void buildVillage() {
             tree349Relocate(&tx, &ty); // 349-FAHRBAHN
             RGBA leaf = leafPal2[i % 4];
             int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-            float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (1.0f + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
+            float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (k681[1] + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
             int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
-            addMeshInst(tm, tx, ty, 0.0f, (float)i * lit623[39] + lit623[48], ts * lit623[40], ts * lit623[40], ts, ttr, ttg, ttb, 100.0f);
+            addMeshInst(tm, tx, ty, k681[0], (float)i * lit623[39] + lit623[48], ts * lit623[40], ts * lit623[40], ts, ttr, ttg, ttb, k681[17]);
             addCollisionBox(tx, ty, lit623[34], lit623[34]);
         }
         static const float lampXY2[8][3] = {
@@ -23390,15 +23479,15 @@ static void buildVillage() {
             {-52, -34.75f, 1}, {-38, -34.75f, 1}, {8, -34.75f, 1}, {52, -34.75f, 1}};
         for (int i = 0; i < 8; i++) {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
-            float lyaw = ld < 0.0f ? lit623[41] : 0.0f;
-            addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, lit623[42], lit623[42], lit623[43], 128, 128, 128, 58.0f); // 568
+            float lyaw = ld < k681[0] ? lit623[41] : k681[0];
+            addMeshInst(MESH_LAMP568, lx, ly, k681[0], lyaw, lit623[42], lit623[42], lit623[43], 128, 128, 128, k681[13]); // 568
             addGlowBox(lx, ly, lit623[44], lit623[21], lit623[21], lit623[21], makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, lit623[45], lit623[45]);
         }
-        makeCar(-38.0f + k660[3], -9.0f + k660[4], makeColor(170, 80, 70)); // 660: Wagenecke frei von Reger-Fahrbahn // 596: Nordverge (pV30r ohne Yaw) // 596: Regerstrasse-Nordverge (pV30r ohne Yaw)
-        makeCar(40.0f, -15.7f, makeColor(90, 120, 170));
-        makeCar(48.0f, -lit623[95], makeColor(120, 160, 110));
+        makeCar(-k681[232] + k660[3], -k681[57] + k660[4], makeColor(170, 80, 70)); // 660: Wagenecke frei von Reger-Fahrbahn // 596: Nordverge (pV30r ohne Yaw) // 596: Regerstrasse-Nordverge (pV30r ohne Yaw)
+        makeCar(k681[107], -k681[675], makeColor(90, 120, 170));
+        makeCar(k681[66], -lit623[95], makeColor(120, 160, 110));
     }
     {   // Dichte2: Gaerten hinter der Nordfront, Hofgasse und
         // Beete/Schuppen im Mittelstreifen Heim<->Dorfstrasse. Wege-
@@ -23407,9 +23496,9 @@ static void buildVillage() {
         RGBA hedgeC2 = makeColor(60, 94, 56);
         // Gartenweg hinter den Nordhaeusern (Rueckwand y=-21,5).
         // 605: Gartenweg-Westplatte entfernt (kreuzte die Regerstrasse West diagonal, validate605).
-        addBoxPTex(-18.5f, -lit623[72], -lit623[29], 19.0f, lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(19.0f, -lit623[72], -lit623[29], 34.0f, lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(48.0f, -lit623[72], -lit623[29], 16.0f, lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(-k681[179], -lit623[72], -lit623[29], k681[180], lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(k681[180], -lit623[72], -lit623[29], k681[201], lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(k681[66], -lit623[72], -lit623[29], k681[14], lit623[43], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         // Heckenlinie der Rueckgaerten (y=-19,6) in Stuecken (605: auf der Regerstrasse gekuerzt/gestrichen).
         static const float gHedge2[8][2] = { // 596: Bank-Segmente entfallen (neuer Shop-Platz)
             {-53.5f, 5.0f}, {-35.0f, 6.0f},
@@ -23417,17 +23506,17 @@ static void buildVillage() {
             {44.0f, 8.0f}, {52.0f, 8.0f}};
         for (int hi2 = 0; hi2 < 8; hi2++) {
             RGBA hc2 = (hi2 % 2 == 0) ? hedgeC2 : makeColor(66, 100, 60);
-            addBoxPTex(gHedge2[hi2][0], -lit623[73], 0.0f, gHedge2[hi2][1], lit623[45], lit623[8], hc2, 0, hc2, TEX_HEDGE, TEX_HEDGE);
-            addCollisionBox(gHedge2[hi2][0], -lit623[73], gHedge2[hi2][1], 0.5f);
+            addBoxPTex(gHedge2[hi2][0], -lit623[73], k681[0], gHedge2[hi2][1], lit623[45], lit623[8], hc2, 0, hc2, TEX_HEDGE, TEX_HEDGE);
+            addCollisionBox(gHedge2[hi2][0], -lit623[73], gHedge2[hi2][1], k681[2]);
         }
         // Gartenwege vom Torweg zu den Parzellen (Ost + West).
-        addBoxPTex(-15.5f, -lit623[74], -lit623[29], 24.0f, lit623[6], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(15.5f, -lit623[74], -lit623[29], 24.0f, lit623[6], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(-k681[165], -lit623[74], -lit623[29], k681[166], lit623[6], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(k681[165], -lit623[74], -lit623[29], k681[166], lit623[6], lit623[3], pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         // Hochbeete (Erde + Gruenreihe, begehbar, ohne Kollision).
         static const float bedX2[6] = {-22.0f, -14.0f, -6.0f, 6.0f, 14.0f, 22.0f};
         for (int bi3 = 0; bi3 < 6; bi3++) {
-            addBox(bedX2[bi3], -16.9f + k660[2], -lit623[3], 3.0f, lit623[47], lit623[4], makeColor(110, 88, 60)); // 660: Querparker B2-Heck frei
-            addBox(bedX2[bi3], -16.9f + k660[2], lit623[5], lit623[75], lit623[39], lit623[5], // 660
+            addBox(bedX2[bi3], -k681[235] + k660[2], -lit623[3], k681[18], lit623[47], lit623[4], makeColor(110, 88, 60)); // 660: Querparker B2-Heck frei
+            addBox(bedX2[bi3], -k681[235] + k660[2], lit623[5], lit623[75], lit623[39], lit623[5], // 660
                    (bi3 % 2 == 0) ? makeColor(96, 140, 80) : makeColor(150, 120, 70));
         }
         // Schuppen Mittelstreifen (4). 586/W7.17: die 2 Hofgassen-
@@ -23436,9 +23525,9 @@ static void buildVillage() {
         static const float shedXY2[4][2] = {{-28.5f, -15.9f}, {-10.5f, -15.9f}, // 596: erster Schuppen westlich der neuen Bank
                                             {10.5f, -15.9f}, {25.5f, -15.9f}};
         for (int si3 = 0; si3 < 4; si3++) {
-            float sx2 = shedXY2[si3][0] + (si3 == 1 ? k660[5] : 0.0f), sy2 = shedXY2[si3][1] + (si3 == 1 ? k660[6] : 0.0f); // 660: Kiste1 von 631b-Bucht weg
-            addBoxTex(sx2, sy2, 0.0f, lit623[10], lit623[43], 1.5f, makeColor(140, 112, 76), -1, TEX_WOOD);
-            addBox(sx2, sy2, 1.5f, lit623[62], 2.0f, lit623[5], makeColor(96, 80, 64));
+            float sx2 = shedXY2[si3][0] + (si3 == 1 ? k660[5] : k681[0]), sy2 = shedXY2[si3][1] + (si3 == 1 ? k660[6] : k681[0]); // 660: Kiste1 von 631b-Bucht weg
+            addBoxTex(sx2, sy2, k681[0], lit623[10], lit623[43], k681[11], makeColor(140, 112, 76), -1, TEX_WOOD);
+            addBox(sx2, sy2, k681[11], lit623[62], k681[31], lit623[5], makeColor(96, 80, 64));
             addCollisionBox(sx2, sy2, lit623[28], lit623[76]);
         }
         // Hofgasse zwischen Suedfront und zweiter Reihe (y=-44,3).
@@ -23455,12 +23544,12 @@ static void buildVillage() {
                        driveWD2[di2][0], driveWD2[di2][1], lit623[7], pave, 4,
                        makeColor(138, 130, 112), TEX_STONE, -1);
         // Geparkte Autos: Rueckgasse, Hofgasse, Ringstrassen.
-        makeCar(-30.0f, -54.3f, makeColor(150, 120, 80));
-        makeCar(8.0f, -54.3f, makeColor(90, 140, 120));
-        makeCar(-44.0f, -44.3f, makeColor(120, 110, 160));
-        makeCar(16.0f, -44.3f, makeColor(170, 150, 90));
-        makeCar(-52.0f, -16.2f, makeColor(140, 90, 90));
-        makeCar(44.0f, -16.2f, makeColor(100, 130, 150));
+        makeCar(-k681[108], -k681[676], makeColor(150, 120, 80));
+        makeCar(k681[46], -k681[676], makeColor(90, 140, 120));
+        makeCar(-k681[237], -k681[238], makeColor(120, 110, 160));
+        makeCar(k681[14], -k681[238], makeColor(170, 150, 90));
+        makeCar(-k681[239], -k681[240], makeColor(140, 90, 90));
+        makeCar(k681[237], -k681[240], makeColor(100, 130, 150));
         // Baumreihen in den Frontluecken und Vergebereichen.
         static const float treeXY3[6][2] = {{-40.0f, -35.95f}, {24.0f, -35.95f},
                                             {58.0f, -44.5f} /* 606: hinter Haus 13, Osttafel frei */, {58.0f, -24.5f},
@@ -23471,9 +23560,9 @@ static void buildVillage() {
             tree349Relocate(&tx3, &ty3); // 349-FAHRBAHN
             RGBA leaf3 = leafPal3[ti3 % 4];
             int tm3 = (ti3 % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-            float ts3 = (tm3 == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (1.0f + (float)(ti3 % 3) * lit623[16]); // 10,2-11,9 m gesamt
+            float ts3 = (tm3 == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (k681[1] + (float)(ti3 % 3) * lit623[16]); // 10,2-11,9 m gesamt
             int ttr3 = 64 + (leaf3.red >> 1), ttg3 = 64 + (leaf3.green >> 1), ttb3 = 64 + (leaf3.blue >> 1);
-            addMeshInst(tm3, tx3, ty3, 0.0f, (float)ti3 * lit623[39] + lit623[78], ts3 * lit623[40], ts3 * lit623[40], ts3, ttr3, ttg3, ttb3, 100.0f);
+            addMeshInst(tm3, tx3, ty3, k681[0], (float)ti3 * lit623[39] + lit623[78], ts3 * lit623[40], ts3 * lit623[40], ts3, ttr3, ttg3, ttb3, k681[17]);
             addCollisionBox(tx3, ty3, lit623[34], lit623[34]);
         }
         // Laternen dichter: Ringstrassen, Rueckgasse, Plaetze.
@@ -23485,8 +23574,8 @@ static void buildVillage() {
             {45.5f, -52.0f, -1.0f}};
         for (int li3 = 0; li3 < 9; li3++) {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
-            float lyaw3 = ld3 < 0.0f ? lit623[41] : 0.0f;
-            addMeshInst(MESH_LAMP568, lx3, ly3, 0.0f, lyaw3, lit623[42], lit623[42], lit623[43], 128, 128, 128, 58.0f); // 568
+            float lyaw3 = ld3 < k681[0] ? lit623[41] : k681[0];
+            addMeshInst(MESH_LAMP568, lx3, ly3, k681[0], lyaw3, lit623[42], lit623[42], lit623[43], 128, 128, 128, k681[13]); // 568
             addGlowBox(lx3, ly3, lit623[44], lit623[21], lit623[21], lit623[21], makeColor(255, 214, 130)); // 568 // 558c zentriert wie oben
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx3, ly3, lit623[45], lit623[45]);
@@ -23495,8 +23584,8 @@ static void buildVillage() {
         static const float shelterX2[2] = {-36.0f, 44.0f}; // 656: Basiswerte (Ziele = Basis + k656-Delta, sdata-stabil)
         for (int si4 = 0; si4 < 2; si4++) {
             float bx4 = shelterX2[si4] + k656[86 + si4 * 2], by4 = -lit623[79] + k656[87 + si4 * 2]; // 656: aus den Gartenhecken (y=-19,05) auf freie Verge-Luecken // 656: aus den Gartenhecken (y=-19,05) auf freie Verge-Luecken, >=2 m ab Asphalt, >=1,5 m ab Haeusern
-            addBox(bx4 - lit623[11], by4, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
-            addBox(bx4 + lit623[11], by4, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+            addBox(bx4 - lit623[11], by4, k681[0], lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+            addBox(bx4 + lit623[11], by4, k681[0], lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
             addBox(bx4, by4, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(70, 120, 80));
             addBox(bx4, by4, lit623[27], lit623[28], lit623[45], lit623[2], makeColor(140, 120, 92));
             addCollisionBox(bx4 - lit623[11], by4, lit623[31], lit623[31]);
@@ -23510,8 +23599,8 @@ static void buildVillage() {
                 for (xj658 = 0; xj658 < 8; xj658++) hideCpuBox(xi658 + xj658);
                 for (int si658 = 0; si658 < 2; si658++) {
                     float bx658 = k658[49 + si658 * 2], by658 = k658[50 + si658 * 2];
-                    addBox(bx658 - lit623[11], by658, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
-                    addBox(bx658 + lit623[11], by658, 0.0f, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+                    addBox(bx658 - lit623[11], by658, k681[0], lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
+                    addBox(bx658 + lit623[11], by658, k681[0], lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
                     addBox(bx658, by658, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(70, 120, 80));
                     addBox(bx658, by658, lit623[27], lit623[28], lit623[45], lit623[2], makeColor(140, 120, 92));
                 }
@@ -23525,32 +23614,32 @@ static void buildVillage() {
         // am Altstand entfallen (neue Plaetze HES-01/HES-10 in den Buildern)
         // 522d4: Dichte2-Bahnhofsvorplatz alt (50,-53,6) entfaellt - s. Vorplatz-Alt
         // Felder nur am Ortsrand suedlich der zweiten Reihe.
-        addBoxTex(-30.0f, -63.0f, -lit623[4], 28.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
-        addBoxTex(10.0f, -63.0f, -lit623[4], 24.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
-        addBoxTex(-90.0f, -63.0f, -lit623[4], 28.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Westende
-        addBoxTex(90.0f, -63.0f, -lit623[4], 24.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Ostende
+        addBoxTex(-k681[108], -k681[241], -lit623[4], k681[80], k681[9], lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(k681[184], -k681[241], -lit623[4], k681[166], k681[9], lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(-k681[186], -k681[241], -lit623[4], k681[80], k681[9], lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Westende
+        addBoxTex(k681[186], -k681[241], -lit623[4], k681[166], k681[9], lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Ostende
         // Welt2: Feuerwehrtor (Suedwand) und Sportheim-Fahnenmast (Gehwegrand Ost).
         // 522d4: Feuerwehrtor alt (-75,-28,6) entfaellt - Tore am KSK-Haus HES-05 im Builder
-        addBox(83.0f, -29.2f, 0.0f, lit623[21], lit623[21], lit623[80], makeColor(92, 96, 100));
-        addBox(lit623[81], -29.2f, lit623[82], 1.5f, lit623[2], lit623[3], makeColor(92, 96, 100));
-        addBox(lit623[83], -29.2f, lit623[84], lit623[39], lit623[7], 1.0f, makeColor(70, 150, 80));
-        addCollisionBox(83.0f, -29.2f, lit623[48], lit623[48]);
+        addBox(k681[242], -k681[197], k681[0], lit623[21], lit623[21], lit623[80], makeColor(92, 96, 100));
+        addBox(lit623[81], -k681[197], lit623[82], k681[11], lit623[2], lit623[3], makeColor(92, 96, 100));
+        addBox(lit623[83], -k681[197], lit623[84], lit623[39], lit623[7], k681[1], makeColor(70, 150, 80));
+        addCollisionBox(k681[242], -k681[197], lit623[48], lit623[48]);
         for (int fi2 = 0; fi2 < 4; fi2++) {
-            float fy4 = -65.2f + (float)fi2 * lit623[47];
-            addBox(-30.0f, fy4, -lit623[5], 26.0f, 0.5f, lit623[2], makeColor(122, 110, 70)); // 390-gras
-            addBox(10.0f, fy4, -lit623[5], 22.0f, 0.5f, lit623[2], makeColor(122, 110, 70)); // 390-gras
+            float fy4 = -k681[243] + (float)fi2 * lit623[47];
+            addBox(-k681[108], fy4, -lit623[5], k681[202], k681[2], lit623[2], makeColor(122, 110, 70)); // 390-gras
+            addBox(k681[184], fy4, -lit623[5], k681[200], k681[2], lit623[2], makeColor(122, 110, 70)); // 390-gras
         }
         // Strassennamen: Alfhausener Strasse (Bahnhof) + Bramscher Strasse (Ost).
-        addBox(lit623[85], lit623[86], 0.0f, lit623[5], lit623[5], 2.0f, makeColor(92, 96, 100));
+        addBox(lit623[85], lit623[86], k681[0], lit623[5], lit623[5], k681[31], makeColor(92, 96, 100));
         addBox(lit623[85], lit623[86], lit623[32], lit623[33], lit623[2], lit623[34], makeColor(238, 240, 236));
         addSignTextRun(lit623[85], lit623[87], lit623[35], lit623[36], "ALFHAUSENER STRASSE", makeColor(24, 84, 44), 0);
         addCollisionBox(lit623[85], lit623[86], lit623[31], lit623[31]);
-        addBox(lit623[88], -894.9f, 0.0f, lit623[5], lit623[5], 2.0f, makeColor(92, 96, 100));
-        addBox(lit623[88], -894.9f, lit623[32], lit623[33], lit623[2], lit623[34], makeColor(238, 240, 236));
-        addSignTextRun(lit623[88], -894.97f, lit623[35], lit623[36], "BRAMSCHER STRASSE", makeColor(24, 84, 44), 0);
-        addCollisionBox(lit623[88], -894.9f, lit623[31], lit623[31]);
+        addBox(lit623[88], -k681[244], k681[0], lit623[5], lit623[5], k681[31], makeColor(92, 96, 100));
+        addBox(lit623[88], -k681[244], lit623[32], lit623[33], lit623[2], lit623[34], makeColor(238, 240, 236));
+        addSignTextRun(lit623[88], -k681[245], lit623[35], lit623[36], "BRAMSCHER STRASSE", makeColor(24, 84, 44), 0);
+        addCollisionBox(lit623[88], -k681[244], lit623[31], lit623[31]);
         // Briefkasten am Torweg, zweiter Hydrant, Tankstellen-Mauern.
-        addMeshInst(MESH_MAILBOX519, lit623[37], -20.2f, 0.0f, -lit623[57], 1.0f, 1.0f, 1.0f, 128, 128, 128, 30.0f); // 582 Briefkasten-Mesh statt CPU-Klotz (Front -Y zum Weg; Instanz-Yaw -90deg)
+        addMeshInst(MESH_MAILBOX519, lit623[37], -k681[246], k681[0], -lit623[57], k681[1], k681[1], k681[1], 128, 128, 128, k681[108]); // 582 Briefkasten-Mesh statt CPU-Klotz (Front -Y zum Weg; Instanz-Yaw -90deg)
 // 584: verglaster Behoerden-Aushangkasten an der Suedwand des
 // Pfoertnerhauses (p29, Wandflaeche y=-20,10) als Box-Tabelle:
 // dunkler Metallrahmen, weisser Aushang mit Kopfzeile, Wappen-
@@ -23580,15 +23669,15 @@ static void buildVillage() {
                kAus584[i584][3], kAus584[i584][4], kAus584[i584][5],
                makeColor(kAus584C[i584][0], kAus584C[i584][1], kAus584C[i584][2]));
 }
-        addCollisionBox(lit623[37], -20.2f, lit623[34], 0.5f);
-        hydrant614[1] = addMeshInst(MESH_HYDRANT, -48.9f, -17.7f, 0.0f, lit623[48], lit623[43], lit623[43], lit623[23], 128, 128, 128, 58.0f);
-        addCollisionBox(-48.9f, -17.7f, 0.5f, 0.5f);
+        addCollisionBox(lit623[37], -k681[246], lit623[34], k681[2]);
+        hydrant614[1] = addMeshInst(MESH_HYDRANT, -k681[247], -k681[248], k681[0], lit623[48], lit623[43], lit623[43], lit623[23], 128, 128, 128, k681[13]);
+        addCollisionBox(-k681[247], -k681[248], k681[2], k681[2]);
         // 586/W7.17: Tankmauern kuerzer + noerdlich (Suedende -28,6
         // statt -30,2 auf der Hauptstrasse).
-        addBox(lit623[89], -27.9f, 0.0f, lit623[31], lit623[47], lit623[90], makeColor(168, 160, 140));
-        addBox(lit623[91], -27.9f, 0.0f, lit623[31], lit623[47], lit623[90], makeColor(168, 160, 140));
-        addCollisionBox(lit623[89], -27.9f, lit623[27], lit623[47]);
-        addCollisionBox(lit623[91], -27.9f, lit623[27], lit623[47]);
+        addBox(lit623[89], -k681[249], k681[0], lit623[31], lit623[47], lit623[90], makeColor(168, 160, 140));
+        addBox(lit623[91], -k681[249], k681[0], lit623[31], lit623[47], lit623[90], makeColor(168, 160, 140));
+        addCollisionBox(lit623[89], -k681[249], lit623[27], lit623[47]);
+        addCollisionBox(lit623[91], -k681[249], lit623[27], lit623[47]);
     }
     buildMoebel622(); // 622: Baenke/Briefkaesten/Altglas Ortskern+LAB (statisch)
     build637(); // 637 bolzplatz637/kiosk637 (statisch)
@@ -23603,8 +23692,8 @@ static void buildVillage() {
         // 536a: Suedring-Fahrbahn (y=-68, x +/-130), Nordgehweg (y=-65,2) und die
         // drei Verbindungspfade (x=-62/0/43) entfallen - die Achse kreuzte die
         // Felder am Ortsrand ohne jede Bebauung (s. BERICHT_536).
-        addBoxTex(-125.0f, -63.0f, -lit623[4], 24.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
-        addBoxTex(125.0f, -63.0f, -lit623[4], 24.0f, 6.0f, lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(-k681[106], -k681[241], -lit623[4], k681[166], k681[9], lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(k681[106], -k681[241], -lit623[4], k681[166], k681[9], lit623[3], makeColor(124, 112, 78), TEX_GRASS, -1);
         // 536a: Verge-Streifen an den Suedring-Enden (+/-125) mit dem Suedring weg.
         // Laternen Hauptstrasse Ortsenden (10); Suedring(11)/Ring(4) s. 536a unten
         static const float lampX4[10][3] = {
@@ -23613,8 +23702,8 @@ static void buildVillage() {
             {-115.7f, -36.3f, 1}, {-128, -34.75f, 1}, {112, -34.75f, 1}, {128, -34.75f, 1}};
         for (int i = 0; i < 10; i++) {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
-            addMeshInst(MESH_LAMP568, lx, ly, 0.0f, ld < 0.0f ? lit623[41] : 0.0f, // 568
-                        lit623[42], lit623[42], lit623[43], 128, 128, 128, 58.0f);
+            addMeshInst(MESH_LAMP568, lx, ly, k681[0], ld < k681[0] ? lit623[41] : k681[0], // 568
+                        lit623[42], lit623[42], lit623[43], 128, 128, 128, k681[13]);
             addGlowBox(lx, ly, lit623[44], lit623[21], lit623[21], lit623[21], makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, lit623[45], lit623[45]);
@@ -23630,8 +23719,8 @@ static void buildVillage() {
             float tx = treeX4[i][0], ty = treeX4[i][1];
             tree349Relocate(&tx, &ty); // 349-FAHRBAHN
             int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-            float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (1.0f + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
-            addMeshInst(tm, tx, ty, 0.0f, (float)i * lit623[39] + lit623[46], ts * lit623[40], ts * lit623[40], ts, 107, 121, 98, 100.0f);
+            float ts = (tm == MESH_TREE_OAK ? lit623[37] : lit623[38]) * (k681[1] + (float)(i % 3) * lit623[16]); // 10,2-11,9 m gesamt
+            addMeshInst(tm, tx, ty, k681[0], (float)i * lit623[39] + lit623[46], ts * lit623[40], ts * lit623[40], ts, 107, 121, 98, k681[17]);
             addCollisionBox(tx, ty, lit623[34], lit623[34]);
         }
         // 536a: Suedring-Baumreihe (y=-70,4) mit dem Suedring gestrichen.
@@ -23664,9 +23753,9 @@ static void buildVillage() {
         // 536a-Fix A4: Feldwagen (+/-106,-17,3) gestrichen (Ride-Zwilling).
         // 536a: Parkwagen auf dem Suedring (+/-112,-67,2) gestrichen (Ride-Zwilling).
         // Bushaltestellen an den Ortsenden (2 Unterstaende)
-        float busX4[2] = {-118.0f, k658[53]}; // 658: Ortsende-Ost von haus90-Tuer weg (war 118 = Tuerachse)
+        float busX4[2] = {-k681[250], k658[53]}; // 658: Ortsende-Ost von haus90-Tuer weg (war 118 = Tuerachse)
         for (int bi4 = 0; bi4 < 2; bi4++) {
-            float bx3 = busX4[bi4], by3 = -28.75f;
+            float bx3 = busX4[bi4], by3 = -k681[204];
             addBox(bx3 - lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
             addBox(bx3 + lit623[11], by3, 0, lit623[5], lit623[5], lit623[10], makeColor(70, 74, 78));
             addBox(bx3, by3, lit623[12], lit623[13], lit623[6], lit623[0], makeColor(70, 120, 80));
@@ -23678,24 +23767,24 @@ static void buildVillage() {
         // Grasbueschel auf den Verge-Streifen (Kreuz aus 2 duennen
         // Boxen, jedes 4. mit Bluetenpunkt; Deterministisch aus x).
         for (int line4 = 0; line4 < 2; line4++) { // 536a: Suedring-Verge-Zeile (-70,35) mit dem Suedring entfallen
-            float baseY = line4 == 0 ? -28.45f : -36.05f;
-            float step4 = 4.0f;
-            float x0 = -144.0f;
-            float x1 = 144.0f;
+            float baseY = line4 == 0 ? -k681[251] : -k681[252];
+            float step4 = k681[44];
+            float x0 = -k681[253];
+            float x1 = k681[253];
             int gi4 = 0;
             for (float gx = x0; gx <= x1; gx += step4, gi4++) {
-                float jy = sinf(gx * lit623[92] + (float)line4 * 7.0f) * lit623[31];
+                float jy = sinf(gx * lit623[92] + (float)line4 * k681[62]) * lit623[31];
                 float px3 = gx + jy * lit623[48], py3 = baseY + jy;
                 bool inB = false;
                 for (int vi2 = 0; vi2 < kNumVillageBuildings; vi2++) {
                     const VillageBuilding *vb3 = &kVillageBuildings[vi2];
-                    if (fabsf(px3 - vb3->x) < vb3->w * 0.5f + lit623[31]
-                        && fabsf(py3 - vb3->y) < vb3->d * 0.5f + lit623[31]) { inB = true; break; }
+                    if (fabsf(px3 - vb3->x) < vb3->w * k681[2] + lit623[31]
+                        && fabsf(py3 - vb3->y) < vb3->d * k681[2] + lit623[31]) { inB = true; break; }
                 }
                 if (inB) continue;
                 RGBA g1 = (gi4 % 3 == 0) ? makeColor(84, 128, 68) : makeColor(72, 116, 60);
-                addBox(px3, py3, 0.0f, lit623[93], lit623[16], lit623[94], g1);
-                addBox(px3, py3, 0.0f, lit623[16], lit623[93], lit623[31], makeColor(66, 106, 56));
+                addBox(px3, py3, k681[0], lit623[93], lit623[16], lit623[94], g1);
+                addBox(px3, py3, k681[0], lit623[16], lit623[93], lit623[31], makeColor(66, 106, 56));
                 if (gi4 % 4 == 0)
                     addGlowBox(px3, py3, lit623[93], lit623[26], lit623[26], lit623[26],
                                (gi4 % 8 == 0) ? makeColor(240, 224, 130) : makeColor(238, 238, 228));
@@ -23796,8 +23885,8 @@ static void buildRoom() {
         0.025f, 0.016f, 0.015f, 0.012f, 343.9851f,
     };
     BBox bb;
-    bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
-    bb.sup.x = bb.sup.y = bb.sup.z = 1000.0f;
+    bb.inf.x = bb.inf.y = bb.inf.z = -k681[109];
+    bb.sup.x = bb.sup.y = bb.sup.z = k681[109];
     world = World::create(&bb);
 
     camera = Camera::create();
@@ -23806,19 +23895,19 @@ static void buildRoom() {
     camera->frameBuffer = Raster::create(640, 448, 0, Raster::CAMERA);
     camera->zBuffer = Raster::create(640, 448, 0, Raster::ZBUFFER);
     camera->setNearPlane(lit623[0]); // 475
-    camera->setFarPlane(300.0f);
-    camera->setFOV(62.0f, 640.0f / 448.0f);
+    camera->setFarPlane(k681[110]);
+    camera->setFOV(k681[111], k681[112] / k681[113]);
     world->addCamera(camera);
 
     Light *ambient = Light::create(Light::AMBIENT);
     ambient->setColor(lit623[1], lit623[1], lit623[2]);
     world->addLight(ambient);
     Light *sun = Light::create(Light::DIRECTIONAL);
-    sun->setColor(1.0f, lit623[3], lit623[4]);
+    sun->setColor(k681[1], lit623[3], lit623[4]);
     Frame *sunFrame = Frame::create();
     V3d xaxis = {1, 0, 0}, zaxis = {0, 0, 1};
-    sunFrame->rotate(&xaxis, 115.0f, COMBINEREPLACE);
-    sunFrame->rotate(&zaxis, 30.0f, COMBINEPOSTCONCAT);
+    sunFrame->rotate(&xaxis, k681[114], COMBINEREPLACE);
+    sunFrame->rotate(&zaxis, k681[108], COMBINEPOSTCONCAT);
     sun->setFrame(sunFrame);
     world->addLight(sun);
     RGBA floorCol = makeColor(185, 176, 155);
@@ -23844,19 +23933,19 @@ static void buildRoom() {
     // UV-Phasensprung an den Blockkanten.
     for (int gy = 0; gy < 6; gy++)
         for (int gx = 0; gx < 6; gx++)
-            addBoxTex(-75.0f + gx * 30.0f, -100.0f + gy * 30.0f, -lit623[5],
-                      30.0f, 30.0f, lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1);
+            addBoxTex(-k681[5] + gx * k681[108], -k681[17] + gy * k681[108], -lit623[5],
+                      k681[108], k681[108], lit623[0], makeColor(118, 134, 100), TEX_GRASS, -1);
     s_ringBoxLo564 = numCpuBoxes; // 564: Horizont-Ring (s. cpuBoxVisible)
     {
         RGBA ringCol = makeColor(96, 124, 118);
         for (int ri = 0; ri < 12; ri++) {
-            float rx = -82.5f + (float)ri * 15.0f;
+            float rx = -k681[115] + (float)ri * k681[116];
             float rh = lit623[6] + (float)((ri * 37 + 11) % 10) * lit623[7];
             float rh2 = lit623[6] + (float)((ri * 53 + 7) % 10) * lit623[7];
-            addBox(rx, 62.5f, -lit623[8], 15.0f, 2.5f, rh, ringCol);
-            addBox(rx, -112.5f, -lit623[8], 15.0f, 2.5f, rh2, ringCol);
-            addBox(-87.5f, -105.0f + (float)ri * 15.0f, -lit623[8], 2.5f, 15.0f, rh, ringCol);
-            addBox(87.5f, -105.0f + (float)ri * 15.0f, -lit623[8], 2.5f, 15.0f, rh2, ringCol);
+            addBox(rx, k681[117], -lit623[8], k681[116], k681[70], rh, ringCol);
+            addBox(rx, -k681[118], -lit623[8], k681[116], k681[70], rh2, ringCol);
+            addBox(-k681[119], -k681[120] + (float)ri * k681[116], -lit623[8], k681[70], k681[116], rh, ringCol);
+            addBox(k681[119], -k681[120] + (float)ri * k681[116], -lit623[8], k681[70], k681[116], rh2, ringCol);
         }
     }
     s_ringBoxHi564 = numCpuBoxes; // 564: Ende Horizont-Ring
@@ -23887,19 +23976,19 @@ static void buildRoom() {
     lab522.box(-lit623[16], lit623[17], lit623[3], lit623[18], lit623[19], lit623[20], makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535b W5.1 Graffiti Nordwand West auf Augenhoehe (z 0,95..2,35, u -7,1..-4,3 frei; Ost/Mitte-Lagen verdeckt/weggekullt)
     lab522.wallBox(-lit623[21], 0, 0, lit623[5], lit623[22], lit623[15], wallCol, -1, TEX_PLASTER, 7, wallColB); // Westwand
     lab522.wallBox(lit623[21], 0, 0, lit623[5], lit623[22], lit623[15], wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostwand
-    lab522.wallBox(-lit623[23], -lit623[13], 0, lit623[24], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
-    lab522.wallBox(lit623[23], -lit623[13], 0, lit623[24], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Ostteil (Synagogen-Luecke zu)
+    lab522.wallBox(-lit623[23], -lit623[13], 0, lit623[24], lit623[5], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
+    lab522.wallBox(lit623[23], -lit623[13], 0, lit623[24], lit623[5], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Ostteil (Synagogen-Luecke zu)
     {
         FrameLab522 shC522(kLab522Cx, kLab522Cy, kLab522A);
-        shC522.wallBox(-11.35f, lit623[25], 0, lit623[26], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Wand West (OSM-Knick)
-        shC522.wallBox(lit623[27], lit623[28], 0, lit623[5], lit623[29], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Stufe
-        shC522.wallBox(13.50f, lit623[30], 0, lit623[31], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Wand Ost
-        shC522.wallBox(-22.99f, lit623[32], 0, lit623[5], lit623[33], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westgiebel
-        shC522.wallBox(26.75f, -lit623[34], 0, lit623[5], 25.0f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostgiebel
-        shC522.wallBox(-18.55f, -14.98f, 0, lit623[35], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Westflanke
-        shC522.wallBox(lit623[36], -14.98f, 0, lit623[37], lit623[5], 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Ostflanke (LAB-d W5: ab u 14.03, kein Spalt zur Halle)
-        shC522.box(-11.35f, lit623[38], 6.66f, 23.9f, 34.5f, lit623[39], makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach West, OK 6.84 (u -23.3..0.6)
-        shC522.box(lit623[40], -2.48f, 6.66f, 26.48f, 25.6f, lit623[39], makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach Ost (LAB-d W5: u 0.6..27.08, keine Ueberlappung)
+        shC522.wallBox(-k681[122], lit623[25], 0, lit623[26], lit623[5], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Wand West (OSM-Knick)
+        shC522.wallBox(lit623[27], lit623[28], 0, lit623[5], lit623[29], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Stufe
+        shC522.wallBox(k681[123], lit623[30], 0, lit623[31], lit623[5], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // NW-Wand Ost
+        shC522.wallBox(-k681[124], lit623[32], 0, lit623[5], lit623[33], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // Westgiebel
+        shC522.wallBox(k681[125], -lit623[34], 0, lit623[5], k681[126], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostgiebel
+        shC522.wallBox(-k681[127], -k681[128], 0, lit623[35], lit623[5], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Westflanke
+        shC522.wallBox(lit623[36], -k681[128], 0, lit623[37], lit623[5], k681[121], wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Ostflanke (LAB-d W5: ab u 14.03, kein Spalt zur Halle)
+        shC522.box(-k681[122], lit623[38], k681[129], k681[130], k681[131], lit623[39], makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach West, OK 6.84 (u -23.3..0.6)
+        shC522.box(lit623[40], -k681[132], k681[129], k681[133], k681[134], lit623[39], makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach Ost (LAB-d W5: u 0.6..27.08, keine Ueberlappung)
     }
     // Wandabschluss oben (helle Kante, innen bei 6.20) und Sockel unten.
     { static const float kLabWand584[10][6] = {{0,8.15f,6.22f,28.5f,0.45f,0.07f},{-14.15f,0,6.22f,0.45f,16.5f,0.07f},{14.15f,0,6.22f,0.45f,16.5f,0.07f},{-7.9f,-8.15f,6.22f,12.5f,0.45f,0.07f},{7.9f,-8.15f,6.22f,12.5f,0.45f,0.07f},{0,8.15f,0.02f,28.5f,0.42f,0.14f},{-14.15f,0,0.02f,0.42f,16.5f,0.14f},{14.15f,0,0.02f,0.42f,16.5f,0.14f},{-7.9f,-8.15f,0.02f,12.5f,0.42f,0.14f},{7.9f,-8.15f,0.02f,12.5f,0.42f,0.14f}}; for (int wi584 = 0; wi584 < 10; wi584++) { RGBA wc584 = (wi584 < 5) ? wallCapCol : wallBaseCol; lab522.box(kLabWand584[wi584][0], kLabWand584[wi584][1], kLabWand584[wi584][2], kLabWand584[wi584][3], kLabWand584[wi584][4], kLabWand584[wi584][5], wc584, -1, -1, 0, wc584, 0); } } // 582lit Wandabschluss/Sockel als Tabelle
@@ -23909,15 +23998,15 @@ static void buildRoom() {
       if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
     { int nj = lab522.box(lit623[41], -lit623[23], 0, lit623[39], lit623[39], lit623[42], woodCol, -1, -1, 0, woodCol, 0);
       if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
-    lab522.box(0, -8.01f, 2.75f, lit623[12], lit623[43], lit623[1], makeColor(138, 59, 46), -1, -1, 6, makeColor(112, 48, 38), 0);
-    lab522.box(0, -lit623[23], 2.68f, lit623[44], lit623[45], lit623[46], goldCol, -1, -1, 0, goldCol, 0);
+    lab522.box(0, -k681[135], k681[136], lit623[12], lit623[43], lit623[1], makeColor(138, 59, 46), -1, -1, 6, makeColor(112, 48, 38), 0);
+    lab522.box(0, -lit623[23], k681[137], lit623[44], lit623[45], lit623[46], goldCol, -1, -1, 0, goldCol, 0);
     // Sturz ueber der Haupttuer: Wand von 2,55 m bis Huellenoberkante.
-    lab522.box(0, -lit623[13], lit623[42], lit623[11], lit623[5], 4.29f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
+    lab522.box(0, -lit623[13], lit623[42], lit623[11], lit623[5], k681[138], wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
     // 573 LAB-Behoerdenschild an der SE-Wand ueber der Haupttuer: Rueckkante,
     // Schildplatte und Beschriftungsflaeche (DIN 1451, Wappen links, s. p573_signs.h).
-    lab522.box(0, -8.36f, 2.885f, lit623[47], lit623[48], lit623[49], makeColor(74, 74, 72), -1, -1, 0, makeColor(74, 74, 72), 0); // Rueckkante
-    lab522.box(0, -8.44f, 2.925f, 5.0f, lit623[50], 1.25f, makeColor(240, 238, 230), -1, -1, 0, makeColor(240, 238, 230), 0); // Schildplatte
-    lab522.sign(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.52f, lit623[51], lit623[52], lit623[53], -lit623[54]); // 573 Flaeche (Texelsprung 16px wie Master)
+    lab522.box(0, -k681[139], k681[140], lit623[47], lit623[48], lit623[49], makeColor(74, 74, 72), -1, -1, 0, makeColor(74, 74, 72), 0); // Rueckkante
+    lab522.box(0, -k681[141], k681[142], k681[96], lit623[50], k681[71], makeColor(240, 238, 230), -1, -1, 0, makeColor(240, 238, 230), 0); // Schildplatte
+    lab522.sign(SIGN_ASYLHEIM_HESEPE, k681[0], -k681[143], lit623[51], lit623[52], lit623[53], -lit623[54]); // 573 Flaeche (Texelsprung 16px wie Master)
     // Physische Doppeltuer in der SE-Luecke (x -1.7..1.7 lokal):
     // Angeln/Richtungen/Innennormale gedreht (Mitte der 522b-Punkte,
     // auf der OSM-SE-Fassade feinjustiert, s. Konstanten oben).
@@ -23932,51 +24021,51 @@ static void buildRoom() {
     }
     // Room dividers (web walls, shortened for 1.5 m door gaps) im
     // LAB-Frame: echte Raumwaende 3.00 m, orientierte Kollision.
-    lab522.wallBox(-9.35f, lit623[56], 0, 9.5f, 0.25f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
-    lab522.wallBox(-lit623[57], lit623[58], 0, 0.25f, 7.0f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
-    lab522.wallBox(lit623[59], lit623[60], 0, 0.25f, 5.5f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
-    lab522.wallBox(lit623[61], -lit623[62], 0, lit623[63], 0.25f, 3.00f, wallCol, -1, TEX_PLASTER, 7, wallColB);
-    lab522.box(-9.35f, lit623[56], 3.00f, 9.6f, lit623[64], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(-lit623[57], lit623[58], 3.00f, lit623[64], lit623[65], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(lit623[59], lit623[60], 3.00f, lit623[64], 5.6f, lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(lit623[61], -lit623[62], 3.00f, 7.5f, lit623[64], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
-    lab522.box(-3.85f, lit623[56], 2.50f, lit623[66], 0.25f, 0.50f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
-    lab522.box(lit623[59], lit623[67], 2.50f, 0.25f, 1.0f, 0.50f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
-    lab522.box(-3.85f, lit623[56], 0.0f, 1.5f, 0.5f, lit623[68], woodLight, -1, -1, 0, woodLight, 0);
-    lab522.box(lit623[59], lit623[69], 0.0f, 0.5f, lit623[20], lit623[68], woodLight, -1, -1, 0, woodLight, 0);
-    lab522.box(lit623[15], -lit623[62], 0.0f, lit623[20], 0.5f, lit623[68], woodLight, -1, -1, 0, woodLight, 0);
-    lab522.box(-8.5f, lit623[56], 1.25f, lit623[6], lit623[43], 0.5f, makeColor(61, 107, 122), -1, -1, 0, makeColor(61, 107, 122), 0);
+    lab522.wallBox(-k681[144], lit623[56], 0, k681[40], k681[65], k681[18], wallCol, -1, TEX_PLASTER, 7, wallColB);
+    lab522.wallBox(-lit623[57], lit623[58], 0, k681[65], k681[62], k681[18], wallCol, -1, TEX_PLASTER, 7, wallColB);
+    lab522.wallBox(lit623[59], lit623[60], 0, k681[65], k681[38], k681[18], wallCol, -1, TEX_PLASTER, 7, wallColB);
+    lab522.wallBox(lit623[61], -lit623[62], 0, lit623[63], k681[65], k681[18], wallCol, -1, TEX_PLASTER, 7, wallColB);
+    lab522.box(-k681[144], lit623[56], k681[18], k681[145], lit623[64], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
+    lab522.box(-lit623[57], lit623[58], k681[18], lit623[64], lit623[65], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
+    lab522.box(lit623[59], lit623[60], k681[18], lit623[64], k681[146], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
+    lab522.box(lit623[61], -lit623[62], k681[18], k681[147], lit623[64], lit623[48], wallCapCol, -1, -1, 0, wallCapCol, 0);
+    lab522.box(-k681[148], lit623[56], k681[70], lit623[66], k681[65], k681[2], wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
+    lab522.box(lit623[59], lit623[67], k681[70], k681[65], k681[1], k681[2], wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
+    lab522.box(-k681[148], lit623[56], k681[0], k681[11], k681[2], lit623[68], woodLight, -1, -1, 0, woodLight, 0);
+    lab522.box(lit623[59], lit623[69], k681[0], k681[2], lit623[20], lit623[68], woodLight, -1, -1, 0, woodLight, 0);
+    lab522.box(lit623[15], -lit623[62], k681[0], lit623[20], k681[2], lit623[68], woodLight, -1, -1, 0, woodLight, 0);
+    lab522.box(-k681[149], lit623[56], k681[71], lit623[6], lit623[43], k681[2], makeColor(61, 107, 122), -1, -1, 0, makeColor(61, 107, 122), 0);
     // Hallendecke wie frueher (Binder 5.80..6.20, Pfetten, Deck
     // Oberkante 6.54), Pendelleuchten an den Bindern - im LAB-Frame.
     for (int bi = 0; bi < 5; bi++)
-        lab522.box(0, -6.0f + (float)bi * 3.0f, lit623[70], lit623[14], lit623[71], lit623[72], makeColor(96, 74, 48), -1, -1, 0, makeColor(96, 74, 48), 0);
+        lab522.box(0, -k681[9] + (float)bi * k681[18], lit623[70], lit623[14], lit623[71], lit623[72], makeColor(96, 74, 48), -1, -1, 0, makeColor(96, 74, 48), 0);
     { static const float kDeck594[4][6] = {{-7.0f, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {0, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {7.0f, 0, 6.22f, 0.16f, 16.4f, 0.16f}, {0, 0, 6.38f, 29.0f, 17.0f, 0.18f}}; // 594b: Pfetten/Deck +0.02 gegen koplanare Kontakte
       for (int di594 = 0; di594 < 4; di594++) { const float *r594 = kDeck594[di594]; if (di594 < 3) lab522.box(r594[0], r594[1], r594[2], r594[3], r594[4], r594[5], makeColor(84, 64, 42), -1, -1, 0, makeColor(84, 64, 42), 0); else lab522.box(r594[0], r594[1], r594[2], r594[3], r594[4], r594[5], makeColor(152, 144, 132), TEX_ROOF, TEX_WOOD, 3, makeColor(122, 112, 98), 0); } }
     for (int li = 0; li < 6; li++) {
-        float lx2 = li % 3 == 0 ? -8.0f : (li % 3 == 1 ? 0.0f : 8.0f);
-        float ly2 = li < 3 ? -3.0f : 3.0f;
-        lab522.box(lx2, ly2, 5.55f, lit623[68], lit623[68], 0.25f, makeColor(52, 54, 50), -1, -1, 0, makeColor(52, 54, 50), 0);
-        lab522.box(lx2, ly2, 5.47f, lit623[73], lit623[73], lit623[10], makeColor(52, 54, 50), -1, -1, 0, makeColor(52, 54, 50), 0);
-        lab522.box(lx2, ly2, 5.34f, lit623[74], lit623[74], lit623[75], makeColor(255, 208, 128), -1, -1, 0, makeColor(255, 208, 128), 1);
+        float lx2 = li % 3 == 0 ? -k681[46] : (li % 3 == 1 ? k681[0] : k681[46]);
+        float ly2 = li < 3 ? -k681[18] : k681[18];
+        lab522.box(lx2, ly2, k681[150], lit623[68], lit623[68], k681[65], makeColor(52, 54, 50), -1, -1, 0, makeColor(52, 54, 50), 0);
+        lab522.box(lx2, ly2, k681[151], lit623[73], lit623[73], lit623[10], makeColor(52, 54, 50), -1, -1, 0, makeColor(52, 54, 50), 0);
+        lab522.box(lx2, ly2, k681[152], lit623[74], lit623[74], lit623[75], makeColor(255, 208, 128), -1, -1, 0, makeColor(255, 208, 128), 1);
     }
     // LAB522: Einrichtung im Hallenframe (Mitte/Yaw transformiert,
     // Masse unveraendert). Anmeldung:
-    lab522.mesh(MESH_DESK, -8.11f, -4.5f, 0.0f, 0.0f, lit623[76], lit623[76], lit623[77], 137, 131, 123, 30.0f); // 600: buendig D6|D1|D2
-    lab522.mesh(MESH_DESK, -lit623[78], -4.5f, 0.0f, 0.0f, lit623[76], lit623[76], lit623[77], 137, 131, 123, 30.0f); // 600
-    lab522.mesh(MESH_CHAIR, -7.13f, -3.85f, 0.0f, -lit623[54], lit623[55], lit623[55], lit623[77], 133, 133, 133, 30.0f); // 600
-    lab522.mesh(MESH_COMPUTER, -lit623[79], -lit623[80], lit623[81], 0.0f, 1.5f, 1.5f, lit623[82], 144, 144, 144, 30.0f); // 600: auf D2-Platte (0.874), von Empfangskamera sichtbar auf Theke
-    lab522.mesh(MESH_LAMP_FLOOR, -lit623[80], -3.85f, 0.0f, 0.0f, lit623[83], lit623[83], lit623[84], 144, 143, 136, 30.0f); // 600: frei von D2
-    lab522.obst(-7.13f, -4.5f, lit623[55]); // 600
-    markerCpuIdx = lab522.box(-7.13f, -4.5f, 3.0f, lit623[1], lit623[1], lit623[1], goldCol, -1, -1, 0, goldCol, 0); // LAB522: CPU-Box (Frame nil, Pose je Bild ueber CpuBox)
+    lab522.mesh(MESH_DESK, -k681[153], -k681[77], k681[0], k681[0], lit623[76], lit623[76], lit623[77], 137, 131, 123, k681[108]); // 600: buendig D6|D1|D2
+    lab522.mesh(MESH_DESK, -lit623[78], -k681[77], k681[0], k681[0], lit623[76], lit623[76], lit623[77], 137, 131, 123, k681[108]); // 600
+    lab522.mesh(MESH_CHAIR, -k681[154], -k681[148], k681[0], -lit623[54], lit623[55], lit623[55], lit623[77], 133, 133, 133, k681[108]); // 600
+    lab522.mesh(MESH_COMPUTER, -lit623[79], -lit623[80], lit623[81], k681[0], k681[11], k681[11], lit623[82], 144, 144, 144, k681[108]); // 600: auf D2-Platte (0.874), von Empfangskamera sichtbar auf Theke
+    lab522.mesh(MESH_LAMP_FLOOR, -lit623[80], -k681[148], k681[0], k681[0], lit623[83], lit623[83], lit623[84], 144, 143, 136, k681[108]); // 600: frei von D2
+    lab522.obst(-k681[154], -k681[77], lit623[55]); // 600
+    markerCpuIdx = lab522.box(-k681[154], -k681[77], k681[18], lit623[1], lit623[1], lit623[1], goldCol, -1, -1, 0, goldCol, 0); // LAB522: CPU-Box (Frame nil, Pose je Bild ueber CpuBox)
     markerFrame = nil;
-    lab522.sign(SIGN_ANMELDUNG, -7.13f, -lit623[85], lit623[86], lit623[87], lit623[88], -lit623[54]); // 600
+    lab522.sign(SIGN_ANMELDUNG, -k681[154], -lit623[85], lit623[86], lit623[87], lit623[88], -lit623[54]); // 600
     // Wartebereich: Bankreihen (3er) + Pflanze + Muelleimer
     for (int bi = 0; bi < 3; bi++) {
-        lab522.mesh(MESH_BENCH, -lit623[89] + (float)bi * lit623[4], -lit623[70], 0.0f, 0.0f, lit623[67], lit623[67], lit623[83], 137, 131, 122, 30.0f);
-        lab522.mesh(MESH_BENCH, lit623[68] + (float)bi * lit623[4], -lit623[70], 0.0f, 0.0f, lit623[67], lit623[67], lit623[83], 137, 131, 122, 30.0f);
+        lab522.mesh(MESH_BENCH, -lit623[89] + (float)bi * lit623[4], -lit623[70], k681[0], k681[0], lit623[67], lit623[67], lit623[83], 137, 131, 122, k681[108]);
+        lab522.mesh(MESH_BENCH, lit623[68] + (float)bi * lit623[4], -lit623[70], k681[0], k681[0], lit623[67], lit623[67], lit623[83], 137, 131, 122, k681[108]);
     }
-    lab522.mesh(MESH_POT, -4.75f, -lit623[90], 0.0f, 0.0f, lit623[91], lit623[91], lit623[67], 133, 138, 128, 30.0f); // 600
-    lab522.mesh(MESH_TRASH_BIN, 2.5f, -lit623[70], 0.0f, 0.0f, 1.5f, 1.5f, lit623[20], 128, 128, 128, 30.0f); // 600: oestlich Bankreihe, Sektor frei
+    lab522.mesh(MESH_POT, -k681[155], -lit623[90], k681[0], k681[0], lit623[91], lit623[91], lit623[67], 133, 138, 128, k681[108]); // 600
+    lab522.mesh(MESH_TRASH_BIN, k681[70], -lit623[70], k681[0], k681[0], k681[11], k681[11], lit623[20], 128, 128, 128, k681[108]); // 600: oestlich Bankreihe, Sektor frei
     lab522.obst(-lit623[57], -lit623[70], lit623[62]); // 600
     lab522.obst(lit623[92], -lit623[70], lit623[62]); // 600
     // Schlafzimmer: 8 Betten (lokale Slots wie frueher, transformiert)
@@ -23990,7 +24079,7 @@ static void buildRoom() {
                 RGBA blanket = blanketPal[(r * 4 + c) % 4];
                 {
                     int btr = 118 + (blanket.red >> 4), btg = 118 + (blanket.green >> 4), btb = 118 + (blanket.blue >> 4); // 581: Tint neutral (Mesh-Vertexfarben echt), Decken-Variation subtil
-                    bedMeshIdx[r * 4 + c] = lab522.mesh(MESH_BED, bx, by, 0.0f, 0.0f, lit623[76], lit623[93], lit623[4], btr, btg, btb, 30.0f);
+                    bedMeshIdx[r * 4 + c] = lab522.mesh(MESH_BED, bx, by, k681[0], k681[0], lit623[76], lit623[93], lit623[4], btr, btg, btb, k681[108]);
                     bedMeshRgb[r * 4 + c][0] = (unsigned char)btr;
                     bedMeshRgb[r * 4 + c][1] = (unsigned char)btg;
                     bedMeshRgb[r * 4 + c][2] = (unsigned char)btb;
@@ -24000,61 +24089,61 @@ static void buildRoom() {
         }
     }
     buildBedArsonVisuals(); // LAB522: kBedArsonX/Y synchron transformiert (D09)
-    lab522.sign(SIGN_BETTEN, -8.5f, lit623[94], lit623[87], lit623[18], lit623[95], -lit623[54]);
+    lab522.sign(SIGN_BETTEN, -k681[149], lit623[94], lit623[87], lit623[18], lit623[95], -lit623[54]);
     // Kueche
-    lab522.mesh(MESH_STOVE, lit623[96], lit623[85], 0.0f, -lit623[54], 1.5f, lit623[82], lit623[84], 170, 170, 170, 30.0f);
-    lab522.mesh(MESH_SINK, lit623[97], lit623[85], 0.0f, -lit623[54], lit623[55], lit623[82], lit623[77], 180, 185, 185, 30.0f);
-    lab522.mesh(MESH_TABLE, lit623[9], lit623[85], 0.0f, 0.0f, lit623[83], lit623[77], lit623[62], 139, 136, 129, 30.0f);
-    lab522.mesh(MESH_POT, lit623[96], lit623[85], 0.75f, 0.0f, lit623[98], lit623[98], lit623[20], 143, 133, 123, 30.0f); // 600: Herdplatte 0.746
-    lab522.mesh(MESH_POT, lit623[97], lit623[99], lit623[100], 0.0f, lit623[67], lit623[67], lit623[62], 141, 141, 141, 30.0f);
+    lab522.mesh(MESH_STOVE, lit623[96], lit623[85], k681[0], -lit623[54], k681[11], lit623[82], lit623[84], 170, 170, 170, k681[108]);
+    lab522.mesh(MESH_SINK, lit623[97], lit623[85], k681[0], -lit623[54], lit623[55], lit623[82], lit623[77], 180, 185, 185, k681[108]);
+    lab522.mesh(MESH_TABLE, lit623[9], lit623[85], k681[0], k681[0], lit623[83], lit623[77], lit623[62], 139, 136, 129, k681[108]);
+    lab522.mesh(MESH_POT, lit623[96], lit623[85], k681[156], k681[0], lit623[98], lit623[98], lit623[20], 143, 133, 123, k681[108]); // 600: Herdplatte 0.746
+    lab522.mesh(MESH_POT, lit623[97], lit623[99], lit623[100], k681[0], lit623[67], lit623[67], lit623[62], 141, 141, 141, k681[108]);
     lab522.obst(8, lit623[85], lit623[69]);
-    lab522.mesh(MESH_FRIDGE, lit623[101], lit623[96], 0.0f, -lit623[54], 1.25f, 1.25f, lit623[84], 185, 190, 195, 30.0f);
-    lab522.mesh(MESH_CRATE, 11.5f, lit623[16], 0.0f, lit623[27], lit623[55], lit623[55], 1.5f, 143, 131, 120, 30.0f); // 600
-    lab522.mesh(MESH_CRATE, 11.5f, lit623[16], lit623[102], lit623[103], 1.5f, 1.5f, lit623[82], 143, 133, 122, 30.0f); // 600
-    lab522.obst(11.5f, lit623[70], lit623[56]); // 600
-    lab522.sign(SIGN_KUECHE, 8.0f, lit623[104], lit623[86], lit623[18], lit623[95], -lit623[54]);
+    lab522.mesh(MESH_FRIDGE, lit623[101], lit623[96], k681[0], -lit623[54], k681[71], k681[71], lit623[84], 185, 190, 195, k681[108]);
+    lab522.mesh(MESH_CRATE, k681[157], lit623[16], k681[0], lit623[27], lit623[55], lit623[55], k681[11], 143, 131, 120, k681[108]); // 600
+    lab522.mesh(MESH_CRATE, k681[157], lit623[16], lit623[102], lit623[103], k681[11], k681[11], lit623[82], 143, 133, 122, k681[108]); // 600
+    lab522.obst(k681[157], lit623[70], lit623[56]); // 600
+    lab522.sign(SIGN_KUECHE, k681[46], lit623[104], lit623[86], lit623[18], lit623[95], -lit623[54]);
     // Duschen
-    lab522.mesh(MESH_SHOWER, lit623[105], lit623[87], 0.0f, -lit623[54], lit623[66], lit623[66], 1.0f, 150, 185, 190, 30.0f);
+    lab522.mesh(MESH_SHOWER, lit623[105], lit623[87], k681[0], -lit623[54], lit623[66], lit623[66], k681[1], 150, 185, 190, k681[108]);
     lab522.obst(lit623[105], lit623[87], lit623[77]);
-    lab522.mesh(MESH_SHOWER, lit623[105], -lit623[20], 0.0f, -lit623[54], lit623[66], lit623[66], 1.0f, 150, 185, 190, 30.0f);
+    lab522.mesh(MESH_SHOWER, lit623[105], -lit623[20], k681[0], -lit623[54], lit623[66], lit623[66], k681[1], 150, 185, 190, k681[108]);
     lab522.obst(lit623[105], -lit623[20], lit623[77]);
-    lab522.mesh(MESH_TOILET, lit623[106], lit623[107], 0.0f, lit623[108], lit623[20], lit623[20], lit623[62], 200, 205, 205, 30.0f);
-    lab522.mesh(MESH_SINK, lit623[109], lit623[94], 0.0f, lit623[54], lit623[62], lit623[62], lit623[83], 190, 195, 195, 30.0f); // 600: Wandabstand
-    lab522.sign(SIGN_DUSCHEN, 11.0f, lit623[110], lit623[86], lit623[87], lit623[88], -lit623[54]);
+    lab522.mesh(MESH_TOILET, lit623[106], lit623[107], k681[0], lit623[108], lit623[20], lit623[20], lit623[62], 200, 205, 205, k681[108]);
+    lab522.mesh(MESH_SINK, lit623[109], lit623[94], k681[0], lit623[54], lit623[62], lit623[62], lit623[83], 190, 195, 195, k681[108]); // 600: Wandabstand
+    lab522.sign(SIGN_DUSCHEN, k681[49], lit623[110], lit623[86], lit623[87], lit623[88], -lit623[54]);
     // Beratung
-    lab522.mesh(MESH_DESK, lit623[97], -lit623[111], 0.0f, 0.0f, lit623[82], lit623[82], lit623[77], 131, 126, 120, 30.0f);
-    lab522.mesh(MESH_DESK, lit623[112], -lit623[111], 0.0f, 0.0f, lit623[82], lit623[82], lit623[77], 131, 126, 120, 30.0f); // 600: buendig D3|D4
-    lab522.mesh(MESH_CHAIR, lit623[113], -4.0f, 0.0f, -lit623[54], lit623[55], lit623[55], lit623[77], 133, 133, 133, 30.0f); // 600
-    lab522.mesh(MESH_COMPUTER, lit623[114], -lit623[115], lit623[92], 0.0f, 1.5f, 1.5f, lit623[82], 144, 144, 144, 30.0f); // 600
-    lab522.mesh(MESH_LAMP_FLOOR, lit623[116], -lit623[16], 0.0f, 0.0f, lit623[83], lit623[83], lit623[84], 144, 142, 136, 30.0f);
+    lab522.mesh(MESH_DESK, lit623[97], -lit623[111], k681[0], k681[0], lit623[82], lit623[82], lit623[77], 131, 126, 120, k681[108]);
+    lab522.mesh(MESH_DESK, lit623[112], -lit623[111], k681[0], k681[0], lit623[82], lit623[82], lit623[77], 131, 126, 120, k681[108]); // 600: buendig D3|D4
+    lab522.mesh(MESH_CHAIR, lit623[113], -k681[44], k681[0], -lit623[54], lit623[55], lit623[55], lit623[77], 133, 133, 133, k681[108]); // 600
+    lab522.mesh(MESH_COMPUTER, lit623[114], -lit623[115], lit623[92], k681[0], k681[11], k681[11], lit623[82], 144, 144, 144, k681[108]); // 600
+    lab522.mesh(MESH_LAMP_FLOOR, lit623[116], -lit623[16], k681[0], k681[0], lit623[83], lit623[83], lit623[84], 144, 142, 136, k681[108]);
     lab522.obst(lit623[113], -lit623[111], lit623[66]); // 600
     lab522.sign(SIGN_BERATUNG, lit623[113], -lit623[117], lit623[86], lit623[87], lit623[88], lit623[54]); // 600
     // Polizeiburo
-    lab522.mesh(MESH_DESK, -11.7f, -lit623[85], 0.0f, 0.0f, lit623[62], 1.25f, lit623[77], 120, 124, 131, 30.0f);
-    lab522.mesh(MESH_DESK, -9.96f, -lit623[85], 0.0f, 0.0f, lit623[62], 1.25f, lit623[77], 120, 124, 131, 30.0f); // 600: buendig an D5 (kein Ueberlapp)
-    lab522.mesh(MESH_CHAIR, -lit623[118], -4.5f, 0.0f, -lit623[54], lit623[55], lit623[55], lit623[77], 128, 131, 134, 30.0f); // 600
-    lab522.mesh(MESH_COMPUTER, -lit623[119], -lit623[99], lit623[92], 0.0f, lit623[20], lit623[20], 1.25f, 141, 144, 144, 30.0f);
-    lab522.mesh(MESH_LAMP_FLOOR, -lit623[101], -4.5f, 0.0f, 0.0f, lit623[83], lit623[83], lit623[84], 141, 142, 143, 30.0f);
-    lab522.obst(-lit623[118], -lit623[85], 1.5f); // 600
+    lab522.mesh(MESH_DESK, -k681[158], -lit623[85], k681[0], k681[0], lit623[62], k681[71], lit623[77], 120, 124, 131, k681[108]);
+    lab522.mesh(MESH_DESK, -k681[159], -lit623[85], k681[0], k681[0], lit623[62], k681[71], lit623[77], 120, 124, 131, k681[108]); // 600: buendig an D5 (kein Ueberlapp)
+    lab522.mesh(MESH_CHAIR, -lit623[118], -k681[77], k681[0], -lit623[54], lit623[55], lit623[55], lit623[77], 128, 131, 134, k681[108]); // 600
+    lab522.mesh(MESH_COMPUTER, -lit623[119], -lit623[99], lit623[92], k681[0], lit623[20], lit623[20], k681[71], 141, 144, 144, k681[108]);
+    lab522.mesh(MESH_LAMP_FLOOR, -lit623[101], -k681[77], k681[0], k681[0], lit623[83], lit623[83], lit623[84], 141, 142, 143, k681[108]);
+    lab522.obst(-lit623[118], -lit623[85], k681[11]); // 600
     lab522.sign(SIGN_POLIZEI, -lit623[118], -lit623[79], lit623[86], lit623[87], lit623[88], lit623[54]); // 600
     // Werkstatt
     for (int shi = 0; shi < 3; shi++)
-        lab522.mesh(MESH_SHELF, -lit623[77] + (float)shi * lit623[77], lit623[120], 0.0f, -lit623[54], 1.25f, 1.25f, lit623[84], 137, 131, 122, 30.0f);
-    lab522.mesh(MESH_CRATE, -lit623[98], lit623[90], 0.0f, lit623[0], lit623[20], lit623[20], lit623[62], 144, 126, 121, 30.0f); // 600: Boden statt Regal-Bord
-    lab522.mesh(MESH_CRATE, lit623[57], lit623[104], 0.0f, lit623[94], lit623[20], lit623[20], lit623[62], 138, 141, 137, 30.0f); // 600
-    lab522.obst(-lit623[98], lit623[90], 0.5f); lab522.obst(lit623[57], lit623[104], 0.5f); // 600
+        lab522.mesh(MESH_SHELF, -lit623[77] + (float)shi * lit623[77], lit623[120], k681[0], -lit623[54], k681[71], k681[71], lit623[84], 137, 131, 122, k681[108]);
+    lab522.mesh(MESH_CRATE, -lit623[98], lit623[90], k681[0], lit623[0], lit623[20], lit623[20], lit623[62], 144, 126, 121, k681[108]); // 600: Boden statt Regal-Bord
+    lab522.mesh(MESH_CRATE, lit623[57], lit623[104], k681[0], lit623[94], lit623[20], lit623[20], lit623[62], 138, 141, 137, k681[108]); // 600
+    lab522.obst(-lit623[98], lit623[90], k681[2]); lab522.obst(lit623[57], lit623[104], k681[2]); // 600
     lab522.obst(0, lit623[90], lit623[55]);
-    lab522.mesh(MESH_TABLE, lit623[56], lit623[85], 0.0f, 0.0f, 1.25f, lit623[83], lit623[62], 139, 134, 126, 30.0f);
-    lab522.mesh(MESH_COMPUTER, 1.5f, lit623[60], lit623[121], 0.0f, lit623[20], lit623[20], 1.25f, 142, 144, 143, 30.0f);
-    lab522.mesh(MESH_TRASH_BIN, lit623[91], lit623[122], 0.0f, 0.0f, 1.5f, 1.5f, lit623[20], 128, 128, 128, 30.0f);
-    lab522.mesh(MESH_CRATE, -lit623[67], lit623[123], 0.0f, lit623[72], lit623[55], lit623[55], 1.5f, 142, 133, 123, 30.0f);
+    lab522.mesh(MESH_TABLE, lit623[56], lit623[85], k681[0], k681[0], k681[71], lit623[83], lit623[62], 139, 134, 126, k681[108]);
+    lab522.mesh(MESH_COMPUTER, k681[11], lit623[60], lit623[121], k681[0], lit623[20], lit623[20], k681[71], 142, 144, 143, k681[108]);
+    lab522.mesh(MESH_TRASH_BIN, lit623[91], lit623[122], k681[0], k681[0], k681[11], k681[11], lit623[20], 128, 128, 128, k681[108]);
+    lab522.mesh(MESH_CRATE, -lit623[67], lit623[123], k681[0], lit623[72], lit623[55], lit623[55], k681[11], 142, 133, 123, k681[108]);
     lab522.obst(lit623[56], lit623[85], lit623[82]);
-    lab522.sign(SIGN_WERKSTATT, 0.0f, lit623[124], lit623[86], lit623[18], lit623[95], -lit623[54]);
+    lab522.sign(SIGN_WERKSTATT, k681[0], lit623[124], lit623[86], lit623[18], lit623[95], -lit623[54]);
     // LAB522 B12/B13: Synagogen-Anbau + Tueren gestrichen (Default).
     // Nur das Raum-Label bleibt als Schild in der Halle (SE-Wand
     // innen, Blick nach NW in die Halle). Eindringlinge (D07) und
     // Radar (F04) entscheidet LAB-b (s. Bericht LAB).
-    lab522.sign(SIGN_SYNAGOGE, 9.5f, -lit623[125], 2.0f, lit623[87], lit623[88], lit623[54]);
+    lab522.sign(SIGN_SYNAGOGE, k681[40], -lit623[125], k681[31], lit623[87], lit623[88], lit623[54]);
     // Event-Gegenstaende: Besen an der Werkbank, Knoblauch in der
     // Kueche (Aufnahme mit QUADRAT, siehe updateGame). LAB522:
     // Visuals im Hallenframe (Logik-Koordinaten LAB-b, C13).
@@ -24062,25 +24151,25 @@ static void buildRoom() {
         float ax0[3] = {lab522.c, lab522.s, 0}, ax1[3] = {-lab522.s, lab522.c, 0}, ax2[3] = {0, 0, 1};
         float bpx522, bpy522;
         lab522.pt(-lit623[72], lit623[126], bpx522, bpy522);
-        float cenB[3] = {bpx522, bpy522, 0.75f};
+        float cenB[3] = {bpx522, bpy522, k681[156]};
         broomPickupCpu = appendCpuBox(cenB, ax0, ax1, ax2,
-                                       lit623[68], lit623[68], lit623[127], 0.0f,
+                                       lit623[68], lit623[68], lit623[127], k681[0],
                                        makeColor(215, 185, 120));
         if (broomPickupCpu >= 0) { cpuBoxes[broomPickupCpu].texTop = TEX_WOOD; cpuBoxes[broomPickupCpu].texSide = TEX_WOOD; }
         lab522.pt(lit623[128], lit623[129], bpx522, bpy522);
         float cenG[3] = {bpx522, bpy522, lit623[130]};
         garlicPickupCpu = appendCpuBox(cenG, ax0, ax1, ax2,
-                                       lit623[131], lit623[131], lit623[131], 0.0f,
+                                       lit623[131], lit623[131], lit623[131], k681[0],
                                        makeColor(248, 243, 230));
         if (garlicPickupCpu >= 0) { cpuBoxes[garlicPickupCpu].texTop = TEX_PLASTER; cpuBoxes[garlicPickupCpu].texSide = TEX_PLASTER; }
         float cen0[3] = {0, -10, -5};
         float axI0[3] = {1, 0, 0}, axI1[3] = {0, 1, 0}, axI2[3] = {0, 0, 1};
         broomHeldCpu = appendCpuBox(cen0, axI0, axI1, axI2,
-                                    lit623[68], lit623[68], lit623[127], 0.0f,
+                                    lit623[68], lit623[68], lit623[127], k681[0],
                                     makeColor(215, 185, 120));
         if (broomHeldCpu >= 0) { cpuBoxes[broomHeldCpu].texTop = TEX_WOOD; cpuBoxes[broomHeldCpu].texSide = TEX_WOOD; }
         garlicHeldCpu = appendCpuBox(cen0, axI0, axI1, axI2,
-                                     lit623[131], lit623[131], lit623[131], 0.0f,
+                                     lit623[131], lit623[131], lit623[131], k681[0],
                                      makeColor(248, 243, 230));
         if (garlicHeldCpu >= 0) { cpuBoxes[garlicHeldCpu].texTop = TEX_PLASTER; cpuBoxes[garlicHeldCpu].texSide = TEX_PLASTER; }
     }
@@ -24091,52 +24180,52 @@ static void buildRoom() {
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         float wx = kCbtWilliX, wy = kCbtWilliY;
         float cenT[3] = {wx, wy, lit623[74]}; // Theke
-        { int ci508 = appendCpuBox(cenT, ax0, ax1, ax2, lit623[66], lit623[5], lit623[74], 0.0f, makeColor(200, 150, 95)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Theke // A2-Guard
+        { int ci508 = appendCpuBox(cenT, ax0, ax1, ax2, lit623[66], lit623[5], lit623[74], k681[0], makeColor(200, 150, 95)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Theke // A2-Guard
         float cenBk[3] = {wx, wy - lit623[4], lit623[132]}; // Rueckwand
-        { int ci508 = appendCpuBox(cenBk, ax0, ax1, ax2, lit623[55], lit623[50], lit623[132], 0.0f, makeColor(215, 150, 100)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Rueckwand // A2-Guard
+        { int ci508 = appendCpuBox(cenBk, ax0, ax1, ax2, lit623[55], lit623[50], lit623[132], k681[0], makeColor(215, 150, 100)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Rueckwand // A2-Guard
         float cenRoof[3] = {wx, wy - lit623[5], lit623[133]}; // Dach
-        { int ci508 = appendCpuBox(cenRoof, ax0, ax1, ax2, lit623[134], lit623[84], lit623[10], 0.0f, makeColor(225, 105, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_METAL; cpuBoxes[ci508].texSide = TEX_METAL; } } // 508 Dach // A2-Guard
+        { int ci508 = appendCpuBox(cenRoof, ax0, ax1, ax2, lit623[134], lit623[84], lit623[10], k681[0], makeColor(225, 105, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_METAL; cpuBoxes[ci508].texSide = TEX_METAL; } } // 508 Dach // A2-Guard
         float cenP1[3] = {wx - lit623[66], wy + lit623[74], lit623[132]}; // Pfosten vorn
         float cenP2[3] = {wx + lit623[66], wy + lit623[74], lit623[132]};
-        { int ci508 = appendCpuBox(cenP1, ax0, ax1, ax2, lit623[46], lit623[46], lit623[132], 0.0f, makeColor(160, 120, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
-        { int ci508 = appendCpuBox(cenP2, ax0, ax1, ax2, lit623[46], lit623[46], lit623[132], 0.0f, makeColor(160, 120, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
+        { int ci508 = appendCpuBox(cenP1, ax0, ax1, ax2, lit623[46], lit623[46], lit623[132], k681[0], makeColor(160, 120, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
+        { int ci508 = appendCpuBox(cenP2, ax0, ax1, ax2, lit623[46], lit623[46], lit623[132], k681[0], makeColor(160, 120, 80)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
         float cenSign[3] = {wx, wy + lit623[127], lit623[42]}; // leuchtendes Schildbrett
-        appendCpuBox(cenSign, ax0, ax1, ax2, lit623[135], lit623[68], lit623[64], 0.0f, makeColor(255, 196, 64));
+        appendCpuBox(cenSign, ax0, ax1, ax2, lit623[135], lit623[68], lit623[64], k681[0], makeColor(255, 196, 64));
         addSignTextRun(wx, wy + lit623[103], lit623[136], lit623[137], "WAFFEN-WILLI", makeColor(40, 24, 10), 0);
         addSignTextRun(wx, wy + lit623[103], lit623[91], lit623[138], "SCHIESSBUDE", makeColor(120, 30, 20), 0);
         float cenKnife[3] = {wx - lit623[83], wy + lit623[50], lit623[139]}; // ausgestelltes Messer
-        appendCpuBox(cenKnife, ax0, ax1, ax2, lit623[140], lit623[141], lit623[141], 0.0f, makeColor(218, 224, 232));
+        appendCpuBox(cenKnife, ax0, ax1, ax2, lit623[140], lit623[141], lit623[141], k681[0], makeColor(218, 224, 232));
         float cenBat[3] = {wx - lit623[1], wy + lit623[50], lit623[130]}; // Schlaeger
-        appendCpuBox(cenBat, ax0, ax1, ax2, lit623[27], lit623[68], lit623[68], 0.0f, makeColor(194, 142, 82));
-        float cenRing[3] = {wx + 0.25f, wy + lit623[50], lit623[139]}; // Schlagring
-        appendCpuBox(cenRing, ax0, ax1, ax2, lit623[50], lit623[48], lit623[68], 0.0f, makeColor(58, 60, 68));
+        appendCpuBox(cenBat, ax0, ax1, ax2, lit623[27], lit623[68], lit623[68], k681[0], makeColor(194, 142, 82));
+        float cenRing[3] = {wx + k681[65], wy + lit623[50], lit623[139]}; // Schlagring
+        appendCpuBox(cenRing, ax0, ax1, ax2, lit623[50], lit623[48], lit623[68], k681[0], makeColor(58, 60, 68));
         float cenCrow[3] = {wx + lit623[56], wy + lit623[50], lit623[142]}; // Brecheisen
-        appendCpuBox(cenCrow, ax0, ax1, ax2, lit623[7], lit623[141], lit623[19], 0.0f, makeColor(126, 130, 138));
+        appendCpuBox(cenCrow, ax0, ax1, ax2, lit623[7], lit623[141], lit623[19], k681[0], makeColor(126, 130, 138));
         float cenTas[3] = {wx + lit623[82], wy + lit623[50], lit623[139]}; // Elektroschocker
-        appendCpuBox(cenTas, ax0, ax1, ax2, lit623[143], lit623[48], lit623[48], 0.0f, makeColor(232, 182, 42));
+        appendCpuBox(cenTas, ax0, ax1, ax2, lit623[143], lit623[48], lit623[48], k681[0], makeColor(232, 182, 42));
         float cenCrate1[3] = {wx - lit623[144], wy + lit623[0], lit623[5]}; // Kisten
-        { int ci508 = appendCpuBox(cenCrate1, ax0, ax1, ax2, lit623[5], lit623[5], lit623[5], 0.0f, makeColor(210, 175, 115)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Kiste // A2-Guard
+        { int ci508 = appendCpuBox(cenCrate1, ax0, ax1, ax2, lit623[5], lit623[5], lit623[5], k681[0], makeColor(210, 175, 115)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 Kiste // A2-Guard
         float cenCrate2[3] = {wx - lit623[144], wy + lit623[0], lit623[84]};
-        { int ci508 = appendCpuBox(cenCrate2, ax0, ax1, ax2, lit623[27], lit623[27], lit623[27], 0.0f, makeColor(180, 145, 90)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
+        { int ci508 = appendCpuBox(cenCrate2, ax0, ax1, ax2, lit623[27], lit623[27], lit623[27], k681[0], makeColor(180, 145, 90)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
         float cenCrate3[3] = {wx + lit623[144], wy + lit623[50], lit623[27]};
-        { int ci508 = appendCpuBox(cenCrate3, ax0, ax1, ax2, lit623[7], lit623[7], lit623[27], 0.0f, makeColor(210, 175, 115)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
+        { int ci508 = appendCpuBox(cenCrate3, ax0, ax1, ax2, lit623[7], lit623[7], lit623[27], k681[0], makeColor(210, 175, 115)); if (ci508 >= 0) { cpuBoxes[ci508].texTop = TEX_WOOD; cpuBoxes[ci508].texSide = TEX_WOOD; } } // 508 // A2-Guard
         // Haendler-Figur hinter der Theke: Beine, Torso, Kopf, Kappe, Arm
         float cenLegs[3] = {wx, wy - lit623[145], lit623[1]};
-        appendCpuBox(cenLegs, ax0, ax1, ax2, lit623[140], lit623[143], lit623[1], 0.0f, makeColor(52, 54, 64));
+        appendCpuBox(cenLegs, ax0, ax1, ax2, lit623[140], lit623[143], lit623[1], k681[0], makeColor(52, 54, 64));
         float cenTorso[3] = {wx, wy - lit623[145], lit623[130]};
-        appendCpuBox(cenTorso, ax0, ax1, ax2, lit623[27], lit623[45], lit623[27], 0.0f, makeColor(66, 92, 58));
+        appendCpuBox(cenTorso, ax0, ax1, ax2, lit623[27], lit623[45], lit623[27], k681[0], makeColor(66, 92, 58));
         float cenHead[3] = {wx, wy - lit623[145], lit623[146]};
-        appendCpuBox(cenHead, ax0, ax1, ax2, lit623[8], lit623[143], lit623[147], 0.0f, makeColor(214, 168, 130));
+        appendCpuBox(cenHead, ax0, ax1, ax2, lit623[8], lit623[143], lit623[147], k681[0], makeColor(214, 168, 130));
         float cenCap[3] = {wx, wy - lit623[145], lit623[148]};
-        appendCpuBox(cenCap, ax0, ax1, ax2, lit623[147], lit623[45], lit623[46], 0.0f, makeColor(168, 60, 44));
-        float cenArm[3] = {wx + lit623[149], wy - lit623[27], 1.25f};
-        appendCpuBox(cenArm, ax0, ax1, ax2, lit623[150], lit623[27], lit623[150], 0.0f, makeColor(66, 92, 58));
+        appendCpuBox(cenCap, ax0, ax1, ax2, lit623[147], lit623[45], lit623[46], k681[0], makeColor(168, 60, 44));
+        float cenArm[3] = {wx + lit623[149], wy - lit623[27], k681[71]};
+        appendCpuBox(cenArm, ax0, ax1, ax2, lit623[150], lit623[27], lit623[150], k681[0], makeColor(66, 92, 58));
         // Boxring-Ecke im LAB-Frame (lokale Mitte 2.2/-2.2)
-        lab522.box(lit623[98], -lit623[98], 0.0f, 3.5f, 3.5f, lit623[10], makeColor(150, 158, 175), TEX_FLOOR_TILE, TEX_FLOOR_TILE, 0, makeColor(150, 158, 175), 0);
+        lab522.box(lit623[98], -lit623[98], k681[0], k681[43], k681[43], lit623[10], makeColor(150, 158, 175), TEX_FLOOR_TILE, TEX_FLOOR_TILE, 0, makeColor(150, 158, 175), 0);
         for (int pi = 0; pi < 4; pi++) {
             float lpx522 = lit623[98] + ((pi & 1) ? lit623[66] : -lit623[66]);
             float lpy522 = -lit623[98] + ((pi & 2) ? lit623[66] : -lit623[66]);
-            lab522.box(lpx522, lpy522, 0.0f, lit623[45], lit623[45], lit623[98], makeColor(185, 95, 80), TEX_WOOD, TEX_WOOD, 0, makeColor(185, 95, 80), 0);
+            lab522.box(lpx522, lpy522, k681[0], lit623[45], lit623[45], lit623[98], makeColor(185, 95, 80), TEX_WOOD, TEX_WOOD, 0, makeColor(185, 95, 80), 0);
         }
         for (int ri = 0; ri < 2; ri++) {
             float rh522 = ri == 0 ? lit623[3] : lit623[74];
@@ -24158,10 +24247,10 @@ static void buildRoom() {
         float cenR0[3] = {0, -20, -20};
         for (int ri = 0; ri < 3; ri++) {
             roulettePropCpu[ri * 2] = appendCpuBox(cenR0, axR0, axR1, axR2,
-                                                   lit623[4], lit623[74], 0.5f, 0.0f,
+                                                   lit623[4], lit623[74], k681[2], k681[0],
                                                    makeColor(18, 110, 52));
             roulettePropCpu[ri * 2 + 1] = appendCpuBox(cenR0, axR0, axR1, axR2,
-                                                       lit623[152], lit623[152], lit623[150], 0.0f,
+                                                       lit623[152], lit623[152], lit623[150], k681[0],
                                                        makeColor(190, 150, 60));
             hideCpuBox(roulettePropCpu[ri * 2]);
             hideCpuBox(roulettePropCpu[ri * 2 + 1]);
@@ -24185,7 +24274,7 @@ static void buildRoom() {
             int tm = (i % 2 == 0) ? MESH_TREE_PINE : MESH_TREE_OAK;
             float ts = tm == MESH_TREE_OAK ? lit623[4] : lit623[56];
             int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
-            addMeshInst(tm, tx, ty, 0.0f, (float)i * lit623[56] + kLab522A, ts, ts, ts, ttr, ttg, ttb, 100.0f); // LAB522 Yaw mitgedreht
+            addMeshInst(tm, tx, ty, k681[0], (float)i * lit623[56] + kLab522A, ts, ts, ts, ttr, ttg, ttb, k681[17]); // LAB522 Yaw mitgedreht
             addCollisionBox(tx, ty, lit623[94], lit623[94]);
         }
     }
@@ -24209,8 +24298,8 @@ static void buildRoom() {
         // LAB522 B21: Vorplatz/Hauptweg/Westweg am Altort abgebaut
         // (LAB-Wege/Zufahrt kommen aus der PAK-Welt, K04; Ring C4).
         // Eingangsueberdachung ueber der SE-Tuer (wie frueher suedlich):
-        lab522.box(-2.0f, -lit623[35], -lit623[19], lit623[143], lit623[143], 2.74f, woodCol, -1, -1, 0, woodCol, 0);
-        lab522.box(2.0f, -lit623[35], -lit623[19], lit623[143], lit623[143], 2.74f, woodCol, -1, -1, 0, woodCol, 0);
+        lab522.box(-k681[31], -lit623[35], -lit623[19], lit623[143], lit623[143], k681[160], woodCol, -1, -1, 0, woodCol, 0);
+        lab522.box(k681[31], -lit623[35], -lit623[19], lit623[143], lit623[143], k681[160], woodCol, -1, -1, 0, woodCol, 0);
         lab522.box(0, -lit623[153], lit623[154], lit623[155], lit623[82], lit623[143], makeColor(150, 95, 70), -1, -1, 0, makeColor(150, 95, 70), 0);
         // 584 Behoerdeneingang als Box-Tabelle (lit4-neutral):
         // Regenleiste, Unterzuege, Wand-Aufhaenger, Pfosten-Fuss-
@@ -24252,12 +24341,12 @@ static void buildRoom() {
         }
         // Zaunlinie mit Torluecke am Hauptweg (nur Ansicht, s. o.):
         // echte Hofzaun-Hoehe 2,20 m (vorher nur 0,90 m Oberkante).
-        addBoxPTex(-26.5f, -14.5f, -lit623[8], 3, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Weststummel vor Bank-Luecke
-        addBoxPTex(-3, -14.5f, -lit623[8], 6, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: hinter Baumarkt-Ostteil
-        addBoxPTex(13, -14.5f, -lit623[8], 22, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Ende vor haus42
-        addBox(-26.5f, -14.5f, lit623[157], 3, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
-        addBox(-3, -14.5f, lit623[157], 6, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
-        addBox(13, -14.5f, lit623[157], 22, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
+        addBoxPTex(-k681[161], -k681[162], -lit623[8], 3, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Weststummel vor Bank-Luecke
+        addBoxPTex(-3, -k681[162], -lit623[8], 6, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: hinter Baumarkt-Ostteil
+        addBoxPTex(13, -k681[162], -lit623[8], 22, lit623[10], lit623[156], fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // 596: Ende vor haus42
+        addBox(-k681[161], -k681[162], lit623[157], 3, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
+        addBox(-3, -k681[162], lit623[157], 6, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
+        addBox(13, -k681[162], lit623[157], 22, lit623[43], lit623[43], makeColor(70, 80, 72)); // 596
         {
             static const float postX[7] = {-27, -25, -13, -3, 3, 15, 23.5f}; // 596: Ostpfosten vor haus42 // 596: Ecken an der Bank statt -15 in der Bank
             static const float kPf584[3][5] = {{-14.5f,-0.15f,0.16f,0.16f,2.45f},{-14.5f,2.30f,0.26f,0.26f,0.09f},{-14.5f,2.02f,0.22f,0.22f,0.10f}}; // 582lit
@@ -24267,8 +24356,8 @@ static void buildRoom() {
                 // 584: Pfostenkappe oben + Kragenband (Pfosten-OK z=2,30) stecken in kPf584.
             }
         }
-        addBox(-lit623[69], -14.5f, -lit623[8], lit623[27], lit623[27], lit623[158], makeColor(120, 90, 60));
-        addBox(lit623[69], -14.5f, -lit623[8], lit623[27], lit623[27], lit623[158], makeColor(120, 90, 60));
+        addBox(-lit623[69], -k681[162], -lit623[8], lit623[27], lit623[27], lit623[158], makeColor(120, 90, 60));
+        addBox(lit623[69], -k681[162], -lit623[8], lit623[27], lit623[27], lit623[158], makeColor(120, 90, 60));
         // 584: Tor/Zaun-Details als Tabelle (lit4-neutral): Fuss-
         // platten, Kragen, Konsolen, Balken-Endkappen, Fussleisten.
         {
@@ -24294,11 +24383,11 @@ static void buildRoom() {
         }
         // Torbogen: Querbalken mit lesbarem TOR-HESEPE-Schild (beidseitig).
         // Durchfahrtshoehe 3,90 m (Lampe unten 3,63 m), Bulli passt durch.
-        addBox(0, -14.5f, lit623[159], 5.0f, lit623[64], lit623[4], makeColor(96, 74, 48));
-        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.70f, lit623[160], 3.0f, lit623[161], -lit623[54]); // 386
-        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.30f, lit623[160], 3.0f, lit623[161], lit623[54]); // 386
-        addBox(0, -14.5f, lit623[162], lit623[48], lit623[48], lit623[143], makeColor(60, 62, 58));
-        addGlowBox(0, -14.5f, lit623[163], lit623[71], lit623[71], lit623[75], makeColor(255, 214, 130));
+        addBox(0, -k681[162], lit623[159], k681[96], lit623[64], lit623[4], makeColor(96, 74, 48));
+        addSignQuad(SIGN_TOR_HESEPE, k681[0], -k681[163], lit623[160], k681[18], lit623[161], -lit623[54]); // 386
+        addSignQuad(SIGN_TOR_HESEPE, k681[0], -k681[164], lit623[160], k681[18], lit623[161], lit623[54]); // 386
+        addBox(0, -k681[162], lit623[162], lit623[48], lit623[48], lit623[143], makeColor(60, 62, 58));
+        addGlowBox(0, -k681[162], lit623[163], lit623[71], lit623[71], lit623[75], makeColor(255, 214, 130));
         // Aussenleuchten an der SE-Tuer/Zufahrt (LAB522 B25, wie
         // frueher am Vorplatz): 3D-Laternen, Arm zum Weg.
         {
@@ -24306,110 +24395,110 @@ static void buildRoom() {
                                                {-2.7f, -18.0f}, {2.7f, -18.0f}};
             for (int i = 0; i < 4; i++) {
                 float lx3 = lampXY[i][0];
-                float lyaw = lx3 < 0.0f ? -lit623[54] : lit623[54];
-                lab522.mesh(MESH_LAMP568, lx3, lampXY[i][1], 0.0f, lyaw, lit623[4], lit623[4], lit623[103], 128, 128, 128, 58.0f); // 568
+                float lyaw = lx3 < k681[0] ? -lit623[54] : lit623[54];
+                lab522.mesh(MESH_LAMP568, lx3, lampXY[i][1], k681[0], lyaw, lit623[4], lit623[4], lit623[103], 128, 128, 128, k681[13]); // 568
                 lab522.box(lx3, lampXY[i][1], lit623[55], lit623[143], lit623[143], lit623[143], makeColor(255, 214, 130), -1, -1, 0, makeColor(255, 214, 130), 1); // 568 Kopfmitte
             }
         }
         // Parkplatz (West) mit drei Fahrzeugen (echte 3D-Autos) und Linien.
-        addBoxPTex(-22, -15.5f, -lit623[43], 11, 6, lit623[10], makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1); // 596: Bucht suedlich der Regerstrasse
-        addBox(-24.0f, -14.0f, -lit623[141], lit623[43], lit623[123], lit623[164], makeColor(228, 226, 216));
-        addBox(-20.0f, -14.0f, -lit623[141], lit623[43], lit623[123], lit623[164], makeColor(228, 226, 216));
-        makeCar(-25.5f, -14.0f, makeColor(150, 152, 158)); // 596
-        makeCar(-21.5f, -14.0f, makeColor(105, 115, 135)); // 596
-        makeCar(-18.0f, -14.0f, makeColor(142, 104, 84)); // 596
+        addBoxPTex(-22, -k681[165], -lit623[43], 11, 6, lit623[10], makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1); // 596: Bucht suedlich der Regerstrasse
+        addBox(-k681[166], -k681[167], -lit623[141], lit623[43], lit623[123], lit623[164], makeColor(228, 226, 216));
+        addBox(-k681[15], -k681[167], -lit623[141], lit623[43], lit623[123], lit623[164], makeColor(228, 226, 216));
+        makeCar(-k681[168], -k681[167], makeColor(150, 152, 158)); // 596
+        makeCar(-k681[169], -k681[167], makeColor(105, 115, 135)); // 596
+        makeCar(-k681[85], -k681[167], makeColor(142, 104, 84)); // 596
         // Fahrbarer Heim-Bulli startklar suedlich des Zauns + Schild daneben.
         // 1:1-Skala: Van nativ 4,20 mal 2,07 mal 2,10 m auf Transporter 4,90 mal 2,00 mal 2,15 m skaliert.
-        bulliMeshIdx = addMeshInst(kCar559NearA[6], bulliX, bulliY, 0.0f, bulliYaw, // 559
-                                   1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 509
+        bulliMeshIdx = addMeshInst(kCar559NearA[6], bulliX, bulliY, k681[0], bulliYaw, // 559
+                                   k681[1], k681[1], k681[1], 128, 128, 128, k681[17]); // 509
         car574CreateFollowers(6, bulliMeshIdx, bulliX, bulliY, bulliYaw, 128, 128, 128, bulliPartIdx); // 574a: Bulli-Folgen
         {
             float cenB0[3] = {0, -10, -5};
             float axB0[3] = {1, 0, 0}, axB1[3] = {0, 1, 0}, axB2[3] = {0, 0, 1};
             for (int li = 0; li < 4; li++) {
                 bulliLightCpu[li] = appendCpuBox(cenB0, axB0, axB1, axB2,
-                                                 lit623[150], lit623[165], lit623[75], 0.0f,
+                                                 lit623[150], lit623[165], lit623[75], k681[0],
                                                  li < 2 ? makeColor(255, 240, 190)
                                                         : makeColor(210, 40, 40));
                 if (li < 2 && bulliLightCpu[li] >= 0)
                     cpuBoxes[bulliLightCpu[li]].glow = 1;
             }
             for (int wi509 = 0; wi509 < 4; wi509++) // 509: Bulli-Raeder
-                bulliWheel509[wi509] = addMeshInst((wi509 % 2 == 0) ? kCar559WheelR[6] : kCar559WheelL[6], bulliX, bulliY, 0.0f, bulliYaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
+                bulliWheel509[wi509] = addMeshInst((wi509 % 2 == 0) ? kCar559WheelR[6] : kCar559WheelL[6], bulliX, bulliY, k681[0], bulliYaw, k681[1], k681[1], k681[1], 128, 128, 128, k681[17]); // 559
             for (int wi509 = 0; wi509 < 2; wi509++) // 509: Bulli-Tueren
-                bulliDoor509[wi509] = addMeshInst(wi509 ? kCar559DoorR[6] : kCar559DoorL[6], bulliX, bulliY, 0.0f, bulliYaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
+                bulliDoor509[wi509] = addMeshInst(wi509 ? kCar559DoorR[6] : kCar559DoorL[6], bulliX, bulliY, k681[0], bulliYaw, k681[1], k681[1], k681[1], 128, 128, 128, k681[17]); // 559
             for (int wi509 = 0; wi509 < 2; wi509++) { // 509: Bulli-Blinker
-                bulliBlink509[wi509] = appendCpuBox(cenB0, axB0, axB1, axB2, lit623[46], lit623[19], lit623[46], 0.0f, makeColor(110, 75, 28));
+                bulliBlink509[wi509] = appendCpuBox(cenB0, axB0, axB1, axB2, lit623[46], lit623[19], lit623[46], k681[0], makeColor(110, 75, 28));
                 if (bulliBlink509[wi509] >= 0) cpuBoxes[bulliBlink509[wi509]].glow = 1;
             }
             for (int fi58 = 0; fi58 < 2; fi58++) { // RONNIE58-558f Feuer/Rauch-Boxen an der Bulli-Front
-                bulliFireCpu[fi58] = appendCpuBox(cenB0, axB0, axB1, axB2, lit623[27], lit623[140], lit623[5], 0.0f, makeColor(255, 110, 30));
+                bulliFireCpu[fi58] = appendCpuBox(cenB0, axB0, axB1, axB2, lit623[27], lit623[140], lit623[5], k681[0], makeColor(255, 110, 30));
                 if (bulliFireCpu[fi58] >= 0) cpuBoxes[bulliFireCpu[fi58]].hidden = 1; // 588: nur fx500, Box-Indizes bleiben stabil
             }
         }
-        lab522.box(-lit623[63], -17.5f, 0, lit623[50], lit623[50], lit623[82], darkMetal, -1, -1, 0, darkMetal, 0); // LAB522 E05 am E01-Stand
-        lab522.box(-5.6f, -17.5f, 0, lit623[50], lit623[50], lit623[82], darkMetal, -1, -1, 0, darkMetal, 0);
-        lab522.sign(SIGN_HEIM_BULLI, -6.5f, -17.58f, lit623[82], lit623[69], lit623[166], -lit623[54]);
-        lab522.sign(SIGN_HEIM_BULLI, -6.5f, -17.42f, lit623[82], lit623[69], lit623[166], lit623[54]);
+        lab522.box(-lit623[63], -k681[41], 0, lit623[50], lit623[50], lit623[82], darkMetal, -1, -1, 0, darkMetal, 0); // LAB522 E05 am E01-Stand
+        lab522.box(-k681[146], -k681[41], 0, lit623[50], lit623[50], lit623[82], darkMetal, -1, -1, 0, darkMetal, 0);
+        lab522.sign(SIGN_HEIM_BULLI, -k681[76], -k681[170], lit623[82], lit623[69], lit623[166], -lit623[54]);
+        lab522.sign(SIGN_HEIM_BULLI, -k681[76], -k681[171], lit623[82], lit623[69], lit623[166], lit623[54]);
     // Privatauto auf dem Lot westlich von haus1 (sichtbar erst ab Stufe 1).
-    privAutoMeshIdx = addMeshInst(MESH_CAR2_KLEIN, kPrivAutoX, kPrivAutoY, 0.0f, lit623[54],
-                                  1.0f, 1.0f, 1.0f, 150, 155, 165, 100.0f); // 509
+    privAutoMeshIdx = addMeshInst(MESH_CAR2_KLEIN, kPrivAutoX, kPrivAutoY, k681[0], lit623[54],
+                                  k681[1], k681[1], k681[1], 150, 155, 165, k681[17]); // 509
     if (privAutoMeshIdx >= 0) cpuMeshes[privAutoMeshIdx].hidden = 1;
     for (int wi509 = 0; wi509 < 4; wi509++) // 509: Privatauto-Raeder (statisch)
-        privWheel509[wi509] = addMeshInst(MESH_WHEEL2_A, kPrivAutoX, kPrivAutoY, 0.0f, lit623[54], lit623[167], lit623[167], lit623[167], 128, 128, 128, 100.0f);
+        privWheel509[wi509] = addMeshInst(MESH_WHEEL2_A, kPrivAutoX, kPrivAutoY, k681[0], lit623[54], lit623[167], lit623[167], lit623[167], 128, 128, 128, k681[17]);
     for (int wi509 = 0; wi509 < 2; wi509++)
-        privDoor509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_KLEIN_R : MESH_DOOR2_KLEIN_L, kPrivAutoX, kPrivAutoY, 0.0f, lit623[54], 1.0f, 1.0f, 1.0f, 150, 155, 165, 100.0f);
-    { float privAng509[2] = {0.0f, 0.0f};
-      car509Extras(1, kPrivAutoX, kPrivAutoY, lit623[54], 0.0f, 0.0f, privWheel509, privDoor509, privAng509, true, 0); } // 509u: statisch, keine Kopplung
+        privDoor509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_KLEIN_R : MESH_DOOR2_KLEIN_L, kPrivAutoX, kPrivAutoY, k681[0], lit623[54], k681[1], k681[1], k681[1], 150, 155, 165, k681[17]);
+    { float privAng509[2] = {k681[0], k681[0]};
+      car509Extras(1, kPrivAutoX, kPrivAutoY, lit623[54], k681[0], k681[0], privWheel509, privDoor509, privAng509, true, 0); } // 509u: statisch, keine Kopplung
     printf("priv car ready mesh=%d x=%.1f y=%.1f\n", privAutoMeshIdx, (double)kPrivAutoX, (double)kPrivAutoY);
     fflush(stdout);
         // PARKEN-Schild an der Parkplatz-Einfahrt (Pfosten + Atlas-Quad).
-        addBox(-15.6f, -13.9f, 0, lit623[50], lit623[50], 1.5f, darkMetal);
-        addBox(-lit623[168], -13.9f, 0, lit623[50], lit623[50], 1.5f, darkMetal);
-        addSignQuad(SIGN_PARKEN, -14.9f, -13.98f, 1.5f, lit623[55], lit623[169], -lit623[54]); // 386
-        addSignQuad(SIGN_PARKEN, -14.9f, -13.82f, 1.5f, lit623[55], lit623[169], lit623[54]); // 386
+        addBox(-k681[172], -k681[173], 0, lit623[50], lit623[50], k681[11], darkMetal);
+        addBox(-lit623[168], -k681[173], 0, lit623[50], lit623[50], k681[11], darkMetal);
+        addSignQuad(SIGN_PARKEN, -k681[174], -k681[175], k681[11], lit623[55], lit623[169], -lit623[54]); // 386
+        addSignQuad(SIGN_PARKEN, -k681[174], -k681[176], k681[11], lit623[55], lit623[169], lit623[54]); // 386
         // Buesche an der SE-Fassade und zwei Tonnen (LAB522 B25):
-        lab522.mesh(MESH_BUSH, -7.5f, -14.5f, 0.0f, lit623[27], lit623[55], 1.0f, lit623[92], 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, -lit623[170], -14.5f, 0.0f, lit623[83], lit623[55], 1.0f, lit623[92], 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, 10.5f, -14.5f, 0.0f, 2.0f, lit623[55], 1.0f, lit623[92], 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_BUSH, 7.5f, -14.5f, 0.0f, lit623[18], lit623[55], 1.0f, lit623[92], 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_TRASH_BIN, -lit623[86], -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, lit623[20], 125, 125, 125, 58.0f);
-        lab522.mesh(MESH_TRASH_BIN, lit623[86], -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, lit623[20], 128, 128, 128, 58.0f);
+        lab522.mesh(MESH_BUSH, -k681[147], -k681[162], k681[0], lit623[27], lit623[55], k681[1], lit623[92], 110, 140, 105, k681[13]);
+        lab522.mesh(MESH_BUSH, -lit623[170], -k681[162], k681[0], lit623[83], lit623[55], k681[1], lit623[92], 110, 140, 105, k681[13]);
+        lab522.mesh(MESH_BUSH, k681[177], -k681[162], k681[0], k681[31], lit623[55], k681[1], lit623[92], 110, 140, 105, k681[13]);
+        lab522.mesh(MESH_BUSH, k681[147], -k681[162], k681[0], lit623[18], lit623[55], k681[1], lit623[92], 110, 140, 105, k681[13]);
+        lab522.mesh(MESH_TRASH_BIN, -lit623[86], -k681[178], k681[0], k681[0], k681[11], k681[11], lit623[20], 125, 125, 125, k681[13]);
+        lab522.mesh(MESH_TRASH_BIN, lit623[86], -k681[178], k681[0], k681[2], k681[11], k681[11], lit623[20], 128, 128, 128, k681[13]);
         // LAB522 B24: Spielplatz/Freiflaeche am Altort abgebaut.
         // Hintergrundbebauung: langer Block Nord, Langer Block West.
         // Fassaden mit Quader-Muster, Schindeldach mit Muster 7.
-        addBoxPTex(0, 18.5f, -lit623[8], 22, 6, lit623[6], blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(0, 18.5f, lit623[171], 21, 5, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
-        addBoxPTex(0, 18.5f, lit623[51], 19, lit623[6], lit623[72], makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
-        addBoxTex(0, 18.5f, lit623[89], 19.0f, lit623[74], lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordblock
-        addBoxTex(0, 18.5f - 2.50f, lit623[171], 21.0f, lit623[150], lit623[27], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nord (Schattenkante)
+        addBoxPTex(0, k681[179], -lit623[8], 22, 6, lit623[6], blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(0, k681[179], lit623[171], 21, 5, k681[2], makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(0, k681[179], lit623[51], 19, lit623[6], lit623[72], makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBoxTex(0, k681[179], lit623[89], k681[180], lit623[74], lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordblock
+        addBoxTex(0, k681[179] - k681[70], lit623[171], k681[181], lit623[150], lit623[27], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nord (Schattenkante)
         addBox(0, lit623[172], lit623[82], 20, lit623[43], lit623[92], bandCol);
         addBoxPTex(-34, 6, -lit623[8], 7, 20, lit623[6], blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(-34, 6, lit623[171], 6, 19, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(-34, 6, lit623[171], 6, 19, k681[2], makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
         addBoxPTex(-34, 6, lit623[51], lit623[170], 17, lit623[72], makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
-        addBoxTex(-34, 6, lit623[89], lit623[74], 17.0f, lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Westblock
-        addBoxTex(-34 + 3.00f, 6, lit623[171], lit623[150], 19.0f, lit623[27], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe West (Schattenkante)
-        addBox(-30.44f, 6, lit623[82], lit623[43], 18, lit623[92], bandCol);
+        addBoxTex(-34, 6, lit623[89], lit623[74], k681[182], lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Westblock
+        addBoxTex(-34 + k681[18], 6, lit623[171], lit623[150], k681[180], lit623[27], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe West (Schattenkante)
+        addBox(-k681[183], 6, lit623[82], lit623[43], 18, lit623[92], bandCol);
         // Helle Systemcontainer (605: von der Reger-Fahrbahn nach Suedost versetzt, vorher 17,9.5 / 17,13.3): Bretter/Riefen.
         addBoxPTex(26, lit623[98], -lit623[8], 9, 3, lit623[87], makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
         addBoxTex(26, lit623[98], lit623[173], lit623[174], lit623[6], lit623[39], makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
-        addBoxTex(26, lit623[98] - lit623[175], lit623[176], 9.0f, lit623[46], lit623[177], makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
-        addBoxPTex(26, 6.0f, -lit623[8], 9, 3, lit623[87], makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
-        addBoxTex(26, 6.0f, lit623[173], lit623[174], lit623[6], lit623[39], makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
-        addBoxTex(26, 6.0f - lit623[175], lit623[176], 9.0f, lit623[46], lit623[177], makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
+        addBoxTex(26, lit623[98] - lit623[175], lit623[176], k681[57], lit623[46], lit623[177], makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
+        addBoxPTex(26, k681[9], -lit623[8], 9, 3, lit623[87], makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
+        addBoxTex(26, k681[9], lit623[173], lit623[174], lit623[6], lit623[39], makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
+        addBoxTex(26, k681[9] - lit623[175], lit623[176], k681[57], lit623[46], lit623[177], makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
         // Weiterer Block Nordost und zwei Haeuser jenseits des Zauns
         // (Suedost = Wohngebiet am Gelaende, nur Kulisse).
-        addBoxPTex(34, 30, -lit623[8], 11, 5, 3.0f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(34, 30, lit623[178], 10, 4, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
-        addBoxTex(34, 30, lit623[179], 10.0f, lit623[74], lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordost
-        addBoxTex(34, 30 - lit623[180], lit623[178], 10.0f, lit623[150], lit623[165], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nordost (Schattenkante)
-        addBox(34, lit623[181], lit623[62], 9.5f, lit623[43], lit623[92], bandCol);
-        addBoxPTex(19, -19.5f, -lit623[8], 5, 4, lit623[91], makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(19, -19.5f, 2.25f, lit623[123], lit623[58], lit623[5], makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
-        addBoxTex(19, -19.5f, lit623[87], lit623[123], 0.50f, lit623[143], makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 1
+        addBoxPTex(34, 30, -lit623[8], 11, 5, k681[18], blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(34, 30, lit623[178], 10, 4, k681[2], makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxTex(34, 30, lit623[179], k681[184], lit623[74], lit623[45], makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordost
+        addBoxTex(34, 30 - lit623[180], lit623[178], k681[184], lit623[150], lit623[165], makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nordost (Schattenkante)
+        addBox(34, lit623[181], lit623[62], k681[40], lit623[43], lit623[92], bandCol);
+        addBoxPTex(19, -k681[42], -lit623[8], 5, 4, lit623[91], makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
+        addBoxPTex(19, -k681[42], k681[185], lit623[123], lit623[58], lit623[5], makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
+        addBoxTex(19, -k681[42], lit623[87], lit623[123], k681[2], lit623[143], makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 1
         addBoxPTex(26, -20, -lit623[8], 5, 4, lit623[91], makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
-        addBoxPTex(26, -20, 2.25f, lit623[123], lit623[58], lit623[5], makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
-        addBoxTex(26, -20, lit623[87], lit623[123], 0.50f, lit623[143], makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 2
+        addBoxPTex(26, -20, k681[185], lit623[123], lit623[58], lit623[5], makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
+        addBoxTex(26, -20, lit623[87], lit623[123], k681[2], lit623[143], makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 2
         // Zusaetzliche Baumreihen (Waldkulisse) + Felsen als 3D-Modelle.
         {
             static const float treeXY[6][2] = {{-32, 6}, {-30, 16}, {33, 24.5f},
@@ -24419,17 +24508,17 @@ static void buildRoom() {
                 float ts = tm == MESH_TREE_OAK ? lit623[92] : lit623[4];
                 float wx49 = treeXY[i][0], wy49 = treeXY[i][1];
                 tree349Relocate(&wx49, &wy49); // 349-FAHRBAHN
-                addMeshInst(tm, wx49, wy49, 0.0f, (float)i * lit623[83], ts, ts, ts, 105, 135, 100, 100.0f);
+                addMeshInst(tm, wx49, wy49, k681[0], (float)i * lit623[83], ts, ts, ts, 105, 135, 100, k681[17]);
                 addCollisionBox(wx49, wy49, lit623[94], lit623[94]); // 349-FAHRBAHN: fehlte
             }
-            addMeshInst(MESH_ROCK, k656[135], k656[136], 0.0f, 0.5f, lit623[82], lit623[82], lit623[83], 160, 160, 155, 58.0f); // 656: war mitten in der Sparkasse -> Garten Ost
-            addCollisionBox(k656[135], k656[136], lit623[82] * 0.5f, lit623[82] * 0.5f); // 656: Kollisionsbox fehlte
-            addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, lit623[66], lit623[83], lit623[83], lit623[92], 155, 155, 150, 58.0f);
-            addCollisionBox(17.0f, -13.0f, lit623[83] * 0.5f, lit623[83] * 0.5f); // 656: Kollisionsbox fehlte
-            addMeshInst(MESH_ROCK, 24.0f, 2.0f, 0.0f, lit623[91], 1.5f, 1.5f, lit623[62], 165, 165, 160, 58.0f);
-            addCollisionBox(24.0f, 2.0f, 1.5f * 0.5f, 1.5f * 0.5f); // 656: Kollisionsbox fehlte
-            addMeshInst(MESH_ROCK, k656[137], k656[138], 0.0f, lit623[92], lit623[62], lit623[62], 1.0f, 158, 158, 152, 58.0f); // 656: war 1,6 m vor Reger-Asphalt -> NW-Gras
-            addCollisionBox(k656[137], k656[138], lit623[62] * 0.5f, lit623[62] * 0.5f); // 656: Kollisionsbox fehlte
+            addMeshInst(MESH_ROCK, k656[135], k656[136], k681[0], k681[2], lit623[82], lit623[82], lit623[83], 160, 160, 155, k681[13]); // 656: war mitten in der Sparkasse -> Garten Ost
+            addCollisionBox(k656[135], k656[136], lit623[82] * k681[2], lit623[82] * k681[2]); // 656: Kollisionsbox fehlte
+            addMeshInst(MESH_ROCK, k681[182], -k681[54], k681[0], lit623[66], lit623[83], lit623[83], lit623[92], 155, 155, 150, k681[13]);
+            addCollisionBox(k681[182], -k681[54], lit623[83] * k681[2], lit623[83] * k681[2]); // 656: Kollisionsbox fehlte
+            addMeshInst(MESH_ROCK, k681[166], k681[31], k681[0], lit623[91], k681[11], k681[11], lit623[62], 165, 165, 160, k681[13]);
+            addCollisionBox(k681[166], k681[31], k681[11] * k681[2], k681[11] * k681[2]); // 656: Kollisionsbox fehlte
+            addMeshInst(MESH_ROCK, k656[137], k656[138], k681[0], lit623[92], lit623[62], lit623[62], k681[1], 158, 158, 152, k681[13]); // 656: war 1,6 m vor Reger-Asphalt -> NW-Gras
+            addCollisionBox(k656[137], k656[138], lit623[62] * k681[2], lit623[62] * k681[2]); // 656: Kollisionsbox fehlte
         }
     }
 
@@ -24457,25 +24546,25 @@ static void buildRoom() {
     playerMeshIdx = addCharMesh(&playerFig, playerX, playerY, playerYaw, makeColor(51, 82, 107));
     // 526a: CC0-Pistole (Quaternius M1911, CC0 1.0; 190x133x34 mm, Griffursprung)
     // als 3rd-Person- und Ego-Instanz; Pose je Bild in posePistol526/poseViewModels.
-    pistolMesh526 = addMeshInst(MESH_PISTOL526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
-    pistolEgo526 = addMeshInst(MESH_PISTOL526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    pistolMesh526 = addMeshInst(MESH_PISTOL526, k681[0], k681[0], k681[0], k681[0], k681[1], k681[1], k681[1], 128, 128, 128, k681[5]);
+    pistolEgo526 = addMeshInst(MESH_PISTOL526, k681[0], k681[0], k681[0], k681[0], k681[1], k681[1], k681[1], 128, 128, 128, k681[5]);
     if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1;
     if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1;
     // 526c: CC0-Messer (Quaternius Knife, CC0 1.0; 240 mm, Griffursprung)
-    knifeMesh526 = addMeshInst(MESH_KNIFE526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
-    knifeEgo526 = addMeshInst(MESH_KNIFE526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    knifeMesh526 = addMeshInst(MESH_KNIFE526, k681[0], k681[0], k681[0], k681[0], k681[1], k681[1], k681[1], 128, 128, 128, k681[5]);
+    knifeEgo526 = addMeshInst(MESH_KNIFE526, k681[0], k681[0], k681[0], k681[0], k681[1], k681[1], k681[1], 128, 128, 128, k681[5]);
     if (knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) cpuMeshes[knifeMesh526].hidden = 1;
     if (knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes) cpuMeshes[knifeEgo526].hidden = 1;
     // TENNISBALL: 3 Boden-Baelle + Hand-/Wurfball als echte Mesh-Instanz
     // (MESH_TENNIS_BALL, 68 mm, Filz+Naht statt Primitivkugel).
     for (int ti = 0; ti < 3; ti++) {
-        tennisGroundMesh[ti] = addMeshInst(MESH_TENNIS_BALL, tennisGroundX[ti], tennisGroundY[ti], 0.0f,
-                                           lit623[103] * (float)ti, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
+        tennisGroundMesh[ti] = addMeshInst(MESH_TENNIS_BALL, tennisGroundX[ti], tennisGroundY[ti], k681[0],
+                                           lit623[103] * (float)ti, k681[1], k681[1], k681[1], 128, 128, 128, k681[186]);
         if (tennisGroundMesh[ti] >= 0 && tennisGroundMesh[ti] < numCpuMeshes)
             cpuMeshes[tennisGroundMesh[ti]].pitch = lit623[72] * (float)ti;
     }
-    tennisHeldMesh = addMeshInst(MESH_TENNIS_BALL, playerX, playerY, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
-    tennisProjMesh = addMeshInst(MESH_TENNIS_BALL, playerX, playerY, -5.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
+    tennisHeldMesh = addMeshInst(MESH_TENNIS_BALL, playerX, playerY, k681[1], k681[0], k681[1], k681[1], k681[1], 128, 128, 128, k681[186]);
+    tennisProjMesh = addMeshInst(MESH_TENNIS_BALL, playerX, playerY, -k681[96], k681[0], k681[1], k681[1], k681[1], 128, 128, 128, k681[186]);
     if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) cpuMeshes[tennisHeldMesh].hidden = 1;
     if (tennisProjMesh >= 0 && tennisProjMesh < numCpuMeshes) cpuMeshes[tennisProjMesh].hidden = 1;
     printf("tennis mesh ground=%d held=%d proj=%d diam_mm=68\n",
@@ -24489,8 +24578,8 @@ static void buildRoom() {
     for (int i601 = 0; i601 < numCpuBoxes; i601++) { // 601v6: Zylinder entsteht im Spieler-Bauabschnitt (>= playerCpuStart)
         CpuBox *pb601 = &cpuBoxes[i601];
         if (pb601->hidden || pb601->texSide != TEX_METAL) continue;
-        if (pb601->hz <= lit623[56] || pb601->cen[2] <= 1.0f || pb601->hx < lit623[10]) continue;
-        if (pb601->cen[0] >= -80.0f && pb601->cen[0] <= -20.0f && pb601->cen[1] >= -40.0f && pb601->cen[1] <= 5.0f) pb601->hidden = 1; // 601v7: Wellblech-Zylinder NW-Hauserfronten (Diagnose-Signatur); Fallrohre (hx 0.06) bleiben
+        if (pb601->hz <= lit623[56] || pb601->cen[2] <= k681[1] || pb601->hx < lit623[10]) continue;
+        if (pb601->cen[0] >= -k681[187] && pb601->cen[0] <= -k681[15] && pb601->cen[1] >= -k681[107] && pb601->cen[1] <= k681[96]) pb601->hidden = 1; // 601v7: Wellblech-Zylinder NW-Hauserfronten (Diagnose-Signatur); Fallrohre (hx 0.06) bleiben
     }
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
     meshGridBoot398(); // 398-MESHGRID: Raster ueber allen Statik-Meshes bis hierher (Boot-Zahl), vor dynamischen Anhaengungen
@@ -24500,58 +24589,58 @@ static void buildRoom() {
     // Residents (asylum seekers), police and security officers.
     // LAB522 (LAB-b D01-D07/C07): Homes/Yaws lokal -> LAB-Frame.
     float labNx, labNy;
-    lab522World(-7.13f, -lit623[57], labNx, labNy); // 600
+    lab522World(-k681[154], -lit623[57], labNx, labNy); // 600
     makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(92, 84, 78), makeColor(178, 84, 62),
             makeColor(198, 136, 80), makeColor(178, 58, 46), "SARA");
     // Bewohner 2 stand frueher im Spawn-Punkt (0,-4.8): die FP-Kamera
     // startete in seiner Figur. Etwas nach Norden in den Flur gerueckt.
     lab522World(-lit623[87], -lit623[87], labNx, labNy);
-    makeNpc(NPC_RESIDENT, labNx, labNy, 3.1415f + kLab522A,
+    makeNpc(NPC_RESIDENT, labNx, labNy, k681[188] + kLab522A,
             makeColor(100, 84, 70), makeColor(178, 120, 40),
             makeColor(160, 110, 70), makeColor(61, 107, 122), "OMAR");
     // Bewohner 3+4 ziehen erst mit Betten-Ausbau Lv1/Lv2 ein (eigene
     // Betten im Schlafzimmer, siehe Bett-Positionen unten im Bau).
-    lab522World(-9.0f, lit623[155], labNx, labNy);
+    lab522World(-k681[57], lit623[155], labNx, labNy);
     makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(70, 60, 80), makeColor(150, 80, 120),
             makeColor(198, 140, 90), makeColor(120, 60, 140), "LEYLA");
-    lab522World(-6.5f, lit623[155], labNx, labNy);
+    lab522World(-k681[76], lit623[155], labNx, labNy);
     makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(60, 70, 60), makeColor(90, 120, 140),
             makeColor(150, 105, 70), makeColor(60, 90, 110), "TARIK");
     // Bewohner 5+6 (Paar aus Suedasien) ziehen mit Betten-Ausbau Lv3 ein.
-    lab522World(-4.0f, lit623[155], labNx, labNy);
+    lab522World(-k681[44], lit623[155], labNx, labNy);
     makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(120, 50, 90), makeColor(200, 90, 120),
             makeColor(160, 110, 70), makeColor(230, 140, 40), "PRIYA");
-    lab522World(-11.5f, lit623[155], labNx, labNy);
+    lab522World(-k681[157], lit623[155], labNx, labNy);
     makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(50, 60, 70), makeColor(40, 130, 130),
             makeColor(150, 105, 70), makeColor(40, 90, 90), "ARJUN");
-    lab522World(-11.0f, -lit623[104], labNx, labNy); // 594c: mittig hinterm Schreibtisch (0.6m Abstand), Blick in den Raum
+    lab522World(-k681[49], -lit623[104], labNx, labNy); // 594c: mittig hinterm Schreibtisch (0.6m Abstand), Blick in den Raum
     makeNpc(NPC_POLICE, labNx, labNy, lit623[54] + kLab522A,
             makeColor(28, 36, 60), makeColor(48, 70, 118),
             makeColor(224, 172, 105), makeColor(24, 38, 70));
-    lab522World(3.0f, -lit623[96], labNx, labNy);
+    lab522World(k681[18], -lit623[96], labNx, labNy);
     makeNpc(NPC_SECURITY, labNx, labNy, lit623[54] + kLab522A,
             makeColor(52, 58, 52), makeColor(74, 92, 74),
             makeColor(180, 130, 84), makeColor(30, 30, 30));
-    lab522World(9.0f, -lit623[159], labNx, labNy);
+    lab522World(k681[57], -lit623[159], labNx, labNy);
     makeNpc(NPC_SECURITY, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(52, 58, 52), makeColor(74, 92, 74),
             makeColor(120, 84, 52), makeColor(30, 30, 30));
     // Tax officer (arrives at the desk for the weekly audit) and the
     // three caregiver slots (off-stage until hired with L2).
     taxOfficerIdx = numNpcs;
-    lab522World(-6.5f, -lit623[6], labNx, labNy);
+    lab522World(-k681[76], -lit623[6], labNx, labNy);
     makeNpc(NPC_TAXOFFICER, labNx, labNy, lit623[54] + kLab522A,
             makeColor(52, 44, 38), makeColor(102, 80, 56),
             makeColor(224, 172, 105), makeColor(44, 36, 30), "STEUERAMT");
     for (int ci = 0; ci < kMaxCaregivers; ci++) {
         char cname[12];
         snprintf(cname, sizeof(cname), "HELFER%d", ci + 1);
-        lab522World(11.0f - lit623[20] * (float)ci, lit623[15], labNx, labNy);
+        lab522World(k681[49] - lit623[20] * (float)ci, lit623[15], labNx, labNy);
         makeNpc(NPC_CAREGIVER, labNx, labNy, -lit623[54] + kLab522A,
                 makeColor(60, 66, 70), makeColor(42, 157, 143),
                 makeColor(198, 136, 80), makeColor(224, 123, 36), cname);
@@ -24560,11 +24649,11 @@ static void buildRoom() {
     for (int ii = 0; ii < 3; ii++) {
         synIntruders[ii].npcIdx = numNpcs;
         synIntruders[ii].state = SYN_OFF;
-        synIntruders[ii].scare = 0.0f;
-        synIntruders[ii].spotX = 9.5f; synIntruders[ii].spotY = -10.0f;
-        synIntruders[ii].tx = 9.5f; synIntruders[ii].ty = -lit623[182];
+        synIntruders[ii].scare = k681[0];
+        synIntruders[ii].spotX = k681[40]; synIntruders[ii].spotY = -k681[184];
+        synIntruders[ii].tx = k681[40]; synIntruders[ii].ty = -lit623[182];
         static const RGBA intruderSkin[3] = {{198, 158, 116}, {150, 108, 72}, {104, 72, 48}};
-        lab522World(9.5f, -13.4f, labNx, labNy); // LAB-b D07: Home im LAB-Frame (Event geparkt, s. synTrigger)
+        lab522World(k681[40], -k681[189], labNx, labNy); // LAB-b D07: Home im LAB-Frame (Event geparkt, s. synTrigger)
         makeNpc(NPC_INTRUDER, labNx, labNy, lit623[54] + kLab522A,
                 makeColor(48, 44, 40), makeColor(70, 60, 52),
                 intruderSkin[ii % 3], makeColor(30, 28, 26));
@@ -24573,7 +24662,7 @@ static void buildRoom() {
     {
         float passX535, passY535, doorX535, doorY535;
         lab522World(-lit623[92], lit623[66], passX535, passY535); // 535 W5.2 an der Laufspur ab Spawn (v=1,6, vor den Regalen), Blick zur Tuer
-        lab522World(0.0f, -lit623[13], doorX535, doorY535);
+        lab522World(k681[0], -lit623[13], doorX535, doorY535);
         passNpc535Idx = numNpcs;
         makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535) + lit623[183], // 535: Front (Bart/Pass) zeigt zur Tuer/Suedseite, Beleg 535-fig9/fig11
                 makeColor(38, 38, 44), makeColor(28, 46, 96),
@@ -24582,24 +24671,24 @@ static void buildRoom() {
         for (int pi = 0; pi < 18; pi++) passProp535[pi] = -1;
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[184], lit623[185], lit623[50], 0.0f, makeColor(76, 54, 36)); // Vollbart dunkelbraun (535d)
-        passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[147], lit623[19], lit623[131], 0.0f, makeColor(54, 42, 30)); // Haar hinten dunkelbraun (535d)
+        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[184], lit623[185], lit623[50], k681[0], makeColor(76, 54, 36)); // Vollbart dunkelbraun (535d)
+        passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[147], lit623[19], lit623[131], k681[0], makeColor(54, 42, 30)); // Haar hinten dunkelbraun (535d)
         passProp535[2] = -1; // 548-Int: Atlas-Augen statt Box-Augen
         passProp535[3] = -1; // 548-Int: Atlas-Augen statt Box-Augen
-        passProp535[4] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[186], lit623[187], lit623[188], 0.0f, makeColor(122, 32, 32)); // Pass-Einband
-        passProp535[5] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[189], lit623[190], lit623[191], 0.0f, makeColor(242, 236, 218)); // Pass-Seite
-        passProp535[6] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[189], lit623[190], lit623[191], 0.0f, makeColor(242, 236, 218)); // Pass-Seite
-        passProp535[7] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], 0.0f, makeColor(42, 48, 64)); // Druckzeile
-        passProp535[8] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], 0.0f, makeColor(42, 48, 64)); // Druckzeile
-        passProp535[9] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], 0.0f, makeColor(42, 48, 64)); // Druckzeile
-        passProp535[10] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[164], lit623[192], lit623[193], 0.0f, makeColor(204, 42, 42)); // roter Stempel
-        passProp535[11] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[194], lit623[194], lit623[195], 0.0f, makeColor(112, 62, 26)); // Bierflasche braun
-        passProp535[12] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[196], lit623[196], lit623[68], 0.0f, makeColor(112, 62, 26)); // Flaschenhals
-        passProp535[13] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[19], lit623[19], lit623[197], 0.0f, makeColor(238, 234, 226)); // Etikett weiss (neutral)
-        passProp535[14] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[198], lit623[198], lit623[199], 0.0f, makeColor(204, 42, 42)); // Etikett rot (kein Markenlogo)
-        passProp535[15] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[137], lit623[200], lit623[201], 0.0f, makeColor(76, 54, 36)); // Schnauzer dunkelbraun (535d)
-        passProp535[16] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[0], lit623[202], lit623[141], 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
-        passProp535[17] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[0], lit623[202], lit623[141], 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
+        passProp535[4] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[186], lit623[187], lit623[188], k681[0], makeColor(122, 32, 32)); // Pass-Einband
+        passProp535[5] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[189], lit623[190], lit623[191], k681[0], makeColor(242, 236, 218)); // Pass-Seite
+        passProp535[6] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[189], lit623[190], lit623[191], k681[0], makeColor(242, 236, 218)); // Pass-Seite
+        passProp535[7] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], k681[0], makeColor(42, 48, 64)); // Druckzeile
+        passProp535[8] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], k681[0], makeColor(42, 48, 64)); // Druckzeile
+        passProp535[9] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[185], lit623[192], lit623[190], k681[0], makeColor(42, 48, 64)); // Druckzeile
+        passProp535[10] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[164], lit623[192], lit623[193], k681[0], makeColor(204, 42, 42)); // roter Stempel
+        passProp535[11] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[194], lit623[194], lit623[195], k681[0], makeColor(112, 62, 26)); // Bierflasche braun
+        passProp535[12] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[196], lit623[196], lit623[68], k681[0], makeColor(112, 62, 26)); // Flaschenhals
+        passProp535[13] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[19], lit623[19], lit623[197], k681[0], makeColor(238, 234, 226)); // Etikett weiss (neutral)
+        passProp535[14] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[198], lit623[198], lit623[199], k681[0], makeColor(204, 42, 42)); // Etikett rot (kein Markenlogo)
+        passProp535[15] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[137], lit623[200], lit623[201], k681[0], makeColor(76, 54, 36)); // Schnauzer dunkelbraun (535d)
+        passProp535[16] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[0], lit623[202], lit623[141], k681[0], makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
+        passProp535[17] = appendCpuBox(cen0, ax0, ax1, ax2, lit623[0], lit623[202], lit623[141], k681[0], makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
     }
     // Village contact persons from the building table (bank advisor,
     // hardware-store keeper, market cashier, filling-station attendant).
@@ -24622,13 +24711,13 @@ static void buildRoom() {
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         playerWeaponCpu = appendCpuBox(cen0, ax0, ax1, ax2,
-                                       lit623[64], lit623[10], lit623[50], 0.0f,
+                                       lit623[64], lit623[10], lit623[50], k681[0],
                                        makeColor(55, 58, 66));
         playerWeaponCpuB = appendCpuBox(cen0, ax0, ax1, ax2,
-                                        lit623[147], lit623[185], lit623[68], 0.0f,
+                                        lit623[147], lit623[185], lit623[68], k681[0],
                                         makeColor(40, 42, 48));
         playerWeaponCpuC = appendCpuBox(cen0, ax0, ax1, ax2,
-                                        lit623[46], lit623[48], lit623[8], 0.0f,
+                                        lit623[46], lit623[48], lit623[8], k681[0],
                                         makeColor(92, 64, 40));
         if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes) {
             cpuBoxes[playerWeaponCpuC].texTop = TEX_WOOD;
@@ -24636,28 +24725,28 @@ static void buildRoom() {
         }
         for (int i = 0; i < 6; i++) {
             wasteCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                       lit623[149], lit623[165], lit623[45], 0.0f,
+                                       lit623[149], lit623[165], lit623[45], k681[0],
                                        makeColor(138, 118, 72));
             wasteActive[i] = false;
-            wasteX[i] = 0.0f; wasteY[i] = 0.0f;
+            wasteX[i] = k681[0]; wasteY[i] = k681[0];
         }
         for (int i = 0; i < 6; i++) { // Chunk C3: Kot-Haufen (braun)
             kotCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                     lit623[73], lit623[7], lit623[143], 0.0f,
+                                     lit623[73], lit623[7], lit623[143], k681[0],
                                      makeColor(101, 67, 33));
             kotPileOn[i] = false;
-            kotX[i] = 0.0f; kotY[i] = 0.0f; kotAge[i] = 0.0f;
+            kotX[i] = k681[0]; kotY[i] = k681[0]; kotAge[i] = k681[0];
         }
         kotRecount();
-        kotNextIn = kotRandRange(70.0f, 110.0f);
+        kotNextIn = kotRandRange(k681[190], k681[191]);
         // Blutlachen: flache, dunkelrote Decals auf dem Boden.
         for (int i = 0; i < kBloodPool; i++) {
             bloodCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                       lit623[71], lit623[39], lit623[203], 0.0f,
+                                       lit623[71], lit623[39], lit623[203], k681[0],
                                        makeColor(126, 18, 22));
             bloodActive[i] = false;
-            bloodX[i] = 0.0f; bloodY[i] = 0.0f;
-            bloodR[i] = 0.0f; bloodAge[i] = 0.0f;
+            bloodX[i] = k681[0]; bloodY[i] = k681[0];
+            bloodR[i] = k681[0]; bloodAge[i] = k681[0];
         }
     }
     // Ego-Haende/Waffe (nur 1st-Person): 12 Boxen, je Bild in den
@@ -24667,7 +24756,7 @@ static void buildRoom() {
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         for (int i = 0; i < 16; i++) { // R16: 16 Viewmodel-Boxen
             vmCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                    lit623[68], lit623[68], lit623[68], 0.0f,
+                                    lit623[68], lit623[68], lit623[68], k681[0],
                                     makeColor(216, 170, 128));
             hideCpuBox(vmCpu[i]);
         }
@@ -24682,10 +24771,10 @@ static void buildRoom() {
     wallCrack589Init(); // 589: Wandriss-Ringpuffer
     ortsleben589Init(); // 589: Ortskern-Figuren
     initDiagTriangle();
-    poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
+    poseFigure(&playerFig, playerX, playerY, playerYaw, k681[0]);
     for (int i = 0; i < numNpcs; i++)
         poseFigure(&npcs[i].fig, npcs[i].curX, npcs[i].curY,
-                   npcs[i].homeYaw, 0.0f);
+                   npcs[i].homeYaw, k681[0]);
     essenceSeedReviews();
     subReset(&subSt, 12345u); // SUBSTANCE: Pegel/Rauchen frisch vor erstem Checkpoint
     razorReset(&razorSt, 12345u); // RAZOR: Schnitte/Blutung frisch vor erstem Checkpoint
@@ -24715,14 +24804,14 @@ static void buildRoom() {
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
             "2. KREIS AN SARA/OMAR R3 AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
-            120, 220, 255, 7.0f, false);
+            120, 220, 255, k681[62], false);
     {
         int checks = (evaluateShot(NPC_RESIDENT) == SHOT_WASTE ? 1 : 0)
                    + (evaluateShot(NPC_POLICE) == SHOT_WASTE ? 1 : 0)
                    + (evaluateShot(NPC_SECURITY) == SHOT_WASTE ? 1 : 0)
                    + (evaluateShot(-1) == SHOT_SAFE ? 1 : 0);
-        float behind = noticeDelayFor(lit623[54], 0.0f, -1.0f);
-        float front = noticeDelayFor(lit623[54], 0.0f, 1.0f);
+        float behind = noticeDelayFor(lit623[54], k681[0], -k681[1]);
+        float front = noticeDelayFor(lit623[54], k681[0], k681[1]);
         printf("npcs=%d police=1 security=2 residents=%d\n", numNpcs, residentCount());
         printf("rule_checks waste=%d wound=%d safe=%d delay_ok=%d\n",
                evaluateShot(NPC_RESIDENT) == SHOT_WASTE ? 1 : 0,
@@ -24753,8 +24842,8 @@ static void buildRoom() {
     fflush(stdout);
     printf("meshdefs count=%d vanhd=%d sedanhd=%d househd=%d treeoakhd=%d traktor=%d schein=%d\n", MESH_COUNT, MESH_CAR_VAN_HD, MESH_CAR_SEDAN_HD, MESH_HOUSE_A_HD, MESH_TREE_OAK_HD, MESH_TRACTOR, MESH_BARN);
     fflush(stdout);
-    playerX=bulliX=lit623[204]; playerY=bulliY=-642.7164f;
-    playerYaw=bulliYaw=-0.5127852f; bulliMotorLv=3; bulliTankLv=3;
+    playerX=bulliX=lit623[204]; playerY=bulliY=-k681[673];
+    playerYaw=bulliYaw=-k681[674]; bulliMotorLv=3; bulliTankLv=3;
     bulliTank=bulliTankMax(); drivingBulli=true;
     updateSections(true);
 }
@@ -24797,15 +24886,15 @@ static void passArm535(int idx, float sx, float sy, float sz, float hx2, float h
     // Armbox von Schulter (s) zur Hand (h): ax2 entlang der Richtung.
     float dx = hx2 - sx, dy = hy2 - sy, dz = hz2 - sz;
     float len = sqrtf(dx * dx + dy * dy + dz * dz);
-    if (len < 0.001f) len = 0.001f;
+    if (len < k681[35]) len = k681[35];
     float ax2x = dx / len, ax2y = dy / len, ax2z = dz / len;
-    float a0x = -ax2y, a0y = ax2x, a0z = 0.0f;
+    float a0x = -ax2y, a0y = ax2x, a0z = k681[0];
     float al = sqrtf(a0x * a0x + a0y * a0y + a0z * a0z);
-    if (al < 0.001f) { a0x = 1.0f; a0y = 0.0f; a0z = 0.0f; al = 1.0f; }
+    if (al < k681[35]) { a0x = k681[1]; a0y = k681[0]; a0z = k681[0]; al = k681[1]; }
     a0x /= al; a0y /= al;
     float a1x = ax2y * a0z - ax2z * a0y, a1y = ax2z * a0x - ax2x * a0z, a1z = ax2x * a0y - ax2y * a0x;
-    passSetBox535(idx, (sx + hx2) * 0.5f, (sy + hy2) * 0.5f, (sz + hz2) * 0.5f,
-                  a0x, a0y, a0z, a1x, a1y, a1z, ax2x, ax2y, ax2z, 0.08f, 0.09f, len * 0.5f);
+    passSetBox535(idx, (sx + hx2) * k681[2], (sy + hy2) * k681[2], (sz + hz2) * k681[2],
+                  a0x, a0y, a0z, a1x, a1y, a1z, ax2x, ax2y, ax2z, k681[21], k681[29], len * k681[2]);
 }
 static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mesh + Requisiten
     static bool dbg535  __attribute__((section(".bss")))= false;
@@ -24816,7 +24905,7 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
                n->offStage ? 1 : 0, n->dead ? 1 : 0);
         fflush(stdout); }
     if (n->dead || n->offStage) { for (int pi = 0; pi < 18; pi++) hideCpuBox(passProp535[pi]); return; }
-    { float px535, py535, dx535, dy535; lab522World(-0.9f, 1.6f, px535, py535); lab522World(0.0f, -8.15f, dx535, dy535); n->yaw = atan2f(dy535 - py535, dx535 - px535) + k617[14]; } // 535 Front (Bart/Pass) fest zur Tuer/Suedseite (Checkpoint-Reset ueberschreibt homeYaw); 617: +pi wie Spawn, sonst Ruecken+Pass zur Kamera
+    { float px535, py535, dx535, dy535; lab522World(-k681[30], k681[287], px535, py535); lab522World(k681[0], -k681[562], dx535, dy535); n->yaw = atan2f(dy535 - py535, dx535 - px535) + k617[14]; } // 535 Front (Bart/Pass) fest zur Tuer/Suedseite (Checkpoint-Reset ueberschreibt homeYaw); 617: +pi wie Spawn, sonst Ruecken+Pass zur Kamera
     float fx = cosf(n->yaw), fy = sinf(n->yaw);
     float rx = -fy, ry = fx;
     float X = n->curX, Y = n->curY;
@@ -24825,50 +24914,50 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
     if (boxMode) {
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
             cpuMeshes[n->fig.meshIdx].hidden = 1; // Box-Figur zeigt Bart/Haar/Pullover-Farben
-        passSetBox535(n->fig.cpu[0], X - rx * 0.115f, Y - ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
-        passSetBox535(n->fig.cpu[1], X + rx * 0.115f, Y + ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
-        passSetBox535(n->fig.cpu[4], X, Y, 1.13f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.24f, 0.14f, 0.29f);
-        passSetBox535(n->fig.cpu[5], X, Y, 1.57f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.16f, 0.15f);
-        passSetBox535(n->fig.cpu[6], X, Y, 1.715f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.19f, 0.18f, 0.032f); // Haar nur oben (535b)
-        float shRx = X + rx * 0.27f, shRy = Y + ry * 0.27f, shRz = 1.36f;
-        float shLx = X - rx * 0.27f, shLy = Y - ry * 0.27f, shLz = 1.36f;
-        handRx = X + rx * 0.20f + fx * 0.50f; handRy = Y + ry * 0.20f + fy * 0.50f; handRz = 1.16f; // Pass vor dem Koerper (535b)
-        handLx = X - rx * 0.38f + fx * 0.38f; handLy = Y - ry * 0.38f + fy * 0.38f; handLz = 1.04f;
+        passSetBox535(n->fig.cpu[0], X - rx * k681[563], Y - ry * k681[563], k681[309], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[319], k681[484], k681[309]);
+        passSetBox535(n->fig.cpu[1], X + rx * k681[563], Y + ry * k681[563], k681[309], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[319], k681[484], k681[309]);
+        passSetBox535(n->fig.cpu[4], X, Y, k681[564], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[26], k681[27], k681[450]);
+        passSetBox535(n->fig.cpu[5], X, Y, k681[565], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[364], k681[24], k681[58]);
+        passSetBox535(n->fig.cpu[6], X, Y, k681[566], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[100], k681[22], k681[567]); // Haar nur oben (535b)
+        float shRx = X + rx * k681[321], shRy = Y + ry * k681[321], shRz = k681[471];
+        float shLx = X - rx * k681[321], shLy = Y - ry * k681[321], shLz = k681[471];
+        handRx = X + rx * k681[20] + fx * k681[2]; handRy = Y + ry * k681[20] + fy * k681[2]; handRz = k681[568]; // Pass vor dem Koerper (535b)
+        handLx = X - rx * k681[273] + fx * k681[273]; handLy = Y - ry * k681[273] + fy * k681[273]; handLz = k681[345];
         passArm535(n->fig.cpu[3], shRx, shRy, shRz, handRx, handRy, handRz);
         passArm535(n->fig.cpu[2], shLx, shLy, shLz, handLx, handLy, handLz);
     } else { // Mesh-Figur: Arme haengen, Requisiten an Gesicht/Haende/Bart
         for (int ci = 0; ci < 7; ci++) hideCpuBox(n->fig.cpu[ci]);
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes) cpuMeshes[n->fig.meshIdx].hidden = 0;
-        handRx = X + rx * 0.10f + fx * 0.26f; handRy = Y + ry * 0.10f + fy * 0.26f; handRz = 1.05f; // 535e
-        handLx = X - rx * 0.185f + fx * 0.06f; handLy = Y - ry * 0.185f + fy * 0.06f; handLz = 0.84f; // 535e: Flasche in der Mesh-Hand (gemessen x0,17/z0,87)
+        handRx = X + rx * k681[23] + fx * k681[51]; handRy = Y + ry * k681[23] + fy * k681[51]; handRz = k681[491]; // 535e
+        handLx = X - rx * k681[569] + fx * k681[56]; handLy = Y - ry * k681[569] + fy * k681[56]; handLz = k681[312]; // 535e: Flasche in der Mesh-Hand (gemessen x0,17/z0,87)
     }
-    passSetBox535(passProp535[16], X + fx * (boxMode ? 0.15f : 0.115f), Y + fy * (boxMode ? 0.15f : 0.115f), 1.20f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.20f : 0.13f, 0.015f, 0.030f); // Bruststreifen am Torso (535e, Mesh front gemessen +0,117)
-    passSetBox535(passProp535[17], X + fx * (boxMode ? 0.15f : 0.115f), Y + fy * (boxMode ? 0.15f : 0.115f), 1.07f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.20f : 0.13f, 0.015f, 0.030f); // Bruststreifen am Torso (535e)
-    passSetBox535(passProp535[0], X + fx * (boxMode ? 0.20f : 0.078f), Y + fy * (boxMode ? 0.20f : 0.078f), boxMode ? 1.45f : 1.473f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.15f : 0.062f, boxMode ? 0.06f : 0.032f, boxMode ? 0.07f : 0.045f); // Vollbart am Kinn/Kiefer (535e, Mesh-Kopf gemessen: Kinn z1,438, front +0,098)
-    passSetBox535(passProp535[15], X + fx * (boxMode ? 0.205f : 0.088f), Y + fy * (boxMode ? 0.205f : 0.088f), boxMode ? 1.535f : 1.495f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.055f : 0.042f, boxMode ? 0.025f : 0.018f, boxMode ? 0.016f : 0.013f); // Schnauzer Oberlippe (535e, front buendig +0,103)
-    passSetBox535(passProp535[1], X - fx * (boxMode ? 0.155f : 0.085f), Y - fy * (boxMode ? 0.155f : 0.085f), boxMode ? 1.62f : 1.66f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.17f : 0.058f, boxMode ? 0.04f : 0.028f, boxMode ? 0.11f : 0.055f); // Haar hinten kurz/glatt (535e, Kopf-Halbbreite gemessen ~0,06)
-    passSetBox535(passProp535[2], X + fx * (boxMode ? 0.20f : 0.088f) - rx * (boxMode ? 0.07f : 0.030f), Y + fy * (boxMode ? 0.20f : 0.088f) - ry * (boxMode ? 0.07f : 0.030f), boxMode ? 1.615f : 1.558f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.015f, boxMode ? 0.02f : 0.010f, boxMode ? 0.03f : 0.013f); // Auge (535e, Mesh-Gesicht gemessen)
-    passSetBox535(passProp535[3], X + fx * (boxMode ? 0.20f : 0.088f) + rx * (boxMode ? 0.07f : 0.030f), Y + fy * (boxMode ? 0.20f : 0.088f) + ry * (boxMode ? 0.07f : 0.030f), boxMode ? 1.615f : 1.558f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.015f, boxMode ? 0.02f : 0.010f, boxMode ? 0.03f : 0.013f);
-    float pcx = handRx + fx * 0.10f, pcy = handRy + fy * 0.10f, pcz = handRz + 0.13f;
-    float ca = cosf(0.5f), sa = sinf(0.5f); // Pass weiter aufgeklappt (535b)
+    passSetBox535(passProp535[16], X + fx * (boxMode ? k681[58] : k681[563]), Y + fy * (boxMode ? k681[58] : k681[563]), k681[490], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[20] : k681[318], k681[291], k681[301]); // Bruststreifen am Torso (535e, Mesh front gemessen +0,117)
+    passSetBox535(passProp535[17], X + fx * (boxMode ? k681[58] : k681[563]), Y + fy * (boxMode ? k681[58] : k681[563]), k681[492], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[20] : k681[318], k681[291], k681[301]); // Bruststreifen am Torso (535e)
+    passSetBox535(passProp535[0], X + fx * (boxMode ? k681[20] : k681[570]), Y + fy * (boxMode ? k681[20] : k681[570]), boxMode ? k681[507] : k681[571], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[58] : k681[572], boxMode ? k681[56] : k681[567], boxMode ? k681[271] : k681[519]); // Vollbart am Kinn/Kiefer (535e, Mesh-Kopf gemessen: Kinn z1,438, front +0,098)
+    passSetBox535(passProp535[15], X + fx * (boxMode ? k681[36] : k681[573]), Y + fy * (boxMode ? k681[36] : k681[573]), boxMode ? k681[574] : k681[575], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[280] : k681[576], boxMode ? k681[310] : k681[317], boxMode ? k681[577] : k681[578]); // Schnauzer Oberlippe (535e, front buendig +0,103)
+    passSetBox535(passProp535[1], X - fx * (boxMode ? k681[579] : k681[339]), Y - fy * (boxMode ? k681[579] : k681[339]), boxMode ? k681[296] : k681[580], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[364] : k681[508], boxMode ? k681[272] : k681[581], boxMode ? k681[455] : k681[280]); // Haar hinten kurz/glatt (535e, Kopf-Halbbreite gemessen ~0,06)
+    passSetBox535(passProp535[2], X + fx * (boxMode ? k681[20] : k681[573]) - rx * (boxMode ? k681[271] : k681[301]), Y + fy * (boxMode ? k681[20] : k681[573]) - ry * (boxMode ? k681[271] : k681[301]), boxMode ? k681[582] : k681[583], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[519] : k681[291], boxMode ? k681[295] : k681[274], boxMode ? k681[301] : k681[578]); // Auge (535e, Mesh-Gesicht gemessen)
+    passSetBox535(passProp535[3], X + fx * (boxMode ? k681[20] : k681[573]) + rx * (boxMode ? k681[271] : k681[301]), Y + fy * (boxMode ? k681[20] : k681[573]) + ry * (boxMode ? k681[271] : k681[301]), boxMode ? k681[582] : k681[583], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[519] : k681[291], boxMode ? k681[295] : k681[274], boxMode ? k681[301] : k681[578]);
+    float pcx = handRx + fx * k681[23], pcy = handRy + fy * k681[23], pcz = handRz + k681[318];
+    float ca = cosf(k681[2]), sa = sinf(k681[2]); // Pass weiter aufgeklappt (535b)
     float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca;
     float nrx = fx * ca - fy * sa, nry = fx * sa + fy * ca;
     float plx = rx * ca + ry * sa, ply = -rx * sa + ry * ca;
     float nlx = fx * ca + fy * sa, nly = -fx * sa + fy * ca;
-    float pgRx = pcx + prx * 0.052f, pgRy = pcy + pry * 0.052f; // 535e Pass schmaler
-    float pgLx = pcx - plx * 0.052f, pgLy = pcy - ply * 0.052f;
-    passSetBox535(passProp535[4], pcx - fx * 0.035f, pcy - fy * 0.035f, pcz, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.105f, 0.008f, 0.100f); // 535e Einband nur Rueckseite/Rand hinter den Seiten
-    passSetBox535(passProp535[5], pgRx, pgRy, pcz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.050f, 0.006f, 0.092f); // 535e helle Pass-Seite zum Betrachter
-    passSetBox535(passProp535[6], pgLx, pgLy, pcz, plx, ply, 0, nlx, nly, 0, 0, 0, 1, 0.050f, 0.006f, 0.092f);
+    float pgRx = pcx + prx * k681[584], pgRy = pcy + pry * k681[584]; // 535e Pass schmaler
+    float pgLx = pcx - plx * k681[584], pgLy = pcy - ply * k681[584];
+    passSetBox535(passProp535[4], pcx - fx * k681[316], pcy - fy * k681[316], pcz, rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[484], k681[585], k681[23]); // 535e Einband nur Rueckseite/Rand hinter den Seiten
+    passSetBox535(passProp535[5], pgRx, pgRy, pcz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, k681[293], k681[294], k681[586]); // 535e helle Pass-Seite zum Betrachter
+    passSetBox535(passProp535[6], pgLx, pgLy, pcz, plx, ply, 0, nlx, nly, 0, 0, 0, 1, k681[293], k681[294], k681[586]);
     for (int li = 0; li < 3; li++) {
-        float lz = pcz + 0.05f - 0.032f * (float)li;
-        passSetBox535(passProp535[7 + li], pgRx + nrx * 0.010f, pgRy + nry * 0.010f, lz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.034f, 0.004f, 0.008f); // 535e Druckzeile schmaler
+        float lz = pcz + k681[293] - k681[567] * (float)li;
+        passSetBox535(passProp535[7 + li], pgRx + nrx * k681[274], pgRy + nry * k681[274], lz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, k681[587], k681[302], k681[585]); // 535e Druckzeile schmaler
     }
-    passSetBox535(passProp535[10], pgRx + prx * 0.030f + nrx * 0.010f, pgRy + pry * 0.030f + nry * 0.010f, pcz - 0.055f, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.02f, 0.004f, 0.013f);
-    passSetBox535(passProp535[11], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.037f, 0.037f, 0.085f);
-    passSetBox535(passProp535[12], handLx, handLy, handLz + 0.21f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.018f, 0.018f, 0.05f);
-    passSetBox535(passProp535[13], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.040f, 0.040f, 0.032f);
-    passSetBox535(passProp535[14], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.0415f, 0.0415f, 0.010f);
+    passSetBox535(passProp535[10], pgRx + prx * k681[301] + nrx * k681[274], pgRy + pry * k681[301] + nry * k681[274], pcz - k681[280], prx, pry, 0, nrx, nry, 0, 0, 0, 1, k681[295], k681[302], k681[578]);
+    passSetBox535(passProp535[11], handLx, handLy, handLz + k681[29], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[588], k681[588], k681[339]);
+    passSetBox535(passProp535[12], handLx, handLy, handLz + k681[308], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[317], k681[317], k681[293]);
+    passSetBox535(passProp535[13], handLx, handLy, handLz + k681[29], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[272], k681[272], k681[567]);
+    passSetBox535(passProp535[14], handLx, handLy, handLz + k681[29], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[589], k681[589], k681[274]);
 }
 static void passTalk535() { // 535 W5.2: kurzer Spruch beim Ansprechen (R3)
     static const char *kPassLines535[3] = {
@@ -25041,8 +25130,8 @@ static bool p504Clear488(float x, float y, float a, float b, int ignore) {
 static bool segHitsBox(float x0, float y0, float x1, float y1,
                        const WallCol *wc) {
     float dx = x1 - x0, dy = y1 - y0;
-    float tmin = 0.02f, tmax = 0.98f;
-    if (fabsf(dx) < 1e-6f) {
+    float tmin = k681[295], tmax = k681[617];
+    if (fabsf(dx) < k681[292]) {
         if (x0 < wc->minX || x0 > wc->maxX) return false;
     } else {
         float t1 = (wc->minX - x0) / dx, t2 = (wc->maxX - x0) / dx;
@@ -25051,7 +25140,7 @@ static bool segHitsBox(float x0, float y0, float x1, float y1,
         if (t2 < tmax) tmax = t2;
         if (tmin > tmax) return false;
     }
-    if (fabsf(dy) < 1e-6f) {
+    if (fabsf(dy) < k681[292]) {
         if (y0 < wc->minY || y0 > wc->maxY) return false;
     } else {
         float t1 = (wc->minY - y0) / dy, t2 = (wc->maxY - y0) / dy;
@@ -25117,10 +25206,10 @@ static bool live488(const Npc &n) {
 }
 static void react488(int i,float x,float y,float force) {
     Npc &n=npcs[i];
-    float dx=n.curX-x,dy=n.curY-y,d=sqrtf(dx*dx+dy*dy)+.001f;
+    float dx=n.curX-x,dy=n.curY-y,d=sqrtf(dx*dx+dy*dy)+k681[35];
     Reaction488 &r=reactions488[i];
-    r.vx=force*dx/d; r.vy=force*dy/d; r.stagger=.36f;
-    r.flee=(n.kind==NPC_POLICE || n.kind==NPC_SECURITY || n.kind==NPC_INTRUDER || i==cbtBoutNpc)?0.f:1.55f;
+    r.vx=force*dx/d; r.vy=force*dy/d; r.stagger=k681[311];
+    r.flee=(n.kind==NPC_POLICE || n.kind==NPC_SECURITY || n.kind==NPC_INTRUDER || i==cbtBoutNpc)?0.f:k681[443];
     r.fall=0;
 }
 static void blast488(int p) {
@@ -25170,26 +25259,26 @@ static Trace488 trace488(float a,float range) {
     // Waffenpose), darueber steigt/fallt der Strahl stetig aus der
     // Schussmitte (1.45 m) ueber den Kopf (1.85 m) bzw. unter den
     // Boden (-0.10 m) - kein Sprung an einer Schwelle.
-    float pe525 = viewPitch>0.25f ? viewPitch-0.25f : (viewPitch<-0.25f ? viewPitch+0.25f : 0.f);
+    float pe525 = viewPitch>k681[65] ? viewPitch-k681[65] : (viewPitch<-k681[65] ? viewPitch+k681[65] : 0.f);
     float tanE525 = tanf(pe525);
     Trace488 hit;
     hit.npc=-1; hit.hunt=-1; hit.head=0; hit.d=world488(playerX,playerY,u,v,range,hit.pump); // 560
     for (int i=0;i<numNpcs;i++) {
         const Npc &n=npcs[i]; if (!live488(n)) continue;
         float x=n.curX-playerX,y=n.curY-playerY,t=x*u+y*v,q=x*v-y*u;
-        if (t<=0 || q*q>.34f*.34f) continue;
-        float zAt525=1.45f+t*tanE525; if(zAt525>1.85f || zAt525<-0.10f) continue; // 525c/560: Strahlhoehe (Kopf ab 1,62 m)
-        float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
-        if (front<hit.d) { hit.d=front;hit.npc=i;hit.pump=-1;hit.hunt=-1; hit.head = zAt525 >= 1.62f ? 1 : 0; } // 560
+        if (t<=0 || q*q>k681[324]*k681[324]) continue;
+        float zAt525=k681[507]+t*tanE525; if(zAt525>k681[646] || zAt525<-k681[23]) continue; // 525c/560: Strahlhoehe (Kopf ab 1,62 m)
+        float front=fmaxf(k681[0],t-sqrtf(k681[324]*k681[324]-q*q));
+        if (front<hit.d) { hit.d=front;hit.npc=i;hit.pump=-1;hit.hunt=-1; hit.head = zAt525 >= k681[296] ? 1 : 0; } // 560
     }
     for(int w=1;w<=2;w++) { // 525: Einsatz-Figuren als Trefferziele (Kreis 0.34 wie NPCs)
         if(w==1 && (!hunt490.unit || hunt490.unitDown || hunt490.unitHp<=0)) continue;
         if(w==2 && (!hunt490.unit2 || hunt490.unit2Down || hunt490.unit2Hp<=0)) continue;
         float hx=(w==1?hunt490.unitX:hunt490.unit2X)-playerX,hy=(w==1?hunt490.unitY:hunt490.unit2Y)-playerY,t=hx*u+hy*v,q=hx*v-hy*u;
-        if(t<=0 || q*q>.34f*.34f) continue;
-        float zAt525=1.45f+t*tanE525; if(zAt525>1.85f || zAt525<-0.10f) continue; // 525c/560: auch fuer Einsatz-Figuren
-        float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
-        if(front<hit.d) { hit.d=front;hit.hunt=w;hit.npc=-1;hit.pump=-1; hit.head = zAt525 >= 1.62f ? 1 : 0; } // 560
+        if(t<=0 || q*q>k681[324]*k681[324]) continue;
+        float zAt525=k681[507]+t*tanE525; if(zAt525>k681[646] || zAt525<-k681[23]) continue; // 525c/560: auch fuer Einsatz-Figuren
+        float front=fmaxf(k681[0],t-sqrtf(k681[324]*k681[324]-q*q));
+        if(front<hit.d) { hit.d=front;hit.hunt=w;hit.npc=-1;hit.pump=-1; hit.head = zAt525 >= k681[296] ? 1 : 0; } // 560
     }
     hit.x=playerX+u*hit.d;hit.y=playerY+v*hit.d;
     return hit;
@@ -25836,11 +25925,11 @@ static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueft
     } else a = assist488();
     int count=0,target=-1,pump=-1,huntHit=-1,huntCount=0; // 525
     int wcShot589=0; // 589: hoechstens ein Wandriss je Schuss
-    float hitD560 = 1e9f; int hitHead560 = 0; // 560: Kopf/Naehe fuer Pistolen-Schaden
+    float hitD560 = k681[19]; int hitHead560 = 0; // 560: Kopf/Naehe fuer Pistolen-Schaden
     for (int j=0;j<(shotgun488?5:1);j++) {
-        Trace488 h=trace488(a+(j%2?1:-1)*((j+1)/2)*.048f,range);
+        Trace488 h=trace488(a+(j%2?1:-1)*((j+1)/2)*k681[637],range);
         if (h.d>=range) continue;
-        impact488[j].x=h.x;impact488[j].y=h.y;impact488[j].t=.19f;
+        impact488[j].x=h.x;impact488[j].y=h.y;impact488[j].t=k681[100];
         fx500Impact(h.x,h.y,h.npc>=0);
         if (h.npc<0 && h.hunt<0 && h.pump<0 && !wcShot589) { wcShot589=1; wallCrack589OnShot(h.x,h.y,a+(j%2?1:-1)*((j+1)/2)*((float)48/(float)1000),h.d); } // 589: Wandpellet -> Wandriss (0,048 ohne neues .lit4-Literal)
         if (h.pump>=0 && burn488[h.pump]<0) pump=h.pump;
@@ -25874,10 +25963,10 @@ static void spawnBlood(float x, float y, float r) {
     if (slot < 0) slot = bloodNext % kBloodPool;
     bloodNext = (slot + 1) % kBloodPool;
     bloodActive[slot] = true;
-    bloodAge[slot] = 0.0f;
+    bloodAge[slot] = k681[0];
     bloodR[slot] = r;
-    bloodX[slot] = x + ((float)(rand() % 100) / 100.0f - 0.5f) * 0.55f;
-    bloodY[slot] = y + ((float)(rand() % 100) / 100.0f - 0.5f) * 0.55f;
+    bloodX[slot] = x + ((float)(rand() % 100) / k681[17] - k681[2]) * k681[87];
+    bloodY[slot] = y + ((float)(rand() % 100) / k681[17] - k681[2]) * k681[87];
 }
 
 // Bewohner verblutet: Leiche liegen lassen, Blutlache, Muellabfuhr-Hinweis.
@@ -25887,23 +25976,23 @@ static void killResident(int idx) {
     if (n->dead) return;
     n->dead = true;
     n->taken = false;
-    n->hp = 0.0f;
-    n->bleedT = 0.0f;
+    n->hp = k681[0];
+    n->bleedT = k681[0];
     n->startled = false;
     freeCaregiverOf(idx);
     if (paperChannelNpc == idx) paperChannelNpc = -1;
     if (westeActive && westeNpc == idx) { // Chunk C1: Leiche -> Weste ruhig weg
-        westeActive = false; westeNpc = -1; weste_countdown = 0.0f;
+        westeActive = false; westeNpc = -1; weste_countdown = k681[0];
         n->weste = false;
         weste_nextIn = westeNextDelay();
         if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
     }
-    for (int i = 0; i < 4; i++) spawnBlood(n->curX, n->curY, 0.30f);
+    for (int i = 0; i < 4; i++) spawnBlood(n->curX, n->curY, k681[28]);
     printf("corpse dead resident=%s residents=%d geld=%d\n",
            n->name, residentCount(), geld);
     showMsg("BEWOHNER VERBLUTET", "BESTATTER VERWEIGERT ASYLANTEN",
             "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
-            255, 60, 60, 8.0f, false);
+            255, 60, 60, k681[46], false);
     luaEvent("resident_dead", idx, residentCount());
     audioTone(2);
 }
@@ -25927,10 +26016,10 @@ static void spawnWaste(float x, float y) {
 static void startReload(bool wasEmpty) {
     if (reloading) return;
     reloading = true;
-    reloadTimer = 1.4f;
+    reloadTimer = k681[325];
     showMsg(wasEmpty ? "MAGAZIN LEER" : "WIRD GELADEN",
             "NACHLADEN LAEUFT - BITTE WARTEN", "", "",
-            255, 200, 80, 1.6f, false);
+            255, 200, 80, k681[287], false);
     printf("reload start empty=%d ammo=%d\n", wasEmpty ? 1 : 0, playerAmmo);
 }
 
@@ -26011,15 +26100,15 @@ static void enginePadStart(void) {
 // waechst stetig (Achsenantwort zu frueher identisch, Ecken bei 1
 // gedeckelt). Kein Filter, kein Eingabelag.
 static void directPadPair(int bx, int by, float *ox, float *oy) { // 423-FAHRGEFUEHL
-    float fx = (bx / 255.0f - 0.5f) * 2.0f; // 423-FAHRGEFUEHL
-    float fy = (by / 255.0f - 0.5f) * 2.0f; // 423-FAHRGEFUEHL
+    float fx = (bx / k681[304] - k681[2]) * k681[31]; // 423-FAHRGEFUEHL
+    float fy = (by / k681[304] - k681[2]) * k681[31]; // 423-FAHRGEFUEHL
     float mag = sqrtf(fx * fx + fy * fy); // 423-FAHRGEFUEHL
-    if (mag <= 0.2f || mag < 0.000001f) { // 423-FAHRGEFUEHL
-        *ox = 0.0f; *oy = 0.0f; // 423-FAHRGEFUEHL
+    if (mag <= k681[20] || mag < k681[292]) { // 423-FAHRGEFUEHL
+        *ox = k681[0]; *oy = k681[0]; // 423-FAHRGEFUEHL
         return; // 423-FAHRGEFUEHL
     } // 423-FAHRGEFUEHL
-    float outMag = (mag - 0.2f) / 0.8f; // 423-FAHRGEFUEHL
-    if (outMag > 1.0f) outMag = 1.0f; // 423-FAHRGEFUEHL: Diagonale Ecken auf Betrag 1
+    float outMag = (mag - k681[20]) / k681[305]; // 423-FAHRGEFUEHL
+    if (outMag > k681[1]) outMag = k681[1]; // 423-FAHRGEFUEHL: Diagonale Ecken auf Betrag 1
     float s = outMag / mag; // 423-FAHRGEFUEHL
     *ox = fx * s; *oy = fy * s; // 423-FAHRGEFUEHL
 } // 423-FAHRGEFUEHL
@@ -26629,9 +26718,9 @@ static void audioWorkerMain(void *arg) {
             if (!indoors) {
                 if (weatherState == 2) ambWant = 4;       // Regen
                 else if (weatherState == 1) ambWant = 9;  // Bach bei Wolkendecke
-                else if (dayClock < 5.5f || dayClock > 20.5f) ambWant = 7; // Nacht: Grillen
-                else if (dayClock < 9.5f) ambWant = 6;    // Morgen: Voegel
-                else if (dayClock > 17.5f && dayClock < 19.5f) ambWant = 8; // Abend: Glocken
+                else if (dayClock < k681[38] || dayClock > k681[39]) ambWant = 7; // Nacht: Grillen
+                else if (dayClock < k681[40]) ambWant = 6;    // Morgen: Voegel
+                else if (dayClock > k681[41] && dayClock < k681[42]) ambWant = 8; // Abend: Glocken
                 else ambWant = 5;                          // Tag: Wind
             }
             ambGain = indoors ? 0 : ((weatherState == 2 ? 44 : 30) * optVolSfx / 100);
@@ -27022,11 +27111,11 @@ static void tennisReact(int head, int official, int female, int variant) {
 static void sfxAt485(int kind,float x,float y) {
     if(!audioReady || kind<0 || kind>=18 || !p485data[kind])return;
     float dx=x-playerX,dy=y-playerY,d=sqrtf(dx*dx+dy*dy);
-    if(d>65.0f)return;
+    if(d>k681[635])return;
     float panYaw518r2 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a-r2 A3: Stereo-Pan nach dem Bild
-    float pan=(sinf(panYaw518r2)*dx-cosf(panYaw518r2)*dy)/(d+0.25f);
-    float gain=150.0f/(1.0f+d*0.12f);
-    int l=(int)(gain*(1.0f-0.65f*pan)),r=(int)(gain*(1.0f+0.65f*pan));
+    float pan=(sinf(panYaw518r2)*dx-cosf(panYaw518r2)*dy)/(d+k681[65]);
+    float gain=k681[636]/(k681[1]+d*k681[266]);
+    int l=(int)(gain*(k681[1]-k681[320]*pan)),r=(int)(gain*(k681[1]+k681[320]*pan));
     audioEnqueue(0x1000000 | (r<<16) | (l<<8) | kind);
 }
 static void enginePollAudio(float dt, float elapsed) {
@@ -27175,8 +27264,8 @@ static void luaReadCfg(void) {
     kWeekSeconds = (float)luaCfgNum("steuer_woche_sek", 10, 3600, kWeekSeconds);
     cfgDaySeconds = (float)luaCfgNum("tag_dauer_sek", 60, 14400, cfgDaySeconds);
     cfgGoalSeconds = (float)luaCfgNum("ziel_dauer_sek", 5, 3600, cfgGoalSeconds);
-    cfgWalkTempo = (float)luaCfgNum("lauf_tempo", 1.0, 6.0, cfgWalkTempo);
-    cfgSprintTempo = (float)luaCfgNum("sprint_tempo", 1.0, 9.0, cfgSprintTempo);
+    cfgWalkTempo = (float)luaCfgNum("lauf_tempo", k681[1], k681[9], cfgWalkTempo);
+    cfgSprintTempo = (float)luaCfgNum("sprint_tempo", k681[1], k681[57], cfgSprintTempo);
     if (cfgSprintTempo < cfgWalkTempo) cfgSprintTempo = cfgWalkTempo;
     if (cfgSprintTempo > k527SprintMaxTempo) cfgSprintTempo = k527SprintMaxTempo; // 527: Sprintdeckel 6,5 m/s
     cfgKopfwippen = (float)luaCfgNum("kopfwippen", 0, 1, cfgKopfwippen); // 527b: 0 = Kopfwippen aus
@@ -27255,13 +27344,13 @@ static void luaReadCfg(void) {
     cfgTanzIntervall = (float)luaCfgNum("tanz_event_intervall", 20, 3600, cfgTanzIntervall);
     cfgTanzGeld = (int)luaCfgNum("tanz_belohnung_geld", 0, 100000, cfgTanzGeld);
     cfgTanzRuf = (int)luaCfgNum("tanz_belohnung_ruf", 0, 1000, cfgTanzRuf);
-    cfgEssenceBonusAb = (float)luaCfgNum("essence_bonus_ab", 1.0, 5.0, cfgEssenceBonusAb);
-    cfgEssenceStrafeUnter = (float)luaCfgNum("essence_strafe_unter", 1.0, 5.0, cfgEssenceStrafeUnter);
+    cfgEssenceBonusAb = (float)luaCfgNum("essence_bonus_ab", k681[1], k681[96], cfgEssenceBonusAb);
+    cfgEssenceStrafeUnter = (float)luaCfgNum("essence_strafe_unter", k681[1], k681[96], cfgEssenceStrafeUnter);
     tanzNextIn = cfgTanzIntervall;
     cfgPotatoMin = (int)luaCfgNum("kartoffel_min", 1, 200, cfgPotatoMin);
     cfgPotatoMax = (int)luaCfgNum("kartoffel_max", cfgPotatoMin, 200, cfgPotatoMax);
     if (cfgPotatoMax < cfgPotatoMin) cfgPotatoMax = cfgPotatoMin;
-    cfgPotatoSek = (float)luaCfgNum("kartoffel_sek", 0.5, 60, cfgPotatoSek);
+    cfgPotatoSek = (float)luaCfgNum("kartoffel_sek", k681[2], 60, cfgPotatoSek);
     cfgPotatoLohnCent = (int)luaCfgNum("kartoffel_lohn_cent", 0, 99, cfgPotatoLohnCent);
     cfgPotatoRufSchwelle = (int)luaCfgNum("kartoffel_ruf_schwelle", 0, 100, cfgPotatoRufSchwelle);
     cfgPeelerCost[0] = (int)luaCfgNum("kartoffel_lv1", 0, 100000, cfgPeelerCost[0]);
@@ -27454,15 +27543,15 @@ static void completeTagesStation(int si) {
     if (si == 2 && stockEssen > 0) { stockEssen--; extra = 10; }
     else if (si == 3 && stockReinigung > 0) { stockReinigung--; extra = 10; }
     // Bedarfs-Pyramide: jede Station fuellt ihre Beduerfnisse.
-    if (si == 0) { needBoost(NEED_ANERK, 8.0f); needBoost(NEED_PRIVAT, 4.0f); }
-    else if (si == 1) { needBoost(NEED_SCHLAF, 28.0f); needBoost(NEED_PRIVAT, 12.0f); needBoost(NEED_RUHE, 6.0f); }
-    else if (si == 2) { needBoost(NEED_ESSEN, 30.0f); needBoost(NEED_ANERK, extra > 0 ? 8.0f : 5.0f); }
-    else if (si == 3) { needBoost(NEED_SAUBER, 30.0f); needBoost(NEED_ANERK, extra > 0 ? 7.0f : 4.0f); }
-    else if (si == 4) { needBoost(NEED_SAUBER, 18.0f); needBoost(NEED_RUHE, 4.0f); needBoost(NEED_ANERK, 4.0f); }
-    else if (si == 5) { needBoost(NEED_ANERK, 18.0f); needBoost(NEED_PRIVAT, 6.0f); needBoost(NEED_RUHE, 4.0f); }
+    if (si == 0) { needBoost(NEED_ANERK, k681[46]); needBoost(NEED_PRIVAT, k681[44]); }
+    else if (si == 1) { needBoost(NEED_SCHLAF, k681[80]); needBoost(NEED_PRIVAT, k681[8]); needBoost(NEED_RUHE, k681[9]); }
+    else if (si == 2) { needBoost(NEED_ESSEN, k681[108]); needBoost(NEED_ANERK, extra > 0 ? k681[46] : k681[96]); }
+    else if (si == 3) { needBoost(NEED_SAUBER, k681[108]); needBoost(NEED_ANERK, extra > 0 ? k681[62] : k681[44]); }
+    else if (si == 4) { needBoost(NEED_SAUBER, k681[85]); needBoost(NEED_RUHE, k681[44]); needBoost(NEED_ANERK, k681[44]); }
+    else if (si == 5) { needBoost(NEED_ANERK, k681[85]); needBoost(NEED_PRIVAT, k681[9]); needBoost(NEED_RUHE, k681[44]); }
     printf("needs station=%s avg=%.1f essence=%.1f\n", kTagesName[si],
            (double)needAvgNow(), (double)essenceStars());
-    luaEvent("need_boost", si, (int)(needAvgNow() + 0.5f));
+    luaEvent("need_boost", si, (int)(needAvgNow() + k681[2]));
     if (extra > 0) { addGeld(extra); ruf = clampRufVal(ruf + 2); }
     printf("tageskreis %s done=%d/6 extra=%d geld=%d\n",
            kTagesName[si], tagesCount, extra, geld);
@@ -27473,16 +27562,16 @@ static void completeTagesStation(int si) {
     sfxPlay(9); // Stempel: Station abgeschlossen
     audioTone(1);
     if (tagesCount >= 6) {
-        int bonus = (int)(15.0f * rufFactor() + 0.5f);
+        int bonus = (int)(k681[116] * rufFactor() + k681[2]);
         addGeld(bonus);
         ruf = clampRufVal(ruf + 2);
         for (int i = 0; i < 6; i++) tagesDone[i] = false;
         tagesCount = 0;
-        for (int i = 0; i < 7; i++) needBoost(i, 3.0f); // voller Kreis: alle Beduerfnisse
+        for (int i = 0; i < 7; i++) needBoost(i, k681[18]); // voller Kreis: alle Beduerfnisse
         char l2[44];
         snprintf(l2, sizeof(l2), "+%d EUR LOHN + RUF", bonus);
         showMsg("TAGESKREIS GESCHAFFT", l2, "NEUE RUNDE LAEUFT", "",
-                120, 255, 140, 3.5f, false);
+                120, 255, 140, k681[43], false);
         printf("tageskreis complete bonus=%d geld=%d ruf=%d\n", bonus, geld, ruf);
         luaEvent("tageskreis_complete", geld, ruf);
         missionComplete(0);
@@ -27491,7 +27580,7 @@ static void completeTagesStation(int si) {
     char done2[44];
     snprintf(done2, sizeof(done2), "ERLEDIGT %d/6%s", tagesCount,
              extra > 0 ? " +10EUR VORRAT" : "");
-    showMsg(kTagesName[si], done2, "", "", 120, 255, 140, 2.5f, false);
+    showMsg(kTagesName[si], done2, "", "", 120, 255, 140, k681[70], false);
 }
 // ---- Incremental-Upgrades (DREIECK waehlt, KREUZ kauft) ----------
 static const char *kUpgName[4] = {"BETTEN-AUSBAU", "SCHNELLE PROZESSE",
@@ -27518,7 +27607,7 @@ static bool buyUpgrade(int idx) {
     if (*lv >= 3) {
         char l1[44];
         snprintf(l1, sizeof(l1), "%s MAX LV3", kUpgName[idx]);
-        showMsg(l1, "", "", "", 255, 200, 80, 2.5f, false);
+        showMsg(l1, "", "", "", 255, 200, 80, k681[70], false);
         audioTone(2);
         return false;
     }
@@ -27529,7 +27618,7 @@ static bool buyUpgrade(int idx) {
     char l2[44];
     snprintf(l2, sizeof(l2), "%s JETZT LV %d", kUpgName[idx], *lv);
     showMsg("UPGRADE GEKAUFT", l2, kUpgInfo[idx], "",
-            120, 255, 140, 3.0f, false);
+            120, 255, 140, k681[18], false);
     printf("upgrade bought idx=%d lv=%d cost=%d geld=%d ruf=%d\n",
            idx, *lv, cost, geld, ruf);
     luaEvent("upgrade_bought", idx, *lv);
@@ -27633,10 +27722,10 @@ static int bulliCostFor(int kind) {
     return cfgBulliMotorCost[lv];
 }
 static bool nearTankstelleShop() {
-    float dx = playerX - 20.0f, dy = playerY + 25.2f; // Shop-Theke innen (am Ort)
-    if (dx * dx + dy * dy < 10.24f) return true;
-    float px = playerX - 20.0f, py = playerY + 29.0f; // Zapfsaeulen draussen
-    if (px * px + py * py < 12.25f) return true;
+    float dx = playerX - k681[15], dy = playerY + k681[532]; // Shop-Theke innen (am Ort)
+    if (dx * dx + dy * dy < k681[533]) return true;
+    float px = playerX - k681[15], py = playerY + k681[534]; // Zapfsaeulen draussen
+    if (px * px + py * py < k681[535]) return true;
     return false;
 }
 static void showBulliInfoFor(int kind) {
@@ -27706,7 +27795,7 @@ static bool buyStaff(int idx, bool announce) {
         if (announce) {
             char l1[44];
             snprintf(l1, sizeof(l1), "%s MAX LV3", kStaffName[idx]);
-            showMsg(l1, "", "", "", 255, 200, 80, 2.5f, false);
+            showMsg(l1, "", "", "", 255, 200, 80, k681[70], false);
         }
         audioTone(2);
         return false;
@@ -27718,7 +27807,7 @@ static bool buyStaff(int idx, bool announce) {
         char l2[44];
         snprintf(l2, sizeof(l2), "%s JETZT LV %d", kStaffName[idx], staffLv[idx]);
         showMsg("PERSONAL EINGESTELLT", l2, kStaffInfo[idx], "",
-                120, 255, 140, 3.0f, false);
+                120, 255, 140, k681[18], false);
     }
     printf("staff hired role=%d name=%s lv=%d cost=%d geld=%d passive_raw=%.1f\n",
            idx, kStaffName[idx], staffLv[idx], cost, geld,
@@ -27934,7 +28023,7 @@ static void runTennisSelfTest() {
     hasTennisBall = true; tennisBallCount = 4;
     tennisGroundTaken[0] = true; tennisGroundTaken[1] = false; tennisGroundTaken[2] = true;
     memset(&tennisProj, 0, sizeof(tennisProj));
-    tennisProj.x = 3.25f; tennisProj.y = -7.5f; tennisProj.z = kTennisRadius;
+    tennisProj.x = k681[631]; tennisProj.y = -k681[147]; tennisProj.z = kTennisRadius;
     tennisProj.active = 1; tennisProj.resting = 1;
     saveCheckpoint();
     hasTennisBall = false; tennisBallCount = 0;
@@ -27944,7 +28033,7 @@ static void runTennisSelfTest() {
     int roundtrip = (hasTennisBall && tennisBallCount == 4
                      && tennisGroundTaken[0] && !tennisGroundTaken[1] && tennisGroundTaken[2]
                      && tennisProj.active && tennisProj.resting
-                     && tennisProj.x > 3.2f && tennisProj.x < 3.3f) ? 1 : 0;
+                     && tennisProj.x > k681[279] && tennisProj.x < k681[632]) ? 1 : 0;
     if (roundtrip) pass++; else fail++;
     hasTennisBall = oHas; tennisBallCount = oCount;
     for (int i2 = 0; i2 < 3; i2++) { tennisGroundTaken[i2] = oTaken[i2]; tennisGroundRespawnT[i2] = oResp[i2]; }
@@ -28013,8 +28102,8 @@ static bool clear490(float x,float y,float a,float b) {
         for(int bank=0;bank<2;bank++) for(int j=head482[bank][slot];j>=0;j=next482[j]) {
             if(j<MAX_CPU_BOXES) {
                 const CpuBox &box=cpuBoxes[j];
-                if(box.cen[2]+box.hz<1.25f || fabsf(box.cen[0]-(x+a)*.5f)>box.rad+fabsf(x-a)*.5f ||
-                   fabsf(box.cen[1]-(y+b)*.5f)>box.rad+fabsf(y-b)*.5f) continue;
+                if(box.cen[2]+box.hz<k681[71] || fabsf(box.cen[0]-(x+a)*k681[2])>box.rad+fabsf(x-a)*k681[2] ||
+                   fabsf(box.cen[1]-(y+b)*k681[2])>box.rad+fabsf(y-b)*k681[2]) continue;
             }
             Shape482 w;
             if(!shape482(j,w)) continue;
@@ -28084,13 +28173,13 @@ static void hunt490Damage(int which,float dmg,float fromX,float fromY) {
     float *uy = which==1?&h.unitY:&h.unit2Y;
     float *stag = which==1?&h.unitStagT:&h.unit2StagT;
     if(dmg<=0 || *hp<=0) return;
-    *hp-=dmg; *stag=.36f;
-    float dx=*ux-fromX, dy=*uy-fromY, d=sqrtf(dx*dx+dy*dy)+.001f;
+    *hp-=dmg; *stag=k681[311];
+    float dx=*ux-fromX, dy=*uy-fromY, d=sqrtf(dx*dx+dy*dy)+k681[35];
     float oldUx=*ux, oldUy=*uy;
-    *ux+=dx/d*.45f; *uy+=dy/d*.45f; // Rueckstoss weg vom Angreifer
-    resolveWalls392(ux,uy,0.35f,oldUx,oldUy,1); // 525c: nicht durch duenne Waende schieben
-    resolvePakWalls482(ux,uy,0.35f,oldUx,oldUy);
-    spawnBlood(*ux,*uy,.22f);
+    *ux+=dx/d*k681[90]; *uy+=dy/d*k681[90]; // Rueckstoss weg vom Angreifer
+    resolveWalls392(ux,uy,k681[91],oldUx,oldUy,1); // 525c: nicht durch duenne Waende schieben
+    resolvePakWalls482(ux,uy,k681[91],oldUx,oldUy);
+    spawnBlood(*ux,*uy,k681[52]);
     printf("huntunit hit which=%d hp=%.0f dmg=%.0f\n",which,(double)(*hp>0?*hp:0),(double)dmg); fflush(stdout);
     if(*hp<=0) { // 525b: toedlicher Ausgang (Fahndung hinter der Pruefung)
         wanted490Event(W490_SHOT,fromX,fromY);
@@ -28676,13 +28765,13 @@ static void tick490(float dt,bool stationary) {
     bool near=false;
     h.scan-=dt;
     bool scan=h.scan<=0;
-    if(scan) { h.scan=0.20f; h.seen=false; }
+    if(scan) { h.scan=k681[20]; h.seen=false; }
     for(int i=0;i<numNpcs;i++) {
         Npc &n=npcs[i];
         if(n.dead || n.offStage || !officer490(n.kind)) continue;
         float d=range490(n.curX,n.curY,playerX,playerY);
-        if((d<1.44f || (scan && d<900)) && clear490(n.curX,n.curY,playerX,playerY)) {
-            h.seen=true; if(d<1.44f) near=true;
+        if((d<k681[640] || (scan && d<900)) && clear490(n.curX,n.curY,playerX,playerY)) {
+            h.seen=true; if(d<k681[640]) near=true;
         }
     }
     if(notorietyStars>=2 && numTrafficCars>3 && !trafficCars[3].stolen) {
@@ -28691,9 +28780,9 @@ static void tick490(float dt,bool stationary) {
         // Fahrzeugkontakt allein ist keine Festnahme.
     }
     if(notorietyStars>=5) {
-        float ang=gameClock*0.49f;
-        h.airX+=(h.x+12*cosf(ang)-h.airX)*dt*1.6f;
-        h.airY+=(h.y+10*sinf(ang)-h.airY)*dt*1.6f;
+        float ang=gameClock*k681[641];
+        h.airX+=(h.x+12*cosf(ang)-h.airX)*dt*k681[287];
+        h.airY+=(h.y+10*sinf(ang)-h.airY)*dt*k681[287];
         if(scan && !playerInHall() && sees490(h.airX,h.airY,playerX,playerY,32)) h.seen=true;
     }
     if(notorietyStars>=3 && !h.block && fabsf(h.y+32)<18 && fabsf(h.x)<135) {
@@ -28701,16 +28790,16 @@ static void tick490(float dt,bool stationary) {
     }
     if(notorietyStars>=3 && h.block) {
         float dx=playerX-h.road;
-        float radius=drivingBulli?1.45f:0.62f;
-        if(fabsf(dx)<radius && fabsf(playerY+32.85f)<(drivingBulli?2.45f:1.75f)) {
-            playerX=h.road+(dx<0?-radius:(notorietyStars==6?-(0.4f+radius):radius)); // V22 R3-H2: Ost-Halt vor Transporterfront
+        float radius=drivingBulli?k681[507]:k681[3];
+        if(fabsf(dx)<radius && fabsf(playerY+k681[341])<(drivingBulli?k681[276]:k681[214])) {
+            playerX=h.road+(dx<0?-radius:(notorietyStars==6?-(k681[60]+radius):radius)); // V22 R3-H2: Ost-Halt vor Transporterfront
             if(drivingBulli) { bulliX=playerX; bulliSpeed=0; }
         }
         // The olive transport behind the barrier occupies the same lane.
         if(notorietyStars==6) {
-            float vx=playerX-(h.road+3.1f),vy=playerY+32.85f;
-            float px=(drivingBulli?3.5f:2.60f)-fabsf(vx);
-            float py=(drivingBulli?2.16f:1.47f)-fabsf(vy);
+            float vx=playerX-(h.road+k681[346]),vy=playerY+k681[341];
+            float px=(drivingBulli?k681[43]:k681[448])-fabsf(vx);
+            float py=(drivingBulli?k681[642]:k681[643])-fabsf(vy);
             if(px>0 && py>0) {
                 if(px<py) playerX+=vx>0?px:-px; // V22 R3-H2: symmetrisch, Westfront sperrt
                 else playerY+=vy<0?-py:py;
@@ -28722,7 +28811,7 @@ static void tick490(float dt,bool stationary) {
         if(!h.unit) {
             h.unitX=h.x+17; h.unitY=h.y;
             for(int j=0;j<8;j++) {
-                float a=j*.785398f, xx=h.x+17*cosf(a), yy=h.y+17*sinf(a);
+                float a=j*k681[644], xx=h.x+17*cosf(a), yy=h.y+17*sinf(a);
                 if(sees490(xx,yy,h.x,h.y,18)) { h.unitX=xx; h.unitY=yy; break; }
             }
             h.unit=true; h.unitHp=100.f; h.unitDown=false; h.unitDownT=0; h.unitStagT=0;
@@ -28736,14 +28825,14 @@ static void tick490(float dt,bool stationary) {
             if(uSees) { txU=playerX; tyU=playerY; }
             float dU=sqrtf(range490(ox,oy,txU,tyU));
             if(h.unitStagT>0) h.unitStagT-=dt;
-            else if(dU>0.75f) {
-                float step=fminf(1,dt*(notorietyStars>=4?5.2f:3.8f)/dU); // 543 W3.3a: 3,8/5,2 statt 2,6/4,4 m/s
+            else if(dU>k681[156]) {
+                float step=fminf(1,dt*(notorietyStars>=4?k681[645]:k681[428])/dU); // 543 W3.3a: 3,8/5,2 statt 2,6/4,4 m/s
                 h.unitX+=(txU-ox)*step; h.unitY+=(tyU-oy)*step;
-                resolveWalls392(&h.unitX,&h.unitY,0.35f,ox,oy,1);
-                resolvePakWalls482(&h.unitX,&h.unitY,0.35f,ox,oy);
+                resolveWalls392(&h.unitX,&h.unitY,k681[91],ox,oy,1);
+                resolvePakWalls482(&h.unitX,&h.unitY,k681[91],ox,oy);
             }
             if(scan && uSees) h.seen=true;
-            if(sees490(h.unitX,h.unitY,playerX,playerY,1.2f)) near=true;
+            if(sees490(h.unitX,h.unitY,playerX,playerY,k681[490])) near=true;
         }
     } else h.unit=false;
     // 525: Bundeswehr-Einheit rueckt erst ab Stufe 6 NEU an (eigenes
@@ -28752,7 +28841,7 @@ static void tick490(float dt,bool stationary) {
         if(!h.unit2) {
             h.unit2X=h.x-26; h.unit2Y=h.y+10;
             for(int j=0;j<8;j++) {
-                float a=j*.785398f+.39f, xx=h.x+26*cosf(a), yy=h.y+26*sinf(a);
+                float a=j*k681[644]+k681[335], xx=h.x+26*cosf(a), yy=h.y+26*sinf(a);
                 if(sees490(xx,yy,h.x,h.y,18)) { h.unit2X=xx; h.unit2Y=yy; break; }
             }
             h.unit2=true; h.unit2Hp=150.f; h.unit2Down=false; h.unit2DownT=0; h.unit2StagT=0;
@@ -28767,14 +28856,14 @@ static void tick490(float dt,bool stationary) {
             if(u2Sees) { txU2=playerX; tyU2=playerY; }
             float dU2=sqrtf(range490(ox,oy,txU2,tyU2));
             if(h.unit2StagT>0) h.unit2StagT-=dt;
-            else if(dU2>0.75f) {
-                float step=fminf(1,dt*5.2f/dU2); // 543 W3.3a: BW-Einheit 5,2 statt 4,4 m/s (an Fuss-Einheit angeglichen)
+            else if(dU2>k681[156]) {
+                float step=fminf(1,dt*k681[645]/dU2); // 543 W3.3a: BW-Einheit 5,2 statt 4,4 m/s (an Fuss-Einheit angeglichen)
                 h.unit2X+=(txU2-ox)*step; h.unit2Y+=(tyU2-oy)*step;
-                resolveWalls392(&h.unit2X,&h.unit2Y,0.35f,ox,oy,1);
-                resolvePakWalls482(&h.unit2X,&h.unit2Y,0.35f,ox,oy);
+                resolveWalls392(&h.unit2X,&h.unit2Y,k681[91],ox,oy,1);
+                resolvePakWalls482(&h.unit2X,&h.unit2Y,k681[91],ox,oy);
             }
             if(scan && u2Sees) h.seen=true;
-            if(sees490(h.unit2X,h.unit2Y,playerX,playerY,1.2f)) near=true;
+            if(sees490(h.unit2X,h.unit2Y,playerX,playerY,k681[490])) near=true;
         }
     } else { h.unit2=false; h.unit2Down=false; }
     if (seenPrev674 && !h.seen && !near) funk674(0); // 674 funk674: Sicht verloren -> FAHNDUNG LAESST NACH
@@ -28786,7 +28875,7 @@ static void tick490(float dt,bool stationary) {
         funk674(0); // 674 funk674: Stern abgeklungen -> FAHNDUNG LAESST NACH (nur freie Pille)
         if (!notorietyStars) { seenPrev674 = false; funkClear674(); } // 674: 0 haengendes Funk-Banner nach Fahndungsende
     }
-    policeHold482(near,stationary && playerJumpZ<=.35f,dt);
+    policeHold482(near,stationary && playerJumpZ<=k681[91],dt);
     h.hold=custody482;
 }
 // ---- 509: Lichter, Stellungen und Teile-Erzeugung je Fahrzeug ----
@@ -28920,28 +29009,28 @@ static void car509CreateParts(TrafficCar *c, int tr, int tg, int tb, bool park50
     int kind = c->kind;
     if (kind < 0 || kind > 6) { for (int w7 = 0; w7 < 4; w7++) c->wheelIdx[w7] = -1; for (int s7 = 0; s7 < 2; s7++) c->doorIdx[s7] = -1; for (int pf574 = 0; pf574 < 10; pf574++) c->partIdx[pf574] = -1; return; } // 568 kind7 Vollmodell
     const Car509Dim &d = kCar509Dim[kind];
-    float ws = 2.0f * d.wheelR;
-    float yaw0 = c->stolen ? c->angle : (c->dir > 0 ? 0.0f : 3.14159265f);
+    float ws = k681[31] * d.wheelR;
+    float yaw0 = c->stolen ? c->angle : (c->dir > 0 ? k681[0] : k681[270]);
     for (int w = 0; w < 4; w++) { // 559: Rad je Seite (BW kind5: Raeder im Koerper gebacken)
         int wm559 = (w % 2 == 0) ? kCar559WheelR[kind] : kCar559WheelL[kind];
-        c->wheelIdx[w] = (wm559 < 0) ? -1 : addMeshInst(wm559, c->x, c->y, 0.0f, yaw0, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f);
+        c->wheelIdx[w] = (wm559 < 0) ? -1 : addMeshInst(wm559, c->x, c->y, k681[0], yaw0, k681[1], k681[1], k681[1], 128, 128, 128, k681[17]);
     }
     (void)ws; (void)park509; // 559: ein Tuer-Mesh je Seite, park509 entfaellt
     for (int s = 0; s < 2; s++)
-        c->doorIdx[s] = addMeshInst(s ? kCar559DoorR[kind] : kCar559DoorL[kind], c->x, c->y, 0.0f, yaw0, 1.0f, 1.0f, 1.0f, tr, tg, tb, 100.0f); // 559
+        c->doorIdx[s] = addMeshInst(s ? kCar559DoorR[kind] : kCar559DoorL[kind], c->x, c->y, k681[0], yaw0, k681[1], k681[1], k681[1], tr, tg, tb, k681[17]); // 559
     if (c->partIdx[0] < 0 && c->meshIdx >= 0) { // 574a: Folge-Segmente zum Koerper
         car574CreateFollowers(kind, c->meshIdx, c->x, c->y, yaw0, tr, tg, tb, c->partIdx);
     }
     float cen0[3] = {0, -10, -5};
     float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
     for (int s = 0; s < 2; s++) {
-        c->blink509[s] = appendCpuBox(cen0, ax0, ax1, ax2, 0.07f, 0.04f, 0.07f, 0.0f, makeColor(110, 75, 28));
+        c->blink509[s] = appendCpuBox(cen0, ax0, ax1, ax2, k681[271], k681[272], k681[271], k681[0], makeColor(110, 75, 28));
         if (c->blink509[s] >= 0) cpuBoxes[c->blink509[s]].glow = 1;
         c->bar509[s] = -1;
     }
     if (kind == 3) {
-        c->bar509[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.22f, 0.14f, 0.07f, 0.0f, makeColor(35, 55, 120));
-        c->bar509[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.22f, 0.14f, 0.07f, 0.0f, makeColor(120, 35, 30));
+        c->bar509[0] = appendCpuBox(cen0, ax0, ax1, ax2, k681[52], k681[27], k681[271], k681[0], makeColor(35, 55, 120));
+        c->bar509[1] = appendCpuBox(cen0, ax0, ax1, ax2, k681[52], k681[27], k681[271], k681[0], makeColor(120, 35, 30));
         if (c->bar509[0] >= 0) cpuBoxes[c->bar509[0]].glow = 1;
         if (c->bar509[1] >= 0) cpuBoxes[c->bar509[1]].glow = 1;
     }
@@ -28949,7 +29038,7 @@ static void car509CreateParts(TrafficCar *c, int tr, int tg, int tb, bool park50
 
 static void poseTrafficCar(int ci) {
     TrafficCar *c = &trafficCars[ci];
-    float yaw = (c->stolen || c->useYaw596) ? c->angle : (c->dir > 0 ? 0.0f : 3.14159265f); // 596
+    float yaw = (c->stolen || c->useYaw596) ? c->angle : (c->dir > 0 ? k681[0] : k681[270]); // 596
     if(ci>=numTrafficCars) {
         CpuMeshInst &m=cpuMeshes[c->meshIdx];
         m.x=c->x; m.y=c->y; m.yaw=yaw;
@@ -28958,23 +29047,23 @@ static void poseTrafficCar(int ci) {
     }
     float fx = cosf(yaw), fy = sinf(yaw);
     float rx = -fy, ry = fx;
-    poseWeaponBox(c->cpu[0], c->x, c->y, 0.62f, yaw, 2.25f, 0.925f, 0.32f, true);
-    poseWeaponBox(c->cpu[1], c->x - fx * 0.15f, c->y - fy * 0.15f, 1.13f,
-                  yaw, 1.05f, 0.80f, 0.27f, true);
-    poseWeaponBox(c->cpu[2], c->x - fx * 0.15f, c->y - fy * 0.15f, 1.48f,
-                  yaw, 1.10f, 0.84f, 0.07f, true);
+    poseWeaponBox(c->cpu[0], c->x, c->y, k681[3], yaw, k681[185], k681[590], k681[350], true);
+    poseWeaponBox(c->cpu[1], c->x - fx * k681[58], c->y - fy * k681[58], k681[564],
+                  yaw, k681[491], k681[305], k681[321], true);
+    poseWeaponBox(c->cpu[2], c->x - fx * k681[58], c->y - fy * k681[58], k681[591],
+                  yaw, k681[284], k681[312], k681[271], true);
     static const float wOff[4][2] = {{-1.45f, -0.82f}, {-1.45f, 0.82f},
                                      {1.45f, -0.82f}, {1.45f, 0.82f}};
     for (int w = 0; w < 4; w++)
         poseWeaponBox(c->cpu[3 + w],
                       c->x + fx * wOff[w][0] + rx * wOff[w][1],
                       c->y + fy * wOff[w][0] + ry * wOff[w][1],
-                      0.34f, yaw, 0.34f, 0.14f, 0.34f, true);
-    poseWeaponBox(c->cpu[7], c->x + fx * 2.26f, c->y + fy * 2.26f, 0.72f,
-                  yaw, 0.08f, 0.7f, 0.12f, true);
+                      k681[324], yaw, k681[324], k681[27], k681[324], true);
+    poseWeaponBox(c->cpu[7], c->x + fx * k681[592], c->y + fy * k681[592], k681[362],
+                  yaw, k681[21], k681[97], k681[266], true);
     if (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) {
         CpuMeshInst *mi = &cpuMeshes[c->meshIdx];
-        mi->x = c->x; mi->y = c->y; mi->z = (ci == stolenCarIdx && drivingBulli) ? stunt627Z : 0.0f; mi->yaw = yaw; mi->hidden = 0; // 627 stunt627
+        mi->x = c->x; mi->y = c->y; mi->z = (ci == stolenCarIdx && drivingBulli) ? stunt627Z : k681[0]; mi->yaw = yaw; mi->hidden = 0; // 627 stunt627
     }
     for (int bi = 0; bi < 8; bi++) hideCpuBox(c->cpu[bi]); // Mesh zeichnet, Boxen aus
     poseTraffic509(ci); // 509: Raeder/Tueren/Lichter am Mesh nachfuehren
@@ -29021,7 +29110,7 @@ static float ease489(float t) {
 }
 static bool tryStealNearestCar() {
     if (entering489 >= 0 || !playerGrounded) return false;
-    float best=11.56f;
+    float best=k681[649];
     for(int i=0;i<numTrafficCars+parkCount489;i++) {
         TrafficCar &c=trafficCars[i];
         if(c.meshIdx<0 || c.wreck561) continue; // 588: ausgebrannte Wracks sind nicht fahrbar; jedes andere Auto (Verkehr/Park/Polizei/BW/Bulli-Park) geht
@@ -29030,7 +29119,7 @@ static bool tryStealNearestCar() {
     }
     if(entering489<0) return false;
     TrafficCar &c=trafficCars[entering489];
-    if(!c.stolen) c.angle=c.useYaw596?c.angle:(c.dir>0?0:3.14159265f); // 596
+    if(!c.stolen) c.angle=c.useYaw596?c.angle:(c.dir>0?0:k681[270]); // 596
     startX489=playerX; startY489=playerY; startYaw489=playerYaw; // 588: c.speed bleibt - Wagen rollt im Einstieg aus statt schlagartig zu stehen
     side489=(-(playerX-c.x)*sinf(c.angle)+(playerY-c.y)*cosf(c.angle))<0?-1:1;
     entryTime489=0;
@@ -29069,48 +29158,48 @@ static void stepEntry489(float dt) {
     updateDoors509(dt); // 509: Tuerwinkel einmal je Schritt
     if(flee489>0) {
         flee489-=dt;
-        float x=dx489+cosf(heading489)*dt*3.4f, y=dy489+sinf(heading489)*dt*3.4f;
+        float x=dx489+cosf(heading489)*dt*k681[64], y=dy489+sinf(heading489)*dt*k681[64];
         for(int i=0;i<numWallCols;i++) {
             const WallCol &w=wallCols[i];
-            if(w.secSt!=2 && x>w.minX-.24f && x<w.maxX+.24f && y>w.minY-.24f && y<w.maxY+.24f) {
-                heading489+=1.5708f; x=dx489; y=dy489; break;
+            if(w.secSt!=2 && x>w.minX-k681[26] && x<w.maxX+k681[26] && y>w.minY-k681[26] && y<w.maxY+k681[26]) {
+                heading489+=k681[365]; x=dx489; y=dy489; break;
             }
         }
         dx489=x; dy489=y;
-        poseDriver489(x,y,heading489,sinf(flee489*14)*.76f);
+        poseDriver489(x,y,heading489,sinf(flee489*14)*k681[342]);
         if(flee489<=0) hideDriver489();
     }
     if(entering489<0) return;
     if(gameState!=GS_PLAY) { entering489=-1; hideDriver489(); return; }
     TrafficCar &c=trafficCars[entering489];
-    if (c.speed > 0.0f) { // 588: Verkehrsauto bremst beim Kapern sauber aus (rollt in Richtung, 6 m/s² statt Einfrieren)
+    if (c.speed > k681[0]) { // 588: Verkehrsauto bremst beim Kapern sauber aus (rollt in Richtung, 6 m/s² statt Einfrieren)
         c.x += cosf(c.angle) * c.speed * dt; c.y += sinf(c.angle) * c.speed * dt;
-        c.speed -= 6.0f * dt; if (c.speed < 0.0f) c.speed = 0.0f;
+        c.speed -= k681[9] * dt; if (c.speed < k681[0]) c.speed = k681[0];
         c.spinA -= c.speed * dt / kCar509Dim[c.kind].wheelR;
         poseTrafficCar(entering489);
     }
     bool occupied=entering489<numTrafficCars && !c.stolen;
-    if (h518dfEntrySkip518()) entryTime489 = 9.0f; // 518df: KREUZ/KREIS ueberspringt die Animation
+    if (h518dfEntrySkip518()) entryTime489 = k681[57]; // 518df: KREUZ/KREIS ueberspringt die Animation
     float t=(entryTime489+=dt), fx=cosf(c.angle),fy=sinf(c.angle);
     float rx=-fy*side489,ry=fx*side489;
-    float reach=ease489(t/.18f), pull=occupied?ease489((t-.18f)/.33f):0; // 518df
-    float seat=ease489((t-(occupied?.51f:.18f))/.2f); // 518df
-    float sep=1.48f+pull*.65f-seat*(1.15f+pull*.65f);
+    float reach=ease489(t/k681[22]), pull=occupied?ease489((t-k681[22])/k681[336]):0; // 518df
+    float seat=ease489((t-(occupied?k681[466]:k681[22]))/k681[20]); // 518df
+    float sep=k681[591]+pull*k681[320]-seat*(k681[59]+pull*k681[320]);
     { int dsi509 = side489 > 0 ? 1 : 0; // 509: Einstiegstuer oeffnen/schliessen
-      c.doorTgt[dsi509] = 1.15f * reach * (1.0f - seat) + (occupied ? 0.45f * pull * (1.0f - seat) : 0.0f);
-      c.doorTgt[1 - dsi509] = 0.0f; }
-    playerX=startX489+(c.x+fx*.38f+rx*sep-startX489)*reach;
-    playerY=startY489+(c.y+fy*.38f+ry*sep-startY489)*reach;
-    playerYaw=wrapYaw(startYaw489+wrapYaw(c.angle-side489*1.5708f-startYaw489)*reach+side489*seat*1.5708f);
-    if(occupied && t>.18f) { // 518df
+      c.doorTgt[dsi509] = k681[59] * reach * (k681[1] - seat) + (occupied ? k681[90] * pull * (k681[1] - seat) : k681[0]);
+      c.doorTgt[1 - dsi509] = k681[0]; }
+    playerX=startX489+(c.x+fx*k681[273]+rx*sep-startX489)*reach;
+    playerY=startY489+(c.y+fy*k681[273]+ry*sep-startY489)*reach;
+    playerYaw=wrapYaw(startYaw489+wrapYaw(c.angle-side489*k681[365]-startYaw489)*reach+side489*seat*k681[365]);
+    if(occupied && t>k681[22]) { // 518df
         flee489=0;
-        float out=.48f+pull*1.35f, back=.38f-pull*1.35f;
+        float out=k681[343]+pull*k681[344], back=k681[273]-pull*k681[344];
         dx489=c.x+fx*back+rx*out; dy489=c.y+fy*back+ry*out;
-        heading489=c.angle+side489*(1.57f+pull*.65f);
-        poseDriver489(dx489,dy489,heading489,-.94f*sinf(pull*3.14f),-.38f*(1-pull));
+        heading489=c.angle+side489*(k681[565]+pull*k681[320]);
+        poseDriver489(dx489,dy489,heading489,-k681[437]*sinf(pull*k681[639]),-k681[273]*(1-pull));
     }
     if(seat<1) return;
-    if(occupied) { flee489=5.5f; sfxPlay(8); }
+    if(occupied) { flee489=k681[38]; sfxPlay(8); }
     if(!c.stolen) {
         bool police=c.kind==3;
 #ifdef WANTED490
@@ -29120,7 +29209,7 @@ static void stepEntry489(float dt) {
         wanted490Event(bestI==3?W490_POLICE_CAR:W490_THEFT,bulliX,bulliY);
 #endif
         luaEvent("car_theft",entering489,occupied?1:0);
-        showMsg("AUTO GEKLAUT",occupied?"FAHRER MELDET DEN DIEBSTAHL":"PARKWAGEN", "R1 RADIO   DREIECK AUSSTEIGEN","",255,190,110,2.0f,false);
+        showMsg("AUTO GEKLAUT",occupied?"FAHRER MELDET DEN DIEBSTAHL":"PARKWAGEN", "R1 RADIO   DREIECK AUSSTEIGEN","",255,190,110,k681[31],false);
     }
     if(c.wall>=0) {
         WallCol &w=wallCols[c.wall];
@@ -29185,8 +29274,8 @@ static void separate489(TrafficCar &c) {
     float x=playerX-c.x,y=playerY-c.y;
     if(x*x+y*y>25) return;
     float u=cosf(c.angle),v=sinf(c.angle),a=x*u+y*v,b=y*u-x*v;
-    float margin=drivingBulli?1.0f:.38f;
-    float da=(c.kind==2?2.45f:2.25f)+margin-fabsf(a),db=1+margin-fabsf(b);
+    float margin=drivingBulli?k681[1]:k681[273];
+    float da=(c.kind==2?k681[276]:k681[185])+margin-fabsf(a),db=1+margin-fabsf(b);
     if(da<=0 || db<=0) return;
     if(da<db) { da=a<0?-da:da; playerX+=da*u; playerY+=da*v; }
     else { db=b<0?-db:db; playerX-=db*v; playerY+=db*u; }
@@ -29382,7 +29471,7 @@ static void trafficReset482() {
         tc482->stolen=0;
         tc482->s596 = tCarX482[ti482]; tc482->useYaw596 = 1; road596Pos596(tc482->s596, tCarDir482[ti482], tc482->x, tc482->y, tc482->angle); // 596
         tc482->dir = tCarDir482[ti482];
-        tc482->speed = tc482->maxSpeed * 0.7f; tc482->honkCd = 0.0f; tc482->abandonT = 0.0f;
+        tc482->speed = tc482->maxSpeed * k681[97]; tc482->honkCd = k681[0]; tc482->abandonT = k681[0];
         poseTrafficCar(ti482);
     }
     static const float tPedX482[5] = {-24.0f, 2.0f, 22.0f, -8.0f, 14.0f};
@@ -29392,8 +29481,8 @@ static void trafficReset482() {
         Walker *wk482 = &walkers[wi482];
         wk482->talkIdx=0; wk482->phase=0;
         wk482->x = tPedX482[wi482]; wk482->y = tPedY482[wi482]; wk482->dir = tPedDir482[wi482];
-        wk482->yaw = wk482->dir > 0 ? 0.0f : 3.14159265f;
-        poseFigure(&wk482->fig, wk482->x, wk482->y, wk482->yaw, 0.0f);
+        wk482->yaw = wk482->dir > 0 ? k681[0] : k681[270];
+        poseFigure(&wk482->fig, wk482->x, wk482->y, wk482->yaw, k681[0]);
     }
 }
 
@@ -30689,9 +30778,9 @@ static void initLeben494() {
 static void lb494PushPlayerFrom(float x, float y) {
     float dx = playerX - x, dy = playerY - y;
     float d = sqrtf(dx * dx + dy * dy);
-    if (d > 0.001f && d < 0.55f) {
-        playerX = x + dx / d * 0.55f;
-        playerY = y + dy / d * 0.55f;
+    if (d > k681[35] && d < k681[87]) {
+        playerX = x + dx / d * k681[87];
+        playerY = y + dy / d * k681[87];
     }
 }
 // Spieler aus einem fahrenden Wagen druecken (Fahrzeug-Box wie
@@ -30703,12 +30792,12 @@ static void lb494PushPlayerFromCar(const Lb494Agent *a) {
     float dx = playerX - a->x, dy = playerY - a->y;
     float lx = dx * fx + dy * fy;        // laengs
     float ly = dx * fy - dy * fx;        // rechts
-    float hl = 2.5f, hw = 1.25f;
+    float hl = k681[70], hw = k681[71];
     if (fabsf(lx) < hl && fabsf(ly) < hw) {
         float pxPen = hl - fabsf(lx);
         float pyPen = hw - fabsf(ly);
-        float sgnL = (lx >= 0.0f) ? 1.0f : -1.0f;
-        float sgnR = (ly >= 0.0f) ? 1.0f : -1.0f;
+        float sgnL = (lx >= k681[0]) ? k681[1] : -k681[1];
+        float sgnR = (ly >= k681[0]) ? k681[1] : -k681[1];
         if (pxPen < pyPen) lx = sgnL * hl;
         else ly = sgnR * hw;
         playerX = a->x + fx * lx + fy * ly;
@@ -30721,8 +30810,8 @@ static float lbPhase655[LB494_MAX_AGENTS]  __attribute__((section(".bss"))); // 
 static float lbPrevX655[LB494_MAX_AGENTS]  __attribute__((section(".bss"))), lbPrevY655[LB494_MAX_AGENTS]  __attribute__((section(".bss"))); // 655
 static float lbYaw655[LB494_MAX_AGENTS]  __attribute__((section(".bss"))); // 655: weiche Yaws (Seed je Slot beim (Re-)Spawn sichtbar)
 static void updateLeben494(float dt) {
-    if (!lb494In || dt <= 0.0f) return;
-    if (lb494PrintT > 0.0f) lb494PrintT -= dt;
+    if (!lb494In || dt <= k681[0]) return;
+    if (lb494PrintT > k681[0]) lb494PrintT -= dt;
     // Spielerblick fuer Spawn-/Despawn-Sichtbarkeit (Blickkegel).
     lb494SetPlayer(&lb494St, playerX, playerY, thirdPerson ? h518CamYaw(playerYaw) : playerYaw); // 518a-r2 A2
     lb494DirectorTick(&lb494St, &kLb494CoreGraph, playerX, playerY,
@@ -30733,10 +30822,10 @@ static void updateLeben494(float dt) {
     for (int i = 0; i < LB494_MAX_AGENTS; i++) {
         Lb494Agent *a = &lb494St.ag[i];
         lb494Stepped[i] = 0;
-        if (!a->active) { lb494StepAcc[i] = 0.0f; continue; }
+        if (!a->active) { lb494StepAcc[i] = k681[0]; continue; }
         float sdx = a->x - playerX, sdy = a->y - playerY;
         float sd2 = sdx * sdx + sdy * sdy;
-        int band = (sd2 < 3600.0f) ? 1 : ((sd2 < 14400.0f) ? 2 : 4);
+        int band = (sd2 < k681[651]) ? 1 : ((sd2 < k681[34]) ? 2 : 4);
         lb494StepAcc[i] += dt;
         if (lb494StepAcc[i] >= dt * (float)band) {
             // 616: steer bicycles on edge 8-9 along the verge instead of the car lane.
@@ -30753,7 +30842,7 @@ static void updateLeben494(float dt) {
             }
             lb494StepAgent(&lb494St, &kLb494CoreGraph, a, playerX, playerY,
                            dayClock, notorietyStars, lb494StepAcc[i]);
-            lb494StepAcc[i] = 0.0f;
+            lb494StepAcc[i] = k681[0];
             lb494Stepped[i] = 1;
         }
     }
@@ -30765,7 +30854,7 @@ static void updateLeben494(float dt) {
         if (mi < 0 || mi >= numCpuMeshes) continue;
         float pdx = lb494NewParked[i].x - playerX;
         float pdy = lb494NewParked[i].y - playerY;
-        cpuMeshes[mi].hidden = (pdx * pdx + pdy * pdy > 39204.0f) ? 1 : 0;
+        cpuMeshes[mi].hidden = (pdx * pdx + pdy * pdy > k681[652]) ? 1 : 0;
     }
     hupeReact633Lb494Tick(dt); // 633 hupeReact633: lb494St-FUSS nach dem Schritt ausweichen lassen
     for (int i = 0; i < LB494_MAX_AGENTS; i++) {
@@ -30774,7 +30863,7 @@ static void updateLeben494(float dt) {
         float dist2 = dxp * dxp + dyp * dyp;
         // 504-Gitter fortschreiben (Sichtband um den Spieler).
         lb494Register504(i, a->x, a->y,
-                         (a->active && dist2 < 40000.0f) ? 1 : 0);
+                         (a->active && dist2 < k681[653]) ? 1 : 0);
         // Ausblenden nie im Bild: jenseits der Art-Sichtweite
         // nur ausserhalb des Blickkegels, hinter Verdeckung oder
         // weit draussen (hart). Im Kegel posen wir weiter.
@@ -30783,9 +30872,9 @@ static void updateLeben494(float dt) {
             Lb494FigSlot *s = &lb494FussSlots[a->slot];
             if (s->meshIdx < 0 && s->fig.cpuCount == 0) continue;
             int farOut = 0;
-            if (dist2 > 6400.0f) { // > 80 m
+            if (dist2 > k681[333]) { // > 80 m
                 // hart = 168 m (Figur-Renderer-Cull, kein Pop-in)
-                farOut = !inView || dist2 > 28224.0f ||
+                farOut = !inView || dist2 > k681[654] ||
                          lb494LosBlockedCached(i, a->x, a->y);
             }
             if (!a->active || farOut) {
@@ -30800,9 +30889,9 @@ static void updateLeben494(float dt) {
             lbPhase655[i] += dist655 * k655[2]; // 655: Schrittphase an Wegstrecke (Header 3,4 faellt weg)
             lbYaw655[i] = yawStep655(lbYaw655[i], a->yaw, k655[11] * dt); // 655: Netz-Ecken-Yaw weich
             float ampF655 = k655[19];
-            { int band655 = (dist2 < 3600.0f) ? 1 : ((dist2 < 14400.0f) ? 2 : 4); float stepDt655 = dt * (float)band655; if (stepDt655 > k655[15] && a->speed > k655[15]) { ampF655 = dist655 / (stepDt655 * a->speed); if (ampF655 > k655[19]) ampF655 = k655[19]; else if (ampF655 < k655[20]) ampF655 = k655[20]; } } // 655: Schwung folgt echtem Tempo
-            float swing = (a->speed > 0.05f) ? sinf(lbPhase655[i]) * k655[3] * ampF655 : k655[15];
-            if (a->fleeT > 0.0f) swing *= 1.35f;
+            { int band655 = (dist2 < k681[651]) ? 1 : ((dist2 < k681[34]) ? 2 : 4); float stepDt655 = dt * (float)band655; if (stepDt655 > k655[15] && a->speed > k655[15]) { ampF655 = dist655 / (stepDt655 * a->speed); if (ampF655 > k655[19]) ampF655 = k655[19]; else if (ampF655 < k655[20]) ampF655 = k655[20]; } } // 655: Schwung folgt echtem Tempo
+            float swing = (a->speed > k681[293]) ? sinf(lbPhase655[i]) * k655[3] * ampF655 : k655[15];
+            if (a->fleeT > k681[0]) swing *= k681[344];
             poseFigure(&s->fig, poseX655, poseY655, lbYaw655[i], swing);
             lbPrevX655[i] = poseX655; lbPrevY655[i] = poseY655;
             s->vis = 1;
@@ -30810,8 +30899,8 @@ static void updateLeben494(float dt) {
         } else if (a->kind == LB494_K_RAD) {
             Lb494FigSlot *s = &lb494RadSlots[a->slot];
             int farOut = 0;
-            if (dist2 > 8100.0f) { // > 90 m
-                farOut = !inView || dist2 > 28224.0f || // > 168 m hart
+            if (dist2 > k681[655]) { // > 90 m
+                farOut = !inView || dist2 > k681[654] || // > 168 m hart
                          lb494LosBlockedCached(i, a->x, a->y);
             }
             if (!lb494Stepped[i] && s->vis == 1 && a->active && !farOut) continue;
@@ -30824,19 +30913,19 @@ static void updateLeben494(float dt) {
                 }
                 continue;
             }
-            float swing = (a->speed > 0.05f)
-                              ? sinf(a->walkPhase * 0.5f) * 0.30f : 0.0f;
+            float swing = (a->speed > k681[293])
+                              ? sinf(a->walkPhase * k681[2]) * k681[28] : k681[0];
             poseFigure(&s->fig, a->x, a->y, a->yaw, swing);
             s->vis = 1;
             float fx = cosf(a->yaw), fy = sinf(a->yaw);
             for (int w2 = 0; w2 < 2; w2++) {
-                float off = (w2 == 0) ? 0.55f : -0.55f;
+                float off = (w2 == 0) ? k681[87] : -k681[87];
                 poseWeaponBox(lb494RadBike[a->slot][w2],
-                              a->x + fx * off, a->y + fy * off, 0.34f,
+                              a->x + fx * off, a->y + fy * off, k681[324],
                               a->yaw, k616[2], k616[2], k616[2], true);
             }
-            poseWeaponBox(lb494RadBike[a->slot][2], a->x, a->y, 0.55f,
-                          a->yaw, 0.55f, 0.03f, 0.05f, true);
+            poseWeaponBox(lb494RadBike[a->slot][2], a->x, a->y, k681[87],
+                          a->yaw, k681[87], k681[301], k681[293], true);
             lb494PushPlayerFrom(a->x, a->y);
         } else {
             Lb494CarSlot *s = (a->kind == LB494_K_TRAKTOR)
@@ -30849,9 +30938,9 @@ static void updateLeben494(float dt) {
                 continue;
             }
             int farOut = 0;
-            if (dist2 > 30625.0f) { // > 175 m
+            if (dist2 > k681[656]) { // > 175 m
                 // hart = 198 m (Auto-Renderer-Cull, kein Pop-in)
-                farOut = !inView || dist2 > 39204.0f ||
+                farOut = !inView || dist2 > k681[652] ||
                          lb494LosBlockedCached(i, a->x, a->y);
             }
             if (!a->active || farOut) {
@@ -30861,8 +30950,8 @@ static void updateLeben494(float dt) {
             if (!lb494Stepped[i] && s->vis == 1) continue; // Pose steht
             {
                 CpuMeshInst *mi = &cpuMeshes[s->meshIdx];
-                mi->x = a->x; mi->y = a->y; mi->z = 0.0f;
-                mi->yaw = a->yaw; mi->pitch = 0.0f; mi->roll = 0.0f;
+                mi->x = a->x; mi->y = a->y; mi->z = k681[0];
+                mi->yaw = a->yaw; mi->pitch = k681[0]; mi->roll = k681[0];
                 mi->hidden = 0;
             }
             s->vis = 1;
@@ -30871,11 +30960,11 @@ static void updateLeben494(float dt) {
         if (a->honkWanted) {
             a->honkWanted = 0;
             sfxPlay(8); // Horn wie Bestand
-            if (lb494PrintT <= 0.0f) {
+            if (lb494PrintT <= k681[0]) {
                 printf("494 honk kind=%d x=%.1f y=%.1f\n", a->kind,
                        (double)a->x, (double)a->y);
                 fflush(stdout);
-                lb494PrintT = 2.0f;
+                lb494PrintT = k681[31];
             }
         }
     }
@@ -30893,18 +30982,18 @@ static void updateLeben494(float dt) {
         lb494DogVis[i] = 1;
         Lb494Dog *d = &lb494Animals.dogs[i];
         float fx = cosf(d->yaw), fy = sinf(d->yaw);
-        float bob = (d->sniff || d->pauseT > 0.0f)
-                        ? 0.0f : sinf(d->walkPhase * 2.0f) * 0.02f;
-        poseWeaponBox(lb494DogBoxes[i][0], d->x, d->y, 0.30f + bob,
-                      d->yaw, 0.30f, 0.16f, 0.18f, true);
-        float headZ = d->sniff ? 0.22f : 0.42f;
-        poseWeaponBox(lb494DogBoxes[i][1], d->x + fx * 0.32f,
-                      d->y + fy * 0.32f, headZ + bob, d->yaw,
-                      0.17f, 0.15f, 0.15f, true);
-        float wag = d->yaw + 0.6f + sinf(d->walkPhase * 2.2f) * 0.45f;
-        poseWeaponBox(lb494DogBoxes[i][2], d->x - fx * 0.34f,
-                      d->y - fy * 0.34f, 0.38f + bob, wag,
-                      0.15f, 0.035f, 0.035f, true);
+        float bob = (d->sniff || d->pauseT > k681[0])
+                        ? k681[0] : sinf(d->walkPhase * k681[31]) * k681[295];
+        poseWeaponBox(lb494DogBoxes[i][0], d->x, d->y, k681[28] + bob,
+                      d->yaw, k681[28], k681[24], k681[22], true);
+        float headZ = d->sniff ? k681[52] : k681[309];
+        poseWeaponBox(lb494DogBoxes[i][1], d->x + fx * k681[350],
+                      d->y + fy * k681[350], headZ + bob, d->yaw,
+                      k681[364], k681[58], k681[58], true);
+        float wag = d->yaw + k681[289] + sinf(d->walkPhase * k681[45]) * k681[90];
+        poseWeaponBox(lb494DogBoxes[i][2], d->x - fx * k681[324],
+                      d->y - fy * k681[324], k681[273] + bob, wag,
+                      k681[58], k681[316], k681[316], true);
     }
     // Katzen
     for (int i = 0; i < LB494_MAX_CATS; i++) {
@@ -30920,15 +31009,15 @@ static void updateLeben494(float dt) {
         lb494CatVis[i] = 1;
         Lb494Cat *c = &lb494Animals.cats[i];
         float fx = cosf(c->yaw), fy = sinf(c->yaw);
-        poseWeaponBox(lb494CatBoxes[i][0], c->x, c->y, 0.24f, c->yaw,
-                      0.22f, 0.15f, 0.20f, true);
-        poseWeaponBox(lb494CatBoxes[i][1], c->x + fx * 0.24f,
-                      c->y + fy * 0.24f, 0.33f, c->yaw,
-                      0.14f, 0.13f, 0.14f, true);
-        poseWeaponBox(lb494CatBoxes[i][2], c->x - fx * 0.22f,
-                      c->y - fy * 0.22f, 0.36f,
-                      c->yaw + sinf(c->tailPhase) * 0.5f,
-                      0.035f, 0.035f, 0.26f, true);
+        poseWeaponBox(lb494CatBoxes[i][0], c->x, c->y, k681[26], c->yaw,
+                      k681[52], k681[58], k681[20], true);
+        poseWeaponBox(lb494CatBoxes[i][1], c->x + fx * k681[26],
+                      c->y + fy * k681[26], k681[336], c->yaw,
+                      k681[27], k681[318], k681[27], true);
+        poseWeaponBox(lb494CatBoxes[i][2], c->x - fx * k681[52],
+                      c->y - fy * k681[52], k681[311],
+                      c->yaw + sinf(c->tailPhase) * k681[2],
+                      k681[316], k681[316], k681[51], true);
     }
     // Voegel
     for (int f = 0; f < LB494_BIRD_FLOCKS; f++) {
@@ -30938,7 +31027,7 @@ static void updateLeben494(float dt) {
             lb494BirdState(&lb494Animals, f, 0, &bx, &by, &bz, &byaw, &flap);
             fx0 = bx - playerX; fy0 = by - playerY;
         }
-        if (fx0 * fx0 + fy0 * fy0 > 19600.0f) { // > 140 m
+        if (fx0 * fx0 + fy0 * fy0 > k681[657]) { // > 140 m
             if (lb494BirdVis[f] != 0) {
                 for (int b = 0; b < LB494_BIRDS; b++)
                     for (int k = 0; k < 3; k++)
@@ -30955,14 +31044,14 @@ static void updateLeben494(float dt) {
             float fx = cosf(byaw), fy = sinf(byaw);
             float rx = fy, ry = -fx;
             poseWeaponBox(lb494BirdBoxes[f][b][0], bx, by, bz, byaw,
-                          0.20f, 0.06f, 0.06f, true);
+                          k681[20], k681[56], k681[56], true);
             for (int w2 = 0; w2 < 2; w2++) {
-                float sgn = (w2 == 0) ? 1.0f : -1.0f;
-                float wyaw = byaw + sgn * (0.35f + flap * 0.45f);
+                float sgn = (w2 == 0) ? k681[1] : -k681[1];
+                float wyaw = byaw + sgn * (k681[91] + flap * k681[90]);
                 poseWeaponBox(lb494BirdBoxes[f][b][1 + w2],
-                              bx + rx * sgn * 0.30f, by + ry * sgn * 0.30f,
-                              bz + flap * 0.08f, wyaw,
-                              0.30f, 0.05f, 0.02f, true);
+                              bx + rx * sgn * k681[28], by + ry * sgn * k681[28],
+                              bz + flap * k681[21], wyaw,
+                              k681[28], k681[293], k681[295], true);
             }
         }
     }
@@ -31079,15 +31168,15 @@ static void walls477(float *x,float *y,float rad) {
     for (int i=PAK_BOX_WIN_START;i<gPakBoxHi;++i) {
         const CpuBox &b=cpuBoxes[i];
         if (b.hidden) continue; // LAB522: ausgeblendete PAK-Hauser (522d2/LAB) duerfen nicht kollidieren
-        if (b.hz<0.7f || b.cen[2]-b.hz>0.0f) continue;
+        if (b.hz<k681[97] || b.cen[2]-b.hz>k681[0]) continue;
         float dx=*x-b.cen[0],dy=*y-b.cen[1];
         if (fabsf(dx)>b.rad+rad || fabsf(dy)>b.rad+rad) continue;
         float u=dx*b.ax0[0]+dy*b.ax0[1],v=dx*b.ax1[0]+dy*b.ax1[1];
         if(b.pattern>=32 && b.pattern<=46 && (b.pattern-32)%5==2){
-            float pu=u-(u<0?-1:1)*(b.hx-.13f),pv=v-(v<0?-1:1)*(b.hy-.13f);
-            float dd=pu*pu+pv*pv,rr=rad+.13f;
+            float pu=u-(u<0?-1:1)*(b.hx-k681[318]),pv=v-(v<0?-1:1)*(b.hy-k681[318]);
+            float dd=pu*pu+pv*pv,rr=rad+k681[318];
             if(dd<rr*rr){
-                if(dd<.000001f){pu=1;pv=0;dd=1;*x+=rr*b.ax0[0];*y+=rr*b.ax0[1];}
+                if(dd<k681[292]){pu=1;pv=0;dd=1;*x+=rr*b.ax0[0];*y+=rr*b.ax0[1];}
                 else {float q=rr/sqrtf(dd)-1;*x+=q*(pu*b.ax0[0]+pv*b.ax1[0]);*y+=q*(pu*b.ax0[1]+pv*b.ax1[1]);}
             }
             continue;
@@ -31095,7 +31184,7 @@ static void walls477(float *x,float *y,float rad) {
         float du=u-clampf(u,-b.hx,b.hx),dv=v-clampf(v,-b.hy,b.hy);
         float d2=du*du+dv*dv;
         if (d2>=rad*rad) continue;
-        if (d2>0.000001f) {float k=rad/sqrtf(d2)-1;du*=k;dv*=k;}
+        if (d2>k681[292]) {float k=rad/sqrtf(d2)-1;du*=k;dv*=k;}
         else if (b.hx-fabsf(u)<b.hy-fabsf(v)) {du=(u<0?-1:1)*(b.hx+rad)-u;dv=0;}
         else {dv=(v<0?-1:1)*(b.hy+rad)-v;du=0;}
         *x+=du*b.ax0[0]+dv*b.ax1[0]; *y+=du*b.ax0[1]+dv*b.ax1[1];
@@ -31113,9 +31202,9 @@ static float crash561HpForDv(float dvKmh) { return crash561Lerp(kCrash561Dv, kCr
 static int crash561StageOf(float dmg) { return dmg >= 100.0f ? 3 : dmg >= 65.0f ? 2 : dmg >= 25.0f ? 1 : 0; } // 588: Stufe 1 ab 25 (weisser Rauch wie fx500-Emitter)
 static void crash561Msg(int alt, int neu) { // 561b Stufen-Rueckmeldung (Texte wie 558f, schaerfer)
     if (neu <= alt) return;
-    if (neu >= 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - NOTLAUF 22 KM/H", "AUSSTEIGEN - EXPLOSION DROHT!", "", 255, 120, 60, 3.0f, false);
-    else if (neu == 2) showMsg("AUTO STARK BESCHAEDIGT", "MOTOR STOTTERT - DUNKELRAUCH", "LANGSAMER - AN DER TANKSAEULE REPARIEREN", "", 255, 170, 70, 2.5f, false);
-    else if (neu == 1) showMsg("AUTO BESCHAEDIGT", "KRATZER UND BEULEN - WEISSER RAUCH", "", "", 255, 200, 90, 2.0f, false);
+    if (neu >= 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - NOTLAUF 22 KM/H", "AUSSTEIGEN - EXPLOSION DROHT!", "", 255, 120, 60, k681[18], false);
+    else if (neu == 2) showMsg("AUTO STARK BESCHAEDIGT", "MOTOR STOTTERT - DUNKELRAUCH", "LANGSAMER - AN DER TANKSAEULE REPARIEREN", "", 255, 170, 70, k681[70], false);
+    else if (neu == 1) showMsg("AUTO BESCHAEDIGT", "KRATZER UND BEULEN - WEISSER RAUCH", "", "", 255, 200, 90, k681[31], false);
 }
 static void crash561TintWreckIdx(int meshIdx) { // 561b ausgebrannt = dunkles Wrack (kein Mesh-Eingriff)
     if (meshIdx >= 0 && meshIdx < numCpuMeshes) { CpuMeshInst &m = cpuMeshes[meshIdx]; m.tr = 20; m.tg = 18; m.tb = 16; } // 561c verrusst
@@ -31134,13 +31223,13 @@ static void crash561TintRestore() {
 }
 static void crash561Explode(float x, float y) { // 561b Totalschaden-Explosion: fx500-Blast + Druckwelle wie blast488
     if (bulliCrashWreck561) return;
-    bulliCrashWreck561 = 1; bulliCrashFuse561 = 0.0f; bulliCrashWreckT561 = 25;
+    bulliCrashWreck561 = 1; bulliCrashFuse561 = k681[0]; bulliCrashWreckT561 = 25;
     lb494OnBlastAt(x, y);
     fx500Blast(x, y);
     hitfx620Trigger(x, y, kTaxi620[4]); // 620 hitfx620 Explosion
-    fx500FlashAdd(x, y, 1.6f, 16.0f, 1.5f, 0.40f); // 561c Blitz: Umgebung kurz hell
+    fx500FlashAdd(x, y, k681[287], k681[14], k681[11], k681[60]); // 561c Blitz: Umgebung kurz hell
     fx500CrashFireball(x, y); // 561c Feuerball + Trümmer + Rauchsaule
-    hud486Message("AUTO EXPLODIERT", 3.0f);
+    hud486Message("AUTO EXPLODIERT", k681[18]);
     sfxPlay(16); audioTone(2);
 #ifdef WANTED490
     wanted490Event(W490_BLAST, x, y);
@@ -31150,50 +31239,50 @@ static void crash561Explode(float x, float y) { // 561b Totalschaden-Explosion: 
     for (int i = 0; i < numNpcs; i++) {
         Npc &n = npcs[i]; if (!live488(n)) continue;
         float dx = n.curX - x, dy = n.curY - y, d = sqrtf(dx * dx + dy * dy);
-        if (d >= 6.0f || !clear488(x, y, n.curX, n.curY, -1)) continue;
-        react488(i, x, y, 8.0f - d);
-        n.hp -= (6.0f - d) * 22.0f;
-        if (n.hp <= 0.0f) { if (n.kind == NPC_RESIDENT) killResident(i); else downNpcPerson(i, "car561"); }
+        if (d >= k681[9] || !clear488(x, y, n.curX, n.curY, -1)) continue;
+        react488(i, x, y, k681[46] - d);
+        n.hp -= (k681[9] - d) * k681[200];
+        if (n.hp <= k681[0]) { if (n.kind == NPC_RESIDENT) killResident(i); else downNpcPerson(i, "car561"); }
     }
     for (int w = 1; w <= 2; w++) {
         if (w == 1 && (!hunt490.unit || hunt490.unitDown)) continue;
         if (w == 2 && (!hunt490.unit2 || hunt490.unit2Down)) continue;
         float ux = w == 1 ? hunt490.unitX : hunt490.unit2X, uy = w == 1 ? hunt490.unitY : hunt490.unit2Y;
         float dx = ux - x, dy = uy - y, d = sqrtf(dx * dx + dy * dy);
-        if (d < 6.0f && clear488(x, y, ux, uy, -1)) hunt490Damage(w, (6.0f - d) * 22.0f, x, y);
+        if (d < k681[9] && clear488(x, y, ux, uy, -1)) hunt490Damage(w, (k681[9] - d) * k681[200], x, y);
     }
     for (int i = 0; i < numWalkers; i++) { // 561b Druckwelle wirft Strassen-Fussgaenger um (Taumelpose)
         Walker &w = walkers[i];
         float dx = w.x - x, dy = w.y - y;
-        if (dx * dx + dy * dy < 36.0f) { w.tennisImpactT = w.tennisImpactDur = 1.6f; w.tennisImpactHead = 1; }
+        if (dx * dx + dy * dy < k681[275]) { w.tennisImpactT = w.tennisImpactDur = k681[287]; w.tennisImpactHead = 1; }
     }
     for (int i = 0; i < numTrafficCars + parkCount489 && i < 52; i++) { // 561b Nachbarschafts-Schaden (Kette: Folgepunkte)
         if (i == stolenCarIdx) continue;
         TrafficCar &oc = trafficCars[i];
         float dx = oc.x - x, dy = oc.y - y, d = sqrtf(dx * dx + dy * dy);
-        if (d >= 7.0f) continue;
-        oc.crashDmg += (7.0f - d) * 9.0f; if (oc.crashDmg > 100.0f) oc.crashDmg = 100.0f;
-        if (oc.crashDmg >= 100.0f && !oc.wreck561) { oc.wreck561 = 1; crash561TintWreckIdx(oc.meshIdx); oc.speed = 0.0f; }
+        if (d >= k681[62]) continue;
+        oc.crashDmg += (k681[62] - d) * k681[57]; if (oc.crashDmg > k681[17]) oc.crashDmg = k681[17];
+        if (oc.crashDmg >= k681[17] && !oc.wreck561) { oc.wreck561 = 1; crash561TintWreckIdx(oc.meshIdx); oc.speed = k681[0]; }
     }
     { float dx = playerX - x, dy = playerY - y, d = sqrtf(dx * dx + dy * dy);
-      if (d < 6.0f && clear488(x, y, playerX, playerY, -1)) hurtPlayer((6.0f - d) * 20.0f, x, y, "AUTOEXPLOSION"); }
+      if (d < k681[9] && clear488(x, y, playerX, playerY, -1)) hurtPlayer((k681[9] - d) * k681[15], x, y, "AUTOEXPLOSION"); }
     crash561TintWreckIdx(stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489 ? trafficCars[stolenCarIdx].meshIdx : bulliMeshIdx);
-    bulliSpeed = 0.0f;
-    showMsg("AUTO EXPLODIERT", "WAGEN AUSGEBRANNT - TOTALSCHADEN", "REPARATUR AN DER TANKSAEULE", "", 255, 120, 60, 3.0f, false);
+    bulliSpeed = k681[0];
+    showMsg("AUTO EXPLODIERT", "WAGEN AUSGEBRANNT - TOTALSCHADEN", "REPARATUR AN DER TANKSAEULE", "", 255, 120, 60, k681[18], false);
     printf("561b explosion x=%.1f y=%.1f\n", (double)x, (double)y); fflush(stdout);
 }
 static bool carExitSpotOk588(float x, float y, int selfIdx) { // 588: Ausstiegspunkt frei? (Welt, PAK-Waende, Wandkols, Autos)
-    if (x < kWorldMinX + 0.5f || x > kWorldMaxX - 0.5f || y < kWorldMinY + 0.5f || y > kWorldMaxY - 0.5f) return false;
-    { float tx = x, ty = y; walls477(&tx, &ty, 0.38f); if (fabsf(tx - x) > 0.01f || fabsf(ty - y) > 0.01f) return false; }
-    for (int wi588 = 0; wi588 < numWallCols; wi588++) { const WallCol &w = wallCols[wi588]; if (w.secSt == 2) continue; if (x > w.minX - 0.38f && x < w.maxX + 0.38f && y > w.minY - 0.38f && y < w.maxY + 0.38f) return false; }
+    if (x < kWorldMinX + k681[2] || x > kWorldMaxX - k681[2] || y < kWorldMinY + k681[2] || y > kWorldMaxY - k681[2]) return false;
+    { float tx = x, ty = y; walls477(&tx, &ty, k681[273]); if (fabsf(tx - x) > k681[274] || fabsf(ty - y) > k681[274]) return false; }
+    for (int wi588 = 0; wi588 < numWallCols; wi588++) { const WallCol &w = wallCols[wi588]; if (w.secSt == 2) continue; if (x > w.minX - k681[273] && x < w.maxX + k681[273] && y > w.minY - k681[273] && y < w.maxY + k681[273]) return false; }
     for (int ci588 = 0; ci588 < numTrafficCars + parkCount489; ci588++) {
         if (ci588 == selfIdx) continue;
         TrafficCar &oc = trafficCars[ci588];
         float dx = x - oc.x, dy = y - oc.y;
-        if (dx * dx + dy * dy > 36.0f) continue;
+        if (dx * dx + dy * dy > k681[275]) continue;
         float u = cosf(oc.angle), v = sinf(oc.angle);
         float a = dx * u + dy * v, b = dy * u - dx * v;
-        float hl = (oc.kind == 2 ? 2.45f : 2.25f) + 0.38f, hb = 1.38f;
+        float hl = (oc.kind == 2 ? k681[276] : k681[185]) + k681[273], hb = k681[277];
         if (fabsf(a) < hl && fabsf(b) < hb) return false;
     }
     { // Bei Fremdwagen steht der eigene Bulli am gesicherten Platz.
@@ -31201,7 +31290,7 @@ static bool carExitSpotOk588(float x, float y, int selfIdx) { // 588: Ausstiegsp
         float yaw = selfIdx < 0 ? bulliYaw : savedBulliYaw;
         float u = cosf(yaw), v = sinf(yaw);
         float a = dx * u + dy * v, b = dy * u - dx * v;
-        if (fabsf(a) < kCar509Dim[6].len * 0.5f + 0.38f && fabsf(b) < kCar509Dim[6].wid * 0.5f + 0.38f) return false;
+        if (fabsf(a) < kCar509Dim[6].len * k681[2] + k681[273] && fabsf(b) < kCar509Dim[6].wid * k681[2] + k681[273]) return false;
     }
     return true;
 }
@@ -31230,25 +31319,25 @@ static void skid611Tick(bool braking, float steer) { // 611: Bremsspur-Anker bei
     float sf = fabsf(bulliSpeed);
     bool hard = braking && sf > T[22];
     bool lat = fabsf(steer) > T[29] && sf > T[30];
-    if (!hard && !lat) { skid611State[2] = 0.0f; return; }
+    if (!hard && !lat) { skid611State[2] = k681[0]; return; }
     float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
     float rx = -fy, ry = fx; // Querachse (wie lat561)
     float cx = bulliX - fx * T[31], cy = bulliY - fy * T[31]; // Hinterachsmitte
     float lqx = cx + rx * T[32], lqy = cy + ry * T[32];
     float rqx = cx - rx * T[32], rqy = cy - ry * T[32];
-    if (skid611State[2] > 0.5f) {
+    if (skid611State[2] > k681[2]) {
         float dlx = lqx - skid611State[3], dly = lqy - skid611State[4];
         float drx = rqx - skid611State[5], dry = rqy - skid611State[6];
         if (dlx * dlx + dly * dly < T[25] * T[25] && drx * drx + dry * dry < T[25] * T[25]) return;
     }
     int i = (int)skid611State[0];
-    skid611Seg[i][0] = skid611State[2] > 0.5f ? skid611State[3] : lqx; skid611Seg[i][1] = skid611State[2] > 0.5f ? skid611State[4] : lqy;
+    skid611Seg[i][0] = skid611State[2] > k681[2] ? skid611State[3] : lqx; skid611Seg[i][1] = skid611State[2] > k681[2] ? skid611State[4] : lqy;
     skid611Seg[i][2] = lqx; skid611Seg[i][3] = lqy;
-    skid611Seg[i][4] = skid611State[2] > 0.5f ? skid611State[5] : rqx; skid611Seg[i][5] = skid611State[2] > 0.5f ? skid611State[6] : rqy;
+    skid611Seg[i][4] = skid611State[2] > k681[2] ? skid611State[5] : rqx; skid611Seg[i][5] = skid611State[2] > k681[2] ? skid611State[6] : rqy;
     skid611Seg[i][6] = rqx; skid611Seg[i][7] = rqy;
     skid611Seg[i][8] = gameClock; skid611Seg[i][9] = hard ? T[23] : T[23] * T[35];
-    skid611State[0] = (float)((i + 1) % 64); if (skid611State[1] < 64.0f) skid611State[1] += 1.0f;
-    skid611State[3] = lqx; skid611State[4] = lqy; skid611State[5] = rqx; skid611State[6] = rqy; skid611State[2] = 1.0f;
+    skid611State[0] = (float)((i + 1) % 64); if (skid611State[1] < k681[595]) skid611State[1] += k681[1];
+    skid611State[3] = lqx; skid611State[4] = lqy; skid611State[5] = rqx; skid611State[6] = rqy; skid611State[2] = k681[1];
 }
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
@@ -31797,12 +31886,12 @@ static void updateMainMenu(uint32 pressed) {
 }
 
 static int ahpZoneAt(float px, float py) { // GTA-ACTIVE-HUD-PHOTO HOOK: 6 Aussenzonen um die Halle (Adapter)
-    float dx = px, dy = py + 4.8f; // Spawn (0,-4.8) ist der Mittelpunkt
-    float ax = dx < 0.0f ? -dx : dx, ay = dy < 0.0f ? -dy : dy;
-    if (dx * dx + dy * dy < 14400.0f) return -1; // 120 m: Halle selbst zaehlt nicht als Aussenzone
-    if (ax > ay * 1.5f) return dx > 0.0f ? 0 : 3; // Ost / West
-    if (ay > ax * 1.5f) return dy > 0.0f ? 1 : 4; // Nord / Sued
-    return (dx > 0.0f && dy > 0.0f) ? 2 : 5; // Nordost / uebrige Diagonale
+    float dx = px, dy = py + k681[33]; // Spawn (0,-4.8) ist der Mittelpunkt
+    float ax = dx < k681[0] ? -dx : dx, ay = dy < k681[0] ? -dy : dy;
+    if (dx * dx + dy * dy < k681[34]) return -1; // 120 m: Halle selbst zaehlt nicht als Aussenzone
+    if (ax > ay * k681[11]) return dx > k681[0] ? 0 : 3; // Ost / West
+    if (ay > ax * k681[11]) return dy > k681[0] ? 1 : 4; // Nord / Sued
+    return (dx > k681[0] && dy > k681[0]) ? 2 : 5; // Nordost / uebrige Diagonale
 }
 // ---- 394-DORFMISSION: Adapter (Regeln in gta_dorf_mission394.h) ------
 // Erste echte Nebenmission: Leyla (Heim-Flur) -> Bankfiliale (BERATER)
@@ -31826,9 +31915,9 @@ template<class T> static void hud486Message(T text, float seconds) {
 // still parked there, never a borrowed car or a player-parked van.
 static void story479Dispatch() { // LAB522 (LAB-b C06): Bulli-Heimat lokal (-6.5,-15.5)=E01, Hof lokal (0,-18.5)
     if (!drivingBulli && stolenCarIdx<0 &&
-        dorf394InZone(bulliX,bulliY,kLab522BulliX,kLab522BulliY,0.65f)) {
-        lab522World(0.0f, -18.5f, bulliX, bulliY);
-        bulliYaw=-1.5707963f + kLab522A;
+        dorf394InZone(bulliX,bulliY,kLab522BulliX,kLab522BulliY,k681[320])) {
+        lab522World(k681[0], -k681[179], bulliX, bulliY);
+        bulliYaw=-k681[501] + kLab522A;
         bulliSyncMesh();
     }
 }
@@ -31876,10 +31965,10 @@ static bool story479Target(float &x,float &y,const char *&label) {
         y = stolenCarIdx >= 0 ? savedBulliY : bulliY;
         label = "2 BULLI";
     } else if (route479 == 1) {
-        x = kDaDestX[DA_DEST_MARKT]; y = kDaDestY[DA_DEST_MARKT]+2.5f;
+        x = kDaDestX[DA_DEST_MARKT]; y = kDaDestY[DA_DEST_MARKT]+k681[70];
         label = "2 MARKT HALT";
     } else { // LAB522 (LAB-b C05/C06): Heimhof lokal (0,-18.5)
-        lab522World(0.0f, -18.5f, x, y); label = "2 HOF HALT";
+        lab522World(k681[0], -k681[179], x, y); label = "2 HOF HALT";
     }
     return true;
 }
@@ -31959,7 +32048,7 @@ static void dorf394DialogChoose(int choice) { // 394-DORFMISSION
     if (ev == DM394_EV_ACCEPTED) {
         saveCheckpoint();
         luaEvent("bank479",dorf394State.stage,geld);
-        hud486Message("ZUM BANKFENSTER. 8 MINUTEN",3.5f); // 543 W3.1a: auch fahrbar
+        hud486Message("ZUM BANKFENSTER. 8 MINUTEN",k681[43]); // 543 W3.1a: auch fahrbar
         audioTone(1);
         printf("dorf394 accepted stage=%d timeLeft=%.0f\n",
                dorf394State.stage, (double)dorf394State.timeLeft);
@@ -31969,15 +32058,15 @@ static void dorf394DialogChoose(int choice) { // 394-DORFMISSION
         printf("dorf394 declined stage=%d ruf=%d\n", dorf394State.stage, ruf);
     } else if (ev == DM394_EV_PICKED_CAREFUL) {
         saveCheckpoint(); luaEvent("bank479",dorf394State.stage,dorf394State.choice);
-        hud486Message("GEPRUEFT. ZUM HEIMTOR",3.5f); // 543 W3.1a
+        hud486Message("GEPRUEFT. ZUM HEIMTOR",k681[43]); // 543 W3.1a
         printf("dorf394 picked careful stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_PICKED_QUICK) {
         saveCheckpoint(); luaEvent("bank479",dorf394State.stage,dorf394State.choice);
-        hud486Message("KOPIE. ZUM HEIMTOR",3.5f); // 543 W3.1a
+        hud486Message("KOPIE. ZUM HEIMTOR",k681[43]); // 543 W3.1a
         printf("dorf394 picked quick stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_ABORTED_BANK) {
         showMsg("BERATER: OK - KOMM EINFACH WIEDER", "", "", "",
-                200, 200, 200, 2.5f, false);
+                200, 200, 200, k681[70], false);
         printf("dorf394 bank aborted stage=%d\n", dorf394State.stage);
     }
     fflush(stdout);
@@ -32045,7 +32134,7 @@ static void ahpTrFrameHook(float dt) { // GTA-ACTIVE-HUD-PHOTO HOOK: 10 Live-Tri
     if (dayNumber >= 1) trUnlock(TR_ERSTER_TAG, &sfxOut);
     if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK: Erfolgs-Fanfare wie beim Upgrade
     sfxOut = 0;
-    if (drivingBulli && ahMpsToKmh(bulliSpeed) >= 50.0f) trUnlock(TR_B68_SCHNELLFAHRER, &sfxOut); // 351-tempo: Trophaee ans neue Tempo (vorher 80, unerreichbar; Stufe 3 faehrt 53 km/h)
+    if (drivingBulli && ahMpsToKmh(bulliSpeed) >= k681[32]) trUnlock(TR_B68_SCHNELLFAHRER, &sfxOut); // 351-tempo: Trophaee ans neue Tempo (vorher 80, unerreichbar; Stufe 3 faehrt 53 km/h)
     if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
     if (!checkpointInside && !playerInHall()) { // GTA-ACTIVE-HUD-PHOTO HOOK: Aussenzonen draussen zaehlen
         if (trRecordZone(ahpZoneAt(px, py)) == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
@@ -32071,7 +32160,7 @@ static void ahpTrFrameHook(float dt) { // GTA-ACTIVE-HUD-PHOTO HOOK: 10 Live-Tri
     if (ahpDeliveryStreak >= 3) trUnlock(TR_AUFTRAGS_SERIE_X3, &sfxOut);
     if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
     sfxOut = 0;
-    if (drivingBulli && (dayClock >= 20.0f || dayClock < 6.0f)) trUnlock(TR_NACHTSCHICHT, &sfxOut); // GTA-ACTIVE-HUD-PHOTO HOOK
+    if (drivingBulli && (dayClock >= k681[15] || dayClock < k681[9])) trUnlock(TR_NACHTSCHICHT, &sfxOut); // GTA-ACTIVE-HUD-PHOTO HOOK
     if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
     sfxOut = 0;
     if (geld >= 2500) trUnlock(TR_KASSENKROESUS, &sfxOut);
@@ -32102,18 +32191,18 @@ static int nb499DeliverReward(float timeLeft, int streak, int kleidLv) {
     return 25 + bonus + s + kleidLv * 2;
 }
 static int nb499RaceReward(float sec, int kleidLv) {
-    int bonus = (int)((340.0f - sec) / 5.0f); // 499B-FEINSCHLIFF B5: Par 340 s (echte Runde 328,8 s gemessen)
+    int bonus = (int)((k681[371] - sec) / k681[96]); // 499B-FEINSCHLIFF B5: Par 340 s (echte Runde 328,8 s gemessen)
     if (bonus > 50) bonus = 50;
     if (bonus < 0) bonus = 0;
     return 40 + bonus + kleidLv * 5;
 }
 static float nb499CollectRadius(int werkLv) {
     int lv = werkLv < 0 ? 0 : (werkLv > 3 ? 3 : werkLv);
-    return 1.7f + 0.3f * (float)lv;
+    return k681[50] + k681[28] * (float)lv;
 }
 static float nb499StopRadius(int werkLv) {
     int lv = werkLv < 0 ? 0 : (werkLv > 3 ? 3 : werkLv);
-    return 4.5f + 0.7f * (float)lv;
+    return k681[77] + k681[97] * (float)lv;
 }
 static int nb499DestForCount(int deliveries) {
     int d = deliveries % NB499_DELIVER_DESTS;
@@ -32643,7 +32732,7 @@ static void nb499ShopBuy(int typ, int sel) {
     if (typ == 0) { // Geldautomat: Auszahlen gegen Schuld, Zahlen, Stand
         if (sel == 0) {
             if (penaltyCount >= kMaxPenalties - 1) {
-                neben499Msg("AUTOMAT: SCHULDENLIMIT ERREICHT", 2.0f);
+                neben499Msg("AUTOMAT: SCHULDENLIMIT ERREICHT", k681[31]);
                 audioTone(2);
                 return;
             }
@@ -32652,17 +32741,17 @@ static void nb499ShopBuy(int typ, int sel) {
             nb499AtmOut += 50; nb499Buys++;
             sfxPlay(6);
             showMsg("50 EUR AUSGEZAHLT", "60 EUR SCHULD AM AUTOMATEN",
-                    "START ODER HIER: SCHULD ZAHLEN", "", 120, 255, 140, 2.5f, false);
+                    "START ODER HIER: SCHULD ZAHLEN", "", 120, 255, 140, k681[70], false);
             printf("[nb499] atm withdraw geld=%d penalties=%d atmout=%d\n",
                    geld, penaltyCount, nb499AtmOut);
             fflush(stdout);
             saveCheckpoint();
         } else if (sel == 1) {
-            if (penaltyCount <= 0) { neben499Msg("KEINE SCHULD OFFEN", 2.0f); return; }
+            if (penaltyCount <= 0) { neben499Msg("KEINE SCHULD OFFEN", k681[31]); return; }
             if (geld < penalties[0].amount) {
                 char b[44];
                 snprintf(b, sizeof(b), "FEHLT %d EUR", penalties[0].amount - geld);
-                neben499Msg(b, 2.0f);
+                neben499Msg(b, k681[31]);
                 audioTone(2);
                 return;
             }
@@ -32677,7 +32766,7 @@ static void nb499ShopBuy(int typ, int sel) {
             sfxPlay(6);
             char l2[44];
             snprintf(l2, sizeof(l2), "%s GEZAHLT - GELD %d EUR", nm, geld);
-            showMsg("SCHULD GEZAHLT", l2, "", "", 120, 255, 140, 2.5f, false);
+            showMsg("SCHULD GEZAHLT", l2, "", "", 120, 255, 140, k681[70], false);
             printf("[nb499] atm repay name=%s amt=%d geld=%d left=%d\n",
                    nm, amt, geld, penaltyCount);
             fflush(stdout);
@@ -32688,7 +32777,7 @@ static void nb499ShopBuy(int typ, int sel) {
             char l2[44];
             snprintf(l2, sizeof(l2), "GELD %d . SCHULD %d . NEBEN +%d", geld, debt, nb499Earned);
             showMsg("KONTOSTAND", l2, "AUTOMAT: 50 EUR FUER 60 EUR SCHULD",
-                    "", 200, 220, 255, 3.0f, false);
+                    "", 200, 220, 255, k681[18], false);
             printf("[nb499] atm balance geld=%d debt=%d earned499=%d\n",
                    geld, debt, nb499Earned);
             fflush(stdout);
@@ -32696,15 +32785,15 @@ static void nb499ShopBuy(int typ, int sel) {
         return;
     }
     if (typ == 1 && sel == 0 && nb499WerkLv >= 3) {
-        neben499Msg("WERKZEUG MAX - STUFE 3", 2.0f); audioTone(2); return;
+        neben499Msg("WERKZEUG MAX - STUFE 3", k681[31]); audioTone(2); return;
     }
     if (typ == 2 && sel == 1 && nb499KleidLv >= 3) {
-        neben499Msg("KLEIDUNG MAX - STUFE 3", 2.0f); audioTone(2); return;
+        neben499Msg("KLEIDUNG MAX - STUFE 3", k681[31]); audioTone(2); return;
     }
     if (geld < price) { // Laden nur gegen Geld, kein Kredit
         char b[44];
         snprintf(b, sizeof(b), "GELD FEHLT %d EUR", price - geld);
-        showMsg("NICHT GEKAUFT", b, line, "", 255, 200, 80, 2.2f, false);
+        showMsg("NICHT GEKAUFT", b, line, "", 255, 200, 80, k681[45], false);
         printf("[nb499] shop denied typ=%d sel=%d price=%d geld=%d\n", typ, sel, price, geld);
         fflush(stdout);
         audioTone(2);
@@ -32724,7 +32813,7 @@ static void nb499ShopBuy(int typ, int sel) {
     sfxPlay(6);
     char l2[44];
     snprintf(l2, sizeof(l2), "GELD %d EUR", geld);
-    showMsg(line, l2, "", "", 120, 255, 140, 2.2f, false);
+    showMsg(line, l2, "", "", 120, 255, 140, k681[45], false);
     printf("[nb499] shop buy typ=%d sel=%d price=%d geld=%d werk=%d kleid=%d buys=%d\n",
            typ, sel, price, geld, nb499WerkLv, nb499KleidLv, nb499Buys);
     fflush(stdout);
@@ -32761,12 +32850,12 @@ static int neben499ShopInput(unsigned int pressed) {
 }
 static void neben499ApplyTarget(void) {
     char tname[16];
-    float tx = 0.0f, ty = 0.0f;
+    float tx = k681[0], ty = k681[0];
     int use = 0;
     if (nb499DeliverActive && nb499DeliverDest >= 0) {
         tx = kNb499DestX[nb499DeliverDest];
         ty = kNb499DestY[nb499DeliverDest];
-        int secs = (int)(nb499DeliverLeft + 0.999f);
+        int secs = (int)(nb499DeliverLeft + k681[386]);
         if (secs < 0) secs = 0;
         snprintf(tname, sizeof(tname), "LIEF %.5s %d:%02d",
                  kNb499DestName[nb499DeliverDest], secs / 60, secs % 60);
@@ -32774,7 +32863,7 @@ static void neben499ApplyTarget(void) {
     } else if (nb499RaceActive && nb499RaceCp < NB499_RACE_CP_COUNT) {
         tx = kNb499RaceX[nb499RaceCp];
         ty = kNb499RaceY[nb499RaceCp];
-        int secs = (int)(nb499RaceT + 0.999f);
+        int secs = (int)(nb499RaceT + k681[386]);
         if (nb499RaceCp >= NB499_RACE_CP_COUNT - 1)
             snprintf(tname, sizeof(tname), "REN ZIEL %d:%02d", secs / 60, secs % 60);
         else
@@ -32787,9 +32876,9 @@ static void neben499ApplyTarget(void) {
     float px = drivingBulli ? bulliX : playerX;
     float py = drivingBulli ? bulliY : playerY;
     float tdx = tx - px, tdy = ty - py;
-    tgtDist = (int)(sqrtf(tdx * tdx + tdy * tdy) + 0.5f);
+    tgtDist = (int)(sqrtf(tdx * tdx + tdy * tdy) + k681[2]);
     float adx = fabsf(tdx), ady = fabsf(tdy);
-    tgtDir = (ady >= adx) ? (tdy >= 0.0f ? 0 : 2) : (tdx >= 0.0f ? 1 : 3);
+    tgtDir = (ady >= adx) ? (tdy >= k681[0] ? 0 : 2) : (tdx >= k681[0] ? 1 : 3);
     strcpy(tgtName, tname);
 }
 static void neben499HintOverride(void) {
@@ -32809,20 +32898,20 @@ static void neben499HintOverride(void) {
         }
         float dx = playerX - kNb499DeliverStartX;
         float dy = playerY - kNb499DeliverStartY;
-        if (dx * dx + dy * dy <= 16.0f) strcpy(hintText, "BULLI HOLEN - TUERKIS LIEFERSAEULE");
+        if (dx * dx + dy * dy <= k681[14]) strcpy(hintText, "BULLI HOLEN - TUERKIS LIEFERSAEULE");
     } else {
         float dx = bulliX - kNb499DeliverStartX;
         float dy = bulliY - kNb499DeliverStartY;
-        if (dx * dx + dy * dy <= 36.0f) { strcpy(hintText, "KREUZ: LIEFERFAHRT STARTEN"); return; }
+        if (dx * dx + dy * dy <= k681[275]) { strcpy(hintText, "KREUZ: LIEFERFAHRT STARTEN"); return; }
         float ax = bulliX - kNb499RaceStartX;
         float ay = bulliY - kNb499RaceStartY;
-        if (ax * ax + ay * ay <= 144.0f) strcpy(hintText, "KREUZ: SUEDRING-RENNEN STARTEN");
+        if (ax * ax + ay * ay <= k681[253]) strcpy(hintText, "KREUZ: SUEDRING-RENNEN STARTEN");
     }
 }
 // ---- SUBSTANCE-Adapter (Chunk 1): Kanal-Ende, Kotzen, Blackout, Tick ----
 static void subFinishChannel() {
     int kind = subChanKind;
-    subChanKind = -1; subChanProg = 0.0f; subChanDur = 0.0f;
+    subChanKind = -1; subChanProg = k681[0]; subChanDur = k681[0];
     if (kind == 1 || kind == 2) {
         int item = kind == 2 ? INV_WODKA : INV_BIER;
         if (invCount[item] <= 0) {
@@ -32833,23 +32922,23 @@ static void subFinishChannel() {
         invCount[item]--;
         int became = subDrink(&subSt, kind);
         subDrinkCdT = kSubDrinkCdSek;
-        if (stressStatus == 2) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+        if (stressStatus == 2) { entzugTimer = cfgEntzugSek; entzugToastT = k681[0]; }
         int stg = subStageNow();
         const char *txt = stg >= 4 ? "LETZTER ZUG VOR FILMRISS" : stg == 3 ? "ALLES DREHT SICH"
                         : stg == 2 ? "SCHON BESSER" : "ZUG SITZT";
         char dl2[48];
         snprintf(dl2, sizeof(dl2), "PEGEL %.0f - %s", (double)subSt.alkPeg, subStageName(stg));
-        showMsg(txt, dl2, "", "", 255, 200, 120, 2.2f, false);
+        showMsg(txt, dl2, "", "", 255, 200, 120, k681[45], false);
         printf("substance drink kind=%d peg=%.0f stage=%d today=%d geld=%d\n",
                kind, (double)subSt.alkPeg, stg, subSt.alkToday, geld);
         fflush(stdout);
         if (became && stressStatus != 2 && stressStatus != 3) {
             startStress(2);
             showMsg("FOLGESTOERUNG: ALKOHOLIKER", "10 ZUEGE HEUTE", "SEMINAR AN BERATUNG",
-                    "", 255, 160, 80, 3.5f, false);
+                    "", 255, 160, 80, k681[43], false);
         }
         audioTone(1);
-        actionAnimT = 0.35f;
+        actionAnimT = k681[91];
         saveCheckpoint();
     } else if (kind == 3) {
         int became = subSmoke(&subSt);
@@ -32859,36 +32948,36 @@ static void subFinishChannel() {
             return;
         }
         subDrinkCdT = kSubDrinkCdSek;
-        if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+        if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = k681[0]; }
         if (subSt.chain >= 8)
             showMsg("FINGER GELB", "KETTENRAUCHEN - LANDKREIS GRATULIERT", "", "",
-                    255, 210, 90, 2.5f, false);
+                    255, 210, 90, k681[70], false);
         else if (subSt.chain == 4)
             showMsg("KETTENRAUCHEN", "4 KIPPEN IN 2 MINUTEN", "", "",
-                    255, 210, 90, 2.5f, false);
+                    255, 210, 90, k681[70], false);
         else
-            showMsg("KIPPE AN", "NERVEN RUHIG", "", "", 150, 230, 160, 1.8f, false);
+            showMsg("KIPPE AN", "NERVEN RUHIG", "", "", 150, 230, 160, k681[487], false);
         printf("substance smoke stock=%d chain=%d today=%d smokeT=%.0f\n",
                subSt.zigStock, subSt.chain, subSt.zigToday, (double)subSt.smokeT);
         fflush(stdout);
         if (became && stressStatus == 0) {
             startStress(1);
             showMsg("FOLGESTOERUNG: RAUCHER", "10 KIPPEN HEUTE", "SEMINAR AN BERATUNG",
-                    "", 255, 160, 80, 3.5f, false);
+                    "", 255, 160, 80, k681[43], false);
         }
         audioTone(0);
-        actionAnimT = 0.35f;
+        actionAnimT = k681[91];
         saveCheckpoint();
     } else if (kind == 4) {
         subApplyVomit(&subSt);
-        hurtPlayer(4.0f, playerX, playerY, "KOTZEN");
-        showMsg("GEKOTZT", "PEGEL -8", "HALLE SAGT DANKE", "", 200, 255, 150, 2.5f, false);
+        hurtPlayer(k681[44], playerX, playerY, "KOTZEN");
+        showMsg("GEKOTZT", "PEGEL -8", "HALLE SAGT DANKE", "", 200, 255, 150, k681[70], false);
         printf("substance vomit peg=%.0f hp=%.0f nausea=%.0f\n",
                (double)subSt.alkPeg, (double)playerHp, (double)subSt.nauseaT);
         fflush(stdout);
         if ((rand() % 100) < 30 && complaintCount < 6) { // Fleck: Beschwerde-Chance, kein C3-Abzug
             int bestR = -1;
-            float bestRD = 1.0e9f;
+            float bestRD = k681[19];
             for (int ri = 0; ri < numNpcs; ri++) {
                 if (npcs[ri].kind != NPC_RESIDENT || !npcs[ri].joined || npcs[ri].dead) continue;
                 float rdx = npcs[ri].curX - playerX, rdy = npcs[ri].curY - playerY;
@@ -32909,27 +32998,27 @@ static void subFinishChannel() {
 }
 static void subStartVomit() {
     subChanKind = 4;
-    subChanProg = 0.0f;
+    subChanProg = k681[0];
     subChanDur = kSubVomitChanSek;
-    showMsg("UEBEL!", "ES KOMMT HOCH", "", "", 200, 255, 150, 1.6f, false);
+    showMsg("UEBEL!", "ES KOMMT HOCH", "", "", 200, 255, 150, k681[287], false);
     printf("substance vomit channel start peg=%.0f\n", (double)subSt.alkPeg);
     fflush(stdout);
 }
 static void subDoBlackout() {
-    subChanKind = -1; subChanProg = 0.0f; subChanDur = 0.0f;
+    subChanKind = -1; subChanProg = k681[0]; subChanDur = k681[0];
     int kitchen = (rand() % 2) == 0 ? 1 : 0;
     playerX = kitchen ? kTagesX[2] : kTagesX[5];
     playerY = kitchen ? kTagesY[2] : kTagesY[5];
-    g527.vx = g527.vy = 0.0f; g527.lx = playerX; g527.ly = playerY; g527.init = 1; // 527-H1: Nah-Teleport (Blackout) loescht Resttempo
-    if (drivingBulli) { drivingBulli = false; bulliSpeed = 0.0f; }
-    dayClock += 60.0f * (24.0f / cfgDaySeconds);
-    if (dayClock >= 24.0f) dayClock -= 24.0f;
-    playerHp -= 10.0f;
-    if (playerHp < 1.0f) playerHp = 1.0f; // kein Tod durch Pegel allein
+    g527.vx = g527.vy = k681[0]; g527.lx = playerX; g527.ly = playerY; g527.init = 1; // 527-H1: Nah-Teleport (Blackout) loescht Resttempo
+    if (drivingBulli) { drivingBulli = false; bulliSpeed = k681[0]; }
+    dayClock += k681[385] * (k681[166] / cfgDaySeconds);
+    if (dayClock >= k681[166]) dayClock -= k681[166];
+    playerHp -= k681[184];
+    if (playerHp < k681[1]) playerHp = k681[1]; // kein Tod durch Pegel allein
     subBlackoutWake(&subSt);
     showMsg("FILMRISS", kitchen ? "AUFWACHEN AN DER KUECHE" : "AUFWACHEN AN DER BERATUNG",
             "60 SEKUNDEN FEHLEN IM PROTOKOLL", "KATER - LANGSAMER",
-            255, 160, 120, 4.0f, false);
+            255, 160, 120, k681[44], false);
     printf("substance blackout wake=%s dayClock=%.2f hp=%.0f\n",
            kitchen ? "kueche" : "beratung", (double)dayClock, (double)playerHp);
     fflush(stdout);
@@ -33002,27 +33091,27 @@ static int razorBlockedNow() {
     if (drivingBulli || cbtBoutActive || seminarChannel >= 0) return 1;
     if (subChanKind >= 0 || tagesChannel >= 0 || paperChannelNpc >= 0) return 1;
     if (potatoChannel || comicActive || rouletteScuffleActive || williShopOpen) return 1;
-    if (razorSt.cdT > 0.0f) return 1;
+    if (razorSt.cdT > k681[0]) return 1;
     if (synActive) {
         for (int i = 0; i < 3; i++) {
             if (synIntruders[i].state != SYN_IN || synIntruders[i].npcIdx < 0
                 || synIntruders[i].npcIdx >= numNpcs) continue;
             float dx = playerX - npcs[synIntruders[i].npcIdx].curX;
             float dy = playerY - npcs[synIntruders[i].npcIdx].curY;
-            if (dx * dx + dy * dy <= 5.76f) return 1; // Abwehr-Kontext (2,4 m)
+            if (dx * dx + dy * dy <= k681[616]) return 1; // Abwehr-Kontext (2,4 m)
         }
     }
     if (westeActive && westeNpc >= 0 && westeNpc < numNpcs) {
         float dx = playerX - npcs[westeNpc].curX;
         float dy = playerY - npcs[westeNpc].curY;
-        if (dx * dx + dy * dy <= 4.0f) return 1; // Entschaerfungs-Reichweite
+        if (dx * dx + dy * dy <= k681[44]) return 1; // Entschaerfungs-Reichweite
     }
-    if (bedArsonNearestBed(playerX, playerY, 2.2f) >= 0) return 1; // Bett-Kontext
+    if (bedArsonNearestBed(playerX, playerY, k681[45]) >= 0) return 1; // Bett-Kontext
     for (int i = 0; i < numNpcs; i++) { // Entwaffnen-Kontext (bewaffneter Offizier nah)
         if ((npcs[i].kind != NPC_POLICE && npcs[i].kind != NPC_SECURITY)
             || !npcs[i].armed || npcs[i].dead) continue;
         float dx = playerX - npcs[i].curX, dy = playerY - npcs[i].curY;
-        if (dx * dx + dy * dy <= 4.0f) return 1;
+        if (dx * dx + dy * dy <= k681[44]) return 1;
     }
     return 0;
 }
@@ -33030,13 +33119,13 @@ static void razorTpEnsure() {
     if (razorTpCpu[0] >= 0) return;
     float cen0[3] = {0, -10, -5};
     float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-    razorTpCpu[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.35f, 0.17f, 0.35f, 0.0f,
+    razorTpCpu[0] = appendCpuBox(cen0, ax0, ax1, ax2, k681[91], k681[364], k681[91], k681[0],
                                  makeColor(58, 62, 72));
-    razorTpCpu[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.45f, 0.50f, 0.30f, 0.0f,
+    razorTpCpu[1] = appendCpuBox(cen0, ax0, ax1, ax2, k681[90], k681[2], k681[28], k681[0],
                                  makeColor(214, 168, 130));
-    razorTpCpu[2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.45f, 0.08f, 0.15f, 0.0f,
+    razorTpCpu[2] = appendCpuBox(cen0, ax0, ax1, ax2, k681[90], k681[21], k681[58], k681[0],
                                  makeColor(196, 202, 212));
-    razorTpCpu[3] = appendCpuBox(cen0, ax0, ax1, ax2, 0.35f, 0.02f, 0.02f, 0.0f,
+    razorTpCpu[3] = appendCpuBox(cen0, ax0, ax1, ax2, k681[91], k681[295], k681[295], k681[0],
                                  makeColor(196, 24, 28));
     for (int i = 0; i < 4; i++)
         if (razorTpCpu[i] >= 0) cpuBoxes[razorTpCpu[i]].hidden = 1;
@@ -33058,26 +33147,26 @@ static void razorPoseThirdPerson() {
     V3d right, up, at;
     yawBasis(playerYaw, &right, &up, &at);
     float p = razorChanProg;
-    float draw = p <= 0.3f ? 0.0f : (p >= 0.65f ? 1.0f : (p - 0.3f) / 0.35f);
-    float flat = showChan ? 1.0f : 0.0f;
+    float draw = p <= k681[28] ? k681[0] : (p >= k681[320] ? k681[1] : (p - k681[28]) / k681[91]);
+    float flat = showChan ? k681[1] : k681[0];
     // Linker Unterarm: Schulter links, flach nach vorn oder haengend.
-    float lcx = playerX - right.x * 0.27f + at.x * (0.05f + 0.18f * flat);
-    float lcy = playerY - right.y * 0.27f + at.y * (0.05f + 0.18f * flat);
-    float lcz = 0.98f + 0.14f * flat;
+    float lcx = playerX - right.x * k681[321] + at.x * (k681[293] + k681[22] * flat);
+    float lcy = playerY - right.y * k681[321] + at.y * (k681[293] + k681[22] * flat);
+    float lcz = k681[617] + k681[27] * flat;
     // Rechte Hand: in der Kanal-Annaeherung zum Unterarm, im Zug +6 cm.
-    float rcx = playerX + right.x * 0.27f - right.x * 0.54f * p;
-    float rcy = playerY + right.y * 0.27f - right.y * 0.54f * p;
-    float rcz = lcz + 0.07f;
-    float bladeOff = (draw - 0.5f) * 0.06f;
-    float bcx = rcx + at.x * 0.06f + at.x * bladeOff;
-    float bcy = rcy + at.y * 0.06f + at.y * bladeOff;
-    float bcz = rcz + 0.02f;
+    float rcx = playerX + right.x * k681[321] - right.x * k681[104] * p;
+    float rcy = playerY + right.y * k681[321] - right.y * k681[104] * p;
+    float rcz = lcz + k681[271];
+    float bladeOff = (draw - k681[2]) * k681[56];
+    float bcx = rcx + at.x * k681[56] + at.x * bladeOff;
+    float bcy = rcy + at.y * k681[56] + at.y * bladeOff;
+    float bcz = rcz + k681[295];
     struct { int idx; float cx, cy, cz, hx, hy, hz; } parts[4] = {
-        {razorTpCpu[0], lcx, lcy, lcz, 0.035f, 0.17f, 0.035f},
-        {razorTpCpu[1], rcx, rcy, rcz, 0.045f, 0.050f, 0.030f},
-        {razorTpCpu[2], bcx, bcy, bcz, 0.045f, 0.008f, 0.015f},
-        {razorTpCpu[3], lcx + right.x * 0.01f, lcy + right.y * 0.01f,
-         lcz + 0.038f, 0.035f, 0.002f, 0.002f},
+        {razorTpCpu[0], lcx, lcy, lcz, k681[316], k681[364], k681[316]},
+        {razorTpCpu[1], rcx, rcy, rcz, k681[519], k681[293], k681[301]},
+        {razorTpCpu[2], bcx, bcy, bcz, k681[519], k681[585], k681[291]},
+        {razorTpCpu[3], lcx + right.x * k681[274], lcy + right.y * k681[274],
+         lcz + k681[618], k681[316], k681[619], k681[619]},
     };
     float axR[3] = {right.x, right.y, right.z};
     float axU[3] = {up.x, up.y, up.z};
@@ -33177,11 +33266,11 @@ static void ghostAssignPick(int slot, const GhostPick *pk) {
     GhostUnit *u = &ghostMgr.u[slot];
     u->target = pk->idx;
     u->mode = pk->mode;
-    if (pk->mode == GHOST_MODE_INSPECT) u->inspectT = 0.0f;
+    if (pk->mode == GHOST_MODE_INSPECT) u->inspectT = k681[0];
     if (pk->mode == GHOST_MODE_WAIT && !ghostModeNoted[slot]) {
         ghostModeNoted[slot] = 1;
         showMsg("GEIST AM RINGRAND", "WARTET, BIS DU FERTIG BIST", "", "",
-                140, 230, 190, 2.6f, false);
+                140, 230, 190, k681[448], false);
     }
 }
 // Spawn-Hook aus razorFinishCut: Session-Schnitt kam herein.
@@ -33204,9 +33293,9 @@ static void ghostOnCut(int sessionCuts) {
     if (rouletteActive) { // Den-Gag: Geist ignoriert den Tisch (kein Chip-Klau)
         float dx = playerX - kRouletteX[rouletteSpot];
         float dy = playerY - kRouletteY[rouletteSpot];
-        if (dx * dx + dy * dy < 36.0f) l3 = "GEIST ZAEHLT NICHT MIT";
+        if (dx * dx + dy * dy < k681[275]) l3 = "GEIST ZAEHLT NICHT MIT";
     }
-    showMsg("SCHAMANENGEIST DA!", l2, l3, "", 140, 230, 190, 3.2f, false);
+    showMsg("SCHAMANENGEIST DA!", l2, l3, "", 140, 230, 190, k681[279], false);
     printf("ghost spawn slot=%d mode=%d target=%d session=%d x=%.1f y=%.1f\n",
            slot, pk.mode, pk.idx, sessionCuts, (double)ghostX[slot],
            (double)ghostY[slot]);
@@ -33442,12 +33531,12 @@ static void updateGhostTick(float dt, float elapsed) {
     }
 }
 static void razorFinishCut() {
-    razorChanActive = 0; razorChanProg = 0.0f; razorSfxStage = 0; razorDropDone = 0;
+    razorChanActive = 0; razorChanProg = k681[0]; razorSfxStage = 0; razorDropDone = 0;
     int witness = 0;
     for (int i = 0; i < numNpcs; i++) {
         if (npcs[i].dead) continue;
         float dx = playerX - npcs[i].curX, dy = playerY - npcs[i].curY;
-        if (dx * dx + dy * dy <= 16.0f) { witness = 1; break; }
+        if (dx * dx + dy * dy <= k681[14]) { witness = 1; break; }
     }
     if (witness) razorTryWitness(&razorSt);
     RazorFlags cf;
@@ -33463,9 +33552,9 @@ static void razorFinishCut() {
     if (cf.doctorNote) l4 = "ARZT NOTIERT: VIELE KLEINE SCHNITTE";
     else if (cf.tremorWarn) l4 = "HAND ZITTERT - ZIEL GENAUER HINSEHEN";
     showMsg("SCHNITT SITZT", "BLUTUNG 8 SEKUNDEN - VERBAND HILFT", l3, l4,
-            255, 90, 90, 2.6f, false);
+            255, 90, 90, k681[448], false);
     audioTone(2);
-    razorPulseT = 0.9f;
+    razorPulseT = k681[30];
     printf("razor cut cuts=%d dmg=%.0f session=%d tremor=%.2f stacks=%d hp=%.0f blood=%d witness=%d\n",
            razorSt.cuts, (double)cf.cutDmg, cf.session, (double)razorSt.tremor,
            razorSt.bleedStacks, (double)playerHp, razorSt.bloodDirty, witness);
@@ -36986,9 +37075,9 @@ static void updateDayLighting() {
     const DayKey *a = &kDayKeys[i];
     const DayKey *b = &kDayKeys[i + 1];
     float span = b->h - a->h;
-    float t = span > 0.001f ? (dayClock - a->h) / span : 0.0f;
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
+    float t = span > k681[35] ? (dayClock - a->h) / span : k681[0];
+    if (t < k681[0]) t = k681[0];
+    if (t > k681[1]) t = k681[1];
     skyZenR = dayLerpI(a->zenR, b->zenR, t);
     skyZenG = dayLerpI(a->zenG, b->zenG, t);
     skyZenB = dayLerpI(a->zenB, b->zenB, t);
@@ -37007,39 +37096,39 @@ static void updateDayLighting() {
     clearColor.blue = (uint8)horB;
     // Sonnenstand: Ost (morgens) ueber Sued nach West (abends);
     // Bogen 06:30..19:30 Uhr, danach unter dem Horizont.
-    float st = (dayClock - 6.5f) / 13.0f;
-    float az = st * 3.14159265f;
+    float st = (dayClock - k681[76]) / k681[54];
+    float az = st * k681[270];
     float sx = cosf(az);
-    float sy = -sinf(az) * 0.85f - 0.22f;
-    float sz = sinf(az) * 0.95f - 0.05f;
+    float sy = -sinf(az) * k681[53] - k681[52];
+    float sz = sinf(az) * k681[88] - k681[293];
     float sl = sqrtf(sx * sx + sy * sy + sz * sz);
-    if (sl < 1e-6f) { sx = 0.42f; sy = -0.32f; sz = 0.85f; sl = 1.0f; }
+    if (sl < k681[292]) { sx = k681[309]; sy = -k681[350]; sz = k681[53]; sl = k681[1]; }
     daySunDir[0] = sx / sl; daySunDir[1] = sy / sl; daySunDir[2] = sz / sl;
-    nightAmt = clampf((0.08f - daySunDir[2]) * 2.2f, 0.0f, 1.0f);
+    nightAmt = clampf((k681[21] - daySunDir[2]) * k681[45], k681[0], k681[1]);
     // Lichtton je Kanal: Sonnenfarbe, Golden-Hour-Waerme, Nachtblau.
-    dayLightR = 0.86f + 0.26f * ((float)sunColR / 255.0f) + warm * kRegen608[44] - nightAmt * 0.10f; // 608 Goldlicht
-    dayLightG = 0.86f + 0.20f * ((float)sunColG / 255.0f) - warm * 0.04f + nightAmt * 0.04f;
-    dayLightB = 0.84f + 0.22f * ((float)sunColB / 255.0f) - warm * kRegen608[45] + nightAmt * 0.18f; // 608 Goldlicht
-    dayLightR = clampf(dayLightR, 0.30f, 1.30f);
-    dayLightG = clampf(dayLightG, 0.30f, 1.30f);
-    dayLightB = clampf(dayLightB, 0.30f, 1.30f);
+    dayLightR = k681[440] + k681[51] * ((float)sunColR / k681[304]) + warm * kRegen608[44] - nightAmt * k681[23]; // 608 Goldlicht
+    dayLightG = k681[440] + k681[20] * ((float)sunColG / k681[304]) - warm * k681[272] + nightAmt * k681[272];
+    dayLightB = k681[312] + k681[52] * ((float)sunColB / k681[304]) - warm * kRegen608[45] + nightAmt * k681[22]; // 608 Goldlicht
+    dayLightR = clampf(dayLightR, k681[28], k681[360]);
+    dayLightG = clampf(dayLightG, k681[28], k681[360]);
+    dayLightB = clampf(dayLightB, k681[28], k681[360]);
     // Wetter ueber der Tagesphase: BEWOELKT/REGEN kuehler und dunkler,
     // Laternen und Fenster leuchten im Regen staerker (glowAmt).
-    if (weatherCool > 0.001f) {
+    if (weatherCool > k681[35]) {
         int hm = (horR + horG + horB) / 3;
         float cw = weatherCool * kRegen608[29]; // 608 staerker
-        horR = (int)(horR + (hm * 0.92f - (float)horR) * cw + 0.5f);
-        horG = (int)(horG + (hm * 0.97f - (float)horG) * cw + 0.5f);
-        horB = (int)(horB + (hm * 1.04f - (float)horB) * cw + 0.5f);
+        horR = (int)(horR + (hm * k681[355] - (float)horR) * cw + k681[2]);
+        horG = (int)(horG + (hm * k681[650] - (float)horG) * cw + k681[2]);
+        horB = (int)(horB + (hm * k681[345] - (float)horB) * cw + k681[2]);
         float zw = weatherCool * kRegen608[30]; // 608 staerker
-        skyZenR = (int)(skyZenR + (hm * 0.55f - (float)skyZenR) * zw + 0.5f);
-        skyZenG = (int)(skyZenG + (hm * 0.62f - (float)skyZenG) * zw + 0.5f);
-        skyZenB = (int)(skyZenB + (hm * 0.72f - (float)skyZenB) * zw + 0.5f);
-        if (weatherBlend608 > 0.001f) { // 608: Regen-Himmel dunkler/grauer (Dunst)
-            float dk1 = 1.0f - weatherBlend608 * kRegen608[27];
-            float dk2 = 1.0f - weatherBlend608 * kRegen608[28];
-            horR = (int)(horR * dk1 + 0.5f); horG = (int)(horG * dk1 + 0.5f); horB = (int)(horB * dk1 + 0.5f);
-            skyZenR = (int)(skyZenR * dk2 + 0.5f); skyZenG = (int)(skyZenG * dk2 + 0.5f); skyZenB = (int)(skyZenB * dk2 + 0.5f);
+        skyZenR = (int)(skyZenR + (hm * k681[87] - (float)skyZenR) * zw + k681[2]);
+        skyZenG = (int)(skyZenG + (hm * k681[3] - (float)skyZenG) * zw + k681[2]);
+        skyZenB = (int)(skyZenB + (hm * k681[362] - (float)skyZenB) * zw + k681[2]);
+        if (weatherBlend608 > k681[35]) { // 608: Regen-Himmel dunkler/grauer (Dunst)
+            float dk1 = k681[1] - weatherBlend608 * kRegen608[27];
+            float dk2 = k681[1] - weatherBlend608 * kRegen608[28];
+            horR = (int)(horR * dk1 + k681[2]); horG = (int)(horG * dk1 + k681[2]); horB = (int)(horB * dk1 + k681[2]);
+            skyZenR = (int)(skyZenR * dk2 + k681[2]); skyZenG = (int)(skyZenG * dk2 + k681[2]); skyZenB = (int)(skyZenB * dk2 + k681[2]);
         }
         if (horR < 0) horR = 0; else if (horR > 255) horR = 255;
         if (horG < 0) horG = 0; else if (horG > 255) horG = 255;
@@ -37048,10 +37137,10 @@ static void updateDayLighting() {
         if (skyZenG < 0) skyZenG = 0; else if (skyZenG > 255) skyZenG = 255;
         if (skyZenB < 0) skyZenB = 0; else if (skyZenB > 255) skyZenB = 255;
     }
-    dayLightR = clampf(dayLightR * weatherDim, 0.22f, 1.30f);
-    dayLightG = clampf(dayLightG * weatherDim, 0.22f, 1.30f);
-    dayLightB = clampf(dayLightB * weatherDim, 0.22f, 1.30f);
-    glowAmt = clampf(glowAmt + weatherGlowZusatz, 0.0f, 1.0f);
+    dayLightR = clampf(dayLightR * weatherDim, k681[52], k681[360]);
+    dayLightG = clampf(dayLightG * weatherDim, k681[52], k681[360]);
+    dayLightB = clampf(dayLightB * weatherDim, k681[52], k681[360]);
+    glowAmt = clampf(glowAmt + weatherGlowZusatz, k681[0], k681[1]);
     clearColor.red = (uint8)horR;
     clearColor.green = (uint8)horG;
     clearColor.blue = (uint8)horB;
@@ -37106,8 +37195,8 @@ static int s_triSoftCap = kTriBudget - kSilhouetteReserve;
 // nach den Grid-Details und duerfen nicht an der weichen
 // Grenze fallen, waehrend die Reserve noch frei ist.
 static bool boxIsBuildingSilhouette(const CpuBox *b) {
-    if (b->rad < 3.40f) return false;
-    if (b->hz >= 1.5f || b->cen[2] >= 4.0f) return true;
+    if (b->rad < k681[64]) return false;
+    if (b->hz >= k681[11] || b->cen[2] >= k681[44]) return true;
     // 365-welt: Boden unten schuetzen (kein fehlender Boden).
     // Echte Bodenebene cen[2]<=0.25 (Fussboden cen=-0.06,
     // Terrain/Strasse ~0) und grosse tiefe Platten (largeList,
@@ -37115,8 +37204,8 @@ static bool boxIsBuildingSilhouette(const CpuBox *b) {
     // renderFrame erst nach den Grid-Details emittiert und
     // faielen sonst an der weichen Grenze weg, obwohl die
     // 2048er-Reserve noch frei ist.
-    if (b->cen[2] <= 0.25f) return true;
-    if (b->rad > 48.0f && b->cen[2] < 2.0f) return true;
+    if (b->cen[2] <= k681[65]) return true;
+    if (b->rad > k681[66] && b->cen[2] < k681[31]) return true;
     return false;
 }
 // Gebaeude-Silhouette eines Meshes: Haeuser, Scheune, Silo - dieselbe
@@ -37205,10 +37294,10 @@ static void goldVals506(float *gold, float *fogMul, float *lift) {
     memcpy(&k0, &glowAmt, sizeof k0);
     memcpy(&k1, &nightAmt, sizeof k1);
     if (!gold506ok || k0 != gold506k0 || k1 != gold506k1) {
-        float g = glowAmt * (1.0f - nightAmt);
+        float g = glowAmt * (k681[1] - nightAmt);
         gold506v = g;
-        fogMul506v = g > 0.02f ? (1.0f - 0.45f * g) : 1.0f;
-        lift506v = 0.35f * g;
+        fogMul506v = g > k681[295] ? (k681[1] - k681[90] * g) : k681[1];
+        lift506v = k681[91] * g;
         gold506k0 = k0; gold506k1 = k1; gold506ok = true;
     }
     if (horR != horTexKey569R || horG != horTexKey569G || horB != horTexKey569B) { // 569: einmal je Horizontwert
@@ -37228,9 +37317,9 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
     InvBase506 *e = &invBaseCache506[h];
     if (!e->valid || e->r != baseR || e->g != baseG || e->b != baseB) {
         e->r = baseR; e->g = baseG; e->b = baseB;
-        e->ir = baseR > 0 ? (128.0f / (float)baseR) : 0.0f;
-        e->ig = baseG > 0 ? (128.0f / (float)baseG) : 0.0f;
-        e->ib = baseB > 0 ? (128.0f / (float)baseB) : 0.0f;
+        e->ir = baseR > 0 ? (k681[433] / (float)baseR) : k681[0];
+        e->ig = baseG > 0 ? (k681[433] / (float)baseG) : k681[0];
+        e->ib = baseB > 0 ? (k681[433] / (float)baseB) : k681[0];
         e->valid = true;
     }
     *ir = e->ir; *ig = e->ig; *ib = e->ib;
@@ -37238,19 +37327,19 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
 
 #include "feat_510.h" // 510: Proxy-Formen (Traktor/Anhaenger/Ultra/Fern-Haus)
 static inline float fogFactor(float depth) {
-    if (depth <= kFogStart) return 0.0f;
+    if (depth <= kFogStart) return k681[0];
     float f = (depth - kFogStart) * (kFogMax / k654[13]); // 654: Textur-Nebel Vollnebel erst 160 m (vorher 140 m) = weicherer Fernuebergang vor Cull 180 m
-    return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f); // RONNIE58-V58: Smoothstep wie V58 (Parallel-Linie linear verworfen)
+    return f >= k681[1] ? kFogMax : f*f*(k681[18]-k681[31]*f); // RONNIE58-V58: Smoothstep wie V58 (Parallel-Linie linear verworfen)
 }
 static inline float fogFactorMesh(float depth) { // 569m: Untexturiert-Nebel ab 76 m, Vollnebel 91 m (569i 40/65 zurueckgenommen, Platten unter 80 m frei)
-    if (depth <= 76.0f) return 0.0f;
-    float f = (depth - 76.0f) * (1.0f / k654[14]); // 654: Mesh-Nebel 76->140 m statt Vollnebel ab 91 m (kein harter Schnitt zum Textur-Nebel)
-    return f >= 1.0f ? 1.0f : f*f*(3.0f-2.0f*f);
+    if (depth <= k681[218]) return k681[0];
+    float f = (depth - k681[218]) * (k681[1] / k654[14]); // 654: Mesh-Nebel 76->140 m statt Vollnebel ab 91 m (kein harter Schnitt zum Textur-Nebel)
+    return f >= k681[1] ? k681[1] : f*f*(k681[18]-k681[31]*f);
 }
 static inline float fogFactorMeshStark(float depth) { // 569m: gruene Flaechen wie 569i ab 40 m, Vollnebel 65 m
-    if (depth <= 40.0f) return 0.0f;
-    float f = (depth - 40.0f) * (1.0f / k654[15]); // 654: Gruen-Nebel 40->100 m statt Vollnebel ab 65 m (Baeume blenden weich aus; LAB innen <40 m bleibt nebefrei)
-    return f >= 1.0f ? 1.0f : f*f*(3.0f-2.0f*f);
+    if (depth <= k681[107]) return k681[0];
+    float f = (depth - k681[107]) * (k681[1] / k654[15]); // 654: Gruen-Nebel 40->100 m statt Vollnebel ab 65 m (Baeume blenden weich aus; LAB innen <40 m bleibt nebefrei)
+    return f >= k681[1] ? k681[1] : f*f*(k681[18]-k681[31]*f);
 }
 static inline float fogFactorMeshFarbe(float depth, int r, int g, int b) { // 569m: nur gruene Untexturiert-Flaechen stark
     return (g - (r + b) / 2 > 25) ? fogFactorMeshStark(depth) : fogFactorMesh(depth);
@@ -37298,11 +37387,11 @@ static int s_bandKey569 = -2147483647 - 1;
 static void fillBands569r() {
     int key = horR * 16777619 ^ horG * 31 ^ horB * 131 ^ skyZenR * 17 ^ skyZenG * 13 ^ skyZenB * 7
         ^ sunColR * 5 ^ sunColG * 11 ^ sunColB * 19 ^ weatherState * 3
-        ^ (int)(nightAmt * 4096.0f) ^ (int)(skyHy578() * 16.0f); // 580g: reale Globals
+        ^ (int)(nightAmt * k681[442]) ^ (int)(skyHy578() * k681[14]); // 580g: reale Globals
     if (key == s_bandKey569) return;
     s_bandKey569 = key;
     for (int b = 0; b < 56; b++)
-        skyColor578(skyHy578() * (((float)b + 0.5f) * (1.0f / 56.0f)), &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]); // 582fix: Pixelzeile statt [0,1] (Alt: alle Baender = Zenit)
+        skyColor578(skyHy578() * (((float)b + k681[2]) * (k681[1] / k681[375])), &s_bandR569[b], &s_bandG569[b], &s_bandB569[b]); // 582fix: Pixelzeile statt [0,1] (Alt: alle Baender = Zenit)
 }
 static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
     fillBands569r(); // No-op, wenn updateDayLighting schon gefuellt hat (Key gleich)
@@ -37357,10 +37446,10 @@ static float planeDist(int plane, const float p[3]) {
 static inline unsigned int viewOutcode(const float p[3]) {
     unsigned int c = 0;
     if (p[2] < kNearZ) c |= 1u;
-    if (p[0] > p[2] * 0.7711f) c |= 2u;
-    if (p[0] < -p[2] * 0.7711f) c |= 4u;
-    if (p[1] > p[2] * 0.5398f) c |= 8u;
-    if (p[1] < -p[2] * 0.5398f) c |= 16u;
+    if (p[0] > p[2] * k681[262]) c |= 2u;
+    if (p[0] < -p[2] * k681[262]) c |= 4u;
+    if (p[1] > p[2] * k681[263]) c |= 8u;
+    if (p[1] < -p[2] * k681[263]) c |= 16u;
     if (p[2] > kFarZ) c |= 32u;
     return c;
 }
@@ -37507,12 +37596,12 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
 static inline void meadow478(uint8 *v, const float *p) {
     float x=viewEye[0]+p[0]*viewRight[0]+p[1]*viewUp[0]+p[2]*viewFwd[0];
     float y=viewEye[1]+p[0]*viewRight[1]+p[1]*viewUp[1]+p[2]*viewFwd[1];
-    float a=fabsf(x*0.017f+y*0.011f), b=fabsf(y*0.026f-x*0.006f);
-    float dry=fabsf(a-(int)a-0.5f)+fabsf(b-(int)b-0.5f)-0.5f;
-    if (p[2]>kFogStart) dry *= 1.0f-fogFactor(p[2]);
-    v[0]=(uint8)(v[0]*(1.0f+0.38f*dry));
-    v[1]=(uint8)(v[1]*(1.0f+0.16f*dry));
-    v[2]=(uint8)(v[2]*(1.0f-0.15f*dry));
+    float a=fabsf(x*k681[523]+y*k681[524]), b=fabsf(y*k681[525]-x*k681[294]);
+    float dry=fabsf(a-(int)a-k681[2])+fabsf(b-(int)b-k681[2])-k681[2];
+    if (p[2]>kFogStart) dry *= k681[1]-fogFactor(p[2]);
+    v[0]=(uint8)(v[0]*(k681[1]+k681[273]*dry));
+    v[1]=(uint8)(v[1]*(k681[1]+k681[24]*dry));
+    v[2]=(uint8)(v[2]*(k681[1]-k681[58]*dry));
 }
 static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                            const float ua[2], const float ub[2], const float uc[2],
@@ -37643,18 +37732,18 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
 // 1 Karo, 2 Streifen, 3 Bretter, 4 Stein, 5 Rauten, 6 Ziegel, 7 Quader.
 static void patternCell(int pattern, int i, int j, bool *alt, float *vary) {
     *alt = false;
-    *vary = 1.0f;
+    *vary = k681[1];
     switch (pattern) {
         case 1: *alt = ((i + j) & 1) != 0; *vary = *alt ? 0.90f : 1.03f; break;
         case 2: *alt = (j & 1) != 0; *vary = 0.94f + 0.05f * (i % 2); break;
         case 3: *alt = (i % 3) == 0; *vary = 0.88f + 0.06f * (i % 3); break;
         case 4: *alt = (((i * 7 + j * 13) % 11) < 3);
-                *vary = 0.86f + 0.06f * ((i * 5 + j * 3) % 3); break;
+                *vary = k681[440] + k681[56] * ((i * 5 + j * 3) % 3); break;
         case 5: *alt = (((i + j) & 1) == 0) && ((i % 3) == 0); *vary = 0.92f; break;
         case 6: *alt = (j & 1) != 0; *vary = *alt ? 0.92f : 1.02f;
-                if (((i + (j & 1)) % 3) == 0) *vary *= 0.82f; break; // Fuge
+                if (((i + (j & 1)) % 3) == 0) *vary *= k681[47]; break; // Fuge
         case 7: *alt = (((i * 3 + j * 5) % 4) == 0);
-                *vary = 0.88f + 0.05f * ((i + j * 2) % 3); break;
+                *vary = k681[560] + k681[293] * ((i + j * 2) % 3); break;
         default: break;
     }
 }
@@ -37776,14 +37865,14 @@ static int g_bxFloatOk  __attribute__((section(".bss")))= 0;
 // denselben Ausdruecken wie zur Laufzeit im Kopf, daher bitgleich.
 static void bxFloatBoot497(BxState *st) {
     int i, cell;
-    float half497 = BX_CELL_SIZE * 0.5f;
+    float half497 = BX_CELL_SIZE * k681[2];
     g_bxFloatOk = 0;
     if (!st || !st->ready) return;
     for (i = 0; i < st->numGrid && i < BX_MAX_BOXES; i++) {
-        float rad497 = (float)st->proxQr[i] * 0.25f;
-        g_bxProxFx[i] = (float)st->proxQx[i] * 0.25f;
-        g_bxProxFy[i] = (float)st->proxQy[i] * 0.25f;
-        g_bxProxFz[i] = (float)st->proxQz[i] * 0.25f;
+        float rad497 = (float)st->proxQr[i] * k681[65];
+        g_bxProxFx[i] = (float)st->proxQx[i] * k681[65];
+        g_bxProxFy[i] = (float)st->proxQy[i] * k681[65];
+        g_bxProxFz[i] = (float)st->proxQz[i] * k681[65];
         g_bxProxRadF[i] = rad497;
         g_bxProxTierD[i] = bxTierMaxD(rad497);
     }
@@ -37792,19 +37881,19 @@ static void bxFloatBoot497(BxState *st) {
         int gy497 = cell / BX_COLS;
         float minX497 = -BX_WORLD_HALF + (float)gx497 * BX_CELL_SIZE;
         float minY497 = -BX_WORLD_HALF + (float)gy497 * BX_CELL_SIZE;
-        float cmax497 = (float)st->cellMaxQ[cell] * 0.25f;
+        float cmax497 = (float)st->cellMaxQ[cell] * k681[65];
         float lim497 = bxTierR(cmax497);
-        float zlo497 = (float)st->cellZMin[cell] * 0.25f;
-        float zhi497 = (float)st->cellZMax[cell] * 0.25f;
+        float zlo497 = (float)st->cellZMin[cell] * k681[65];
+        float zhi497 = (float)st->cellZMax[cell] * k681[65];
         g_bxCellCx[cell] = minX497 + half497;
         g_bxCellCy[cell] = minY497 + half497;
-        g_bxCellCzMid[cell] = (zlo497 + zhi497) * 0.5f;
-        g_bxCellHz[cell] = (zhi497 - zlo497) * 0.5f;
-        g_bxCellLim2[cell] = (lim497 + 0.5f) * (lim497 + 0.5f); // 517c-HART1: Radiusgrenze um Reuse-Drift (<=0,5 m) geweitet, einzige Lesestelle in bxCollect497
+        g_bxCellCzMid[cell] = (zlo497 + zhi497) * k681[2];
+        g_bxCellHz[cell] = (zhi497 - zlo497) * k681[2];
+        g_bxCellLim2[cell] = (lim497 + k681[2]) * (lim497 + k681[2]); // 517c-HART1: Radiusgrenze um Reuse-Drift (<=0,5 m) geweitet, einzige Lesestelle in bxCollect497
         g_bxCellMaxDpl[cell] = bxTierMaxD(cmax497) + cmax497 + BX_PLANE_MARGIN;
         g_bxCellNear[cell] = -(cmax497 + BX_PLANE_MARGIN);
-        g_bxCellSideX[cell] = 1.27f * cmax497 + BX_PLANE_MARGIN;
-        g_bxCellSideY[cell] = 1.14f * cmax497 + BX_PLANE_MARGIN;
+        g_bxCellSideX[cell] = k681[267] * cmax497 + BX_PLANE_MARGIN;
+        g_bxCellSideY[cell] = k681[268] * cmax497 + BX_PLANE_MARGIN;
     }
     g_bxFloatOk = 1;
 }
@@ -37828,12 +37917,12 @@ static int bxCollect497(BxState *st,
     if (gy0 < 0) gy0 = 0;
     if (gx1 >= BX_COLS) gx1 = BX_COLS - 1;
     if (gy1 >= BX_CELLS / BX_COLS) gy1 = BX_CELLS / BX_COLS - 1;
-    a2x = rx - 0.7711f * fx; a2y = ry - 0.7711f * fy; a2z = rz - 0.7711f * fz;
-    a3x = -rx - 0.7711f * fx; a3y = -ry - 0.7711f * fy; a3z = -rz - 0.7711f * fz;
-    a4x = ux - 0.5398f * fx; a4y = uy - 0.5398f * fy; a4z = uz - 0.5398f * fz;
-    a5x = -ux - 0.5398f * fx; a5y = -uy - 0.5398f * fy; a5z = -uz - 0.5398f * fz;
+    a2x = rx - k681[262] * fx; a2y = ry - k681[262] * fy; a2z = rz - k681[262] * fz;
+    a3x = -rx - k681[262] * fx; a3y = -ry - k681[262] * fy; a3z = -rz - k681[262] * fz;
+    a4x = ux - k681[263] * fx; a4y = uy - k681[263] * fy; a4z = uz - k681[263] * fz;
+    a5x = -ux - k681[263] * fx; a5y = -uy - k681[263] * fy; a5z = -uz - k681[263] * fz;
     for (gy = gy0; gy <= gy1; gy++) {
-        float minY497 = g_bxCellCy[gy * BX_COLS] - 16.0f;
+        float minY497 = g_bxCellCy[gy * BX_COLS] - k681[14];
         float maxY497 = minY497 + BX_CELL_SIZE;
         float py497 = camY < minY497 ? minY497 : (camY > maxY497 ? maxY497 : camY);
         float dy497 = py497 - camY;
@@ -37843,7 +37932,7 @@ static int bxCollect497(BxState *st,
             float minX497, maxX497, px497, dx497;
             float ccx, ccy, ccz, hz497, ctr, ext, lo, hi;
             if (st->cellCount[cell] == 0) continue;
-            minX497 = g_bxCellCx[cell] - 16.0f;
+            minX497 = g_bxCellCx[cell] - k681[14];
             maxX497 = minX497 + BX_CELL_SIZE;
             px497 = camX < minX497 ? minX497 : (camX > maxX497 ? maxX497 : camX);
             dx497 = px497 - camX;
@@ -37854,27 +37943,27 @@ static int bxCollect497(BxState *st,
             hz497 = g_bxCellHz[cell];
             // 2. Nah-Ebene (f)
             ctr = fx * ccx + fy * ccy + fz * ccz;
-            ext = (fx < 0.0f ? -fx : fx) * 16.0f + (fy < 0.0f ? -fy : fy) * 16.0f +
-                  (fz < 0.0f ? -fz : fz) * hz497;
-            if (ctr + ext < g_bxCellNear[cell] - 2.4f) continue; // 517c: Toleranzrand (s. bxReuse517c)
-            if (ctr - ext > g_bxCellMaxDpl[cell] + 2.4f) continue; // 517c
+            ext = (fx < k681[0] ? -fx : fx) * k681[14] + (fy < k681[0] ? -fy : fy) * k681[14] +
+                  (fz < k681[0] ? -fz : fz) * hz497;
+            if (ctr + ext < g_bxCellNear[cell] - k681[264]) continue; // 517c: Toleranzrand (s. bxReuse517c)
+            if (ctr - ext > g_bxCellMaxDpl[cell] + k681[264]) continue; // 517c
             // 4. Seiten-Ebenen
             ctr = a2x * ccx + a2y * ccy + a2z * ccz;
-            ext = (a2x < 0.0f ? -a2x : a2x) * 16.0f + (a2y < 0.0f ? -a2y : a2y) * 16.0f +
-                  (a2z < 0.0f ? -a2z : a2z) * hz497;
-            if (ctr - ext > g_bxCellSideX[cell] + 4.3f) continue; // 517c: Toleranzrand
+            ext = (a2x < k681[0] ? -a2x : a2x) * k681[14] + (a2y < k681[0] ? -a2y : a2y) * k681[14] +
+                  (a2z < k681[0] ? -a2z : a2z) * hz497;
+            if (ctr - ext > g_bxCellSideX[cell] + k681[265]) continue; // 517c: Toleranzrand
             ctr = a3x * ccx + a3y * ccy + a3z * ccz;
-            ext = (a3x < 0.0f ? -a3x : a3x) * 16.0f + (a3y < 0.0f ? -a3y : a3y) * 16.0f +
-                  (a3z < 0.0f ? -a3z : a3z) * hz497;
-            if (ctr - ext > g_bxCellSideX[cell] + 4.3f) continue; // 517c
+            ext = (a3x < k681[0] ? -a3x : a3x) * k681[14] + (a3y < k681[0] ? -a3y : a3y) * k681[14] +
+                  (a3z < k681[0] ? -a3z : a3z) * hz497;
+            if (ctr - ext > g_bxCellSideX[cell] + k681[265]) continue; // 517c
             ctr = a4x * ccx + a4y * ccy + a4z * ccz;
-            ext = (a4x < 0.0f ? -a4x : a4x) * 16.0f + (a4y < 0.0f ? -a4y : a4y) * 16.0f +
-                  (a4z < 0.0f ? -a4z : a4z) * hz497;
-            if (ctr - ext > g_bxCellSideY[cell] + 4.3f) continue; // 517c
+            ext = (a4x < k681[0] ? -a4x : a4x) * k681[14] + (a4y < k681[0] ? -a4y : a4y) * k681[14] +
+                  (a4z < k681[0] ? -a4z : a4z) * hz497;
+            if (ctr - ext > g_bxCellSideY[cell] + k681[265]) continue; // 517c
             ctr = a5x * ccx + a5y * ccy + a5z * ccz;
-            ext = (a5x < 0.0f ? -a5x : a5x) * 16.0f + (a5y < 0.0f ? -a5y : a5y) * 16.0f +
-                  (a5z < 0.0f ? -a5z : a5z) * hz497;
-            if (ctr - ext > g_bxCellSideY[cell] + 4.3f) continue; // 517c
+            ext = (a5x < k681[0] ? -a5x : a5x) * k681[14] + (a5y < k681[0] ? -a5y : a5y) * k681[14] +
+                  (a5z < k681[0] ? -a5z : a5z) * hz497;
+            if (ctr - ext > g_bxCellSideY[cell] + k681[265]) continue; // 517c
             begin = st->cellStart[cell];
             end = begin + st->cellCount[cell];
             for (k = begin; k < end; k++) {
@@ -37884,13 +37973,13 @@ static int bxCollect497(BxState *st,
                 dy = g_bxProxFy[k] - camY;
                 dz = g_bxProxFz[k] - camZ;
                 vz = dx * fx + dy * fy + dz * fz;
-                if (vz + rad497 < 0.12f - BX_PROX_EPS - 1.9f) continue; // 517c: Toleranzrand
-                if (vz - rad497 > g_bxProxTierD[k] + BX_PROX_EPS + 1.9f) continue; // 517c
+                if (vz + rad497 < k681[266] - BX_PROX_EPS - k681[98]) continue; // 517c: Toleranzrand
+                if (vz - rad497 > g_bxProxTierD[k] + BX_PROX_EPS + k681[98]) continue; // 517c
                 vx = dx * rx + dy * ry + dz * rz;
-                if (fabsf(vx) > vz * 0.7711f + rad497 * 1.27f + BX_PROX_SIDE_EPS + 3.4f) // 517c
+                if (fabsf(vx) > vz * k681[262] + rad497 * k681[267] + BX_PROX_SIDE_EPS + k681[64]) // 517c
                     continue;
                 vy = dx * ux + dy * uy + dz * uz;
-                if (fabsf(vy) > vz * 0.5398f + rad497 * 1.14f + BX_PROX_SIDE_EPS + 3.4f) // 517c
+                if (fabsf(vy) > vz * k681[263] + rad497 * k681[268] + BX_PROX_SIDE_EPS + k681[64]) // 517c
                     continue;
                 if (st->candGridNum < BX_MAX_BOXES)
                     st->candGrid[st->candGridNum++] = (unsigned short)k;
@@ -37940,13 +38029,13 @@ static bool bxReuse517c(const BxState *st,
     dx = camX - st->candCam[0];
     dy = camY - st->candCam[1];
     dz = camZ - st->candCam[2];
-    if (!(dx * dx + dy * dy + dz * dz <= 0.25f)) return false;
+    if (!(dx * dx + dy * dy + dz * dz <= k681[65])) return false;
     dot = fx * st->candCam[3] + fy * st->candCam[4] + fz * st->candCam[5];
-    if (!(dot >= 0.99999f)) return false;
+    if (!(dot >= k681[269])) return false;
     dot = rx * st->candCam[6] + ry * st->candCam[7] + rz * st->candCam[8];
-    if (!(dot >= 0.99999f)) return false;
+    if (!(dot >= k681[269])) return false;
     dot = ux * st->candCam[9] + uy * st->candCam[10] + uz * st->candCam[11];
-    if (!(dot >= 0.99999f)) return false;
+    if (!(dot >= k681[269])) return false;
     return true;
 }
 static void bxLargeRebuild517c(BxState *st,
@@ -38072,12 +38161,12 @@ static inline void boxProjCorner456(float vc[][3], float *bsx, float *bsy,
     if ((*projMask & (1 << i)) != 0) return;
     *projMask |= (1 << i);
     float vz = vc[i][2];
-    float invZ = 1.0f / vz;
+    float invZ = k681[1] / vz;
     bq[i] = invZ;
-    bsx[i] = 320.0f + kFocal * vc[i][0] * invZ;
-    bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
-    bpx[i] = (int)(bsx[i] * 16.0f + 32768.0f); // 497-PKTINT: einmal je Ecke
-    bpy[i] = (int)(bsy[i] * 16.0f + 32768.0f);
+    bsx[i] = k681[67] + kFocal * vc[i][0] * invZ;
+    bsy[i] = k681[68] - kFocal * vc[i][1] * invZ;
+    bpx[i] = (int)(bsx[i] * k681[14] + k681[69]); // 497-PKTINT: einmal je Ecke
+    bpy[i] = (int)(bsy[i] * k681[14] + k681[69]);
     bgz[i] = gsZFromInvZ(invZ);
 }
 // 517d: Gold-/InvBase-Werte je Box statt je Quad fuellen (bitidentisch:
@@ -38522,9 +38611,9 @@ struct House493 {
             pushTriView(p[0],p[1],p[2],n,r,g,h);
             if(!tri)pushTriView(p[0],p[2],p[3],n,r,g,h);
         }else{
-            float s[4][2]={{u,v},{U,v},{tri?(u+U)*.5f:U-inset,V},{u+inset,V}};
-            pushTriViewTex(p[0],p[1],p[2],s[0],s[1],s[2],n,r,g,h,mat,128,128,128,1.0f,1.0f,1.0f);
-            if(!tri)pushTriViewTex(p[0],p[2],p[3],s[0],s[2],s[3],n,r,g,h,mat,128,128,128,1.0f,1.0f,1.0f);
+            float s[4][2]={{u,v},{U,v},{tri?(u+U)*k681[2]:U-inset,V},{u+inset,V}};
+            pushTriViewTex(p[0],p[1],p[2],s[0],s[1],s[2],n,r,g,h,mat,128,128,128,k681[1],k681[1],k681[1]);
+            if(!tri)pushTriViewTex(p[0],p[2],p[3],s[0],s[2],s[3],n,r,g,h,mat,128,128,128,k681[1],k681[1],k681[1]);
         }
     }
     void panel(float a,float b,float z,float t,float f,int col,int tex=-1,int cell=-1){
@@ -38563,7 +38652,7 @@ struct House493 {
     }
     void opening(float a,float b,float z,float t,float f,int cell,bool detail,bool jambs){
         bool isDoor575=(cell==2||cell==3);
-        float back=detail?f-.14f:f+.055f;
+        float back=detail?f-k681[27]:f+k681[280];
         if(isDoor575&&detNear575)panel(a,b,z,t,back,0x8a6a4a,TEX_WOOD); // 575: Tuerblatt Holz (570-Ersatz)
         else panel(a,b,z,t,back,cell==1?0x808080:0x929292,TEX_SIGN,cell);
         if(jambs){
@@ -38634,20 +38723,20 @@ struct House493 {
         }
         ex=(viewEye[0]-x)*cs+(viewEye[1]-y)*sn;
         ey=(viewEye[1]-y)*cs-(viewEye[0]-x)*sn;
-        float W=b->w*.5f,D=b->d*.5f;
+        float W=b->w*k681[2],D=b->d*k681[2];
         Kind493 kind=code<0?kind493(b):(Kind493)(code%5);
         bool home=kind==HOME493,open=kind==CARPORT493;
         bool timber=home && seed%5==1,hip=code<0?(home && seed%3==0):(code/5==1);
-        float H=hOverride>0.0f?hOverride:(b->hoehe>.5f?b->hoehe:5.95f); // 523-A1
-        float rise=clampf(D*(home?.77f:kind==HALL493?.21f:.42f),.5f,home?4.8f:3.2f);
-        if(code>=10)rise=.08f;
-        if(code>=0 && code<10 && b->sg>0 && b->sg<=192)rise=b->sg*.025f; // 477 roof height in 25 mm steps (505 guard)
-        float X=W+.36f,Y=D+.42f,T=H+rise,E=D<0.1f?H:H-rise*.42f/D;
-        float R=hip?X-clampf(.84f*Y,.3f,.64f*X):X;
+        float H=hOverride>k681[0]?hOverride:(b->hoehe>k681[2]?b->hoehe:k681[306]); // 523-A1
+        float rise=clampf(D*(home?k681[307]:kind==HALL493?k681[308]:k681[309]),k681[2],home?k681[33]:k681[279]);
+        if(code>=10)rise=k681[21];
+        if(code>=0 && code<10 && b->sg>0 && b->sg<=192)rise=b->sg*k681[310]; // 477 roof height in 25 mm steps (505 guard)
+        float X=W+k681[311],Y=D+k681[309],T=H+rise,E=D<k681[23]?H:H-rise*k681[309]/D;
+        float R=hip?X-clampf(k681[312]*Y,k681[28],k681[313]*X):X;
         float dx=fabsf(ex)-W,dy=fabsf(ey)-D;
         float dist=(dx>0?dx*dx:0)+(dy>0?dy*dy:0);
         bool close=dist<30*30; // 575: Details bis 30 m (kein Pop-in darunter)
-        bool timberNear=timber&&dist<2025.0f; // 505: Fachwerk-Zutaten nur nah
+        bool timberNear=timber&&dist<k681[314]; // 505: Fachwerk-Zutaten nur nah
         int mat=timber?TEX_PLASTER:kind==HALL493?TEX_METAL:(seed%3==2?TEX_PLASTER:TEX_BRICK);
         int tint=mat==TEX_PLASTER?(timber?0x938e82:0x88857c):seed%2?0x907c71:0x757675;
         int cap=s_triSoftCap;budgetCap505=cap;
@@ -38658,13 +38747,13 @@ struct House493 {
         detNear575=close; detMid575=(dist<K575_5625p0f); wallMat575=mat; doorU575=K575_1e9f; // 575: Detailstufen
         int triVor575=numCpuTris; // 575: Poly-Bilanz
         s_triSoftCap=kTriBudget;
-        int pside650=-1; float pA650=0.0f,pF650=0.0f; int pTint650=0,pMat650=TEX_BRICK; int sT0_650=numCpuTris, sD0_650=droppedCpuTris; // 650b-M2: Seiten-Rollback
+        int pside650=-1; float pA650=k681[0],pF650=k681[0]; int pTint650=0,pMat650=TEX_BRICK; int sT0_650=numCpuTris, sD0_650=droppedCpuTris; // 650b-M2: Seiten-Rollback
         for(side=0;side<4;side++){
             if(pside650>=0 && droppedCpuTris!=sD0_650){ numCpuTris=sT0_650; droppedCpuTris=sD0_650; int saveSide650=side; side=pside650;
-                if(pside650<2){ float L650=sqrtf(Y*Y+(T-E)*(T-E)); face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,L650*.5f,X,0,(X-R)*.5f); }
-                else if(hip){ face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*.5f,Y,0,0,true); }
+                if(pside650<2){ float L650=sqrtf(Y*Y+(T-E)*(T-E)); face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,L650*k681[2],X,0,(X-R)*k681[2]); }
+                else if(hip){ face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*k681[2],Y,0,0,true); }
                 if(pside650>=2&&!hip)face(wall(-pA650,pF650,H),wall(pA650,pF650,H),wall(0,pF650,T),wall(0,pF650,T),pTint650,pMat650,-pA650/texTileWorld[pMat650],-H/texTileWorld[pMat650],pA650/texTileWorld[pMat650],-T/texTileWorld[pMat650],0,true);
-                panel(-pA650,pA650,0.0f,H,pF650,pTint650,pMat650);
+                panel(-pA650,pA650,k681[0],H,pF650,pTint650,pMat650);
                 side=saveSide650; }
             sT0_650=numCpuTris; sD0_650=droppedCpuTris;
             float s=(side&1)?-1:1;
@@ -38672,17 +38761,17 @@ struct House493 {
             pside650=side; pA650=A; pF650=F; pTint650=tint; pMat650=mat; // 650b-M2
             curA553b=A;curF553b=F;curH553b=H; // 553b panelAO
             float sun=s*(side<2?cs*daySunDir[1]-sn*daySunDir[0]:cs*daySunDir[0]+sn*daySunDir[1]);
-            shade=dayAmb+daySunI*.42f*clampf(.55f*daySunDir[2]+.8f*sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
+            shade=dayAmb+daySunI*k681[309]*clampf(k681[87]*daySunDir[2]+k681[305]*sun,0,1); if(shade>k681[59])shade=k681[59]; // 67z Kit-Weiss-Klemme
             int roof=kind==HALL493?TEX_METAL:TEX_ROOF;
             int rc=seed%4?0x978073:0x555f70;
             // 572p: Kit-Dach-Cull entfernt (Fernhang bei Schraegsicht sichtbar -> Loch)
             if(side<2){
                 float L=sqrtf(Y*Y+(T-E)*(T-E));
-                face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),rc,roof,0,L*.5f,X,0,(X-R)*.5f);
-                panel(-X,X,E-.135f,E+.01f,Y,0x453e39);
+                face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),rc,roof,0,L*k681[2],X,0,(X-R)*k681[2]);
+                panel(-X,X,E-k681[315],E+k681[274],Y,0x453e39);
                 if(close && eye>F){
                     if(detNear575)face(wall(-X,Y,E-K575_p135f),wall(X,Y,E-K575_p135f),wall(X,Y-K575_p15f,E-K575_p135f),wall(-X,Y-K575_p15f,E-K575_p135f),0x302a26,-1,0,0,0,0);
-                    panel(-X,X,E-.035f,E+.012f,Y+.018f,0x938777);
+                    panel(-X,X,E-k681[316],E+k681[101],Y+k681[317],0x938777);
                 }
                 if((detNear575||detMid575)&&eye>Y){ // 575: Halbrund-Rinne an der Traufe (nur sichtbare Seite)
                     float gy0=Y+K575_0p10f,gz575=E-K575_0p13f; // Rinnenmitte: 10 cm vor Dachkante, unter Traufband
@@ -38702,13 +38791,13 @@ struct House493 {
                     }
                 }
             }else if(hip){
-                face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),rc,roof,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*.5f,Y,0,0,true);
-                panel(-Y,Y,E-.135f,E+.01f,X,0x453e39);
-                { float c572=clampf(.84f*Y,.3f,.64f*X); float d572=rise*((1.0f+.42f/D)*.36f/c572-.42f/D);
-                  float s572=d572+.02f; if(s572<.02f)s572=.02f; if(s572>.14f)s572=.14f;
+                face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),rc,roof,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*k681[2],Y,0,0,true);
+                panel(-Y,Y,E-k681[315],E+k681[274],X,0x453e39);
+                { float c572=clampf(k681[312]*Y,k681[28],k681[313]*X); float d572=rise*((k681[1]+k681[309]/D)*k681[311]/c572-k681[309]/D);
+                  float s572=d572+k681[295]; if(s572<k681[295])s572=k681[295]; if(s572>k681[27])s572=k681[27];
                   panel(-A,A,H,H+s572,F,tint,mat); } // 572: Hip-Ecke, Wandkopf bis Dachflaeche
             }
-            shade=dayAmb+daySunI*.42f*clampf(sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
+            shade=dayAmb+daySunI*k681[309]*clampf(sun,0,1); if(shade>k681[59])shade=k681[59]; // 67z Kit-Weiss-Klemme
             if(side>=2&&!hip){
                 face(wall(-A,F,H),wall(A,F,H),wall(0,F,T),wall(0,F,T),tint,mat,-A/texTileWorld[mat],-H/texTileWorld[mat],A/texTileWorld[mat],-T/texTileWorld[mat],0,true);
                 { float sxw=side==2?W:-W; float sxx=side==2?X:-X; float sxr=side==2?R:-R;
@@ -38719,67 +38808,67 @@ struct House493 {
             if(eye<=F && !open)continue;
             // Cull off-screen facades before constructing recessed bays.
             if(close && !open){
-                float p[3];view(wall(-A-.2f,F,-.25f),p);unsigned outside=viewOutcode(p);
+                float p[3];view(wall(-A-k681[20],F,-k681[65]),p);unsigned outside=viewOutcode(p);
                 if(outside){
-                    view(wall(A+.2f,F,-.25f),p);outside&=viewOutcode(p);
-                    view(wall(-A-.2f,F,T),p);outside&=viewOutcode(p);
-                    view(wall(A+.2f,F,T),p);outside&=viewOutcode(p);
+                    view(wall(A+k681[20],F,-k681[65]),p);outside&=viewOutcode(p);
+                    view(wall(-A-k681[20],F,T),p);outside&=viewOutcode(p);
+                    view(wall(A+k681[20],F,T),p);outside&=viewOutcode(p);
                     if(outside){
-                        view(wall(-A-.2f,F+.12f,-.25f),p);outside&=viewOutcode(p);
-                        view(wall(A+.2f,F+.12f,-.25f),p);outside&=viewOutcode(p);
-                        view(wall(-A-.2f,F+.12f,T),p);outside&=viewOutcode(p);
-                        view(wall(A+.2f,F+.12f,T),p);outside&=viewOutcode(p);
+                        view(wall(-A-k681[20],F+k681[266],-k681[65]),p);outside&=viewOutcode(p);
+                        view(wall(A+k681[20],F+k681[266],-k681[65]),p);outside&=viewOutcode(p);
+                        view(wall(-A-k681[20],F+k681[266],T),p);outside&=viewOutcode(p);
+                        view(wall(A+k681[20],F+k681[266],T),p);outside&=viewOutcode(p);
                         if(outside)continue;
                     }
                 }
             }
-            shade=dayAmb+daySunI*.42f*clampf(sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
+            shade=dayAmb+daySunI*k681[309]*clampf(sun,0,1); if(shade>k681[59])shade=k681[59]; // 67z Kit-Weiss-Klemme
             if(open){
-                for(int j=-1;j<=1;j+=2)panel(j*(A-.13f)-.09f,j*(A-.13f)+.09f,0,H,F,0x725542);
-                panel(-A,A,H-.24f,H,F,0x705543);
+                for(int j=-1;j<=1;j+=2)panel(j*(A-k681[318])-k681[29],j*(A-k681[318])+k681[29],0,H,F,0x725542);
+                panel(-A,A,H-k681[26],H,F,0x705543);
                 continue;
             }
             if(timberNear && side>=2 && !hip){
-                panel(-.095f,.095f,H,T-.09f,F+.03f,0x563a2d);
+                panel(-k681[319],k681[319],H,T-k681[29],F+k681[301],0x563a2d);
                 for(int k=-1;k<=1;k+=2){
-                    float j=k*A*.65f;
-                    face(wall(j,F+.03f,H),wall(j+.13f,F+.03f,H),
-                         wall(.13f,F+.03f,T-.27f),wall(0,F+.03f,T-.27f),0x52382a,-1,0,0,0,0);
+                    float j=k*A*k681[320];
+                    face(wall(j,F+k681[301],H),wall(j+k681[318],F+k681[301],H),
+                         wall(k681[318],F+k681[301],T-k681[321]),wall(0,F+k681[301],T-k681[321]),0x52382a,-1,0,0,0,0);
                 }
             }
-            int rows=home&&H>5.25f?2:1;
-            int bays=home?(A>=6.5f?5:A>=3.0f?3:1):1;
+            int rows=home&&H>k681[322]?2:1;
+            int bays=home?(A>=k681[76]?5:A>=k681[18]?3:1):1;
             float pitch=2*A/bays;
             bool front=side==(b->tuerNord?0:1);
             if(kind==BARN493 || kind==HALL493)front=side>=2;
-            bool details=close&&pitch>2.2f&&H>=2.55f; // 505 (R1-S1): Schwelle angehoben
+            bool details=close&&pitch>k681[45]&&H>=k681[323]; // 505 (R1-S1): Schwelle angehoben
             // Shared wall/plinth edge. No nearly coplanar faces on Z16.
-            float lower=.34f; // 510: Sockel ohne 80-m-Sprung (475-Rest)
+            float lower=k681[324]; // 510: Sockel ohne 80-m-Sprung (475-Rest)
             if(!details)panelAO(-A,A,lower,H,tint,mat); // 553b
             if(lower>0){
-                if(!front || pitch<1.4f || H<2.35f)panel(-A,A,-.18f,lower,F,0x675f56);
+                if(!front || pitch<k681[325] || H<k681[326])panel(-A,A,-k681[22],lower,F,0x675f56);
                 else {
-                    float gap=home?.6f:clampf(A*.55f,.65f,3.2f);
-                    if(gap>pitch*.43f)gap=pitch*.43f;
-                    panel(-A,-gap,-.18f,lower,F,0x675f56);
-                    panel(gap,A,-.18f,lower,F,0x675f56);
-                    panel(-gap,gap,-.18f,.025f,F,0x675f56);
+                    float gap=home?k681[289]:clampf(A*k681[87],k681[320],k681[279]);
+                    if(gap>pitch*k681[327])gap=pitch*k681[327];
+                    panel(-A,-gap,-k681[22],lower,F,0x675f56);
+                    panel(gap,A,-k681[22],lower,F,0x675f56);
+                    panel(-gap,gap,-k681[22],k681[310],F,0x675f56);
                 }
-                if(side<2&&dist<2025.0f)panel(-A+.12f,-A+.23f,.08f,H,F+.09f,0x535553);
+                if(side<2&&dist<k681[314])panel(-A+k681[266],-A+k681[328],k681[21],H,F+k681[29],0x535553);
             }
             for(int j=0;j<rows;j++){
                 float base=j*H/rows,top=(j+1)*H/rows;
                 for(int i=0;i<bays;i++){
-                    float a=-A+pitch*i,m=a+pitch*.5f;
+                    float a=-A+pitch*i,m=a+pitch*k681[2];
                     bool door=front&&i==bays/2&&!j;
                     if(door)doorU575=m; // 575: Tuerachse (Fallrohr/Vordach)
-                    if((!home&&!door)||pitch<1.4f||H<2.35f){
+                    if((!home&&!door)||pitch<k681[325]||H<k681[326]){
                         if(details)panelAO(a,a+pitch,j?base:lower,top,tint,mat); // 553b
                         continue;
                     }
-                    float hw=home?(door?.6f:.67f):clampf(A*.55f,.65f,3.2f);
-                    if(hw>pitch*.43f)hw=pitch*.43f;
-                    float z=base+(door?.025f:.85f),t=base+(door?(home?2.27f:clampf(H-.22f,2,4.6f)):2.22f);
+                    float hw=home?(door?k681[289]:k681[329]):clampf(A*k681[87],k681[320],k681[279]);
+                    if(hw>pitch*k681[327])hw=pitch*k681[327];
+                    float z=base+(door?k681[310]:k681[53]),t=base+(door?(home?k681[330]:clampf(H-k681[52],2,k681[331])):k681[332]);
                     if(details){
                         panelAO(a,m-hw,j?base:lower,top,tint,mat); // 553b
                         panelAO(m+hw,a+pitch,j?base:lower,top,tint,mat); // 553b
@@ -38787,18 +38876,18 @@ struct House493 {
                         panelAO(m-hw,m+hw,t,top,tint,mat); // 553b
                     }
                     opening(m-hw,m+hw,z,t,F,door?(home?2:3):((seed+i+j+side)%3&&nightAmt>K575_p4f?1:0),details,details&&numCpuTris<budgetCap505-64);
-                    if(timberNear)panel(a,a+.14f,base,top,F+.035f,0x503629);
+                    if(timberNear)panel(a,a+k681[27],base,top,F+k681[316],0x503629);
                 }
-                if(timberNear)panel(-A,A,top-.18f,top,F+.04f,0x503629);
+                if(timberNear)panel(-A,A,top-k681[22],top,F+k681[272],0x503629);
             }
             if(rows==2&&(detNear575||detMid575))panel(-A,A,H*K575_p5f-K575_p07f,H*K575_p5f+K575_p07f,F+K575_p035f,0xb5a996); // 575: Geschossband
             if(detNear575){panel(-A-K575_p02f,-A+K575_p22f,lower,H,F+K575_p03f,0xa89888);panel(A-K575_p22f,A+K575_p02f,lower,H,F+K575_p03f,0xa89888);} // 575: Eckpilaster nah
         }
         if(pside650>=0 && droppedCpuTris!=sD0_650){ numCpuTris=sT0_650; droppedCpuTris=sD0_650; int saveSide650=side; side=pside650;
-                if(pside650<2){ float L650=sqrtf(Y*Y+(T-E)*(T-E)); face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,L650*.5f,X,0,(X-R)*.5f); }
-                else if(hip){ face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*.5f,Y,0,0,true); }
+                if(pside650<2){ float L650=sqrtf(Y*Y+(T-E)*(T-E)); face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,L650*k681[2],X,0,(X-R)*k681[2]); }
+                else if(hip){ face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),seed%4?0x978073:0x555f70,kind==HALL493?TEX_METAL:TEX_ROOF,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*k681[2],Y,0,0,true); }
                 if(pside650>=2&&!hip)face(wall(-pA650,pF650,H),wall(pA650,pF650,H),wall(0,pF650,T),wall(0,pF650,T),pTint650,pMat650,-pA650/texTileWorld[pMat650],-H/texTileWorld[pMat650],pA650/texTileWorld[pMat650],-T/texTileWorld[pMat650],0,true);
-                panel(-pA650,pA650,0.0f,H,pF650,pTint650,pMat650);
+                panel(-pA650,pA650,k681[0],H,pF650,pTint650,pMat650);
                 side=saveSide650; }
         if(home&&code<10&&(detNear575||detMid575)){ // 575: Fallrohr + Firstziegel (Anbauteile, Dachflaeche unveraendert)
             int fs575=b->tuerNord?0:1; float fd575=fs575<2?D:W, pA575=fs575<2?W:D;
@@ -38838,18 +38927,18 @@ struct House493 {
                 }
             }
         }
-        if(home && code<10 && dist<6400.0f){ // 505: Schornstein nur bis 80 m
-            float cx=W*.34f;
-            if(viewEye[2]>T+.96f)
-                face(Pt493(cx-.39f,-.38f,T+.96f),Pt493(cx+.39f,-.38f,T+.96f),
-                     Pt493(cx+.39f,.38f,T+.96f),Pt493(cx-.39f,.38f,T+.96f),0x51483e,-1,0,0,0,0);
+        if(home && code<10 && dist<k681[333]){ // 505: Schornstein nur bis 80 m
+            float cx=W*k681[324];
+            if(viewEye[2]>T+k681[334])
+                face(Pt493(cx-k681[335],-k681[273],T+k681[334]),Pt493(cx+k681[335],-k681[273],T+k681[334]),
+                     Pt493(cx+k681[335],k681[273],T+k681[334]),Pt493(cx-k681[335],k681[273],T+k681[334]),0x51483e,-1,0,0,0,0);
             for(side=0;side<4;side++){
                 float shift=side==0?cx:side==1?-cx:0;
-                float f=side<2?.33f:.33f+(side==2?cx:-cx);
+                float f=side<2?k681[336]:k681[336]+(side==2?cx:-cx);
                 if((side<2?ey:ex)*((side&1)?-1:1)<=f)continue;
-                shade=dayAmb+daySunI*(side%2?.1f:.3f); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
-                panel(shift-.34f,shift+.34f,H,T+.82f,f,0x766c61,TEX_BRICK);
-                panel(shift-.39f,shift+.39f,T+.82f,T+.96f,f+.05f,0x574f49);
+                shade=dayAmb+daySunI*(side%2?k681[23]:k681[28]); if(shade>k681[59])shade=k681[59]; // 67z Kit-Weiss-Klemme
+                panel(shift-k681[324],shift+k681[324],H,T+k681[47],f,0x766c61,TEX_BRICK);
+                panel(shift-k681[335],shift+k681[335],T+k681[47],T+k681[334],f+k681[293],0x574f49);
             }
             if(detNear575||detMid575){ // 575: Schornstein-Kopf (Kappe; nah zusaetzlich Topf)
                 shade=K575_1p0f;
@@ -38931,7 +39020,7 @@ struct Irreg505 {
     }
     void cellQuad(float u0,float u1,float z0,float z1,int cell,float light){
         float A[3],B[3],C[3],D[3];
-        float off=cell==2?0.06f:0.055f;
+        float off=cell==2?k681[56]:k681[280];
         wpt(u0,off,z0,A);wpt(u1,off,z0,B);wpt(u1,off,z1,C);wpt(u0,off,z1,D);
         float uu=(128+(cell&1)*64+K575_1p5f)/K575_256p0f;
         float UU=uu+K575_61p0f/K575_256p0f;
@@ -38952,10 +39041,10 @@ struct Irreg505 {
     void cellQuadOff575(float u0,float u1,float z0,float z1,int cell,float light,float off){ // 575: wie cellQuad, freie Tiefe
         float A[3],B[3],C[3],D[3];
         wpt(u0,off,z0,A);wpt(u1,off,z0,B);wpt(u1,off,z1,C);wpt(u0,off,z1,D);
-        float uu=(128+(cell&1)*64+1.5f)/256.0f;
-        float UU=uu+61.0f/256.0f;
-        float vv=((cell>>1)*32+0.5f)/256.0f;
-        float VV=vv+31.0f/256.0f;
+        float uu=(128+(cell&1)*64+k681[11])/k681[281];
+        float UU=uu+k681[282]/k681[281];
+        float vv=((cell>>1)*32+k681[2])/k681[281];
+        float VV=vv+k681[283]/k681[281];
         float uv[4][2]={{uu,vv},{UU,vv},{UU,VV},{uu,VV}};
         int r,g,bl;shadeCol(cell==1?0x808080:0x929292,light,cell==1,r,g,bl);
         face4(A,B,C,D,uv,TEX_SIGN,r,g,bl);
@@ -40079,7 +40168,7 @@ static void meshGridBuild398(int psx, int psy) { // 398-MESHGRID
         if (m->sz > sc) sc = m->sz;
         float r = d->radius * sc;
         float cz0 = m->z + d->halfZ * m->sz;
-        if (!(r >= 0.0f) || !(cz0 == cz0) || !(m->x == m->x) || !(m->y == m->y)) continue; // 398-MESHGRID: NaN/negativ immer einzeln
+        if (!(r >= k681[0]) || !(cz0 == cz0) || !(m->x == m->x) || !(m->y == m->y)) continue; // 398-MESHGRID: NaN/negativ immer einzeln
         int e = meshSecEntry398(secSX(m->x), secSY(m->y), psx, psy, m->x, m->y);
         if (e < 0) continue; // 398-MESHGRID: ausserhalb 5x5 (secSt-1-Rand <300 m) immer einzeln
         s_meshSecE398[i] = (signed char)e; // 398-MESHGRID
@@ -40094,7 +40183,7 @@ static void meshGridBuild398(int psx, int psy) { // 398-MESHGRID
         MeshSecBox398 *sm = &s_meshSec398[e];
         if (sm->n > 0) {
             for (int k = 0; k < 3; k++) {
-                float pad = 0.05f + (sm->hi[k] - sm->lo[k]) * 0.001f;
+                float pad = k681[293] + (sm->hi[k] - sm->lo[k]) * k681[35];
                 sm->lo[k] -= pad; sm->hi[k] += pad;
             }
         }
@@ -40125,8 +40214,8 @@ static void meshGridBoot398(void) { // 398-MESHGRID
     meshGridBuild398(secSX(playerX), secSY(playerY)); // 398-MESHGRID
 }
 static bool meshSecAabbOut398(const float lo[3], const float hi[3], float rmax, float maxD) { // 398-MESHGRID: true = sicher draussen
-    float cx = (lo[0] + hi[0]) * 0.5f, cy = (lo[1] + hi[1]) * 0.5f, cz = (lo[2] + hi[2]) * 0.5f;
-    float hx = (hi[0] - lo[0]) * 0.5f, hy = (hi[1] - lo[1]) * 0.5f, hz = (hi[2] - lo[2]) * 0.5f;
+    float cx = (lo[0] + hi[0]) * k681[2], cy = (lo[1] + hi[1]) * k681[2], cz = (lo[2] + hi[2]) * k681[2];
+    float hx = (hi[0] - lo[0]) * k681[2], hy = (hi[1] - lo[1]) * k681[2], hz = (hi[2] - lo[2]) * k681[2];
     float dx = cx - viewEye[0], dy = cy - viewEye[1], dz = cz - viewEye[2];
     float vx0 = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
     float vy0 = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
@@ -40136,14 +40225,14 @@ static bool meshSecAabbOut398(const float lo[3], const float hi[3], float rmax, 
     float hvz = fabsf(viewFwd[0]) * hx + fabsf(viewFwd[1]) * hy + fabsf(viewFwd[2]) * hz;
     if (vz0 + hvz + rmax < kNearZ) return true;
     if (vz0 - hvz - rmax > maxD) return true;
-    float mx1 = 0.7711f * (vz0 + hvz) - (vx0 - hxv);
-    if (mx1 < -1.27f * rmax - 0.05f) return true;
-    float mx2 = 0.7711f * (vz0 + hvz) + (vx0 + hxv);
-    if (mx2 < -1.27f * rmax - 0.05f) return true;
-    float my1 = 0.5398f * (vz0 + hvz) - (vy0 - hyv);
-    if (my1 < -1.14f * rmax - 0.05f) return true;
-    float my2 = 0.5398f * (vz0 + hvz) + (vy0 + hyv);
-    return my2 < -1.14f * rmax - 0.05f;
+    float mx1 = k681[262] * (vz0 + hvz) - (vx0 - hxv);
+    if (mx1 < -k681[267] * rmax - k681[293]) return true;
+    float mx2 = k681[262] * (vz0 + hvz) + (vx0 + hxv);
+    if (mx2 < -k681[267] * rmax - k681[293]) return true;
+    float my1 = k681[263] * (vz0 + hvz) - (vy0 - hyv);
+    if (my1 < -k681[268] * rmax - k681[293]) return true;
+    float my2 = k681[263] * (vz0 + hvz) + (vy0 + hyv);
+    return my2 < -k681[268] * rmax - k681[293];
 }
 static bool meshGridVisible398(int e) { // 398-MESHGRID
     const MeshSecBox398 *s = &s_meshSec398[e];
@@ -40222,28 +40311,28 @@ static void pakSecCullBuild381(int psx, int psy) { // 381-SEKCULL
         PakSecBox381 *sb = &nextBox473[e];
         if (sb->n > 0) {
             for (int k = 0; k < 3; k++) {
-                float pad = 0.05f + (sb->hi[k] - sb->lo[k]) * 0.001f;
+                float pad = k681[293] + (sb->hi[k] - sb->lo[k]) * k681[35];
                 sb->lo[k] -= pad; sb->hi[k] += pad;
             }
         }
         PakSecMesh381 *sm = &nextMesh473[e];
         if (sm->n > 0) {
             for (int k = 0; k < 3; k++) {
-                float pad = 0.05f + (sm->hi[k] - sm->lo[k]) * 0.001f;
+                float pad = k681[293] + (sm->hi[k] - sm->lo[k]) * k681[35];
                 sm->lo[k] -= pad; sm->hi[k] += pad;
             }
         }
     }
 }
 static float pakSecBoxMaxD381(float rmax) { // 381-SEKCULL: Klammern wie cpuBoxVisible
-    if (rmax < 0.75f) return (s_qualityLevel >= 2) ? 110.0f : (s_boxBudgetTight ? 125.0f : 145.0f); // 558a wie cpuBoxVisible
-    if (rmax < 1.65f) return (s_qualityLevel >= 2) ? 130.0f : (s_boxBudgetTight ? 145.0f : 165.0f); // 558a
-    if (rmax < 3.40f) return (s_qualityLevel >= 2) ? 145.0f : (s_boxBudgetTight ? 160.0f : 180.0f); // 558a
+    if (rmax < k681[156]) return (s_qualityLevel >= 2) ? k681[191] : (s_boxBudgetTight ? k681[106] : k681[193]); // 558a wie cpuBoxVisible
+    if (rmax < k681[557]) return (s_qualityLevel >= 2) ? k681[380] : (s_boxBudgetTight ? k681[193] : k681[558]); // 558a
+    if (rmax < k681[64]) return (s_qualityLevel >= 2) ? k681[193] : (s_boxBudgetTight ? k681[514] : k681[392]); // 558a
     return kCullZ;
 }
 static bool pakSecAabbOut381(const float lo[3], const float hi[3], float rmax, float maxD) { // 381-SEKCULL: true = sicher draussen
-    float cx = (lo[0] + hi[0]) * 0.5f, cy = (lo[1] + hi[1]) * 0.5f, cz = (lo[2] + hi[2]) * 0.5f;
-    float hx = (hi[0] - lo[0]) * 0.5f, hy = (hi[1] - lo[1]) * 0.5f, hz = (hi[2] - lo[2]) * 0.5f;
+    float cx = (lo[0] + hi[0]) * k681[2], cy = (lo[1] + hi[1]) * k681[2], cz = (lo[2] + hi[2]) * k681[2];
+    float hx = (hi[0] - lo[0]) * k681[2], hy = (hi[1] - lo[1]) * k681[2], hz = (hi[2] - lo[2]) * k681[2];
     float dx = cx - viewEye[0], dy = cy - viewEye[1], dz = cz - viewEye[2];
     float vx0 = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
     float vy0 = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
@@ -40253,14 +40342,14 @@ static bool pakSecAabbOut381(const float lo[3], const float hi[3], float rmax, f
     float hvz = fabsf(viewFwd[0]) * hx + fabsf(viewFwd[1]) * hy + fabsf(viewFwd[2]) * hz;
     if (vz0 + hvz + rmax < kNearZ) return true;
     if (vz0 - hvz - rmax > maxD) return true;
-    float mx1 = 0.7711f * (vz0 + hvz) - (vx0 - hxv);
-    if (mx1 < -1.27f * rmax - 0.05f) return true;
-    float mx2 = 0.7711f * (vz0 + hvz) + (vx0 + hxv);
-    if (mx2 < -1.27f * rmax - 0.05f) return true;
-    float my1 = 0.5398f * (vz0 + hvz) - (vy0 - hyv);
-    if (my1 < -1.14f * rmax - 0.05f) return true;
-    float my2 = 0.5398f * (vz0 + hvz) + (vy0 + hyv);
-    return my2 < -1.14f * rmax - 0.05f;
+    float mx1 = k681[262] * (vz0 + hvz) - (vx0 - hxv);
+    if (mx1 < -k681[267] * rmax - k681[293]) return true;
+    float mx2 = k681[262] * (vz0 + hvz) + (vx0 + hxv);
+    if (mx2 < -k681[267] * rmax - k681[293]) return true;
+    float my1 = k681[263] * (vz0 + hvz) - (vy0 - hyv);
+    if (my1 < -k681[268] * rmax - k681[293]) return true;
+    float my2 = k681[263] * (vz0 + hvz) + (vy0 + hyv);
+    return my2 < -k681[268] * rmax - k681[293];
 }
 static bool pakSecBoxVisible381(int e) { // 381-SEKCULL
     const PakSecBox381 *s = &s_pakSecBox381[e];
@@ -40327,10 +40416,10 @@ static void tree440Face(const float a[3], const float b[3], const float c[3],
                         float scaleR, float scaleG, float scaleB) {
     if (numCpuTris >= s_triSoftCap) return;
     // 475: unsichtbare Kronenfacetten vor dem Lichttest verwerfen.
-    if(nv[0]*a[0]+nv[1]*a[1]+nv[2]*a[2]>=0.0f) return;
-    if (nd < 0.0f) nd = 0.0f;
-    else if (nd > 1.0f) nd = 1.0f;
-    float shade = dayAmb + daySunI * 0.42f * nd;
+    if(nv[0]*a[0]+nv[1]*a[1]+nv[2]*a[2]>=k681[0]) return;
+    if (nd < k681[0]) nd = k681[0];
+    else if (nd > k681[1]) nd = k681[1];
+    float shade = dayAmb + daySunI * k681[309] * nd;
     int r = (int)((float)br * scaleR * shade);
     int g = (int)((float)bg * scaleG * shade);
     int bl = (int)((float)bb * scaleB * shade);
@@ -40344,11 +40433,11 @@ static void tree440Face(const float a[3], const float b[3], const float c[3],
 static void emitTreeFarForm440(const CpuMeshInst *m) {
     int id = m->meshId;
     int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD || id == MESH_TREE_PINE519 || (id >= MESH_NADEL576_A && id <= MESH_NADEL576_B_MID)) ? 1 : 0; // 519a/576
-    if (m->sx <= 0.001f || m->sy <= 0.001f || m->sz <= 0.001f) return;
+    if (m->sx <= k681[35] || m->sy <= k681[35] || m->sz <= k681[35]) return;
     if (numCpuTris >= s_triSoftCap) return;
     float ax = viewRight[0], ay = viewRight[1];
     float bx = -ay, by = ax; // waagerecht, eine Seite zeigt weg
-    if (bx * viewFwd[0] + by * viewFwd[1] < 0.0f) { bx = -bx; by = -by; }
+    if (bx * viewFwd[0] + by * viewFwd[1] < k681[0]) { bx = -bx; by = -by; }
     float Av[3], Bv[3], Zv[3];
     Av[0] = ax * viewRight[0] + ay * viewRight[1] + viewRight[2] * viewRight[2];
     Av[1] = ax * viewUp[0] + ay * viewUp[1] + viewRight[2] * viewUp[2];
@@ -40364,12 +40453,12 @@ static void emitTreeFarForm440(const CpuMeshInst *m) {
     float baseW[3] = {m->x, m->y, m->z};
     float baseV[3];
     toView(baseW, baseV);
-    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
-    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
-    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
-    unsigned int mhash = (unsigned int)((int)(m->x * 12.9898f
-        + m->y * 78.233f + m->z * 37.719f)) * 2654435761u;
-    float objVary = 0.94f + 0.12f * (float)((mhash >> 8) & 0xffu) / 255.0f;
+    float tintR = m->tr ? (float)m->tr / k681[433] : k681[1];
+    float tintG = m->tg ? (float)m->tg / k681[433] : k681[1];
+    float tintB = m->tb ? (float)m->tb / k681[433] : k681[1];
+    unsigned int mhash = (unsigned int)((int)(m->x * k681[434]
+        + m->y * k681[435] + m->z * k681[436])) * 2654435761u;
+    float objVary = k681[437] + k681[266] * (float)((mhash >> 8) & 0xffu) / k681[304];
     float scaleR = tintR * dayLightR * objVary;
     float scaleG = tintG * dayLightG * objVary;
     float scaleB = tintB * dayLightB * objVary;
@@ -40394,19 +40483,19 @@ static void emitTreeFarForm440(const CpuMeshInst *m) {
     static const int kPineTipC[3] = {48, 98, 48};
     static const int kOakTipC[3] = {76, 132, 60};
     const float (*rings)[2] = pine ? kPineRings : kOakRings;
-    float tipZ = pine ? 5.95f : 5.48f;
+    float tipZ = pine ? k681[306] : k681[438];
     // Kiefer-Spitzenneigung aus dem Oberring 4,50/0,48:
     // 0,48/(5,95-4,50) = 0,331. Eiche bewusst flach 0,45
     // wie 411 (echte Neigung 1,542 cullte die Spitze ab
     // etwa 18 Grad Untersicht weg; 0,45 haelt sie bis
     // etwa 48 Grad, die Helligkeit kommt aus der Farbe).
-    float tipNZ = pine ? 0.3310f : 0.45f;
-    float trunkTopZ = rings[0][0] + 0.50f;
-    float trunkTopR = pine ? 0.20f : 0.22f;
-    float trunkFootR = pine ? 0.30f : 0.35f;
-    float jitBase = pine ? 0.86f : 0.84f;
-    float jitSpan = pine ? 0.28f : 0.32f;
-    float zjSpan = pine ? 0.10f : 0.14f;
+    float tipNZ = pine ? k681[439] : k681[90];
+    float trunkTopZ = rings[0][0] + k681[2];
+    float trunkTopR = pine ? k681[20] : k681[52];
+    float trunkFootR = pine ? k681[28] : k681[91];
+    float jitBase = pine ? k681[440] : k681[312];
+    float jitSpan = pine ? k681[48] : k681[350];
+    float zjSpan = pine ? k681[23] : k681[27];
     float ringV[4][3][3];
     for (int i = 0; i < 4; i++) {
         for (int k = 0; k < 3; k++) {
@@ -40416,8 +40505,8 @@ static void emitTreeFarForm440(const CpuMeshInst *m) {
             h ^= h >> 13;
             h *= 1274126177u;
             float jit = jitBase + jitSpan
-                * (float)((h >> 16) & 0xffu) / 255.0f;
-            float zj = ((float)((h >> 24) & 0xffu) / 255.0f - 0.5f)
+                * (float)((h >> 16) & 0xffu) / k681[304];
+            float zj = ((float)((h >> 24) & 0xffu) / k681[304] - k681[2])
                 * zjSpan;
             float ca = k440SecA[k] * rings[i][1] * jit * m->sx;
             float cb = k440SecB[k] * rings[i][1] * jit * m->sy;
@@ -40427,11 +40516,11 @@ static void emitTreeFarForm440(const CpuMeshInst *m) {
             ringV[i][k][2] = baseV[2] + Av[2] * ca + Bv[2] * cb + Zv[2] * cz;
         }
     }
-    float leanSpan = pine ? 0.10f : 0.36f;
-    float leanA = ((float)((mhash >> 5) & 0xffu) / 255.0f - 0.5f)
+    float leanSpan = pine ? k681[23] : k681[311];
+    float leanA = ((float)((mhash >> 5) & 0xffu) / k681[304] - k681[2])
         * leanSpan * m->sx;
-    float leanB = pine ? 0.0f : ((float)((mhash >> 11) & 0xffu) / 255.0f
-        - 0.5f) * 0.20f * m->sy;
+    float leanB = pine ? k681[0] : ((float)((mhash >> 11) & 0xffu) / k681[304]
+        - k681[2]) * k681[20] * m->sy;
     float tipV[3];
     for (int j = 0; j < 3; j++)
         tipV[j] = baseV[j] + Av[j] * leanA + Bv[j] * leanB
@@ -40755,14 +40844,14 @@ static void tri464(const CpuMeshInst *m, float cy, float sy,
     float ny = uz * vx - ux * vz;
     float nz = ux * vy - uy * vx;
     float nl = sqrtf(nx * nx + ny * ny + nz * nz);
-    if (nl < 1e-6f) return;
+    if (nl < k681[292]) return;
     nx /= nl; ny /= nl; nz /= nl;
-    if (nx * dir[0] + ny * dir[1] + nz * dir[2] < 0.0f) { nx = -nx; ny = -ny; nz = -nz; }
+    if (nx * dir[0] + ny * dir[1] + nz * dir[2] < k681[0]) { nx = -nx; ny = -ny; nz = -nz; }
     float wx = -sy * nx + cy * ny;
     float wy = cy * nx + sy * ny;
     float wz = nz;
     float nd = wx * daySunDir[0] + wy * daySunDir[1] + wz * daySunDir[2];
-    float shade = dayAmb + daySunI * 0.42f * (nd > 0.0f ? nd : 0.0f);
+    float shade = dayAmb + daySunI * k681[309] * (nd > k681[0] ? nd : k681[0]);
     int r = (int)((float)br * shade * tintR * dayLightR);
     int g = (int)((float)bg * shade * tintG * dayLightG);
     int bl = (int)((float)bb * shade * tintB * dayLightB);
@@ -41627,36 +41716,36 @@ static void gait388DeformVert(int vi, float *lx, float *ly, float *lz) {
 // Winkel (0 = vorwaerts horizontal, -pi/2 = haengend).
 static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
                            float &hx, float &hy, float &hz, float &foreElev) {
-    float ampN = a ? a->amp : 0.0f, run = a ? a->run : 0.0f, psi = a ? a->phase : 0.0f;
-    float seed = (float)mi->actor481 * 1.73f;
-    float recoil = a && a->hit > 0 ? a->hit : sat481(-mi->pitch * 2.7f);
-    float falling = a && a->fall > 0 ? a->fall : sat481(mi->pitch * 0.74f);
-    float idle = sinf(gameClock * 1.83f + seed);
-    float crouch = (a ? a->land * 0.68f + a->board * 0.82f : 0.0f) + falling * 0.45f;
-    float tuck = (a ? a->air : 0.0f) * (0.62f + 0.38f * sat481(playerJumpZ * 1.8f));
-    float pump = (0.82f + 0.42f * run) * work * (1.0f - ampN + ampN * (a ? a->localY : 1.0f));
-    float brace = 0.39f * crouch + 0.57f * recoil + 0.32f * falling;
-    float aphiR = pump + 0.61f * tuck + brace + (a ? 0.71f * a->board : 0.0f) - 0.036f * idle;
-    float bend = 0.13f + (0.20f + 1.05f * run) * ampN + 0.55f * tuck + 0.43f * recoil; // 595e: wie gait388Begin
-    float elbR = bend + 0.22f * work;
-    if (aiming) { aphiR = 1.45f; elbR = 0.08f; } // 594e: CPU-Zielarm gestreckt (FK-Hand zur Pistole)
-    float wrist = work * 0.17f + 0.13f * (a ? a->air : 0.0f) + 0.28f * (a ? a->board : 0.0f);
-    float leanTan = (0.058f + 0.12f * run) * ampN * (a ? a->localY : 1.0f) + 0.21f * crouch - 0.32f * recoil + 0.09f * tuck;
-    float swayMm = 21.0f * ampN * cosf(psi) + 63.0f * (a ? a->turn : 0.0f) + 24.0f * recoil;
-    float dropMm = (36.0f + 19.0f * run) * ampN * sinf(psi) * sinf(psi) + 112.0f * crouch * crouch;
-    float lx = 258.0f, ly = 62.5f, lz = 868.3f; // Faustmitte Ruhe (mm)
-    if (lz < 878.0f) ly += -wrist; // wie gait388DeformVert Klasse 8 (Vorversatz)
+    float ampN = a ? a->amp : k681[0], run = a ? a->run : k681[0], psi = a ? a->phase : k681[0];
+    float seed = (float)mi->actor481 * k681[496];
+    float recoil = a && a->hit > 0 ? a->hit : sat481(-mi->pitch * k681[445]);
+    float falling = a && a->fall > 0 ? a->fall : sat481(mi->pitch * k681[478]);
+    float idle = sinf(gameClock * k681[502] + seed);
+    float crouch = (a ? a->land * k681[89] + a->board * k681[47] : k681[0]) + falling * k681[90];
+    float tuck = (a ? a->air : k681[0]) * (k681[3] + k681[273] * sat481(playerJumpZ * k681[487]));
+    float pump = (k681[47] + k681[309] * run) * work * (k681[1] - ampN + ampN * (a ? a->localY : k681[1]));
+    float brace = k681[335] * crouch + k681[503] * recoil + k681[350] * falling;
+    float aphiR = pump + k681[504] * tuck + brace + (a ? k681[505] * a->board : k681[0]) - k681[506] * idle;
+    float bend = k681[318] + (k681[20] + k681[491] * run) * ampN + k681[87] * tuck + k681[327] * recoil; // 595e: wie gait388Begin
+    float elbR = bend + k681[52] * work;
+    if (aiming) { aphiR = k681[507]; elbR = k681[21]; } // 594e: CPU-Zielarm gestreckt (FK-Hand zur Pistole)
+    float wrist = work * k681[364] + k681[318] * (a ? a->air : k681[0]) + k681[48] * (a ? a->board : k681[0]);
+    float leanTan = (k681[508] + k681[266] * run) * ampN * (a ? a->localY : k681[1]) + k681[308] * crouch - k681[350] * recoil + k681[29] * tuck;
+    float swayMm = k681[181] * ampN * cosf(psi) + k681[241] * (a ? a->turn : k681[0]) + k681[166] * recoil;
+    float dropMm = (k681[275] + k681[180] * run) * ampN * sinf(psi) * sinf(psi) + k681[398] * crouch * crouch;
+    float lx = k681[509], ly = k681[117], lz = k681[510]; // Faustmitte Ruhe (mm)
+    if (lz < k681[511]) ly += -wrist; // wie gait388DeformVert Klasse 8 (Vorversatz)
     float sA = sinf(aphiR), cA = cosf(aphiR);
     gait388RotYZ(&ly, &lz, gait388ShoLy, gait388ShoLz, sA, cA);
     float elbMovY, elbMovZ;
     gait388MovePiv(gait388ShoLy, gait388ShoLz, gait388ElbLy, gait388ElbLz, sA, cA, &elbMovY, &elbMovZ);
     gait388RotYZ(&ly, &lz, elbMovY, elbMovZ, sinf(elbR), cosf(elbR));
     ly += (lz - gait388HipLz) * leanTan;
-    float wgt = (lz - 850.0f) * 0.001111111f;
-    if (wgt < 0.0f) wgt = 0.0f; else if (wgt > 1.0f) wgt = 1.0f;
+    float wgt = (lz - k681[512]) * k681[513];
+    if (wgt < k681[0]) wgt = k681[0]; else if (wgt > k681[1]) wgt = k681[1];
     lx += swayMm * wgt;
     lz -= dropMm;
-    float sx = 0.001f * mi->sz, sy = 0.001f * mi->sy, sz = 0.001f * mi->sz; // CHAR_FULL scl[0]=sz (Emit)
+    float sx = k681[35] * mi->sz, sy = k681[35] * mi->sy, sz = k681[35] * mi->sz; // CHAR_FULL scl[0]=sz (Emit)
     float ex = lx * sx, ey = ly * sy, ez = lz * sz;
     float cy = cosf(mi->yaw), syv = sinf(mi->yaw);
     hx = mi->x - syv * ex + cy * ey;
@@ -41794,23 +41883,23 @@ static void fig550Sample(const short *clip, int frames, float t, int bone,
     pos[2] = (float)a[2] + ((float)b[2] - (float)a[2]) * tw;
     float qa[4], qb[4];
     for (int k = 0; k < 4; k++) {
-        qa[k] = (float)a[3 + k] * (1.0f / 16000.0f);
-        qb[k] = (float)b[3 + k] * (1.0f / 16000.0f);
+        qa[k] = (float)a[3 + k] * (k681[1] / k681[441]);
+        qb[k] = (float)b[3 + k] * (k681[1] / k681[441]);
     }
     float dot = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
-    float s = dot < 0.0f ? -1.0f : 1.0f;
+    float s = dot < k681[0] ? -k681[1] : k681[1];
     for (int k = 0; k < 4; k++) quat[k] = qa[k] + (qb[k] * s - qa[k]) * tw;
     float ln = sqrtf(quat[0] * quat[0] + quat[1] * quat[1] + quat[2] * quat[2] + quat[3] * quat[3]);
-    if (ln > 1e-6f) { float iv = 1.0f / ln; quat[0] *= iv; quat[1] *= iv; quat[2] *= iv; quat[3] *= iv; }
+    if (ln > k681[292]) { float iv = k681[1] / ln; quat[0] *= iv; quat[1] *= iv; quat[2] *= iv; quat[3] *= iv; }
 }
 static void fig550LocalMat(const float p[3], const float q[4], float m[12]) {
     float x = q[0], y = q[1], z = q[2], w = q[3];
     float xx = x * x, yy = y * y, zz = z * z;
     float xy = x * y, xz = x * z, yz = y * z;
     float wx = w * x, wy = w * y, wz = w * z;
-    m[0] = 1.0f - 2.0f * (yy + zz); m[1] = 2.0f * (xy - wz);        m[2] = 2.0f * (xz + wy);        m[3] = p[0];
-    m[4] = 2.0f * (xy + wz);        m[5] = 1.0f - 2.0f * (xx + zz); m[6] = 2.0f * (yz - wx);        m[7] = p[1];
-    m[8] = 2.0f * (xz - wy);        m[9] = 2.0f * (yz + wx);        m[10] = 1.0f - 2.0f * (xx + yy); m[11] = p[2];
+    m[0] = k681[1] - k681[31] * (yy + zz); m[1] = k681[31] * (xy - wz);        m[2] = k681[31] * (xz + wy);        m[3] = p[0];
+    m[4] = k681[31] * (xy + wz);        m[5] = k681[1] - k681[31] * (xx + zz); m[6] = k681[31] * (yz - wx);        m[7] = p[1];
+    m[8] = k681[31] * (xz - wy);        m[9] = k681[31] * (yz + wx);        m[10] = k681[1] - k681[31] * (xx + yy); m[11] = p[2];
 }
 static void fig550MulMat(const float A[12], const float B[12], float C[12]) {
     for (int r = 0; r < 3; r++) {
@@ -41875,7 +41964,7 @@ static bool fig550ForeNpc557(int meshIdx, float &dx, float &dy, float &dz) { // 
 // (Rocketbox MIT Greifen/Tuer + synthetische Schlagposen, s. gen560_synth.py).
 static void fig560Sample(const short *clip, int frames, float t, int bone,
                          float pos[3], float quat[4]) {
-    if (t < 0.0f) t = 0.0f;
+    if (t < k681[0]) t = k681[0];
     float tmax = (float)(frames - 1);
     if (t > tmax) t = tmax;
     int f0 = (int)floorf(t);
@@ -41886,14 +41975,14 @@ static void fig560Sample(const short *clip, int frames, float t, int bone,
     for (int k = 0; k < 3; k++) pos[k] = (float)a[k] + ((float)b[k] - (float)a[k]) * tw;
     float qa[4], qb[4];
     for (int k = 0; k < 4; k++) {
-        qa[k] = (float)a[3 + k] * (1.0f / 16000.0f);
-        qb[k] = (float)b[3 + k] * (1.0f / 16000.0f);
+        qa[k] = (float)a[3 + k] * (k681[1] / k681[441]);
+        qb[k] = (float)b[3 + k] * (k681[1] / k681[441]);
     }
     float dot = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
-    float s = dot < 0.0f ? -1.0f : 1.0f;
+    float s = dot < k681[0] ? -k681[1] : k681[1];
     for (int k = 0; k < 4; k++) quat[k] = qa[k] + (qb[k] * s - qa[k]) * tw;
     float ln = sqrtf(quat[0] * quat[0] + quat[1] * quat[1] + quat[2] * quat[2] + quat[3] * quat[3]);
-    if (ln > 1e-6f) { float iv = 1.0f / ln; quat[0] *= iv; quat[1] *= iv; quat[2] *= iv; quat[3] *= iv; }
+    if (ln > k681[292]) { float iv = k681[1] / ln; quat[0] *= iv; quat[1] *= iv; quat[2] *= iv; quat[3] *= iv; }
 }
 static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
     float s = sinf(ang * 0.5f), c = cosf(ang * 0.5f);
@@ -43366,30 +43455,30 @@ static void fx500Muzzle(float x, float y, float z) {
 }
 static void fx500Impact(float x, float y, bool figure) {
     fx500StatImpact++;
-    float z = figure ? 1.05f : 1.07f;
+    float z = figure ? k681[491] : k681[492];
     if (figure) { // dezenter Treffer: Spritzer + Staub, kein Feuerwerk
         for (int i = 0; i < 3; i++) {
             Fx500P *p = fx500New(FX500_BLOOD);
-            p->x = x; p->y = y; p->z = z + fx500RndR(-0.15f, 0.25f);
-            p->vx = fx500RndR(-0.5f, 0.5f); p->vy = fx500RndR(-0.5f, 0.5f); p->vz = fx500RndR(-0.2f, 0.4f);
-            p->life = fx500RndR(0.25f, 0.4f); p->size0 = 0.16f; p->size1 = 0.30f;
+            p->x = x; p->y = y; p->z = z + fx500RndR(-k681[58], k681[65]);
+            p->vx = fx500RndR(-k681[2], k681[2]); p->vy = fx500RndR(-k681[2], k681[2]); p->vz = fx500RndR(-k681[20], k681[60]);
+            p->life = fx500RndR(k681[65], k681[60]); p->size0 = k681[24]; p->size1 = k681[28];
             p->cellA = 12; p->r = 148; p->g = 34; p->b = 30; p->alpha = 205; p->blend = 1;
-            p->drag = 2.0f; p->rot = fx500RndR(0.0f, 6.2831853f);
+            p->drag = k681[31]; p->rot = fx500RndR(k681[0], k681[7]);
         }
-        fx500SmokePuff(x, y, z, 0.0f, 0.0f, 0.25f, 0.45f, 0.14f, 0.4f, 175, 80);
+        fx500SmokePuff(x, y, z, k681[0], k681[0], k681[65], k681[90], k681[27], k681[60], 175, 80);
     } else { // Wand: Staubwolke + Funken + Staubring
         for (int i = 0; i < 3; i++) {
-            float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(0.3f, 0.9f);
-            Fx500P *sp2 = fx500SmokePuff(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(0.1f, 0.6f),
-                           fx500RndR(0.35f, 0.55f), 0.16f, 0.5f, 188, 125);
+            float a = fx500RndR(k681[0], k681[7]), sp = fx500RndR(k681[28], k681[30]);
+            Fx500P *sp2 = fx500SmokePuff(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(k681[23], k681[289]),
+                           fx500RndR(k681[91], k681[87]), k681[24], k681[2], 188, 125);
             sp2->r = 192; sp2->g = 170; sp2->b = 138; // Wandstaub warm statt grau
         }
         for (int i = 0; i < 3; i++) {
-            float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(0.8f, 2.2f);
-            fx500Spark(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(0.2f, 1.4f), fx500RndR(0.15f, 0.35f));
+            float a = fx500RndR(k681[0], k681[7]), sp = fx500RndR(k681[305], k681[45]);
+            fx500Spark(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(k681[20], k681[325]), fx500RndR(k681[58], k681[91]));
         }
         Fx500P *p = fx500New(FX500_RING);
-        p->x = x; p->y = y; p->z = z; p->life = 0.3f; p->size0 = 0.28f; p->size1 = 0.8f;
+        p->x = x; p->y = y; p->z = z; p->life = k681[28]; p->size0 = k681[48]; p->size1 = k681[305];
         p->cellA = 8; p->r = 196; p->g = 176; p->b = 144; p->alpha = 105; p->blend = 1;
     }
 }
@@ -43397,32 +43486,32 @@ static void fx500Impact(float x, float y, bool figure) {
 static void fx500CrashFireball(float x, float y) { // 561c Feuerball: expandierender Kern + Flammen + dunkle Teile + Rauchsaule
     for (int i = 0; i < 10; i++) { // heisser Kern (Zelle 10 Glutnebel, gross und kurz)
         Fx500P *p = fx500New(FX500_PUFF);
-        p->x = x + fx500RndR(-0.4f, 0.4f); p->y = y + fx500RndR(-0.4f, 0.4f); p->z = fx500RndR(1.0f, 1.8f);
-        p->vx = fx500RndR(-0.6f, 0.6f); p->vy = fx500RndR(-0.6f, 0.6f); p->vz = fx500RndR(0.8f, 2.0f);
-        p->life = fx500RndR(0.30f, 0.55f); p->size0 = 0.9f; p->size1 = 2.8f;
-        p->cellA = 10; p->r = 255; p->g = 190; p->b = 95; p->alpha = 255; p->blend = 1; p->drag = 1.0f; p->rise = 0.4f;
-        p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-3.0f, 3.0f);
+        p->x = x + fx500RndR(-k681[60], k681[60]); p->y = y + fx500RndR(-k681[60], k681[60]); p->z = fx500RndR(k681[1], k681[487]);
+        p->vx = fx500RndR(-k681[289], k681[289]); p->vy = fx500RndR(-k681[289], k681[289]); p->vz = fx500RndR(k681[305], k681[31]);
+        p->life = fx500RndR(k681[28], k681[87]); p->size0 = k681[30]; p->size1 = k681[488];
+        p->cellA = 10; p->r = 255; p->g = 190; p->b = 95; p->alpha = 255; p->blend = 1; p->drag = k681[1]; p->rise = k681[60];
+        p->rot = fx500RndR(k681[0], k681[7]); p->rotV = fx500RndR(-k681[18], k681[18]);
     }
     for (int i = 0; i < 26; i++) { // Flammenkugel: nach aussen + hoch, 0,5-1 s Lebensdauer
-        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.0f, 3.6f);
-        fx500FirePuff(x + fx500RndR(-0.5f, 0.5f), y + fx500RndR(-0.5f, 0.5f), fx500RndR(0.9f, 1.9f),
-                      cosf(a) * sp, sinf(a) * sp, fx500RndR(1.2f, 3.2f),
-                      fx500RndR(0.5f, 1.05f), 0.55f, 1.7f, 255);
+        float a = fx500RndR(k681[0], k681[7]), sp = fx500RndR(k681[1], k681[489]);
+        fx500FirePuff(x + fx500RndR(-k681[2], k681[2]), y + fx500RndR(-k681[2], k681[2]), fx500RndR(k681[30], k681[98]),
+                      cosf(a) * sp, sinf(a) * sp, fx500RndR(k681[490], k681[279]),
+                      fx500RndR(k681[2], k681[491]), k681[87], k681[50], 255);
     }
     for (int i = 0; i < 6; i++) { // 588 dunkle Trümmer mit Schwung
-        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(2.0f, 5.5f);
+        float a = fx500RndR(k681[0], k681[7]), sp = fx500RndR(k681[31], k681[38]);
         Fx500P *d = fx500New(FX500_DEBRIS);
-        d->x = x; d->y = y; d->z = fx500RndR(0.8f, 1.6f);
-        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(2.5f, 6.0f);
-        d->life = fx500RndR(0.8f, 1.5f); d->size0 = fx500RndR(0.08f, 0.16f); d->size1 = d->size0; // 588
+        d->x = x; d->y = y; d->z = fx500RndR(k681[305], k681[287]);
+        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(k681[70], k681[9]);
+        d->life = fx500RndR(k681[305], k681[11]); d->size0 = fx500RndR(k681[21], k681[24]); d->size1 = d->size0; // 588
         d->cellA = 9; d->r = 110; d->g = 95; d->b = 80; d->alpha = 255; d->blend = 1;
-        d->grav = 9.8f; d->drag = 0.1f; d->bounce = 0.35f;
-        d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-14.0f, 14.0f);
+        d->grav = k681[486]; d->drag = k681[23]; d->bounce = k681[91];
+        d->rot = fx500RndR(k681[0], k681[7]); d->rotV = fx500RndR(-k681[167], k681[167]);
     }
     for (int i = 0; i < 8; i++) // Rauchsaule (Tick-Brand fuellt weiter)
-        fx500SmokePuff(x + fx500RndR(-0.6f, 0.6f), y + fx500RndR(-0.6f, 0.6f), fx500RndR(1.4f, 2.2f),
-                       fx500RndR(-0.3f, 0.3f), fx500RndR(-0.3f, 0.3f), fx500RndR(1.4f, 2.4f),
-                       fx500RndR(3.0f, 5.0f), 1.0f, 3.2f, 62, 135);
+        fx500SmokePuff(x + fx500RndR(-k681[289], k681[289]), y + fx500RndR(-k681[289], k681[289]), fx500RndR(k681[325], k681[45]),
+                       fx500RndR(-k681[28], k681[28]), fx500RndR(-k681[28], k681[28]), fx500RndR(k681[325], k681[264]),
+                       fx500RndR(k681[18], k681[96]), k681[1], k681[279], 62, 135);
 }
 
 static void hitfx620Trigger(float x, float y, float kmh) { // 620 hitfx620: harter Aufprall (>40 km/h) oder Explosion: gedaempftes Ruetteln (max 0,20 s, weich abklingend) + weiche Goldfunken
@@ -43442,44 +43531,44 @@ static void hitfx620Trigger(float x, float y, float kmh) { // 620 hitfx620: hart
         spark620->vx = cosf(a) * sp; spark620->vy = sinf(a) * sp; spark620->vz = fx500RndR(kTaxi620[8], kTaxi620[9]);
         spark620->life = fx500RndR(kTaxi620[12], kTaxi620[13]);
         spark620->size0 = kTaxi620[14]; spark620->size1 = kTaxi620[15];
-        spark620->cellA = 6; spark620->aspect = 2.8f;
+        spark620->cellA = 6; spark620->aspect = k681[488];
         spark620->r = 255; spark620->g = 196; spark620->b = 96; spark620->alpha = 255; spark620->blend = 1;
-        spark620->grav = 5.5f; spark620->drag = 0.25f; spark620->bounce = 0.35f;
-        spark620->rot = fx500RndR(0.0f, 3.14159265f); spark620->rotV = fx500RndR(-9.0f, 9.0f);
+        spark620->grav = k681[38]; spark620->drag = k681[65]; spark620->bounce = k681[91];
+        spark620->rot = fx500RndR(k681[0], k681[270]); spark620->rotV = fx500RndR(-k681[57], k681[57]);
     }
     printf(kTaxi620Str[14], (double)kmh, ns); fflush(stdout);
 }
 static void fx500CrashBurst(float x, float y, float dvKmh) { // 561b Funken/Glas/Staub/Kamera je Aufprall
     fx500ShakeT = kTaxi620[2]; // 620 hitfx620 Deckel 0,20 s
-    fx500ShakeAmp = 0.015f + 0.11f * fx500Clamp01(dvKmh / 180.0f);
-    int ns = dvKmh < 25.0f ? 4 : (dvKmh < 60.0f ? 8 : 14);
+    fx500ShakeAmp = k681[291] + k681[455] * fx500Clamp01(dvKmh / k681[392]);
+    int ns = dvKmh < k681[126] ? 4 : (dvKmh < k681[385] ? 8 : 14);
     for (int i = 0; i < ns; i++) { // 561c: keine Spawn-Quads in der Spieler-Figur (Billboard-Schnitt=Artefakt)
-        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.5f, 4.0f);
-        float sx561c = x + fx500RndR(-0.4f, 0.4f), sy561c = y + fx500RndR(-0.4f, 0.4f);
+        float a = fx500RndR(k681[0], k681[7]), sp = fx500RndR(k681[11], k681[44]);
+        float sx561c = x + fx500RndR(-k681[60], k681[60]), sy561c = y + fx500RndR(-k681[60], k681[60]);
         float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
-        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue;
-        fx500Spark(sx561c, sy561c, fx500RndR(0.5f, 1.1f),
-                   cosf(a) * sp, sinf(a) * sp, fx500RndR(1.0f, 3.0f), fx500RndR(0.25f, 0.5f));
+        if (pdx561c * pdx561c + pdy561c * pdy561c < k681[485]) continue;
+        fx500Spark(sx561c, sy561c, fx500RndR(k681[2], k681[284]),
+                   cosf(a) * sp, sinf(a) * sp, fx500RndR(k681[1], k681[18]), fx500RndR(k681[65], k681[2]));
     }
-    if (dvKmh >= 50.0f) for (int i = 0; i < 6; i++) { // Glas/Splitter
+    if (dvKmh >= k681[32]) for (int i = 0; i < 6; i++) { // Glas/Splitter
         float pdx561c = x - playerX, pdy561c = y - playerY;
-        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue; // 561c
-        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.5f, 3.5f);
+        if (pdx561c * pdx561c + pdy561c * pdy561c < k681[485]) continue; // 561c
+        float a = fx500RndR(k681[0], k681[7]), sp = fx500RndR(k681[11], k681[43]);
         Fx500P *d = fx500New(FX500_DEBRIS);
-        d->x = x; d->y = y; d->z = fx500RndR(0.8f, 1.3f);
-        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(1.5f, 4.0f);
-        d->life = fx500RndR(0.6f, 1.1f); d->size0 = fx500RndR(0.04f, 0.09f); d->size1 = d->size0;
+        d->x = x; d->y = y; d->z = fx500RndR(k681[305], k681[360]);
+        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(k681[11], k681[44]);
+        d->life = fx500RndR(k681[289], k681[284]); d->size0 = fx500RndR(k681[272], k681[29]); d->size1 = d->size0;
         d->cellA = 9; d->r = 165; d->g = 200; d->b = 212; d->alpha = 255; d->blend = 1;
-        d->grav = 9.8f; d->drag = 0.15f; d->bounce = 0.3f;
-        d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-12.0f, 12.0f);
+        d->grav = k681[486]; d->drag = k681[58]; d->bounce = k681[28];
+        d->rot = fx500RndR(k681[0], k681[7]); d->rotV = fx500RndR(-k681[8], k681[8]);
     }
     for (int i = 0; i < 3; i++) { // Staubwolke am Aufprallpunkt
-        float sx561c = x + fx500RndR(-0.3f, 0.3f), sy561c = y + fx500RndR(-0.3f, 0.3f);
+        float sx561c = x + fx500RndR(-k681[28], k681[28]), sy561c = y + fx500RndR(-k681[28], k681[28]);
         float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
-        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue; // 561c
-        fx500SmokePuff(sx561c, sy561c, fx500RndR(0.7f, 1.1f),
-                       fx500RndR(-0.4f, 0.4f), fx500RndR(-0.4f, 0.4f), fx500RndR(0.3f, 0.7f),
-                       fx500RndR(0.5f, 0.9f), 0.25f, 0.8f, 185, 110);
+        if (pdx561c * pdx561c + pdy561c * pdy561c < k681[485]) continue; // 561c
+        fx500SmokePuff(sx561c, sy561c, fx500RndR(k681[97], k681[284]),
+                       fx500RndR(-k681[60], k681[60]), fx500RndR(-k681[60], k681[60]), fx500RndR(k681[28], k681[97]),
+                       fx500RndR(k681[2], k681[30]), k681[65], k681[305], 185, 110);
     }
 }
 // ---- Tick: Integration, Nachbrand, Bulli-Staub/Abgas, Regen ----
@@ -43671,15 +43760,15 @@ static void fx500Tick(float dt) {
 }
 // Kamerawackeln nach der Explosion: Versatz auf Auge + Ziel, sonst Ruhe.
 static void fx500ShakeCamera(float eye[3], float tgt[3]) {
-    if (fx500ShakeT <= 0.0f || fx500ShakeAmp <= 0.0f) return;
-    float k = fx500ShakeT / 0.38f;
+    if (fx500ShakeT <= k681[0] || fx500ShakeAmp <= k681[0]) return;
+    float k = fx500ShakeT / k681[273];
     float amp = fx500ShakeAmp * k * k;
-    float t = gameClock * 43.0f;
-    float ox = (sinf(t * 1.31f) * 0.62f + sinf(t * 2.87f) * 0.38f) * amp;
-    float oy = (sinf(t * 1.73f + 1.7f) * 0.62f + sinf(t * 3.41f) * 0.38f) * amp;
-    float oz = (sinf(t * 2.23f + 0.6f) * 0.7f + sinf(t * 4.13f) * 0.3f) * amp * 0.8f;
+    float t = gameClock * k681[493];
+    float ox = (sinf(t * k681[494]) * k681[3] + sinf(t * k681[495]) * k681[273]) * amp;
+    float oy = (sinf(t * k681[496] + k681[50]) * k681[3] + sinf(t * k681[497]) * k681[273]) * amp;
+    float oz = (sinf(t * k681[498] + k681[289]) * k681[97] + sinf(t * k681[499]) * k681[28]) * amp * k681[305];
     eye[0] += ox; eye[1] += oy; eye[2] += oz;
-    tgt[0] += ox * 0.55f; tgt[1] += oy * 0.55f; tgt[2] += sinf(t * 3.71f) * amp * 0.35f;
+    tgt[0] += ox * k681[87]; tgt[1] += oy * k681[87]; tgt[2] += sinf(t * k681[500]) * amp * k681[91];
 }
 // Lichtblitz: warme Aufhellung der cpuTris im Radius, je Bild frisch
 // (Dreiecke werden ja je Bild neu gebaut). Nur solange Blitz aktiv.
@@ -43949,22 +44038,22 @@ static void p504RegisterAmbient(int slot, float x, float y, int active) {
 static void p504GridRebuild504() {
     for (int i = 0; i < 512; i++) {
         p504Actors504[i].active = 0;
-        p504Actors504[i].x = 0.0f; p504Actors504[i].y = 0.0f; p504Actors504[i].r = 0.35f;
+        p504Actors504[i].x = k681[0]; p504Actors504[i].y = k681[0]; p504Actors504[i].r = k681[91];
     }
     for (int i = 0; i < numNpcs; i++)
-        p504ASet504(i, npcs[i].curX, npcs[i].curY, 0.35f, npcs[i].offStage ? 0 : 1);
+        p504ASet504(i, npcs[i].curX, npcs[i].curY, k681[91], npcs[i].offStage ? 0 : 1);
     for (int i = 0; i < numWalkers; i++)
-        p504ASet504(100 + i, walkers[i].x, walkers[i].y, 0.35f, 1);
+        p504ASet504(100 + i, walkers[i].x, walkers[i].y, k681[91], 1);
     for (int i = 0; i < DA_MAX_WALKERS; i++)
-        p504ASet504(200 + i, dorfState.w[i].x, dorfState.w[i].y, 0.35f, 1);
+        p504ASet504(200 + i, dorfState.w[i].x, dorfState.w[i].y, k681[91], 1);
     for (int i = 0; i < numTrafficCars; i++)
-        p504ASet504(300 + i, trafficCars[i].x, trafficCars[i].y, 2.2f,
+        p504ASet504(300 + i, trafficCars[i].x, trafficCars[i].y, k681[45],
                     trafficCars[i].stolen ? 0 : 1);
-        if (hunt490.unit) p504ASet504(40, hunt490.unitX, hunt490.unitY, 0.35f, 1);
-    if (notorietyStars >= 5) p504ASet504(41, hunt490.airX, hunt490.airY, 2.0f, 1);
+        if (hunt490.unit) p504ASet504(40, hunt490.unitX, hunt490.unitY, k681[91], 1);
+    if (notorietyStars >= 5) p504ASet504(41, hunt490.airX, hunt490.airY, k681[31], 1);
 
     for (int i = 0; i < P504AMAXEXT; i++)
-        if (p504ExtOn504[i]) p504ASet504(384 + i, p504ExtX504[i], p504ExtY504[i], 0.5f, 1);
+        if (p504ExtOn504[i]) p504ASet504(384 + i, p504ExtX504[i], p504ExtY504[i], k681[2], 1);
     for (int i = 0; i < P504ABUCKETS; i++) p504AHead504[i] = -1;
     p504AEntN504 = 0;
     for (int s = 0; s < 512; s++) {
@@ -44028,27 +44117,27 @@ static void p504FrameBegin(float dt) {
 static int p504NpcStep(int i, Npc *n) {
     float dx = playerX - n->curX, dy = playerY - n->curY;
     float d2 = dx * dx + dy * dy;
-    if (d2 < 144.0f) return 1;
+    if (d2 < k681[253]) return 1;
     if (i == cbtBoutNpc) return 1;
     if (westeActive && i == westeNpc) return 1;
     if (demenzAktiv && i == demenzIdx) return 1;
     if (tanzActive && tanzIsDancer(i)) return 1;
     if (bedAggroActive(i)) return 1;
     if (mobIsMember(&gMobState, i)) return 1;
-        if (reactions488[i].stagger > 0.0f || reactions488[i].flee > 0.0f) return 1;
-    if (n->dead && reactions488[i].fall < 0.52f) return 1;
+        if (reactions488[i].stagger > k681[0] || reactions488[i].flee > k681[0]) return 1;
+    if (n->dead && reactions488[i].fall < k681[25]) return 1;
 
     if (n->kind == NPC_CAREGIVER && n->assignedTo >= 0 && n->assignedTo < numNpcs) {
         const Npc &a = npcs[n->assignedTo];
         float ax = playerX - a.curX, ay = playerY - a.curY;
-        if (ax * ax + ay * ay < 144.0f) return 1;
+        if (ax * ax + ay * ay < k681[253]) return 1;
     }
         if (officer490(n->kind) && notorietyStars >= 1) {
         float hx = hunt490.x - n->curX, hy = hunt490.y - n->curY;
-        if (hx * hx + hy * hy < 1600.0f) return 1;
+        if (hx * hx + hy * hy < k681[541]) return 1;
     }
 
-    if (d2 < 1225.0f) return 2;
+    if (d2 < k681[542]) return 2;
     return 4;
 }
 static int p504WalkerStep(int i, Walker *w) {
@@ -44074,10 +44163,10 @@ static bool p504CarPose(int i, float x, float y) {
 static void emitSignQuads() {
     for (int i = 0; i < numSignQuads; i++) {
         const SignQuad *sq = &signQuads[i];
-        if (interiorCulled(sq->x, sq->y, sq->z, 0.5f)) continue;
+        if (interiorCulled(sq->x, sq->y, sq->z, k681[2])) continue;
         float ca = cosf(sq->yaw), sa = sinf(sq->yaw);
         float rx = -sa, ry = ca;
-        float hw = sq->w * 0.5f, hh = sq->h * 0.5f;
+        float hw = sq->w * k681[2], hh = sq->h * k681[2];
         float wv[4][3];
         wv[0][0] = sq->x - rx * hw; wv[0][1] = sq->y - ry * hw; wv[0][2] = sq->z - hh;
         wv[1][0] = sq->x + rx * hw; wv[1][1] = sq->y + ry * hw; wv[1][2] = sq->z - hh;
@@ -44097,20 +44186,20 @@ static void emitSignQuads() {
         if (sq->slot == SIGN_SPARKASSE || sq->slot == SIGN_BAUMARKT || sq->slot == SIGN_TANKSTELLE) {
             // 476: crop unused colour only. Physical size follows texel centres.
             int pad=sq->slot==SIGN_SPARKASSE?32:sq->slot==SIGN_BAUMARKT?46:0;
-            uvBL[0]=uvTL[0]=(pad+.5f)/256;
+            uvBL[0]=uvTL[0]=(pad+k681[2])/256;
             uvBR[0]=uvTR[0]=1.f-uvBL[0];
-            uvBL[1]=uvBR[1]=63.5f/64;
-            uvTL[1]=uvTR[1]=.5f/64;
+            uvBL[1]=uvBR[1]=k681[429]/64;
+            uvTL[1]=uvTR[1]=k681[2]/64;
             signTex=sq->slot==SIGN_SPARKASSE?TEX_KSK:sq->slot==SIGN_BAUMARKT?TEX_TP:TEX_LEX;
         }
         if (sq->slot == SIGN_ASYLHEIM_HESEPE) { // 573 LAB-Behoerdenschild: eigene 512x128-Textur, volle Flaeche
-            uvBL[0]=uvTL[0]=0.5f/512.0f; uvBR[0]=uvTR[0]=511.5f/512.0f;
-            uvBL[1]=uvBR[1]=127.5f/128.0f; uvTL[1]=uvTR[1]=0.5f/128.0f;
+            uvBL[0]=uvTL[0]=k681[2]/k681[430]; uvBR[0]=uvTR[0]=k681[431]/k681[430];
+            uvBL[1]=uvBR[1]=k681[432]/k681[433]; uvTL[1]=uvTR[1]=k681[2]/k681[433];
             signTex = TEX_LAB573;
         }
         if (sq->slot >= 25) signTex = TEX_SIGN549; // 549: eigene 128er-Textur
-        pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, signTex, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
-        pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, signTex, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
+        pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, signTex, 255, 255, 255, (k681[433] / k681[304]), (k681[433] / k681[304]), (k681[433] / k681[304]));
+        pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, signTex, 255, 255, 255, (k681[433] / k681[304]), (k681[433] / k681[304]), (k681[433] / k681[304]));
     }
 }
 // 558c: DIN-Ortsschilder emittieren (wie emitSignQuads, eigene Textur).
@@ -44508,15 +44597,15 @@ static inline int vuSVi551(int ti, int k) { const Ps2MeshTri *t = &vuSbt551[ti];
 static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
     const Ps2MeshTri *t = &vuSbt551[ti];
     int cls551 = vuSCls551(ti);
-    float gain551 = cls551 > 0 ? kVuGain539d551[cls551] : 1.0f;
+    float gain551 = cls551 > 0 ? kVuGain539d551[cls551] : k681[1];
     int bcR551 = t->r, bcG551 = t->g, bcB551 = t->b_col;
     if (cls551 == 3) { bcR551 = 188; bcG551 = 34; bcB551 = 30; }
     else if (cls551 == 2 && t->r < 170) { bcR551 = 238; bcG551 = 240; bcB551 = 242; }
-    if (vuSm566_551) { int mt566 = vuSm566_551[ti]; float gn566 = vuS576_551 ? 0.90f : 1.0f; int bR566 = bcR551, bG566 = bcG551, bB566 = bcB551; // 577 Fix2: Baum = Dreieckfarbe x 0.90 wie CPU-Bucket (37185/37269)
-        if (mt566 != 255 && !vuS576_551) { gn566 = (mt566 == TEX_PLASTER) ? 0.73f : 0.54f; bR566 = 255; bG566 = 255; bB566 = 255;
+    if (vuSm566_551) { int mt566 = vuSm566_551[ti]; float gn566 = vuS576_551 ? k681[30] : k681[1]; int bR566 = bcR551, bG566 = bcG551, bB566 = bcB551; // 577 Fix2: Baum = Dreieckfarbe x 0.90 wie CPU-Bucket (37185/37269)
+        if (mt566 != 255 && !vuS576_551) { gn566 = (mt566 == TEX_PLASTER) ? k681[669] : k681[104]; bR566 = 255; bG566 = 255; bB566 = 255;
             if (mt566 == TEX_BRICK) { bR566 = 130; bG566 = 121; bB566 = 115; } else if (mt566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; } else if (mt566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; } else if (mt566 == TEX_SIGN) { bR566 = 146; bG566 = 146; bB566 = 146; } }
-        c[0] = (unsigned short)((float)bR566 * 255.0f * gn566); c[1] = (unsigned short)((float)bG566 * 255.0f * gn566); c[2] = (unsigned short)((float)bB566 * 255.0f * gn566); return; }
-    float f551 = vuSfc551 ? (float)vuSfc551[vuSVi551(ti, k)] : 255.0f;
+        c[0] = (unsigned short)((float)bR566 * k681[304] * gn566); c[1] = (unsigned short)((float)bG566 * k681[304] * gn566); c[2] = (unsigned short)((float)bB566 * k681[304] * gn566); return; }
+    float f551 = vuSfc551 ? (float)vuSfc551[vuSVi551(ti, k)] : k681[304];
     c[0] = (unsigned short)((float)bcR551 * f551 * gain551);
     c[1] = (unsigned short)((float)bcG551 * f551 * gain551);
     c[2] = (unsigned short)((float)bcB551 * f551 * gain551);
@@ -44710,7 +44799,7 @@ static int vuBuildFig551(const Ps2MeshDef *d, int tex548, int *offOut, int *qwcO
         { unsigned char *u551 = (unsigned char *)p;
           for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
               if (tex548) { const Ps2MeshTri *tt551 = &bt551[t0 + i]; int vi551fg = (int)(k == 0 ? tt551->a : (k == 1 ? tt551->b : tt551->c)); // 606: lokale Indizes, bv551 und UVs sind schon meshrelativ
-                  *u551++ = (unsigned char)(g_figUvF548[vi551fg][0] * 255.0f + 0.5f); *u551++ = (unsigned char)(g_figUvF548[vi551fg][1] * 255.0f + 0.5f); }
+                  *u551++ = (unsigned char)(g_figUvF548[vi551fg][0] * k681[304] + k681[2]); *u551++ = (unsigned char)(g_figUvF548[vi551fg][1] * k681[304] + k681[2]); }
               else { *u551++ = 0; *u551++ = 0; }
           } }
         p += wUv;
@@ -46032,9 +46121,9 @@ static void radarFillPoly558(qword_t **pq, const float corn[4][2], int r, int g,
         for (int i = 0; i < na; i++) {
             float cx0 = pa[i][0], cy0 = pa[i][1];
             float nx0 = pa[(i + 1) % na][0], ny0 = pa[(i + 1) % na][1];
-            float d0 = plane == 0 ? cx0 + 44.0f : plane == 1 ? 44.0f - cx0 : plane == 2 ? cy0 + 44.0f : 44.0f - cy0;
-            float d1 = plane == 0 ? nx0 + 44.0f : plane == 1 ? 44.0f - nx0 : plane == 2 ? ny0 + 44.0f : 44.0f - ny0;
-            bool in0 = d0 >= 0.0f, in1 = d1 >= 0.0f;
+            float d0 = plane == 0 ? cx0 + k681[237] : plane == 1 ? k681[237] - cx0 : plane == 2 ? cy0 + k681[237] : k681[237] - cy0;
+            float d1 = plane == 0 ? nx0 + k681[237] : plane == 1 ? k681[237] - nx0 : plane == 2 ? ny0 + k681[237] : k681[237] - ny0;
+            bool in0 = d0 >= k681[0], in1 = d1 >= k681[0];
             if (in0) { pb[nb][0] = cx0; pb[nb][1] = cy0; nb++; }
             if (in0 != in1) {
                 float t = d0 / (d0 - d1);
@@ -46065,14 +46154,14 @@ static void radarLine(qword_t **pq, float x0, float y0, float x1, float y1,
     float rx0, uy0, rx1, uy1;
     radarRot558(x0, y0, &rx0, &uy0);
     radarRot558(x1, y1, &rx1, &uy1);
-    float dx = rx1 - rx0, dy = uy1 - uy0, t0 = 0.0f, t1 = 1.0f;
+    float dx = rx1 - rx0, dy = uy1 - uy0, t0 = k681[0], t1 = k681[1];
     const float pp[4] = {-dx, dx, -dy, dy};
     const float qq[4] = {rx0 + 44.0f, 44.0f - rx0, uy0 + 44.0f, 44.0f - uy0};
     for (int k = 0; k < 4; k++) {
-        if (pp[k] == 0.0f) { if (qq[k] < 0.0f) return; }
+        if (pp[k] == k681[0]) { if (qq[k] < k681[0]) return; }
         else {
             float t = qq[k] / pp[k];
-            if (pp[k] < 0.0f) { if (t > t1) return; if (t > t0) t0 = t; }
+            if (pp[k] < k681[0]) { if (t > t1) return; if (t > t0) t0 = t; }
             else { if (t < t0) return; if (t < t1) t1 = t; }
         }
     }
@@ -46082,8 +46171,8 @@ static void radarLine(qword_t **pq, float x0, float y0, float x1, float y1,
     float by = kRadarCY - (uy0 + dy * t1) * kRadarScale;
     float sx2 = bx - ax, sy2 = by - ay;
     float len = sqrtf(sx2 * sx2 + sy2 * sy2);
-    if (len < 0.5f) return;
-    float px = -sy2 / len * w * 0.5f, py = sx2 / len * w * 0.5f;
+    if (len < k681[2]) return;
+    float px = -sy2 / len * w * k681[2], py = sx2 / len * w * k681[2];
     emitPacketTri(pq, ax + px, ay + py, bx + px, by + py, ax - px, ay - py, r, g, b);
     emitPacketTri(pq, bx + px, by + py, bx - px, by - py, ax - px, ay - py, r, g, b);
 } // 558d: Liang-Barsky im gedrehten Raum wie Vorlage
@@ -46092,8 +46181,8 @@ static void radarDot(qword_t **pq, float wx, float wy, float size,
     float sx, sy;
     radarProjRaw(wx, wy, &sx, &sy);
     float dx = sx - kRadarCX, dy = sy - kRadarCY;
-    if (dx * dx + dy * dy > 42.0f * 42.0f) return;
-    emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
+    if (dx * dx + dy * dy > k681[228] * k681[228]) return;
+    emitScreenQuad(pq, sx - size * k681[2], sy - size * k681[2], size, size, r, g, b);
 }
 // 444-radar: befahrbare OSM-Strassen (Klasse 0..3 aus kOsmRoadSegs, exakt
 // die 3D-Tabelle aus buildOsmWorld) um den Spieler zeichnen, massstaeblich
@@ -46607,15 +46696,15 @@ static float mapClamp458(float v, float lo, float hi) {
 static bool mapClip458(float *ax, float *ay, float *bx, float *by,
                        float x0, float y0, float x1, float y1) {
     float dx = *bx - *ax, dy = *by - *ay;
-    float t0 = 0.0f, t1 = 1.0f;
+    float t0 = k681[0], t1 = k681[1];
     const float pp[4] = {-dx, dx, -dy, dy};
     const float qq[4] = {*ax - x0, x1 - *ax, *ay - y0, y1 - *ay};
     for (int i = 0; i < 4; i++) {
-        if (pp[i] == 0.0f) {
-            if (qq[i] < 0.0f) return false;
+        if (pp[i] == k681[0]) {
+            if (qq[i] < k681[0]) return false;
         } else {
             float r = qq[i] / pp[i];
-            if (pp[i] < 0.0f) {
+            if (pp[i] < k681[0]) {
                 if (r > t1) return false;
                 if (r > t0) t0 = r;
             } else {
@@ -46652,9 +46741,9 @@ static void mapDot458(qword_t **pq, float sx, float sy, float size,
 static const char *mapWind458(float yaw) {
     static const char *kWind458[8] = {"OST", "NORDOST", "NORD", "NORDWEST",
                                      "WEST", "SUEDWEST", "SUED", "SUEDOST"};
-    float deg = atan2f(sinf(yaw), cosf(yaw)) * 57.2957795f; // 0=Ost, 90=Nord
-    if (deg < 0.0f) deg += 360.0f;
-    return kWind458[(int)((deg + 22.5f) / 45.0f) % 8];
+    float deg = atan2f(sinf(yaw), cosf(yaw)) * k681[520]; // 0=Ost, 90=Nord
+    if (deg < k681[0]) deg += k681[521];
+    return kWind458[(int)((deg + k681[522]) / k681[387]) % 8];
 }
 static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, bool navi587mode) { // 598 (587f): false=Karte (458), true=Navigation, ein Plot-Code
     float spx = drivingBulli ? bulliX : playerX;
@@ -46663,7 +46752,7 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
     if (!pauseMapInit) {
         pauseMapCX = spx; pauseMapCY = spy; pauseMapInit = true;
     }
-    float plotX = px2 + 12.0f, plotY = topY + 26.0f;
+    float plotX = px2 + k681[8], plotY = topY + k681[202];
     float plotW = kPauseMapPlotW458, plotH = kPauseMapPlotH458;
     float x0 = plotX, y0 = plotY, x1 = plotX + plotW, y1 = plotY + plotH;
     float viewW = pauseMapZoom == 0 ? (kWorldMaxX - kWorldMinX)
@@ -46672,15 +46761,15 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
     float scale = plotW / viewW;
     float cx = pauseMapCX, cy = pauseMapCY;
     if (pauseMapZoom == 0) {
-        cx = (kWorldMinX + kWorldMaxX) * 0.5f;
-        cy = (kWorldMinY + kWorldMaxY) * 0.5f;
+        cx = (kWorldMinX + kWorldMaxX) * k681[2];
+        cy = (kWorldMinY + kWorldMaxY) * k681[2];
     } else {
-        cx = mapClamp458(cx, kWorldMinX + viewW * 0.5f, kWorldMaxX - viewW * 0.5f);
-        cy = mapClamp458(cy, kWorldMinY + viewH * 0.5f, kWorldMaxY - viewH * 0.5f);
+        cx = mapClamp458(cx, kWorldMinX + viewW * k681[2], kWorldMaxX - viewW * k681[2]);
+        cy = mapClamp458(cy, kWorldMinY + viewH * k681[2], kWorldMaxY - viewH * k681[2]);
         pauseMapCX = cx; pauseMapCY = cy;
     }
-    float vx0 = cx - viewW * 0.5f, vx1 = cx + viewW * 0.5f;
-    float vy0 = cy - viewH * 0.5f, vy1 = cy + viewH * 0.5f;
+    float vx0 = cx - viewW * k681[2], vx1 = cx + viewW * k681[2];
+    float vy0 = cy - viewH * k681[2], vy1 = cy + viewH * k681[2];
     emitScreenQuadA(q, x0, y0, plotW, plotH, 20, 26, 36, 210);
     // Raster je Zoomstufe (Orientierung im Plot)
     static const float kMapGrid458[4] = {2000.0f, 250.0f, 100.0f, 50.0f};
@@ -46691,7 +46780,7 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
         float sx, sy;
         mapProj458(gx, cy, cx, cy, scale, x0, y0, &sx, &sy);
         if (sx >= x0 && sx <= x1)
-            emitScreenQuad(q, sx, y0, 1.0f, plotH, 34, 42, 56);
+            emitScreenQuad(q, sx, y0, k681[1], plotH, 34, 42, 56);
     }
     float gy = (float)((int)(vy0 / grid)) * grid;
     if (gy < vy0) gy += grid;
@@ -46699,7 +46788,7 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
         float sx, sy;
         mapProj458(cx, gy, cx, cy, scale, x0, y0, &sx, &sy);
         if (sy >= y0 && sy <= y1)
-            emitScreenQuad(q, x0, sy, plotW, 1.0f, 34, 42, 56);
+            emitScreenQuad(q, x0, sy, plotW, k681[1], 34, 42, 56);
     }
     // Befahrbare OSM-Strassen Klasse 0..3 wie buildOsmWorld (Feldweg/Pfad
     // Klasse 4/5 nicht), Breite massstaeblich mit Mindestbreite je Klasse.
@@ -46724,16 +46813,16 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
         mapProj458(sg->x2, sg->y2, cx, cy, scale, x0, y0, &bx, &by);
         float w = kMapRoadW458[kl] * scale;
         if (w < kMapRoadMin458[kl]) w = kMapRoadMin458[kl];
-        if (w > 16.0f) w = 16.0f;
+        if (w > k681[14]) w = k681[14];
         mapLine458(q, ax, ay, bx, by, w, kMapRoadC458[kl][0],
                    kMapRoadC458[kl][1], kMapRoadC458[kl][2], x0, y0, x1, y1);
         mapSegs++;
     }
     // Kernstrassen (Handbau wie im Radar): Hauptstrasse, Torweg, Hofgasse
     {
-        float hw = 5.0f * scale;
-        if (hw < 2.0f) hw = 2.0f;
-        if (hw > 14.0f) hw = 14.0f;
+        float hw = k681[96] * scale;
+        if (hw < k681[31]) hw = k681[31];
+        if (hw > k681[167]) hw = k681[167];
         float ax, ay, bx, by;
         // 596: goldene Stage-Linien entfernt (Karte zeigt kOsmRoadSegs wie gebaut)
         // 536a: Radar-Suedring-Stummel (y=-68) mit dem Suedring entfallen.
@@ -46815,10 +46904,10 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
     }
     // WORLD477 replaces the former fictional road loop.
     // Plotrand ueber den Strassen
-    emitScreenQuadA(q, x0, y0, plotW, 1.0f, 150, 160, 175, 200);
-    emitScreenQuadA(q, x0, y1 - 1.0f, plotW, 1.0f, 150, 160, 175, 200);
-    emitScreenQuadA(q, x0, y0, 1.0f, plotH, 150, 160, 175, 200);
-    emitScreenQuadA(q, x1 - 1.0f, y0, 1.0f, plotH, 150, 160, 175, 200);
+    emitScreenQuadA(q, x0, y0, plotW, k681[1], 150, 160, 175, 200);
+    emitScreenQuadA(q, x0, y1 - k681[1], plotW, k681[1], 150, 160, 175, 200);
+    emitScreenQuadA(q, x0, y0, k681[1], plotH, 150, 160, 175, 200);
+    emitScreenQuadA(q, x1 - k681[1], y0, k681[1], plotH, 150, 160, 175, 200);
     if (!navi587mode) { // 598 Karte: Gebaeude-/Sammel-Punkte wie bisher; Navigation nutzt die 9 Ziele (else)
     // Vorhandene Ziele aus der Gebaeudetabelle (IDs/Farben wie das Radar)
     for (int i = 0; i < kNumVillageBuildings; i++) {
@@ -46839,11 +46928,11 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
         float sx, sy;
         mapProj458(vb->x, vb->y, cx, cy, scale, x0, y0, &sx, &sy);
         if (sx < x0 || sx > x1 || sy < y0 || sy > y1) continue;
-        mapDot458(q, sx, sy, 6.0f, pr, pg, pb);
+        mapDot458(q, sx, sy, k681[9], pr, pg, pb);
         if (pauseMapLabels && pauseMapZoom >= 1) {
-            float lx = sx + 6.0f;
-            if (lx > x1 - 54.0f) lx = sx - 58.0f;
-            drawUiText(q, lx, sy - 5.0f, nm, pr, pg, pb, 0.62f);
+            float lx = sx + k681[9];
+            if (lx > x1 - k681[231]) lx = sx - k681[13];
+            drawUiText(q, lx, sy - k681[96], nm, pr, pg, pb, k681[3]);
         }
     }
     // LAB522 (LAB-b F04/F05): Synagogen-Punkt entfernt; LAB-Marker laeuft ueber Bulli/DeliverStart (Weltwerte).
@@ -46851,19 +46940,19 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
     {
         float sx, sy;
         mapProj458(kNb499DeliverStartX, kNb499DeliverStartY, cx, cy, scale, x0, y0, &sx, &sy);
-        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) mapDot458(q, sx, sy, 6.0f, 40, 220, 220);
+        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) mapDot458(q, sx, sy, k681[9], 40, 220, 220);
         mapProj458(kNb499RaceStartX, kNb499RaceStartY, cx, cy, scale, x0, y0, &sx, &sy);
-        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) mapDot458(q, sx, sy, 6.0f, 255, 140, 40);
+        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) mapDot458(q, sx, sy, k681[9], 255, 140, 40);
         for (int ci = 0; ci < NB499_COLLECT_COUNT; ci++) {
             if (!(nb499Mask & (1u << ci))) continue;
             mapProj458(kNb499CollectX[ci], kNb499CollectY[ci], cx, cy, scale, x0, y0, &sx, &sy);
-            if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) mapDot458(q, sx, sy, 4.0f, 255, 200, 60);
+            if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) mapDot458(q, sx, sy, k681[44], 255, 200, 60);
         }
     }
     if (pauseMapZoom == 0) {
         float sx, sy;
-        mapProj458(-5.0f, 3.0f, cx, cy, scale, x0, y0, &sx, &sy); // 596: Anker Regerstrasse
-        drawUiText(q, sx + 8.0f, sy - 5.0f, "KERN HESEPE", 255, 215, 110, 0.62f);
+        mapProj458(-k681[96], k681[18], cx, cy, scale, x0, y0, &sx, &sy); // 596: Anker Regerstrasse
+        drawUiText(q, sx + k681[46], sy - k681[96], "KERN HESEPE", 255, 215, 110, k681[3]);
     }
     } else { // 587: die 9 echten Ziele (598) (Punkt + Name nur fuer Wahl/Aktiv-Ziel)
     for (int i = 0; i < 9; i++) { // Navi-Ziele: Punkt (aktiv cyan, Wahl gold, sonst weiss)
@@ -46888,10 +46977,10 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
         float sx, sy;
         mapProj458(tgtX, tgtY, cx, cy, scale, x0, y0, &sx, &sy);
         if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) {
-            float s = 7.0f;
-            emitPacketTri(q, sx, sy - s, sx + s * 0.7f, sy, sx, sy + s, 255, 200, 60);
-            emitPacketTri(q, sx, sy - s, sx, sy + s, sx - s * 0.7f, sy, 255, 200, 60);
-            mapDot458(q, sx, sy, 3.0f, 255, 240, 170);
+            float s = k681[62];
+            emitPacketTri(q, sx, sy - s, sx + s * k681[97], sy, sx, sy + s, 255, 200, 60);
+            emitPacketTri(q, sx, sy - s, sx, sy + s, sx - s * k681[97], sy, 255, 200, 60);
+            mapDot458(q, sx, sy, k681[18], 255, 240, 170);
         }
     }
     // Bulli immer (tuerkis wie im Radar), Spieler-Dreieck mit Blickrichtung
@@ -46899,7 +46988,7 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
         float sx, sy;
         mapProj458(bulliX, bulliY, cx, cy, scale, x0, y0, &sx, &sy);
         if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1)
-            mapDot458(q, sx, sy, 5.0f, 40, 230, 230);
+            mapDot458(q, sx, sy, k681[96], 40, 230, 230);
     }
     {
         float sx, sy;
@@ -46908,25 +46997,25 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
         const int *c=hud486Colors[k];
         float u,v;
         mapProj458(p.x,p.y,cx,cy,scale,x0,y0,&u,&v);
-        if(u>x0+5 && u<x1-5 && v>y0+5 && v<y1-5) mapDot458(q,u,v,8.0f,c[0],c[1],c[2]);
+        if(u>x0+5 && u<x1-5 && v>y0+5 && v<y1-5) mapDot458(q,u,v,k681[46],c[0],c[1],c[2]);
     }
         mapProj458(spx, spy, cx, cy, scale, x0, y0, &sx, &sy);
         if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) {
             float hx = cosf(syaw), hy = sinf(syaw); // Welt: 0=Ost, +90=Nord
             float rx = -hy, ry = hx;
-            float tip = 11.0f, back = 8.0f, half = 6.0f;
+            float tip = k681[49], back = k681[46], half = k681[9];
             float tx2 = sx + hx * tip, ty2 = sy - hy * tip;
             float lx2 = sx - hx * back + rx * half, ly2 = sy + hy * back - ry * half;
             float rx2 = sx - hx * back - rx * half, ry2 = sy + hy * back + ry * half;
             emitPacketTri(q, tx2, ty2, lx2, ly2, rx2, ry2, 13, 17, 26);
-            float it = 7.0f, ib = 5.0f, ih = 3.8f;
+            float it = k681[62], ib = k681[96], ih = k681[428];
             emitPacketTri(q, sx + hx * it, sy - hy * it,
                           sx - hx * ib + rx * ih, sy + hy * ib - ry * ih,
                           sx - hx * ib - rx * ih, sy + hy * ib + ry * ih,
                           245, 245, 245);
         } else {
-            mapDot458(q, mapClamp458(sx, x0 + 6.0f, x1 - 6.0f),
-                      mapClamp458(sy, y0 + 6.0f, y1 - 6.0f), 7.0f, 255, 255, 255);
+            mapDot458(q, mapClamp458(sx, x0 + k681[9], x1 - k681[9]),
+                      mapClamp458(sy, y0 + k681[9], y1 - k681[9]), k681[62], 255, 255, 255);
         }
     }
     if (navi587mode && naviOn587) { // 587: Zielring bzw. Randmarke, wenn das Ziel ausserhalb liegt
@@ -46948,17 +47037,17 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2, boo
     }
     // Nordpfeil und Massstab im Plot
     {
-        float nxp = x1 - 15.0f;
-        emitPacketTri(q, nxp, y0 + 6.0f, nxp - 4.0f, y0 + 16.0f, nxp + 4.0f, y0 + 16.0f, 255, 215, 110);
-        emitScreenQuad(q, nxp - 1.0f, y0 + 16.0f, 2.0f, 8.0f, 255, 215, 110);
-        drawUiText(q, nxp - 4.0f, y0 + 25.0f, "N", 255, 215, 110, 0.7f);
+        float nxp = x1 - k681[116];
+        emitPacketTri(q, nxp, y0 + k681[9], nxp - k681[44], y0 + k681[14], nxp + k681[44], y0 + k681[14], 255, 215, 110);
+        emitScreenQuad(q, nxp - k681[1], y0 + k681[14], k681[31], k681[46], 255, 215, 110);
+        drawUiText(q, nxp - k681[44], y0 + k681[126], "N", 255, 215, 110, k681[97]);
         static const float kMapBarM458[4] = {500.0f, 200.0f, 100.0f, 50.0f};
         float barM = kMapBarM458[pauseMapZoom];
-        float by3 = y1 - 11.0f;
-        emitScreenQuad(q, x0 + 8.0f, by3, barM * scale, 3.0f, 240, 240, 240);
+        float by3 = y1 - k681[49];
+        emitScreenQuad(q, x0 + k681[46], by3, barM * scale, k681[18], 240, 240, 240);
         char barBuf[24];
-        snprintf(barBuf, sizeof(barBuf), "%d m", (int)(barM + 0.5f));
-        drawUiText(q, x0 + 8.0f, by3 - 11.0f, barBuf, 240, 240, 240, 0.62f);
+        snprintf(barBuf, sizeof(barBuf), "%d m", (int)(barM + k681[2]));
+        drawUiText(q, x0 + k681[46], by3 - k681[49], barBuf, 240, 240, 240, k681[3]);
     }
     if (!navi587mode) { // Karte: Stand + Legende (458, unveraendert)
     float rx3 = x0 + plotW + kLit598[24];
@@ -47437,8 +47526,8 @@ static void emitScreenCelDiscA(qword_t **pq, float cx, float cy, float rx, float
 static void p42QuadSinkFn(void *ctx, float x, float y, float w, float h,
                           int r, int g, int b, int a) { // GTA-PS2-GFX-P42-POSTFX HOOK: sink for p42DrawPostFx (like emitScreenQuadA); 520-F3: Flare-Quads als Scheiben, Streifen/Tropfen bleiben
     int aa = a < 0 ? 0 : (a > 255 ? 255 : a);
-    if (w >= 24.0f && h >= 20.0f && w <= 220.0f && h <= 180.0f) {
-        emitScreenCelDiscA((qword_t **)ctx, x + w * 0.5f, y + h * 0.5f, w * 0.5f, h * 0.5f, r, g, b, aa > 128 ? 128 : aa);
+    if (w >= k681[166] && h >= k681[15] && w <= k681[407] && h <= k681[392]) {
+        emitScreenCelDiscA((qword_t **)ctx, x + w * k681[2], y + h * k681[2], w * k681[2], h * k681[2], r, g, b, aa > 128 ? 128 : aa);
     } else {
         emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, aa);
     }
@@ -47467,9 +47556,9 @@ static void p42PostFxDraw(qword_t **q) {
 // Alle Hilfen lesen nur vorhandene Spielwerte; sie schreiben keinen.
 // 480-HUD: hud395LeftPanelH entfernt - oben links gibt es keinen Textblock mehr.
 static float hud395MoneyMaxW(float weatherX) {
-    float m = weatherX - 460.0f; // 480-HUD: Geld ab x=452, 8 px Abstand zum Wetter
-    if (m > 160.0f) m = 160.0f;
-    if (m < 50.0f) m = 50.0f;
+    float m = weatherX - k681[396]; // 480-HUD: Geld ab x=452, 8 px Abstand zum Wetter
+    if (m > k681[514]) m = k681[514];
+    if (m < k681[32]) m = k681[32];
     return m;
 }
 static bool hud395GainFits(float moneyEndX, float gainW, float weatherX) {
@@ -47483,7 +47572,7 @@ static void hud395WeaponText(char *dst, int cap, int *ammoKind) {
     int kind = 0;
     if (cbtBoutActive) {
         snprintf(ammoBuf, sizeof(ammoBuf), " AUS %d",
-                 (int)(cbtStamina + 0.5f));
+                 (int)(cbtStamina + k681[2]));
         kind = 1;
     } else if (equippedSlot == CBT_TASER && hasElektro) {
         snprintf(ammoBuf, sizeof(ammoBuf), " %d%%", cbtElektroCharge);
@@ -47497,7 +47586,7 @@ static void hud395WeaponText(char *dst, int cap, int *ammoKind) {
         else snprintf(ammoBuf, sizeof(ammoBuf), " %d/%d",
                       playerAmmo, kMagSize);
     }
-    if (subSt.zigStock > 0 || subSt.smokeT > 0.0f) { // SUBSTANCE: Kippen-Zaehler am Waffen-Text
+    if (subSt.zigStock > 0 || subSt.smokeT > k681[0]) { // SUBSTANCE: Kippen-Zaehler am Waffen-Text
         char kipBuf[16];
         snprintf(kipBuf, sizeof(kipBuf), " KIPPEN x%d", subSt.zigStock);
         strncat(ammoBuf, kipBuf, sizeof(ammoBuf) - strlen(ammoBuf) - 1);
@@ -48216,7 +48305,7 @@ static int mesh490(int id,float x,float y,float yaw,int r,int g,int b) { // 658:
     s_490Tier658 = -1;
     m.x=x; m.y=y; m.yaw=yaw; m.meshId=id; m.maxDist=85;
     m.tr=r; m.tg=g; m.tb=b;
-    m.sx=id==MESH_CHAR_FULL?.62f:1.04f; m.sy=1; m.sz=1;
+    m.sx=id==MESH_CHAR_FULL?k681[3]:k681[345]; m.sy=1; m.sz=1;
     if(cpuMeshVisibleEx(&m,&vz,&rad)) {
         dispatchMesh490=&m;
         emitCpuMeshFast(&m,vz);
@@ -48232,59 +48321,59 @@ static void draw490() {
     if(h.unit) { // 525: Polizei-Einheit behaelt immer ihr Modell (kein Farbwechsel bei hoeherer Stufe)
         float a=atan2f(h.y-h.unitY,h.x-h.unitX);
         if(h.unitDown) { // 525: liegt am Boden
-            part490(h.unitX,h.unitY,.12f,.30f,1.70f,.24f,makeColor(35,52,80),a);
-            part490(h.unitX+cosf(a)*.75f,h.unitY+sinf(a)*.75f,.12f,.24f,.24f,.24f,makeColor(30,30,34),a);
+            part490(h.unitX,h.unitY,k681[266],k681[28],k681[50],k681[26],makeColor(35,52,80),a);
+            part490(h.unitX+cosf(a)*k681[156],h.unitY+sinf(a)*k681[156],k681[266],k681[26],k681[26],k681[26],makeColor(30,30,34),a);
         } else {
             { int t490658 = mesh490(MESH_CHAR_FULL,h.unitX,h.unitY,a,55,70,135);
               if (t490658 < 0 || t490658 >= 2) { // 658: Legacy/LOD1 braucht die Muetzen-Boxen; HD/MID traegt die Muetze im 574b-Mesh (var3-Extra)
-                  part490(h.unitX,h.unitY,1.71f,.25f,.245f,.085f,black,a);
-                  part490(h.unitX,h.unitY,1.77f,.18f,.19f,.05f,black,a);
+                  part490(h.unitX,h.unitY,k681[337],k681[65],k681[338],k681[339],black,a);
+                  part490(h.unitX,h.unitY,k681[340],k681[22],k681[100],k681[293],black,a);
               } }
         }
     }
     if(h.unit2) { // 525: Bundeswehr ist eine EIGENE neue Einheit (ab Stufe 6), oliv, besiegbar
         float a=atan2f(h.y-h.unit2X,h.x-h.unit2Y);
         if(h.unit2Down) {
-            part490(h.unit2X,h.unit2Y,.12f,.30f,1.70f,.24f,olive,a);
-            part490(h.unit2X+cosf(a)*.75f,h.unit2Y+sinf(a)*.75f,.12f,.24f,.24f,.24f,olive,a);
+            part490(h.unit2X,h.unit2Y,k681[266],k681[28],k681[50],k681[26],olive,a);
+            part490(h.unit2X+cosf(a)*k681[156],h.unit2Y+sinf(a)*k681[156],k681[266],k681[26],k681[26],k681[26],olive,a);
         } else {
             mesh490(MESH_CHAR_FULL,h.unit2X,h.unit2Y,a,55,70,42);
-            part490(h.unit2X,h.unit2Y,1.71f,.25f,.245f,.085f,olive,a);
-            part490(h.unit2X,h.unit2Y,1.77f,.18f,.19f,.05f,olive,a);
+            part490(h.unit2X,h.unit2Y,k681[337],k681[65],k681[338],k681[339],olive,a);
+            part490(h.unit2X,h.unit2Y,k681[340],k681[22],k681[100],k681[293],olive,a);
         }
     }
     if(notorietyStars>=3 && h.block) {
-        float x=h.road,y=-32.85f;
-        part490(x,y,.76f,.19f,3.2f,.34f,white);
-        for(int i=-1;i<=1;i++) part490(x,y+i,.76f,.21f,.48f,.35f,red);
+        float x=h.road,y=-k681[341];
+        part490(x,y,k681[342],k681[100],k681[279],k681[324],white);
+        for(int i=-1;i<=1;i++) part490(x,y+i,k681[342],k681[308],k681[343],k681[91],red);
         for(int i=-1;i<=1;i+=2) {
-            part490(x,y+i*1.35f,.48f,.12f,.12f,.96f,black);
-            part490(x,y+i*1.35f,.08f,.75f,.30f,.16f,black);
-            part490(x,y+i*1.35f,1.04f,.18f,.18f,.18f,blink?blue:white,0,1);
+            part490(x,y+i*k681[344],k681[343],k681[266],k681[266],k681[334],black);
+            part490(x,y+i*k681[344],k681[21],k681[156],k681[28],k681[24],black);
+            part490(x,y+i*k681[344],k681[345],k681[22],k681[22],k681[22],blink?blue:white,0,1);
         }
         if(notorietyStars>=6) { // 525c: Transporter bleibt an Stufe 6 gekoppelt (nicht an unit2-Downzeiten)
-            mesh490(MESH_CAR_VAN,x+3.1f,y,-.15f,88,103,54);
-            part490(x+3.1f,y,2.06f,2.4f,1.53f,.22f,olive,-.15f);
-            part490(x+3.1f,y,2.25f,.30f,.82f,.16f,blink?blue:black,-.15f,1);
+            mesh490(MESH_CAR_VAN,x+k681[346],y,-k681[58],88,103,54);
+            part490(x+k681[346],y,k681[347],k681[264],k681[348],k681[52],olive,-k681[58]);
+            part490(x+k681[346],y,k681[185],k681[28],k681[47],k681[24],blink?blue:black,-k681[58],1);
         }
     }
     if(notorietyStars>=5) {
-        float x=h.airX,y=h.airY,z=6.4f+.32f*sinf(gameClock*2);
+        float x=h.airX,y=h.airY,z=k681[349]+k681[350]*sinf(gameClock*2);
         RGBA body=makeColor(39,81,123); // 525: Heli bleibt immer Bundespolizei-Blau (faerbt nie um)
-        part490(x,y,z,3.1f,1.56f,1.24f,body);
-        part490(x-1.42f,y,z+.08f,1,1.46f,.92f,makeColor(80,146,170));
-        part490(x,y,z-.46f,3.55f,1.60f,.18f,white);
-        part490(x+2.9f,y,z+.21f,3.2f,.36f,.42f,body);
-        part490(x+4.46f,y,z+.62f,.35f,.22f,1.24f,body);
-        part490(x+4.46f,y,z+1.3f,.21f,.21f,.16f,blink?red:white,0,1);
-        part490(x,y,z+.93f,.22f,.22f,.72f,black);
+        part490(x,y,z,k681[346],k681[351],k681[352],body);
+        part490(x-k681[353],y,z+k681[21],1,k681[354],k681[355],makeColor(80,146,170));
+        part490(x,y,z-k681[356],k681[357],k681[287],k681[22],white);
+        part490(x+k681[358],y,z+k681[308],k681[279],k681[311],k681[309],body);
+        part490(x+k681[359],y,z+k681[3],k681[91],k681[52],k681[352],body);
+        part490(x+k681[359],y,z+k681[360],k681[308],k681[308],k681[24],blink?red:white,0,1);
+        part490(x,y,z+k681[361],k681[52],k681[52],k681[362],black);
         for(int i=0;i<2;i++) {
-            part490(x,y,z+1.3f,8.7f,.17f,.07f,black,gameClock*17+i*1.5708f);
-            float sy=y+(i?.77f:-.77f);
-            part490(x,sy,z-1,3.45f,.12f,.12f,black);
-            part490(x,sy,z-.78f,.18f,.1f,.48f,black);
+            part490(x,y,z+k681[360],k681[363],k681[364],k681[271],black,gameClock*17+i*k681[365]);
+            float sy=y+(i?k681[307]:-k681[307]);
+            part490(x,sy,z-1,k681[366],k681[266],k681[266],black);
+            part490(x,sy,z-k681[367],k681[22],k681[23],k681[343],black);
         }
-        part490(x-1.6f,y,z-.59f,.4f,.42f,.24f,white,0,1);
+        part490(x-k681[287],y,z-k681[368],k681[60],k681[309],k681[26],white,0,1);
     }
 }
 // 499-NEBENAKTIVITAETEN: Laden-/Automat-Overlay (D-Pad/Kreuz/Kreis)
@@ -48413,7 +48502,7 @@ static void drawHud(qword_t **q) {
                          "LEYLA: ZWEIMAL. JETZT FEHLT NUR DIE SUPPE.";
         emitGlassPanel(q,52.f,354.f,536.f,72.f,255,210,90);
         drawUiTextFit(q,68.f,364.f,"HESEPE   /   DIE KONTROLLE                    X WEITER",255,210,90,504.f,1.f);
-        drawUiTextFit(q,68.f,391.f,line,255,255,255,504.f,1.35f);
+        drawUiTextFit(q,68.f,391.f,line,255,255,255,504.f,k681[344]);
         emitUiStateOff(q);
         return;
     }
@@ -48423,19 +48512,19 @@ static void drawHud(qword_t **q) {
         return;
     }
     p42PostFxDraw(q); // GTA-PS2-GFX-P42-POSTFX HOOK: Post-FX nach der 3D-Welt, vor HUD-Elementen (max. 18 Quads)
-    if (gameState == GS_PLAY && (razorChanActive || razorPulseT > 0.0f)) { // RAZOR: Vignetten-Puls wie P42-Randstreifen
-        float pulse = razorPulseT > 0.0f ? razorPulseT / 0.9f : 0.0f;
+    if (gameState == GS_PLAY && (razorChanActive || razorPulseT > k681[0])) { // RAZOR: Vignetten-Puls wie P42-Randstreifen
+        float pulse = razorPulseT > k681[0] ? razorPulseT / k681[30] : k681[0];
         if (razorChanActive) {
-            float cp = sinf(razorChanProg * 3.14159265f) * 0.45f;
+            float cp = sinf(razorChanProg * k681[270]) * k681[90];
             if (cp > pulse) pulse = cp;
         }
-        int va = (int)(pulse * 110.0f);
+        int va = (int)(pulse * k681[191]);
         if (va > 110) va = 110;
         if (va > 0) {
-            emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 26.0f, 60, 0, 0, va);
-            emitScreenQuadA(q, 0.0f, 422.0f, 640.0f, 26.0f, 60, 0, 0, va);
-            emitScreenQuadA(q, 0.0f, 0.0f, 26.0f, 448.0f, 60, 0, 0, va);
-            emitScreenQuadA(q, 614.0f, 0.0f, 26.0f, 448.0f, 60, 0, 0, va);
+            emitScreenQuadA(q, k681[0], k681[0], k681[112], k681[202], 60, 0, 0, va);
+            emitScreenQuadA(q, k681[0], k681[369], k681[112], k681[202], 60, 0, 0, va);
+            emitScreenQuadA(q, k681[0], k681[0], k681[202], k681[113], 60, 0, 0, va);
+            emitScreenQuadA(q, k681[370], k681[0], k681[202], k681[113], 60, 0, 0, va);
         }
     }
     int h512TopMid = 0; // 512: Toast oder Entdeckungs-Banner oben mittig (x180..460, y54..96) gerade sichtbar?
@@ -48444,51 +48533,51 @@ static void drawHud(qword_t **q) {
         else h512TopMid = 1;
         trDrawToast(ahpQuadA, ahpText, q); // GTA-ACTIVE-HUD-PHOTO HOOK: Gold-Toast oben mittig (nie Menue/Foto/Pause)
     }
-    if (gameState == GS_PLAY && !pauseOpen && !ahpPhotoOn && !trIsShowing() && !msgModal && !msgSticky && msgTtl<=0 && notorietyStars<=0 && playerDirtyTimer<=0.0f && !williShopOpen && !nb499ShopOpen) // GTA-ACTIVE-HUD-PHOTO HOOK // 512: Radio-Banner weicht Fahndung, Dirty-Leiste und Shop // 512 A2: auch 499-Laden
+    if (gameState == GS_PLAY && !pauseOpen && !ahpPhotoOn && !trIsShowing() && !msgModal && !msgSticky && msgTtl<=0 && notorietyStars<=0 && playerDirtyTimer<=k681[0] && !williShopOpen && !nb499ShopOpen) // GTA-ACTIVE-HUD-PHOTO HOOK // 512: Radio-Banner weicht Fahndung, Dirty-Leiste und Shop // 512 A2: auch 499-Laden
         rebDraw(ahpQuadV, ahpTextV, q); // GTA-ACTIVE-HUD-PHOTO HOOK: Radio-EQ-Banner (Toast hat Vorrang, nichts ueberlappt)
     // Regen: 32 duenne schraeg fallende 2D-Striche nur draussen
     // (viewEye[1] < -9.5), keine 3D-Geometrie, nur 64 Dreiecke.
     if (gameState == GS_PLAY && !pauseOpen && !msgModal
         && !insideEnterableBuilding(playerX, playerY, 0)
-        && weatherState == 2 && weatherBlend608 <= kRegen608[41] && viewEye[1] < -9.5f) { // 608b: alte 2D-Regen-Quads aus, sobald emitRain608 aktiv
+        && weatherState == 2 && weatherBlend608 <= kRegen608[41] && viewEye[1] < -k681[40]) { // 608b: alte 2D-Regen-Quads aus, sobald emitRain608 aktiv
         for (int ri = 0; ri < 32; ri++) {
-            float yy = fmodf((float)(ri * 37) + gameClock * 340.0f, 470.0f) - 12.0f;
-            float xx = fmodf(8.0f + (float)((ri * 197) % 624) + yy * 0.18f, 632.0f);
-            emitPacketTri(q, xx + 5.0f, yy, xx + 6.0f, yy, xx + 1.0f, yy + 16.0f, 165, 195, 230);
-            emitPacketTri(q, xx + 5.0f, yy, xx + 1.0f, yy + 16.0f, xx, yy + 16.0f, 165, 195, 230);
+            float yy = fmodf((float)(ri * 37) + gameClock * k681[371], k681[372]) - k681[8];
+            float xx = fmodf(k681[46] + (float)((ri * 197) % 624) + yy * k681[22], k681[373]);
+            emitPacketTri(q, xx + k681[96], yy, xx + k681[9], yy, xx + k681[1], yy + k681[14], 165, 195, 230);
+            emitPacketTri(q, xx + k681[96], yy, xx + k681[1], yy + k681[14], xx, yy + k681[14], 165, 195, 230);
         }
     }
     char tbuf[72];
     // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
-    if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)
+    if (msgCount > 0 && (msgTtl > k681[0] || msgModal || msgSticky)
         && (!pauseOpen || msgModal) && ((!williShopOpen && !nb499ShopOpen) || msgModal) && (msgModal || radioHud621T <= k621[0])) { // 512 A2 + 621: Radio-Pille hat 2,5 s Vorrang vor der freien Karte; Modal bleibt
-        bool bright = sinf(modalAnimT * 6.2831853f) > 0.0f;
+        bool bright = sinf(modalAnimT * k681[7]) > k681[0];
         if (msgModal) {
-            float bw = 440.0f;
-            float bh = 30.0f + (float)msgCount * 20.0f + 22.0f;
-            float bx = 320.0f - bw * 0.5f;
-            float by = 224.0f - bh * 0.5f;
-            if (by < 56.0f) by = 56.0f;
-            if (by + bh > 392.0f) by = 392.0f - bh;
+            float bw = k681[374];
+            float bh = k681[108] + (float)msgCount * k681[15] + k681[200];
+            float bx = k681[67] - bw * k681[2];
+            float by = k681[68] - bh * k681[2];
+            if (by < k681[375]) by = k681[375];
+            if (by + bh > k681[376]) by = k681[376] - bh;
             if (williShopOpen) { // 512: Shop-Karte links daneben (x 16..268) bleibt frei
-                if (bw > 340.0f) bw = 340.0f;
-                bx = 320.0f - bw * 0.5f;
-                if (bx < 276.0f) bx = 276.0f;
-                if (bx + bw > 624.0f) bx = 624.0f - bw;
+                if (bw > k681[371]) bw = k681[371];
+                bx = k681[67] - bw * k681[2];
+                if (bx < k681[377]) bx = k681[377];
+                if (bx + bw > k681[378]) bx = k681[378] - bw;
             }
             if (nb499ShopOpen) { // 512 A2: 499-Laden links daneben (x 10..312) bleibt frei; Modal 320..624 (8 px Abstand)
-                if (bw > 304.0f) bw = 304.0f;
-                bx = 320.0f;
-                if (bx + bw > 624.0f) bx = 624.0f - bw;
+                if (bw > k681[224]) bw = k681[224];
+                bx = k681[67];
+                if (bx + bw > k681[378]) bx = k681[378] - bw;
             }
             int br = bright ? msgR : msgR * 35 / 100;
             int bgc = bright ? msgG : msgG * 35 / 100;
             int bb = bright ? msgB : msgB * 35 / 100;
             emitGlassPanel(q, bx, by, bw, bh, br, bgc, bb);
             for (int i = 0; i < msgCount; i++) {
-                float w = uiTextWidth(msgLines[i], 1.0f);
-                float sc = w > bw - 24.0f ? (bw - 24.0f) / w : 1.0f;
-                drawUiText(q, bx + (bw - w * sc) * 0.5f, by + 10.0f + (float)i * 20.0f,
+                float w = uiTextWidth(msgLines[i], k681[1]);
+                float sc = w > bw - k681[166] ? (bw - k681[166]) / w : k681[1];
+                drawUiText(q, bx + (bw - w * sc) * k681[2], by + k681[184] + (float)i * k681[15],
                            msgLines[i], msgR, msgG, msgB, sc);
             }
             const char *prompt = modalKind == MODAL_DORF394 ? dorf394Prompt() : modalKind == MODAL_ROBBERY // 394-DORFMISSION
@@ -48498,20 +48587,20 @@ static void drawHud(qword_t **q) {
                 : msgSticky
                 ? "R3=Antwort . Viereck=Zahlen . L1=Betreuer"
                 : "Taste: Kreuz=Weiter . L2=Betreuer";
-            float pw2 = uiTextWidth(prompt, 1.0f);
-            float sc2 = pw2 > bw - 24.0f ? (bw - 24.0f) / pw2 : 1.0f;
-            drawUiText(q, bx + (bw - pw2 * sc2) * 0.5f,
-                       by + 10.0f + (float)msgCount * 20.0f + 2.0f, prompt,
+            float pw2 = uiTextWidth(prompt, k681[1]);
+            float sc2 = pw2 > bw - k681[166] ? (bw - k681[166]) / pw2 : k681[1];
+            drawUiText(q, bx + (bw - pw2 * sc2) * k681[2],
+                       by + k681[184] + (float)msgCount * k681[15] + k681[31], prompt,
                        bright ? 255 : 170, bright ? 255 : 150,
                        bright ? 255 : 140, sc2);
         } else {
             float bw = kH512MsgW, bx = kH512MsgX, by = kH512MsgY; // 512: Zone links oben (endet x=388, Kapsel ab x=444)
-            float innerW = bw - 16.0f;
+            float innerW = bw - k681[14];
             char disp512[6][44];
             int dispN = 0, want512 = 0;
             for (int i = 0; i < msgCount; i++) {
                 char w1[64], w2[64];
-                int nw = h512Wrap512(msgLines[i], innerW, 1.0f, uiTextWidth, w1, w2);
+                int nw = h512Wrap512(msgLines[i], innerW, k681[1], uiTextWidth, w1, w2);
                 if (nw <= 0) continue;
                 want512 += nw;
                 if (dispN < 6) { strncpy(disp512[dispN], w1, 43); disp512[dispN][43] = 0; dispN++; }
@@ -48530,31 +48619,31 @@ static void drawHud(qword_t **q) {
                            (msgPulse && !bright) ? msgG * 35 / 100 : msgG,
                            (msgPulse && !bright) ? msgB * 35 / 100 : msgB);
             for (int i = 0; i < dispN; i++) {
-                float w = uiTextWidth(disp512[i], 1.0f);
-                float sc = w > innerW ? innerW / w : 1.0f; // 512: kein Mindestmass (0.55 lief frueher ueber)
-                drawUiText(q, bx + (bw - w * sc) * 0.5f, by + k659[11] + (float)i * k659[12], // 659: kompakte Zeilenlage
+                float w = uiTextWidth(disp512[i], k681[1]);
+                float sc = w > innerW ? innerW / w : k681[1]; // 512: kein Mindestmass (0.55 lief frueher ueber)
+                drawUiText(q, bx + (bw - w * sc) * k681[2], by + k659[11] + (float)i * k659[12], // 659: kompakte Zeilenlage
                            disp512[i], msgR, msgG, msgB, sc);
             }
             if (fuss659) { // 659: nur wenn kein Hinweis in den Zeilen steht (sonst doppelt)
                 const char *prompt = "R3=Antwort . Viereck=Zahlen . L1=Betreuer";
-                float w = uiTextWidth(prompt, 1.0f);
-                float sc = w > innerW ? innerW / w : 1.0f;
-                drawUiText(q, bx + (bw - w * sc) * 0.5f,
+                float w = uiTextWidth(prompt, k681[1]);
+                float sc = w > innerW ? innerW / w : k681[1];
+                drawUiText(q, bx + (bw - w * sc) * k681[2],
                            by + k659[11] + (float)dispN * k659[12] + k659[15], prompt, // 659: kompakte Fusslage
                            bright ? 255 : 170, bright ? 255 : 150,
                            bright ? 255 : 140, sc);
             }
         }
     }
-    if (h518dfAimTtl > 0.0f && !msgModal && gameState == GS_PLAY) { // 518df Zielwarnung-Einblendung
+    if (h518dfAimTtl > k681[0] && !msgModal && gameState == GS_PLAY) { // 518df Zielwarnung-Einblendung
         const char *aw1 = "WARNUNG: NICHT AUF MENSCHEN ZIELEN";
-        float aw = uiTextWidth(aw1, 0.9f);
-        float aw2 = uiTextWidth(h518dfAimLine, 0.8f);
-        float abw = (aw > aw2 ? aw : aw2) + 28.0f;
-        float abx = 320.0f - abw * 0.5f;
-        emitGlassPanel(q, abx, 104.0f, abw, 44.0f, 255, 80, 80);
-        drawUiTextSh(q, abx + (abw - aw) * 0.5f, 110.0f, aw1, 255, 120, 120, 0.9f);
-        drawUiTextSh(q, abx + (abw - aw2) * 0.5f, 130.0f, h518dfAimLine, 255, 200, 200, 0.8f);
+        float aw = uiTextWidth(aw1, k681[30]);
+        float aw2 = uiTextWidth(h518dfAimLine, k681[305]);
+        float abw = (aw > aw2 ? aw : aw2) + k681[80];
+        float abx = k681[67] - abw * k681[2];
+        emitGlassPanel(q, abx, k681[379], abw, k681[237], 255, 80, 80);
+        drawUiTextSh(q, abx + (abw - aw) * k681[2], k681[191], aw1, 255, 120, 120, k681[30]);
+        drawUiTextSh(q, abx + (abw - aw2) * k681[2], k681[380], h518dfAimLine, 255, 200, 200, k681[305]);
     }
     // 480-HUD: Die vier Einzelbanner oben Mitte (Roulette/Kot/Leyla/
     // Brandstifter) sind entfernt. Sie stehen jetzt als zeitbegrenzter
@@ -48568,44 +48657,44 @@ static void drawHud(qword_t **q) {
         // Details stehen in der Pause, das Ziel in der zeitbegrenzten
         // Pille unten Mitte + Radar-Goldmarker. LP/Sterne (vorher unten
         // links) stehen jetzt in der Statuszeile der Kapsel.
-        emitGlassPanel(q, 444.0f, 16.0f, 178.0f, 84.0f, 120, 220, 150);
+        emitGlassPanel(q, k681[381], k681[14], k681[382], k681[383], 120, 220, 150);
         const char *wbadge = (weatherState == 0 && weatherCool > kRegen608[24]) ? "Aufklarend" : kWeatherBadge[weatherState]; // 480-HUD + 608
-        float wbX = 614.0f - uiTextWidth(wbadge, 0.8f); // 480-HUD: Wetter endet x=614
+        float wbX = k681[370] - uiTextWidth(wbadge, k681[305]); // 480-HUD: Wetter endet x=614
         float moneyMax = hud395MoneyMaxW(wbX); // 480-HUD: Geld haelt Abstand zum Wetter
         snprintf(tbuf, sizeof(tbuf), "%d EUR", geld);
-        float msc = 1.35f;
+        float msc = k681[344];
         float mw = uiTextWidth(tbuf, msc);
-        if (mw > moneyMax) { msc = 1.35f * moneyMax / mw; mw = moneyMax; } // 480-HUD
+        if (mw > moneyMax) { msc = k681[344] * moneyMax / mw; mw = moneyMax; } // 480-HUD
         bool neg = geld < 0;
-        drawUiTextSh(q, 452.0f, 21.0f, tbuf,
+        drawUiTextSh(q, k681[384], k681[181], tbuf,
                      neg ? 255 : 95, neg ? 90 : 235, neg ? 70 : 140, msc);
-        if (gainTtl > 0.0f) {
+        if (gainTtl > k681[0]) {
             char gbuf[16];
             snprintf(gbuf, sizeof(gbuf), "+%d", gainShown);
-            if (hud395GainFits(452.0f + mw, uiTextWidth(gbuf, 0.9f), wbX)) // 480-HUD
-                drawUiTextSh(q, 452.0f + mw + 6.0f, 26.0f, gbuf, 170, 255, 150, 0.9f);
+            if (hud395GainFits(k681[384] + mw, uiTextWidth(gbuf, k681[30]), wbX)) // 480-HUD
+                drawUiTextSh(q, k681[384] + mw + k681[9], k681[202], gbuf, 170, 255, 150, k681[30]);
         }
-        if (!msgModal) drawUiTextSh(q, wbX, 24.0f, wbadge, 200, 225, 245, 0.8f); // 480-HUD
+        if (!msgModal) drawUiTextSh(q, wbX, k681[166], wbadge, 200, 225, 245, k681[305]); // 480-HUD
         {
             int dhh = (int)dayClock;
-            int dmm = (int)((dayClock - (float)dhh) * 60.0f + 0.5f);
+            int dmm = (int)((dayClock - (float)dhh) * k681[385] + k681[2]);
             if (dmm >= 60) { dmm -= 60; dhh++; if (dhh >= 24) dhh -= 24; }
-            int secs = (int)(weekTimeLeft + 0.999f);
+            int secs = (int)(weekTimeLeft + k681[386]);
             if (secs < 0) secs = 0;
             snprintf(tbuf, sizeof(tbuf), "%02d:%02d W%d %d:%02d",
                      dhh, dmm, weekNumber, secs / 60, secs % 60);
         }
-        drawUiTextFitSh(q, 452.0f, 45.0f, tbuf, 200, 220, 255, 162.0f, 0.9f); // 480-HUD: Uhr+Woche+Restzeit
+        drawUiTextFitSh(q, k681[384], k681[387], tbuf, 200, 220, 255, k681[388], k681[30]); // 480-HUD: Uhr+Woche+Restzeit
         char weapon486[40];
         hud395WeaponText(weapon486,sizeof(weapon486),0);
-        drawUiTextFitSh(q,452,62,weapon486,255,215,134,162,0.95f);
+        drawUiTextFitSh(q,452,62,weapon486,255,215,134,162,k681[88]);
         {   // 480-HUD Statuszeile: LP-Balken + Sterne bzw. LP-Zahl
-            float hpF480 = playerHp < 0.0f ? 0.0f : (playerHp > 100.0f ? 1.0f : playerHp / 100.0f);
-            emitScreenQuadA(q, 452.0f, 83.0f, 90.0f, 7.0f, 13, 17, 26, 150);
-            if (hpF480 > 0.0f)
-                emitScreenQuad(q, 452.0f, 83.0f, 90.0f * hpF480, 7.0f,
-                               hpF480 > 0.35f ? 90 : 255, hpF480 > 0.35f ? 230 : 80,
-                               hpF480 > 0.35f ? 130 : 70);
+            float hpF480 = playerHp < k681[0] ? k681[0] : (playerHp > k681[17] ? k681[1] : playerHp / k681[17]);
+            emitScreenQuadA(q, k681[384], k681[242], k681[186], k681[62], 13, 17, 26, 150);
+            if (hpF480 > k681[0])
+                emitScreenQuad(q, k681[384], k681[242], k681[186] * hpF480, k681[62],
+                               hpF480 > k681[91] ? 90 : 255, hpF480 > k681[91] ? 230 : 80,
+                               hpF480 > k681[91] ? 130 : 70);
             if (notorietyStars > 0) {
                 // 613: fuenf Sterne, sechste Eskalationsstufe als Stufe 6 markiert.
                 static signed char pts[][2]={{0,-10},{3,-3},{10,-3},{5,2},{6,9},{0,5},{-6,9},{-5,2},{-10,-3},{-3,-3},{0,-10}};
@@ -48628,15 +48717,15 @@ static void drawHud(qword_t **q) {
                         emitPacketTri(q,x,y,x+pts[j][0],y+pts[j][1],x+pts[j+1][0],y+pts[j+1][1],r,g,b);
                 }
                 const char *label=h.hold>0?"FESTNAHME":quiet?"FLUCHT":notorietyStars>5?"STUFE 6":h.seen?"IM BLICK":"GESUCHT";
-                if(drivingBulli && range490(bulliX,bulliY,20,k614[1])<14.44f /* V22 R3-H8 */ && h.hold==0) label="R3 LACKIEREN";
+                if(drivingBulli && range490(bulliX,bulliY,20,k614[1])<k681[389] /* V22 R3-H8 */ && h.hold==0) label="R3 LACKIEREN";
                 drawUiTextFit(q,track,kH512WantY+2,label,255,235,184,99,cockpit613[13]);
                 emitScreenQuad(q,track,kH512WantY+19,96,4,58,70,85);
                 if(h.hold>0) emitScreenQuad(q,track,kH512WantY+19,32*h.hold,4,255,85,58);
                 else if(quiet) emitScreenQuad(q,track,kH512WantY+19,8*notorietyQuietT,4,103,229,188);
                 else emitScreenQuad(q,track,kH512WantY+19,96,4,250,184,65);
                 { // 635 wantedBar635: schlanker blau-roter Abkling-Balken buendig unter der Statuskapsel (y104+27=131..134, 0 Ueberlappung: Kapsel endet 131, Dirty-Leiste beginnt 134). Laeuft nur im Sterne-Block = 0 Extra-Draws ohne Fahndung. Breite = Restzeit bis zum naechsten Sternabfall (quietT/12 s), Farbe blendet blau->rot.
-                    float wf635 = 1.0f - notorietyQuietT / k635[44];
-                    if (wf635 < 0.0f) wf635 = 0.0f; else if (wf635 > 1.0f) wf635 = 1.0f;
+                    float wf635 = k681[1] - notorietyQuietT / k635[44];
+                    if (wf635 < k681[0]) wf635 = k681[0]; else if (wf635 > k681[1]) wf635 = k681[1];
                     emitScreenQuad(q, 395, kH512WantY + 27, 229, 3, 34, 44, 66);
                     if (h.hold > 0) emitScreenQuad(q, 395, kH512WantY + 27, 229, 3, 255, 76, 60);
                     else emitScreenQuad(q, 395, kH512WantY + 27, 229 * wf635, 3, (int)(k635[45] - k635[45] * wf635), (int)(k635[46] + k635[47] * wf635), (int)(k635[48] + k635[49] * wf635));
@@ -48644,123 +48733,123 @@ static void drawHud(qword_t **q) {
             } else {
                 char lpbuf480[32];
                 snprintf(lpbuf480, sizeof(lpbuf480), "LP %.0f", (double)playerHp);
-                drawUiTextSh(q, 548.0f, 80.0f, lpbuf480, 255, 180, 170, 0.75f);
+                drawUiTextSh(q, k681[390], k681[187], lpbuf480, 255, 180, 170, k681[156]);
             }
         }
     }
-    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn && playerDirtyTimer > 0.0f) {
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn && playerDirtyTimer > k681[0]) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
-                 (int)(playerDirtyTimer + 0.5f));
-        emitGlassPanel(q, 444.0f, 134.0f, 180.0f, 20.0f, 255, 110, 80); // 480-HUD: unter der Kapsel
-        drawUiTextFitSh(q, 452.0f, 137.0f, tbuf, 255, 170, 130, 164.0f, 0.85f); // 480-HUD
+                 (int)(playerDirtyTimer + k681[2]));
+        emitGlassPanel(q, k681[381], k681[391], k681[392], k681[15], 255, 110, 80); // 480-HUD: unter der Kapsel
+        drawUiTextFitSh(q, k681[384], k681[393], tbuf, 255, 170, 130, k681[394], k681[53]); // 480-HUD
     }
     if (gameState == GS_PLAY && !pauseOpen
-        && (razorSt.cuts > 0 || razorSt.bleedStacks > 0 || razorSt.tremor > 0.0f)) {
+        && (razorSt.cuts > 0 || razorSt.bleedStacks > 0 || razorSt.tremor > k681[0])) {
         if (razorSt.bleedStacks > 0)
             snprintf(tbuf, sizeof(tbuf), "SCHNITTE x%d BLUT %ds ZITTER %.0f%%",
-                     razorSt.cuts, (int)(razorSt.bleedT + 0.5f),
-                     (double)(razorSt.tremor * 100.0f));
+                     razorSt.cuts, (int)(razorSt.bleedT + k681[2]),
+                     (double)(razorSt.tremor * k681[17]));
         else
             snprintf(tbuf, sizeof(tbuf), "SCHNITTE x%d ZITTER %.0f%% NARBE %d",
-                     razorSt.cuts, (double)(razorSt.tremor * 100.0f), razorSt.scar);
-        emitGlassPanel(q, 452.0f, 92.0f, 178.0f, 20.0f, 200, 60, 60);
-        drawUiTextFit(q, 460.0f, 95.0f, tbuf, 255, 160, 150, 162.0f, 0.85f);
+                     razorSt.cuts, (double)(razorSt.tremor * k681[17]), razorSt.scar);
+        emitGlassPanel(q, k681[384], k681[395], k681[382], k681[15], 200, 60, 60);
+        drawUiTextFit(q, k681[396], k681[217], tbuf, 255, 160, 150, k681[388], k681[53]);
     }
     // 480-HUD: LP-Balken + Notoriety-Sterne stehen jetzt in der Statuszeile
     // der Kapsel oben rechts (vorher hier unten links ueber dem Radar).
     // GTA-MOB: Meute-Stimmungsleiste (480-HUD: direkt ueber dem Radar
     // unten links; das alte LP-Feld unten links ist jetzt ueber dem Radar)
-    if (gameState == GS_PLAY && !pauseOpen && (gMobState.mood > 1.0f || gMobState.members > 0)) {
-        float mf2 = gMobState.mood < 0.0f ? 0.0f : (gMobState.mood > 100.0f ? 1.0f : gMobState.mood / 100.0f);
-        emitScreenQuadA(q, 16.0f, 318.0f, 90.0f, 7.0f, 13, 17, 26, 150);
-        if (mf2 > 0.0f)
-            emitScreenQuad(q, 16.0f, 318.0f, 90.0f * mf2, 7.0f,
+    if (gameState == GS_PLAY && !pauseOpen && (gMobState.mood > k681[1] || gMobState.members > 0)) {
+        float mf2 = gMobState.mood < k681[0] ? k681[0] : (gMobState.mood > k681[17] ? k681[1] : gMobState.mood / k681[17]);
+        emitScreenQuadA(q, k681[14], k681[397], k681[186], k681[62], 13, 17, 26, 150);
+        if (mf2 > k681[0])
+            emitScreenQuad(q, k681[14], k681[397], k681[186] * mf2, k681[62],
                            gMobState.level >= MOB_LEVEL_MEUTE ? 255 : 255,
                            gMobState.level >= MOB_LEVEL_MEUTE ? 70 : (gMobState.level >= MOB_LEVEL_AGGRESSIV ? 130 : 200),
                            gMobState.level >= MOB_LEVEL_MEUTE ? 50 : 90);
         char mobbuf[64];
         snprintf(mobbuf, sizeof(mobbuf), "MEUTE %s x%d %.0f",
                  mobLevelName(gMobState.level), gMobState.members, (double)gMobState.mood);
-        drawUiTextFitSh(q, 112.0f, 315.0f, mobbuf, 255, 180, 120, 190.0f, 0.75f); // 480-HUD
+        drawUiTextFitSh(q, k681[398], k681[399], mobbuf, 255, 180, 120, k681[400], k681[156]); // 480-HUD
     }
     // Sprint-Ausdauer: kleiner Balken ueber dem Radar (480-HUD), sobald
     // sie fehlt/laeuft. Vorher unten links auf dem heutigen Radar-Feld.
-    if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < 0.99f)) {
-        float st = stamina < 0.0f ? 0.0f : (stamina > 1.0f ? 1.0f : stamina);
-        emitScreenQuadA(q, 16.0f, 330.0f, 90.0f, 7.0f, 13, 17, 26, 150);
-        if (st > 0.0f)
-            emitScreenQuad(q, 16.0f, 330.0f, 90.0f * st, 7.0f,
-                           st > 0.35f ? 120 : 255, st > 0.35f ? 255 : 90,
-                           st > 0.35f ? 140 : 60);
-        drawUiTextSh(q, 112.0f, 328.0f, "Sprint", 170, 230, 255, 0.75f); // 480-HUD
+    if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < k681[401])) {
+        float st = stamina < k681[0] ? k681[0] : (stamina > k681[1] ? k681[1] : stamina);
+        emitScreenQuadA(q, k681[14], k681[402], k681[186], k681[62], 13, 17, 26, 150);
+        if (st > k681[0])
+            emitScreenQuad(q, k681[14], k681[402], k681[186] * st, k681[62],
+                           st > k681[91] ? 120 : 255, st > k681[91] ? 255 : 90,
+                           st > k681[91] ? 140 : 60);
+        drawUiTextSh(q, k681[398], k681[403], "Sprint", 170, 230, 255, k681[156]); // 480-HUD
     }
     // SUBSTANCE: Pegel-Balken + Kater/Kippen (sichtbar bei Pegel/Kater/Rauch)
-    if (gameState == GS_PLAY && !pauseOpen && (subSt.alkPeg > 0.01f || subSt.hangoverT > 0.0f || subSt.smokeT > 0.0f)) {
-        float pf2 = subSt.alkPeg <= 0.0f ? 0.0f : (subSt.alkPeg > 100.0f ? 1.0f : subSt.alkPeg / 100.0f);
+    if (gameState == GS_PLAY && !pauseOpen && (subSt.alkPeg > k681[274] || subSt.hangoverT > k681[0] || subSt.smokeT > k681[0])) {
+        float pf2 = subSt.alkPeg <= k681[0] ? k681[0] : (subSt.alkPeg > k681[17] ? k681[1] : subSt.alkPeg / k681[17]);
         int sstg = subStageNow();
-        emitScreenQuadA(q, 12.0f, 438.0f, 90.0f, 7.0f, 13, 17, 26, 150);
-        if (pf2 > 0.0f)
-            emitScreenQuad(q, 12.0f, 438.0f, 90.0f * pf2, 7.0f,
+        emitScreenQuadA(q, k681[8], k681[404], k681[186], k681[62], 13, 17, 26, 150);
+        if (pf2 > k681[0])
+            emitScreenQuad(q, k681[8], k681[404], k681[186] * pf2, k681[62],
                            sstg >= 3 ? 255 : 255, sstg >= 3 ? 90 : 190,
                            sstg >= 3 ? 60 : 110);
         char pbuf[72];
         const char *subExtra = subSt.chain >= 8 ? " FINGER GELB" : (subCoughT > 0.0f ? " HUSTEN" : "");
-        if (subSt.alkPeg > 0.01f)
+        if (subSt.alkPeg > k681[274])
             snprintf(pbuf, sizeof(pbuf), "PEGEL %s %.0f KIPPEN x%d%s", subStageName(sstg),
                      (double)subSt.alkPeg, subSt.zigStock, subExtra);
         else
             snprintf(pbuf, sizeof(pbuf), "KATER %.0fS KIPPEN x%d%s", (double)subSt.hangoverT, subSt.zigStock, subExtra);
-        drawUiTextFit(q, 108.0f, 435.0f, pbuf, 255, 210, 150, 220.0f, 0.75f);
+        drawUiTextFit(q, k681[405], k681[406], pbuf, 255, 210, 150, k681[407], k681[156]);
     }
     if (gameState == GS_PLAY && !pauseOpen && rouletteScuffleActive) {
-        emitGlassPanel(q, 170.0f, 332.0f, 300.0f, 48.0f, 255, 110, 80); // 480-HUD: y332 (Pille y408 frei)
-        float sw = uiTextWidth("ABWEHR! SCHNELL TAPPEN", 1.0f);
-        drawUiText(q, 320.0f - sw * 0.5f, 338.0f, "ABWEHR! SCHNELL TAPPEN",
-                   255, 170, 130, 1.0f);
+        emitGlassPanel(q, k681[220], k681[408], k681[110], k681[66], 255, 110, 80); // 480-HUD: y332 (Pille y408 frei)
+        float sw = uiTextWidth("ABWEHR! SCHNELL TAPPEN", k681[1]);
+        drawUiText(q, k681[67] - sw * k681[2], k681[409], "ABWEHR! SCHNELL TAPPEN",
+                   255, 170, 130, k681[1]);
         char sbuf[44];
         snprintf(sbuf, sizeof(sbuf), "KREUZ/KREIS %d/%d  %.1fs",
                  rouletteScuffleTaps, cfgRouletteAbwehrTaps,
-                 rouletteScuffleT > 0.0f ? rouletteScuffleT : 0.0f);
-        float sw2 = uiTextWidth(sbuf, 0.9f);
-        drawUiText(q, 320.0f - sw2 * 0.5f, 354.0f, sbuf, 255, 240, 200, 0.9f);
-        emitScreenQuadA(q, 180.0f, 370.0f, 280.0f, 6.0f, 60, 66, 78, 180);
+                 rouletteScuffleT > k681[0] ? rouletteScuffleT : k681[0]);
+        float sw2 = uiTextWidth(sbuf, k681[30]);
+        drawUiText(q, k681[67] - sw2 * k681[2], k681[410], sbuf, 255, 240, 200, k681[30]);
+        emitScreenQuadA(q, k681[392], k681[411], k681[412], k681[9], 60, 66, 78, 180);
         float tf = cfgRouletteAbwehrTaps > 0
-            ? (float)rouletteScuffleTaps / (float)cfgRouletteAbwehrTaps : 0.0f;
-        if (tf > 1.0f) tf = 1.0f;
-        if (tf > 0.0f)
-            emitScreenQuad(q, 180.0f, 370.0f, 280.0f * tf, 6.0f, 255, 140, 90);
+            ? (float)rouletteScuffleTaps / (float)cfgRouletteAbwehrTaps : k681[0];
+        if (tf > k681[1]) tf = k681[1];
+        if (tf > k681[0])
+            emitScreenQuad(q, k681[392], k681[411], k681[412] * tf, k681[9], 255, 140, 90);
     }
     // Kanal-Fortschrittsbalken (Station/Papiere/Ritzen), ueber der Pille (480-HUD: y=392).
     if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel || razorChanActive)) {
         float prog = razorChanActive ? razorChanProg
                      : (potatoChannel ? potatoProg
                         : (tagesChannel >= 0 ? tagesProg
-                           : npcs[paperChannelNpc].paperProg / 100.0f));
-        if (prog < 0.0f) prog = 0.0f;
-        if (prog > 1.0f) prog = 1.0f;
-        float bw2 = 220.0f;
-        emitScreenQuadA(q, 320.0f - bw2 * 0.5f, 392.0f, bw2, 10.0f, 13, 17, 26, 150); // 480-HUD
-        if (prog > 0.0f)
-            emitScreenQuad(q, 320.0f - bw2 * 0.5f, 392.0f, bw2 * prog, 10.0f,
+                           : npcs[paperChannelNpc].paperProg / k681[17]));
+        if (prog < k681[0]) prog = k681[0];
+        if (prog > k681[1]) prog = k681[1];
+        float bw2 = k681[407];
+        emitScreenQuadA(q, k681[67] - bw2 * k681[2], k681[376], bw2, k681[184], 13, 17, 26, 150); // 480-HUD
+        if (prog > k681[0])
+            emitScreenQuad(q, k681[67] - bw2 * k681[2], k681[376], bw2 * prog, k681[184],
                            120, 255, 140);
         if (potatoChannel && !rouletteScuffleActive) { // 512: Beschriftung weicht der Abwehr-Karte
             char pb[40];
             snprintf(pb, sizeof(pb), "Kartoffeln %d/%d", potatoPeeled, potatoTotal);
-            float pw3 = uiTextWidth(pb, 0.9f);
-            drawUiTextSh(q, 320.0f - pw3 * 0.5f, 374.0f, pb, 255, 200, 90, 0.9f); // 480-HUD
+            float pw3 = uiTextWidth(pb, k681[30]);
+            drawUiTextSh(q, k681[67] - pw3 * k681[2], k681[413], pb, 255, 200, 90, k681[30]); // 480-HUD
         }
     }
     // Codebeutel-Comic: Phase 1 Sack, Phase 2 Code-Regen, Phase 3
     // Reaktion. Reine HUD-Zeichnung; die Welt laeuft weiter.
-    if (comicActive && gameState == GS_PLAY && !pauseOpen && !msgModal && !williShopOpen && !nb499ShopOpen && !(comicPhase == 2 && ((msgCount > 0 && msgTtl > 0.0f) || trIsShowing() || hdBannerActive(&ahpHdState)))) { // 512: Comic weicht Modal und Shop; Code-Regen weicht Meldungskarte, Toast und Banner // 512 A2: auch 499-Laden
+    if (comicActive && gameState == GS_PLAY && !pauseOpen && !msgModal && !williShopOpen && !nb499ShopOpen && !(comicPhase == 2 && ((msgCount > 0 && msgTtl > k681[0]) || trIsShowing() || hdBannerActive(&ahpHdState)))) { // 512: Comic weicht Modal und Shop; Code-Regen weicht Meldungskarte, Toast und Banner // 512 A2: auch 499-Laden
         if (comicPhase == 1) {
             emitScreenQuad(q, kH512Comic1X, kH512Comic1Y, kH512Comic1W, kH512Comic1H, 38, 32, 40); // 512: Zone rechts unter der Dirty-Leiste, frei von Karte und Kapsel
-            drawUiTextFit(q, kH512Comic1X + 3.0f, kH512Comic1Y + 8.0f, "HERR EISENCODE", 190, 160, 255, kH512Comic1W - 6.0f, 0.9f);
-            drawUiTextFit(q, kH512Comic1X + 3.0f, kH512Comic1Y + 30.0f, "CODE-BEUTEL", 255, 210, 90, kH512Comic1W - 6.0f, 1.4f);
-            drawUiTextFit(q, kH512Comic1X + 3.0f, kH512Comic1Y + 62.0f, "UEBER DEINEN KOPF ...", 240, 240, 240, kH512Comic1W - 6.0f, 0.8f);
+            drawUiTextFit(q, kH512Comic1X + k681[18], kH512Comic1Y + k681[46], "HERR EISENCODE", 190, 160, 255, kH512Comic1W - k681[9], k681[30]);
+            drawUiTextFit(q, kH512Comic1X + k681[18], kH512Comic1Y + k681[108], "CODE-BEUTEL", 255, 210, 90, kH512Comic1W - k681[9], k681[325]);
+            drawUiTextFit(q, kH512Comic1X + k681[18], kH512Comic1Y + k681[111], "UEBER DEINEN KOPF ...", 240, 240, 240, kH512Comic1W - k681[9], k681[305]);
         } else if (comicPhase == 2) {
-            emitScreenQuad(q, 270.0f, 18.0f, 100.0f, 55.0f, 38, 32, 40);
-            drawUiTextFit(q, 274.0f, 26.0f, "CODEBEUTEL", 255, 210, 90, 92.0f, 0.9f);
+            emitScreenQuad(q, k681[414], k681[85], k681[17], k681[10], 38, 32, 40);
+            drawUiTextFit(q, k681[415], k681[202], "CODEBEUTEL", 255, 210, 90, k681[395], k681[30]);
             static const char *snip[8] = {"01", "10", "<>", "</>", "//", "==", "::", "++"};
             for (int i = 0; i < 28; i++) {
                 float sx = (float)((i * 97 + 13) % 620) + 10.0f;
@@ -48818,37 +48907,37 @@ static void drawHud(qword_t **q) {
                 snprintf(rb, sizeof(rb), "%s - IM INVENTAR", kWeaponName[slot]);
             else
                 snprintf(rb, sizeof(rb), "%s - %d EUR", kWeaponName[slot], cbtShopPrice(slot));
-            drawUiText(q, sx + 12.0f, oy, sel ? ">" : " ", sel ? 255 : 245, sel ? 210 : 245, sel ? 90 : 245, 0.9f);
-            drawUiText(q, sx + 24.0f, oy, rb, sel ? 255 : 245, sel ? 210 : 245, sel ? 90 : 245, 0.9f);
-            oy += 13.0f;
+            drawUiText(q, sx + k681[8], oy, sel ? ">" : " ", sel ? 255 : 245, sel ? 210 : 245, sel ? 90 : 245, k681[30]);
+            drawUiText(q, sx + k681[166], oy, rb, sel ? 255 : 245, sel ? 210 : 245, sel ? 90 : 245, k681[30]);
+            oy += k681[54];
         }
-        drawUiText(q, sx + 12.0f, oy + 2.0f, "D-PAD WAHL - KREUZ KAUF - KREIS ZU", 160, 170, 185, 0.8f);
+        drawUiText(q, sx + k681[8], oy + k681[31], "D-PAD WAHL - KREUZ KAUF - KREIS ZU", 160, 170, 185, k681[305]);
     }
     neben499DrawShop(q); // 499-NEBENAKTIVITAETEN Overlay
     // Pause-/Uebersichts-Panel (START ohne offene Strafe): Rang,
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        float pw2 = (pauseTab == 2 || pauseTab == 3) ? 580.0f : 490.0f, ph2 = pauseTab == 1 ? 420.0f : 404.0f; // [[458-KARTE-WIDTH]]
-        float px2 = 320.0f - pw2 * 0.5f, py2 = 22.0f;
+        float pw2 = (pauseTab == 2 || pauseTab == 3) ? k681[416] : k681[417], ph2 = pauseTab == 1 ? k681[418] : k681[419]; // [[458-KARTE-WIDTH]]
+        float px2 = k681[67] - pw2 * k681[2], py2 = k681[200];
         emitScreenQuadA(q,px2,py2,pw2,ph2,10,19,30,164);
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
-        float oy = py2 + 8.0f;
-        drawUiText(q, px2 + 16.0f, oy, pauseTab == 4 ? "Hesepe  /  Statistik" : pauseTab == 3 ? "Hesepe  /  Navigation" : pauseTab == 2 ? "Hesepe  /  Karte" : pauseTab==1 ? "Inventar" : "Übersicht", 255, 210, 90, 1.35f); // [[458-KARTE-TITEL]]
-        oy += 24.0f;
+        float oy = py2 + k681[46];
+        drawUiText(q, px2 + k681[14], oy, pauseTab == 4 ? "Hesepe  /  Statistik" : pauseTab == 3 ? "Hesepe  /  Navigation" : pauseTab == 2 ? "Hesepe  /  Karte" : pauseTab==1 ? "Inventar" : "Übersicht", 255, 210, 90, k681[344]); // [[458-KARTE-TITEL]]
+        oy += k681[166];
         if(pauseTab==0) {
         snprintf(tbuf, sizeof(tbuf), "Rang %s . Punkte %d",
                  kRankName[rankIndex()], rankScore());
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 1.0f);
-        oy += 20.0f;
+        drawUiTextFit(q, px2 + k681[14], oy, tbuf, 255, 210, 90, pw2 - k681[203], k681[1]);
+        oy += k681[15];
         snprintf(tbuf, sizeof(tbuf), "Einnahmen %d EUR . Geld %d . Ruf %d",
                  totalEarned, geld, ruf);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 240, 240, 240, pw2 - 32.0f, 1.0f);
-        oy += 16.0f;
+        drawUiTextFit(q, px2 + k681[14], oy, tbuf, 240, 240, 240, pw2 - k681[203], k681[1]);
+        oy += k681[14];
         snprintf(tbuf, sizeof(tbuf), "Bewohner %d . Betreuer %d . Woche %d",
                  residentCount(), caregiverHiredCount(), weekNumber);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 230, 220, pw2 - 32.0f, 1.0f);
-        oy += 20.0f;
+        drawUiTextFit(q, px2 + k681[14], oy, tbuf, 120, 230, 220, pw2 - k681[203], k681[1]);
+        oy += k681[15];
         }
         if (pauseTab == 2) { // [[458-KARTE-BRANCH]]
             drawPauseKarte458(q, px2, oy, pw2, false);
@@ -48862,31 +48951,31 @@ static void drawHud(qword_t **q) {
             oy+=8;
             snprintf(tbuf, sizeof(tbuf), "Munition %d/6 . Waffe: %s . Kaffee %ds",
                      playerAmmo, (equippedSlot==CBT_BAT && spade488?"SPATEN":equippedSlot==CBT_PISTOL && shotgun488?"SCHROTFLINTE":kWeaponName[equippedSlot]),
-                     invCoffeeT > 0.0f ? (int)(invCoffeeT + 0.5f) : 0);
-            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 200, 220, 255, pw2 - 32.0f, 1.0f);
-            oy += 24.0f;
+                     invCoffeeT > k681[0] ? (int)(invCoffeeT + k681[2]) : 0);
+            drawUiTextFit(q, px2 + k681[14], oy, tbuf, 200, 220, 255, pw2 - k681[203], k681[1]);
+            oy += k681[166];
             for (int ii = 0; ii < INV_COUNT; ii++) {
                 bool sel = ii == invSel;
                 if(sel) emitScreenQuadA(q,px2+12,oy-3,pw2-24,17,61,83,104,210);
                 snprintf(tbuf,sizeof(tbuf),"%dx",invCount[ii]);
                 drawUiTextFit(q,px2+19,oy,kInvName[ii],sel?255:207,sel?202:224,sel?98:236,149,1);
-                drawUiTextFit(q,px2+174,oy,tbuf,235,240,240,40,.95f);
-                drawUiTextFit(q,px2+220,oy,kInvDesc[ii],185,210,227,pw2-240,.87f);
+                drawUiTextFit(q,px2+174,oy,tbuf,235,240,240,40,k681[88]);
+                drawUiTextFit(q,px2+220,oy,kInvDesc[ii],185,210,227,pw2-240,k681[420]);
                 oy+=18;
             }
             drawUiTextFit(q,px2+16,oy,"Hoch/runter  Wahl     X  Benutzen     SELECT  Karte",255,210,90,pw2-32,1);
-            oy += 19.0f;
-            drawUiTextFit(q, px2 + 16.0f, oy,
+            oy += k681[180];
+            drawUiTextFit(q, px2 + k681[14], oy,
                           "L1/R1  Seiten     Start/Kreis  Schließen",
-                          170, 230, 190, pw2 - 32.0f, 1.0f);
-        oy += 19.0f;
+                          170, 230, 190, pw2 - k681[203], k681[1]);
+        oy += k681[180];
         {   // 499-NEBENAKTIVITAETEN: Bestenliste aus dem Spielstand
-            drawUiText(q, px2 + 16.0f, oy, "NEBENAKTIVITAETEN", 255, 210, 90, 0.85f);
-            oy += 13.0f;
+            drawUiText(q, px2 + k681[14], oy, "NEBENAKTIVITAETEN", 255, 210, 90, k681[53]);
+            oy += k681[54];
             snprintf(tbuf, sizeof(tbuf), "Lieferungen %d . Beste Serie %d . Sammel %d/30",
                      nb499Deliveries, nb499BestStreak, nb499CollectCountNow());
-            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 200, 230, 255, pw2 - 32.0f, 0.8f);
-            oy += 13.0f;
+            drawUiTextFit(q, px2 + k681[14], oy, tbuf, 200, 230, 255, pw2 - k681[203], k681[305]);
+            oy += k681[54];
             if (nb499RaceBestCs > 0)
                 snprintf(tbuf, sizeof(tbuf), "Renn-Bestzeit %d:%02d.%02d . Neben-Einnahmen %d EUR",
                          nb499RaceBestCs / 6000, (nb499RaceBestCs / 100) % 60,
@@ -48894,15 +48983,15 @@ static void drawHud(qword_t **q) {
             else
                 snprintf(tbuf, sizeof(tbuf), "Renn-Bestzeit --:--.-- . Neben-Einnahmen %d EUR",
                          nb499Earned);
-            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 200, 230, 255, pw2 - 32.0f, 0.8f);
-            oy += 13.0f;
+            drawUiTextFit(q, px2 + k681[14], oy, tbuf, 200, 230, 255, pw2 - k681[203], k681[305]);
+            oy += k681[54];
             snprintf(tbuf, sizeof(tbuf), "Werkzeug %d/3 . Kleidung %d/3 . Ladenkaeufe %d",
                      nb499WerkLv, nb499KleidLv, nb499Buys);
-            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 210, 220, pw2 - 32.0f, 0.8f);
-            oy += 13.0f;
+            drawUiTextFit(q, px2 + k681[14], oy, tbuf, 170, 210, 220, pw2 - k681[203], k681[305]);
+            oy += k681[54];
         }
 
-            oy += 19.0f;
+            oy += k681[180];
         } else { // Tab 0: Status, Essence-App, Personal & Missionen
         {   // Essence-Badge mit Landkreis-Folge (Bonus ab Schwelle, Strafe darunter)
             float stars = essenceStars();
@@ -48914,36 +49003,36 @@ static void drawHud(qword_t **q) {
                 snprintf(tbuf, sizeof(tbuf), "Essence %.1f* . Landkreis-Bewertung", (double)stars);
             int er3 = stars < cfgEssenceStrafeUnter ? 255 : 255;
             int eg3 = stars < cfgEssenceStrafeUnter ? 120 : (stars >= cfgEssenceBonusAb ? 230 : 210);
-            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, er3, eg3, 120, pw2 - 32.0f, 1.0f);
+            drawUiTextFit(q, px2 + k681[14], oy, tbuf, er3, eg3, 120, pw2 - k681[203], k681[1]);
         }
-        oy += 14.0f;
+        oy += k681[167];
         // Bedarfs-Pyramide: 7 kompakte Balken (Ruhe bis Anerkennung).
         snprintf(tbuf, sizeof(tbuf), "BEDARF (PYRAMIDE) . Schnitt %.0f",
                  (double)needAvgNow());
-        drawUiText(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, 0.9f);
-        oy += 15.0f;
+        drawUiText(q, px2 + k681[14], oy, tbuf, 255, 210, 90, k681[30]);
+        oy += k681[116];
         for (int ni = 0; ni < 7; ni++) {
-            int nv = (int)(needsNow[ni] + 0.5f);
+            int nv = (int)(needsNow[ni] + k681[2]);
             snprintf(tbuf, sizeof(tbuf), "%s %d", kNeedName[ni], nv);
-            drawUiText(q, px2 + 16.0f, oy, tbuf, 200, 220, 255, 0.8f);
-            emitScreenQuadA(q, px2 + 112.0f, oy + 2.0f, 210.0f, 6.0f, 40, 50, 66, 180);
+            drawUiText(q, px2 + k681[14], oy, tbuf, 200, 220, 255, k681[305]);
+            emitScreenQuadA(q, px2 + k681[398], oy + k681[31], k681[219], k681[9], 40, 50, 66, 180);
             if (nv > 0) {
                 int br = nv < 35 ? 255 : (nv < 55 ? 255 : 90);
                 int bg2 = nv < 35 ? 90 : (nv < 55 ? 190 : 220);
                 int bb2 = nv < 35 ? 70 : 120;
-                emitScreenQuad(q, px2 + 112.0f, oy + 2.0f,
-                               210.0f * (float)nv / 100.0f, 6.0f, br, bg2, bb2);
+                emitScreenQuad(q, px2 + k681[398], oy + k681[31],
+                               k681[219] * (float)nv / k681[17], k681[9], br, bg2, bb2);
             }
-            oy += 12.0f;
+            oy += k681[8];
         }
         // Essence-App: Landkreis-Feedback, neueste zuerst (max. 3 Zeilen).
-        drawUiText(q, px2 + 16.0f, oy, "ESSENCE-APP - LETZTE BEWERTUNGEN",
-                   255, 210, 90, 0.9f);
-        oy += 12.0f;
+        drawUiText(q, px2 + k681[14], oy, "ESSENCE-APP - LETZTE BEWERTUNGEN",
+                   255, 210, 90, k681[30]);
+        oy += k681[8];
         if (essenceReviewCount <= 0) {
-            drawUiText(q, px2 + 16.0f, oy, "Noch keine Bewertungen",
-                       200, 200, 200, 0.8f);
-            oy += 13.0f;
+            drawUiText(q, px2 + k681[14], oy, "Noch keine Bewertungen",
+                       200, 200, 200, k681[305]);
+            oy += k681[54];
         } else {
             int shown = 0;
             for (int ri = essenceReviewCount - 1; ri >= 0 && shown < 3; ri--, shown++) {
@@ -48952,48 +49041,48 @@ static void drawHud(qword_t **q) {
                 snprintf(tbuf, sizeof(tbuf), "%d.%d* %s (T+%02d:%02d)",
                          st / 10, st % 10, essenceReviews[ri].text,
                          ts / 60, ts % 60);
-                drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 220, 235, 220, pw2 - 32.0f, 0.75f);
-                oy += 13.0f;
+                drawUiTextFit(q, px2 + k681[14], oy, tbuf, 220, 235, 220, pw2 - k681[203], k681[156]);
+                oy += k681[54];
             }
         }
         snprintf(tbuf, sizeof(tbuf), "Missionen %d/10", missionCount);
-        drawUiText(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, 0.9f);
-        oy += 13.0f;
+        drawUiText(q, px2 + k681[14], oy, tbuf, 255, 210, 90, k681[30]);
+        oy += k681[54];
         for (int mr = 0; mr < 5; mr++) {
             for (int mc = 0; mc < 2; mc++) {
                 int mi = mr * 2 + mc;
                 snprintf(tbuf, sizeof(tbuf), "%s %s", missionDone[mi] ? "[X]" : "[ ]",
                          kMissionTitel[mi]);
-                drawUiTextFit(q, px2 + 16.0f + (float)mc * 224.0f, oy, tbuf,
+                drawUiTextFit(q, px2 + k681[14] + (float)mc * k681[68], oy, tbuf,
                               missionDone[mi] ? 120 : 200,
                               missionDone[mi] ? 255 : 200,
-                              missionDone[mi] ? 140 : 200, 214.0f, 0.8f);
+                              missionDone[mi] ? 140 : 200, k681[421], k681[305]);
             }
-            oy += 12.5f;
+            oy += k681[260];
         }
         snprintf(tbuf, sizeof(tbuf), "Upg B%d T%d Bot%d Q%d Schaler %d/5 . Inventar R%d E%d W%d S%d",
                  upBettenLv, upTempoLv, upBotLv, upQualLv, peelerLv,
                  stockReinigung, stockEssen, stockWerkzeug, stockSprit);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 255, pw2 - 32.0f, 0.85f);
-        oy += 13.0f;
+        drawUiTextFit(q, px2 + k681[14], oy, tbuf, 170, 230, 255, pw2 - k681[203], k681[53]);
+        oy += k681[54];
         snprintf(tbuf, sizeof(tbuf), "Personal K%d P%d S%d A%d [%s] . +%d EUR/m . Meilenst %d/10 x%.2f",
                  staffLv[0], staffLv[1], staffLv[2], staffLv[3],
-                 kStaffName[pauseStaffSel], (int)(staffPassivePerMinEff() + 0.5f),
+                 kStaffName[pauseStaffSel], (int)(staffPassivePerMinEff() + k681[2]),
                  milestoneCountForMask(milestoneMask), (double)milestoneMult());
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 255, 170, pw2 - 32.0f, 0.85f);
-        oy += 13.0f;
+        drawUiTextFit(q, px2 + k681[14], oy, tbuf, 120, 255, 170, pw2 - k681[203], k681[53]);
+        oy += k681[54];
         snprintf(tbuf, sizeof(tbuf), "Wohlstand %d . Haus %s Lv%d . Auto %s Lv%d . Schaden %d",
                  privWohlstand(), kPrivHausName[privHausStufe], privHausStufe,
                  kPrivAutoName[privAutoStufe], privAutoStufe, privSchaden);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf,
-                      200, 220, 255, pw2 - 32.0f, 0.85f);
-        oy += 14.0f;
+        drawUiTextFit(q, px2 + k681[14], oy, tbuf,
+                      200, 220, 255, pw2 - k681[203], k681[53]);
+        oy += k681[167];
         int gsec = (int)gameClock;
         if(dorf394State.stage!=DM394_IDLE && dorf394State.stage!=DM394_DONE)
             snprintf(tbuf,sizeof(tbuf),"L2=Auftrag abbrechen (Checkpoint) . L1/R1=Tab . Dreieck=Menue");
         else snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . L1/R1=Tab . SELECT=Karte . Viereck=Pers . Kreuz=Aktion . Dreieck=Menue",
                  gsec / 60, gsec % 60);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 0.80f);
+        drawUiTextFit(q, px2 + k681[14], oy, tbuf, 170, 230, 190, pw2 - k681[203], k681[305]);
         } // else pauseTab == 0
     }
     // 480-HUD: Aktions-/Missions-Pille unten Mitte (y=408, h=24, PAL-Rand
@@ -49017,14 +49106,14 @@ static void drawHud(qword_t **q) {
         if(car613 && !ahpPhotoOn && !williShopOpen && !nb499ShopOpen && !trIsShowing()) drawCockpit613(q);
         if (car613 && !(hud480ObjText[0] && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil)) {
             if (route479==1 || route479==2) {
-                snprintf(pbuf,sizeof(pbuf),"%s %dm . %ds",tgtName,tgtDist,(int)(left479+.99f));
+                snprintf(pbuf,sizeof(pbuf),"%s %dm . %ds",tgtName,tgtDist,(int)(left479+k681[401]));
                 pill=pbuf;
                 pillGold=true;
             }
             hud480LastT = gameClock; // Objective-Uhr haelt waehrend der Fahrt an
         } else if (gameState == GS_PLAY && !pauseOpen && !msgModal) {
             bool hintMission = hintText[0] && hud480MissionLike(hintText);
-            float candTtl = 0.0f;
+            float candTtl = k681[0];
             char candSrc[16] = "";
             if (hud480ObjText[0] && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil) { // 479-Schnittstelle
                 snprintf(candBuf, sizeof(candBuf), "%s", hud480ObjText);
@@ -49038,23 +49127,23 @@ static void drawHud(qword_t **q) {
                     const char *tn480 = (dorf394State.stage == DM394_GO_BANK
                                          || dorf394State.stage == DM394_DIALOG_BANK)
                                             ? "BANK" : "HEIMTOR"; // 543 W3.1a
-                    int dist480 = (int)(sqrtf(rdx480 * rdx480 + rdy480 * rdy480) + 0.5f);
+                    int dist480 = (int)(sqrtf(rdx480 * rdx480 + rdy480 * rdy480) + k681[2]);
                     float tl480 = dorf394State.timeLeft;
-                    if (tl480 > 0.0f)
+                    if (tl480 > k681[0])
                         snprintf(candBuf, sizeof(candBuf), "LEYLA: %s %dM . %d:%02d",
-                                 tn480, dist480, (int)(tl480 / 60.0f), (int)tl480 % 60);
+                                 tn480, dist480, (int)(tl480 / k681[385]), (int)tl480 % 60);
                     else
                         snprintf(candBuf, sizeof(candBuf), "LEYLA: %s %dM", tn480, dist480);
                     snprintf(candKey, sizeof(candKey), "LEYLA%d%s", dorf394State.stage, tn480);
                     snprintf(candSrc, sizeof(candSrc), "GOLD");
-                    candTtl = 12.0f;
+                    candTtl = k681[8];
                 }
             }
             if (!candBuf[0] && kotActive) {
                 snprintf(candBuf, sizeof(candBuf), "KOT: %d . WC VERSTOPFT", kotCount);
                 snprintf(candKey, sizeof(candKey), "KOT%d", kotCount);
                 snprintf(candSrc, sizeof(candSrc), "GOLD");
-                candTtl = 12.0f;
+                candTtl = k681[8];
             }
             if (!candBuf[0] && (bedS.xp > 0 || bedArsonBurningCount(&bedS) > 0)) {
                 int blv480 = bedArsonLevelForXp(bedS.xp);
@@ -49065,7 +49154,7 @@ static void drawHud(qword_t **q) {
                     snprintf(candBuf, sizeof(candBuf), "BRANDSTIFTER LV%d %dXP QUEST %d/3", blv480, bedS.xp, bedS.questStage);
                 snprintf(candKey, sizeof(candKey), "BRAND%d-%d-%d", blv480, bedS.questStage, bburn480);
                 snprintf(candSrc, sizeof(candSrc), "GOLD");
-                candTtl = 12.0f;
+                candTtl = k681[8];
             }
             if (!candBuf[0] && hintMission) {
                 char key480[64];
@@ -49078,7 +49167,7 @@ static void drawHud(qword_t **q) {
                 else
                     snprintf(candBuf, sizeof(candBuf), "%s", hintText);
                 snprintf(candSrc, sizeof(candSrc), "HINT");
-                candTtl = 7.0f;
+                candTtl = k681[62];
             }
             if (candKey[0] && !hud480KeyEq(candKey, hud480LastKey)) {
                 snprintf(hud480LastKey, sizeof(hud480LastKey), "%s", candKey);
@@ -49095,19 +49184,19 @@ static void drawHud(qword_t **q) {
             }
         }
         if (pill && !williShopOpen && !ahpPhotoOn) {
-            float sc = 1.0f;
+            float sc = k681[1];
             float tw = uiTextWidth(pill, sc);
-            float maxTw = 464.0f; // 480-HUD: Panel x 120..620 abzueglich Textrand
+            float maxTw = k681[422]; // 480-HUD: Panel x 120..620 abzueglich Textrand
             if (tw > maxTw) { sc = maxTw / tw; tw = maxTw; }
-            float bw = tw + 20.0f;
-            float bx = 320.0f - bw * 0.5f;
-            if (bx + bw > 620.0f) bx = 620.0f - bw; // 480-HUD: PAL-Rand rechts
-            if (bx < 120.0f) bx = 120.0f; // 480-HUD: 12 px Abstand zum Radar (bis x=108)
-            emitGlassPanel(q, bx, 408.0f, bw, 24.0f,
+            float bw = tw + k681[15];
+            float bx = k681[67] - bw * k681[2];
+            if (bx + bw > k681[423]) bx = k681[423] - bw; // 480-HUD: PAL-Rand rechts
+            if (bx < k681[254]) bx = k681[254]; // 480-HUD: 12 px Abstand zum Radar (bis x=108)
+            emitGlassPanel(q, bx, k681[424], bw, k681[166],
                            (pillGold ? 255 : 150),
                            (pillGold ? 210 : 160),
                            (pillGold ? 90 : 175));
-            drawUiTextSh(q, bx + 10.0f, 412.0f, pill,
+            drawUiTextSh(q, bx + k681[184], k681[425], pill,
                          240, 240,
                          240, sc);
         }
@@ -49124,9 +49213,9 @@ static void drawHud(qword_t **q) {
         float nair = sqrtf(ndx * ndx + ndy * ndy);
         float nroad = naviRouteN587 >= 2 ? naviRoadM587 : nair;
         char nbuf587[56];
-        snprintf(nbuf587, sizeof(nbuf587), "ZIEL: %s . %d m", kNaviTarget587[naviIdx587].name, (int)(nroad + 0.5f));
-        emitGlassPanel(q, 112.0f, 342.0f, 196.0f, 18.0f, 255, 210, 90);
-        drawUiTextFitSh(q, 120.0f, 343.0f, nbuf587, 255, 220, 130, 180.0f, 0.85f);
+        snprintf(nbuf587, sizeof(nbuf587), "ZIEL: %s . %d m", kNaviTarget587[naviIdx587].name, (int)(nroad + k681[2]));
+        emitGlassPanel(q, k681[398], k681[81], k681[426], k681[85], 255, 210, 90);
+        drawUiTextFitSh(q, k681[254], k681[427], nbuf587, 255, 220, 130, k681[392], k681[53]);
     }
 
     drawZoneBanner618(q); // 618 Ortsbereichs-Banner (Box in k618, prueft Pause/Modal selbst)
@@ -50170,10 +50259,10 @@ static float nightF590of(void); // 590b Nacht-Daempfung (Def. im 590-Block)
 // (weatherBlend608 ~0) null Draws; Innenraum-Guard wie FX500-Regen.
 static int wetProj608(const float w[3], float *sx, float *sy, unsigned int *gz) {
     float vv[3]; toView(w, vv);
-    if (vv[2] < 0.9f || vv[2] > kRegen608[42]) return 0;
-    float iz = 1.0f / vv[2];
-    *sx = 320.0f + kFocal * vv[0] * iz;
-    *sy = 224.0f - kFocal * vv[1] * iz;
+    if (vv[2] < k681[30] || vv[2] > kRegen608[42]) return 0;
+    float iz = k681[1] / vv[2];
+    *sx = k681[67] + kFocal * vv[0] * iz;
+    *sy = k681[68] - kFocal * vv[1] * iz;
     unsigned int g2 = gsZFromInvZSt524f(iz, kGsZScale, 0);
     *gz = g2 > 65519u ? 65535u : g2 + 16u;
     return 1;
@@ -50192,18 +50281,18 @@ static void wetTri608(qword_t **pq, float x0, float y0, float z0, int a0,
     prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
     color_t color;
     color.r = (u8)cr; color.g = (u8)cg; color.b = (u8)cb;
-    color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = 1.0f;
+    color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = k681[1];
     qword_t *pktStart = *pq;
     u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
-    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a0, floatBits(1.0f));
+    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a0, floatBits(k681[1]));
     *dw++ = GIF_SET_ST(0, 0);
-    *dw++ = GIF_SET_XYZ((int)((sx0 + 2048.0f) * 16.0f), (int)((sy0 + 2048.0f) * 16.0f), (int)gz0);
-    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a1, floatBits(1.0f));
+    *dw++ = GIF_SET_XYZ((int)((sx0 + k681[516]) * k681[14]), (int)((sy0 + k681[516]) * k681[14]), (int)gz0);
+    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a1, floatBits(k681[1]));
     *dw++ = GIF_SET_ST(0, 0);
-    *dw++ = GIF_SET_XYZ((int)((sx1 + 2048.0f) * 16.0f), (int)((sy1 + 2048.0f) * 16.0f), (int)gz1);
-    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a2, floatBits(1.0f));
+    *dw++ = GIF_SET_XYZ((int)((sx1 + k681[516]) * k681[14]), (int)((sy1 + k681[516]) * k681[14]), (int)gz1);
+    *dw++ = GIF_SET_RGBAQ(cr, cg, cb, a2, floatBits(k681[1]));
     *dw++ = GIF_SET_ST(0, 0);
-    *dw++ = GIF_SET_XYZ((int)((sx2 + 2048.0f) * 16.0f), (int)((sy2 + 2048.0f) * 16.0f), (int)gz2);
+    *dw++ = GIF_SET_XYZ((int)((sx2 + k681[516]) * k681[14]), (int)((sy2 + k681[516]) * k681[14]), (int)gz2);
     if ((unsigned int)dw & 15u) *dw++ = 0;
     *pq = emitPrimEndDirect(pktStart, dw, 3);
 }
@@ -50479,18 +50568,18 @@ static void lampTri580(qword_t **pq, float x0, float y0, unsigned int z0, int a0
     prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
     color_t color;
     color.r = 255; color.g = 214; color.b = 130;
-    color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = 1.0f;
+    color.a = (u8)(a0 < 0 ? 0 : (a0 > 127 ? 127 : a0)); color.q = k681[1];
     qword_t *pktStart = *pq;
     u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
-    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a0, floatBits(1.0f));
+    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a0, floatBits(k681[1]));
     *dw++ = GIF_SET_ST(0, 0); // 578c: 3 Reg./Ecke wie emitSkyStrip578
-    *dw++ = GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), (int)z0);
-    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a1, floatBits(1.0f));
+    *dw++ = GIF_SET_XYZ((int)((x0 + k681[516]) * k681[14]), (int)((y0 + k681[516]) * k681[14]), (int)z0);
+    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a1, floatBits(k681[1]));
     *dw++ = GIF_SET_ST(0, 0);
-    *dw++ = GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), (int)z1);
-    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a2, floatBits(1.0f));
+    *dw++ = GIF_SET_XYZ((int)((x1 + k681[516]) * k681[14]), (int)((y1 + k681[516]) * k681[14]), (int)z1);
+    *dw++ = GIF_SET_RGBAQ(255, 214, 130, a2, floatBits(k681[1]));
     *dw++ = GIF_SET_ST(0, 0);
-    *dw++ = GIF_SET_XYZ((int)((x2 + 2048.0f) * 16.0f), (int)((y2 + 2048.0f) * 16.0f), (int)z2);
+    *dw++ = GIF_SET_XYZ((int)((x2 + k681[516]) * k681[14]), (int)((y2 + k681[516]) * k681[14]), (int)z2);
     if ((unsigned int)dw & 15u) *dw++ = 0;
     *pq = emitPrimEndDirect(pktStart, dw, 3);
 }
@@ -54178,24 +54267,24 @@ static unsigned int eeFine528[400];
 static unsigned int eeN528  __attribute__((section(".bss")))= 0, ee50_528  __attribute__((section(".bss")))= 0, ee100_528  __attribute__((section(".bss")))= 0;
 static int callsSinceRender528  __attribute__((section(".bss")))= 0;
 static void recordEE528(float ms) {
-    int idx = (int)(ms * 2.0f);
+    int idx = (int)(ms * k681[31]);
     if (idx < 0) idx = 0;
     if (idx > 399) idx = 399;
     eeFine528[idx]++;
     eeN528++;
-    if (ms > 50.0f) ee50_528++;
-    if (ms > 100.0f) ee100_528++;
+    if (ms > k681[32]) ee50_528++;
+    if (ms > k681[17]) ee100_528++;
 }
 static float pctEE528(float q) {
-    if (eeN528 == 0) return 0.0f;
+    if (eeN528 == 0) return k681[0];
     unsigned int rank = (unsigned int)(q * (float)eeN528);
     if (rank == 0) rank = 1;
     unsigned int acc = 0;
     for (int i = 0; i < 400; i++) {
         acc += eeFine528[i];
-        if (acc >= rank) return ((float)i + 0.5f) * 0.5f;
+        if (acc >= rank) return ((float)i + k681[2]) * k681[2];
     }
-    return 200.0f;
+    return k681[561];
 }
 
 sk::EventStatus
