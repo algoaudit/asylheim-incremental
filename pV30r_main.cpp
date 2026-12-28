@@ -4598,6 +4598,30 @@ static volatile float k668[] __attribute__((section(".data"))) = {
     0.870491f, 0.682874f, 3.352181f, 0.673050f, 1.063905f, 0.615610f, 2.895300f, 0.736821f,   // 106..113 Sterne az/el (el=sin Elevation >= 22 Grad)
     36.0f,                    // 114 Pool: Kamera-Nahschutz^2 (6 m ab viewEye; Aussenradius 4,16 m + Nahebene 0,9 m)
 };
+// ---- 672: GTA-IV-Wetter & Daemmerung. puddle672 dezente Regen-Pfuetzen auf
+// der Regerstrasse nur bei Regen (weatherState==2, GEQUAL vor 578, 6-m-
+// Kamera-Guard wie 668b), duskSky672 warmes Abendrot-/Morgenrot-Band am
+// Horizont in der Daemmerung (Himmelspass hinter der Welt). Alle neuen
+// Floats in EINER .data-Tabelle k672 (0 neue .lit4, 0 neue GS-Texturen,
+// GP-neutral), strikt !playerInHall() (LAB innen 0 Draws).
+static volatile float k672[] __attribute__((section(".data"))) = {
+    34.0f, 1.4f, 0.6f, 35.0f, 45.0f, 10.0f, 0.04f, 2025.0f,  // 0..7 Pfuetzen: AlphaMax(<=38), Radius, Saumfaktor, FadeStart/MaxDist/Spanne, z-Asphaltlift, Culling^2 Spieler (45 m)
+    36.0f, 8.0f,                         // 8,9 Pfuetzen: Kamera-Nahschutz^2 (6 m ab viewEye wie 668b), Anzahl
+    -63.0352f, -29.6765f, 1.15f, 0.5739f, // 10..13 Pfuetze0 (Reger s=33, off -1,3)
+    -36.3763f, -15.6553f, 0.9f, 0.5739f,  // 14..17 Pfuetze1 (s=63, off +1,4)
+    -11.7892f, 1.6245f, 1.25f, 0.5125f,   // 18..21 Pfuetze2 (s=93, off -1,2)
+    11.7461f, 10.2824f, 1.0f, 0.3939f,    // 22..25 Pfuetze3 (s=118, off +1,3)
+    38.4120f, 24.2904f, 0.85f, 0.3939f,   // 26..29 Pfuetze4 (s=148, off -1,4)
+    67.0555f, 33.3242f, 1.2f, 0.3263f,    // 30..33 Pfuetze5 (s=178, off +1,2)
+    94.6713f, 45.3082f, 0.95f, 0.3263f,   // 34..37 Pfuetze6 (s=208, off -1,3)
+    123.9539f, 52.3665f, 1.1f, 0.3263f,   // 38..41 Pfuetze7 (s=238, off +1,4)
+    0.08f, 0.47f, 170.0f,                 // 42..44 Daemmerung: nightAmt-Fenster [0,08..0,55] Untergrenze/Spanne, Kuppelradius
+    300.0f, 34.0f, 52.0f,                 // 45..47 Band aussen: rx/ry (px), AlphaMax (672b)
+    150.0f, 16.0f, 96.0f,                 // 48..50 Bandkern: rx/ry (px), AlphaMax (672b)
+    0.015f, 0.22f, 3.14159265f,           // 51..53 Band: el-Klemme min/max (sin), Glocke-pi (672b: Mitte ueber Horizont)
+    400.0f, 160.0f, 0.02f,                // 54..56 Band: Sichtrand-Marge x/y (px), Glocke-Mindestwert
+    0.05f, 1.25f, 0.8f,                   // 57..59 Sonnen-Horizontanteil-Min, Pfuetzen-Laengs-/Quer-Streckfaktor (hx/hy)
+};
 // 637-BOLZPLATZ/KIOSK/GULLY: alle neuen Floats in einer .data-Tabelle
 // (GP-Fenster-Schonung wie 628/635/636). Bolzplatz bolzplatz637 auf freier
 // Dorfwiese (-22/26; Validator >=6 m zu Strassen/Gebaeuden), Tore 15 m,
@@ -49513,6 +49537,38 @@ static void __attribute__((noinline)) emit668Stars(qword_t **pq) {
         emitScreenQuad(pq, sx668, sy668, sz668, sz668, sb668, sb668, sb668 + sb668 / 8);
     }
 }
+// 672-duskSky672: weiches warm-goldoranges Daemmerungsband am Horizont zur
+// tiefen Sonne (Abend West / Morgen Ost folgt daySunDir), nur Daemmerung
+// (nightAmt 0,08..0,55, Glocke), kein Regen (weatherState!=2). Laeuft im
+// Himmelspass nach emit668Stars vor der 3D-Welt (wie 615/668) und wird daher
+// von Gebaeuden/Baeumen/Daechern ueberdeckt, strikt !playerInHall().
+static void __attribute__((noinline)) emit672DuskSky(qword_t **pq) {
+    if (playerInHall() || weatherState == 2) return;
+    if (nightAmt <= k672[42]) return;
+    float tn672 = (nightAmt - k672[42]) / k672[43];
+    if (tn672 >= 1.0f) return;
+    float df672 = sinf(tn672 * k672[53]);
+    if (df672 < k672[56]) return;
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) return;
+    float hl672 = sqrtf(daySunDir[0] * daySunDir[0] + daySunDir[1] * daySunDir[1]);
+    if (hl672 < k672[57]) return;
+    float el672 = daySunDir[2];
+    if (el672 < k672[51]) el672 = k672[51];
+    if (el672 > k672[52]) el672 = k672[52];
+    float ch672 = sqrtf(1.0f - el672 * el672); // 1.0f: lit4-Bestand (ueberall im Code)
+    float sp672[3] = {viewEye[0] + daySunDir[0] / hl672 * ch672 * k672[44], viewEye[1] + daySunDir[1] / hl672 * ch672 * k672[44], viewEye[2] + el672 * k672[44]};
+    float sv672[3]; toView(sp672, sv672);
+    if (sv672[2] < k615[221]) return;
+    float sx672 = k615[217] + k615[223] * sv672[0] / sv672[2];
+    float sy672 = k615[218] - k615[223] * sv672[1] / sv672[2];
+    if (sx672 < -k672[54] || sx672 > 640.0f + k672[54] || sy672 < -k672[55] || sy672 > 448.0f + k672[55]) return;
+    int aO672 = (int)(k672[47] * df672);
+    int aC672 = (int)(k672[50] * df672);
+    if (aO672 < 2 || aC672 < 2) return;
+    fan615(pq, sx672, sy672, k672[45], k672[46], 255, 158, 74, aO672, 0);
+    fan615(pq, sx672, sy672, k672[48], k672[49], 255, 190, 102, aC672, 0);
+}
+
 
 static void __attribute__((noinline)) emitSkyBodies615(qword_t **pq) {
     static float gx615 __attribute__((section(".bss"))), gy615 __attribute__((section(".bss")));
@@ -49747,6 +49803,7 @@ static void emitSky(qword_t **pq) {
     }
     emitSkyBodies615(pq); // 615: Sonne/Mond/Sterne vor der 3D-Welt (ohne Z-Schreiben)
     emit668Stars(pq); // 668 sterne668 klare Nacht-Sterne vor der 3D-Welt (ueberdeckt von Welt)
+    emit672DuskSky(pq); // 672 duskSky672 Daemmerungsband im Himmelspass hinter der Welt (ueberdeckt von Welt)
     celDrawSky(dayClock,
                atan2f(viewFwd[1], viewFwd[0]),
                asinf(clampf(viewFwd[2], -1.0f, 1.0f)),
@@ -52756,6 +52813,52 @@ static void __attribute__((noinline)) lampHalo626(qword_t **pq) {
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie 590/580
 }
+// 672-puddle672: 8 dezente silberblaue Regen-Pfuetzen auf dem Regerstrassen-
+// Asphalt (596-Polyline, Radius ~1,4 m) NUR bei Regen (weatherState==2;
+// Sonne/trocken 0 Draws). GEQUAL ohne Z-Schreiben im Pass strikt vor
+// emitContactShadows578 (Caller), strikt !playerInHall() (LAB 0 Draws).
+// 672 wie 668b: Pfuetzen-Zentren <6 m ab Kamera (viewEye) werden uebersprungen.
+static void __attribute__((noinline)) emit672Puddles(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return;
+    if (weatherState != 2) return;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    { // GEQUAL-Test + Alpha + ZBUF ohne Z-Schreiben (wie 668)
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 1), GS_REG_ZBUF_1); q++;
+        *pq = q;
+    }
+    float wb672 = weatherBlend608;
+    if (wb672 > 1.0f) wb672 = 1.0f;
+    if (wb672 < 0.0f) wb672 = 0.0f;
+    for (int i672 = 0; i672 < (int)k672[9]; i672++) {
+        float px672 = k672[10 + i672 * 4], py672 = k672[11 + i672 * 4];
+        float dx672 = px672 - playerX, dy672 = py672 - playerY;
+        float d2_672 = dx672 * dx672 + dy672 * dy672;
+        if (d2_672 > k672[7]) continue;
+        float dxc672 = px672 - viewEye[0], dyc672 = py672 - viewEye[1];
+        if (dxc672 * dxc672 + dyc672 * dyc672 < k672[8]) continue; // 672 Kamera-Nahschutz 6 m ab Auge wie 668b
+        float d672 = sqrtf(d2_672);
+        float fade672 = d672 > k672[3] ? (k672[4] - d672) / k672[5] : 1.0f;
+        int a672 = (int)(k672[0] * fade672 * wb672);
+        if (a672 < 3) continue;
+        float hx672 = k672[1] * k672[12 + i672 * 4] * k672[58];
+        float hy672 = k672[1] * k672[12 + i672 * 4] * k672[59];
+        nightBlob590(pq, px672, py672, k672[6], hx672, hy672, k672[13 + i672 * 4], a672, 163, 189, 214, hx672 * k672[2]);
+    }
+    {
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 0), GS_REG_ZBUF_1); q++;
+        *pq = q;
+    }
+    emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie 668
+}
+
 // 668-lampPool668: warme Laternen-Bodenpools unter den 568-Laternen im Ortskern,
 // <=45 m um den Spieler, max. 10 Pools/Frame, ab nightAmt>0,25 weich auf die
 // bestehende 626-Pool-Lage gelegt (AlphaMax 38). GEQUAL ohne Z-Schreiben, strikt
@@ -53686,6 +53789,7 @@ s_figTex548 = 0; // 548
     emit646(&q); // 646 feuerwerk646/Rundumlicht GEQUAL strikt vor emitContactShadows578
     emit638NightGlow(&q); // 638 Nacht-Glanzer vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitGully637(&q); // 637 gully637 + Kiosk-Nacht-Bodenschimmer vor Kontaktschatten (GEQUAL)
+    emit672Puddles(&q); // 672 puddle672 Regen-Pfuetzen Regerstrasse nur bei Regen, strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emit668LampPools(&q); // 668 lampPool668 Laternen-Bodenpools strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
