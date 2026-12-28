@@ -4146,6 +4146,17 @@ static volatile float k635[] __attribute__((section(".data"))) = {
     76.0f, 84.0f, 60.0f, 195.0f,     // 46/47 Blend g0/g1, 48/49 Blend b0/b1 (r = 45 - 45*wf)
     0.04f                            // 50 Blueten-Groessenjitter
 };
+// ---- 674-POLIZEI: blaulicht674/funk674, alle neuen Floats in EINER
+// .data-Tabelle k674 (GP-Schonung wie 635/670), 0 neue .lit4-Werte,
+// 0 neue GS-Texturen. Statics strikt .bss. Objekte: aktive Streife
+// trafficCars[3] (kind 3) bzw. die bestehende 480-Info-Pille.
+static volatile float k674[16] __attribute__((section(".data"))) = {
+    5.0f, 4.0f,                      // 0 Funk-TTL Anstieg s, 1 Funk-TTL Abklingen s
+    4.0f, 3600.0f,                   // 2 Blaulicht-Wechsel 4 Hz, 3 Cullradius-Quadrat 60 m
+    0.30f, 0.40f, 0.12f, 0.26f,      // 4 Modul laengs, 5 Modul quer, 6 Modul Hoehe, 7 Quer-Versatz wie bar509
+    0.09f, 0.05f, 3.14159265f,       // 8 Laengs-Versatz (0,02*len kind3), 9 Mitten-z ueber hgt, 10 PI (E-W-Yaw)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f      // 11..15 Reserve
+};
 // ---- 631: Tempo-Anzeigetafel Regerstr. West + Feuerwehr-Vorplatz/Signalleuchte Hesepe + Parklinien Sparkasse/Markt ----
 // Alle neuen Floats in EINER .data-Tabelle k631 (GP-Fenster-Schonung wie 625/630), 0 neue .lit4-Werte,
 // 0 neue GS-Texturen. 631b: feste Props als CpuBoxen im opaken Tri-Pool-Pass (box610 wie 621),
@@ -5542,6 +5553,7 @@ static const char *notorietyName(int stars) {
     static const char *titles[]={"FREI","FUSSSTREIFE","STREIFENWAGEN","SPERRE","SPEZIALEINHEIT","BUNDESPOLIZEI","BUNDESWEHR"};
     return titles[stars];
 }
+static void funk674(int an674);
 static void addNotoriety(int stars, const char *reason) {
     if (stars <= 0) return;
     notorietyQuietT = 0.0f;
@@ -5552,6 +5564,7 @@ static void addNotoriety(int stars, const char *reason) {
            reason ? reason : "?", before);
     fflush(stdout);
     luaEvent("notoriety", notorietyStars, stars);
+    if (before == 0 && notorietyStars >= 1) funk674(1); // 674 funk674: Fahndung neu ab 1 Stern -> STREIFE IM ANFAHRT!
     if (notorietyStars > before) {
         char l2[44];
         snprintf(l2, sizeof(l2), "FAHNDUNG %d/6 - %s", notorietyStars,
@@ -6068,6 +6081,32 @@ static bool playerInHall() {
     float lu522, lv522;
     lab522Local(playerX, playerY, lu522, lv522);
     return fabsf(lu522) <= 14.5f && lv522 >= -9.5f && lv522 <= 9.5f;
+}
+
+// 674-FUNK funk674: atmosphaerische Polizei-Hinweise in der bestehenden
+// 480-Info-Pille (hud486Message, unten mittig). Nur ohne Modal, Pause,
+// Beschwerde-Banner (msgSticky), laufende Meldungskarte (msgTtl),
+// aktive fremde Pille und Interaktions-Hinweis (hintText) - ueberschreibt
+// nie Missionen/Karten. Strikt !playerInHall(). Eigene Pille darf bei
+// erneutem Abklingen nur sich selbst auffrischen (funkOn674).
+static bool funkOn674 __attribute__((section(".bss"))) = false;
+static bool seenPrev674 __attribute__((section(".bss"))) = false;
+static void funk674(int an674) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || msgSticky || playerInHall()) return;
+    if (msgTtl > 0.0f || hintText[0]) return;
+    if (hud480ObjText[0] && !funkOn674 && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil) return;
+    funkOn674 = true;
+    if (an674) hud486Message("STREIFE IM ANFAHRT!", k674[0]);
+    else hud486Message("FAHNDUNG LAESST NACH", k674[1]);
+}
+static void funkClear674() {
+    if (!funkOn674) return;
+    funkOn674 = false;
+    if (hud480ObjText[0] && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil
+        && (strcmp(hud480ObjText, "STREIFE IM ANFAHRT!") == 0 || strcmp(hud480ObjText, "FAHNDUNG LAESST NACH") == 0)) {
+        hud480ObjText[0] = '\0';
+        hud480ObjUntil = 0.0f;
+    }
 }
 static void synResetEvent() {
     synActive = false;
@@ -28700,6 +28739,7 @@ static void __attribute__((noinline)) propsKnock615(float dt) {
     }
 }
 static void reset490() {
+    funkClear674(); // 674: Reset -> kein haengendes Funk-Banner nach Fahndungsende
     memset(&service614,0,sizeof(service614));
     for (int i615 = 0; i615 < 12; i615++) restoreProp615(i615);
     for(int i=0;i<53;i++) if(hunt490.paintSlot[i]>0 && hunt490.paintSlot[i]<=numCpuMeshes) {
@@ -28726,6 +28766,7 @@ static bool wanted490Repaint() {
     notorietyStars=0;
     if(!notorietyStars) h.officerDown=false; // 525
     notorietyQuietT=0; h.hold=0;
+    funkClear674(); // 674: Neulackierung beendet Fahndung -> Funk-Banner weg
     showMsg("NEU LACKIERT","FAHNDUNG WEG","","",130,240,200,2,false);
     return true;
 }
@@ -28837,10 +28878,14 @@ static void tick490(float dt,bool stationary) {
             if(sees490(h.unit2X,h.unit2Y,playerX,playerY,1.2f)) near=true;
         }
     } else { h.unit2=false; h.unit2Down=false; }
+    if (seenPrev674 && !h.seen && !near) funk674(0); // 674 funk674: Sicht verloren -> FAHNDUNG LAESST NACH
+    seenPrev674 = h.seen || near;
     if(h.seen || near) { h.x=playerX; h.y=playerY; notorietyQuietT=0; }
     else if((notorietyQuietT+=dt)>=12) {
         notorietyQuietT=0; --notorietyStars;
         if(!notorietyStars) { h.officerDown=false; h.unit=false; h.unit2=false; showMsg("ENTKOMMEN","SPUR VERLOREN","","",150,240,170,2,false); } // 525 (+Auflage2: Phantomfiguren aus)
+        funk674(0); // 674 funk674: Stern abgeklungen -> FAHNDUNG LAESST NACH (nur freie Pille)
+        if (!notorietyStars) { seenPrev674 = false; funkClear674(); } // 674: 0 haengendes Funk-Banner nach Fahndungsende
     }
 #ifdef ASYLHEIM_QA546B // 546b QA-Beleg: Fuss-Einheit Ziel/Distanz je Sekunde
     { static float qa546HuntT = 0.0f; qa546HuntT += dt;
@@ -47908,6 +47953,34 @@ static void __attribute__((noinline)) box610(float x,float y,float z,float w,flo
     worldBox616(&b);
 }
 
+// 674-BLAULICHT blaulicht674: zwei kompakte opake box610-Module auf dem
+// Dach des aktiven Streifenwagens (trafficCars[3], kind 3), links
+// hellblau / rechts hellweiss im schnellen 4-Hz-Wechseltakt, buendig
+// auf der Dach-Oberkante (ueber bar509-Top, hgt aus kCar509Dim[3]).
+// Normales Z-Test/-Write im opaken Outdoor-Pass - kein Durchzeichnen
+// durch Gebaeude/Autos. Strikt !playerInHall() (eigener Guard +
+// Outdoor-Caller). Nur bei Fahndung (notorietyStars > 0), Cull 60 m.
+static void __attribute__((noinline)) blaulicht674() {
+    if (gameState != GS_PLAY || playerInHall() || notorietyStars <= 0) return;
+    if (numTrafficCars <= 3) return;
+    TrafficCar &c674 = trafficCars[3];
+    if (c674.stolen || c674.kind != 3) return;
+    float dx674 = c674.x - viewEye[0], dy674 = c674.y - viewEye[1];
+    if (dx674 * dx674 + dy674 * dy674 > k674[3]) return;
+    float yaw674 = c674.useYaw596 ? c674.angle : (c674.dir > 0 ? 0.0f : k674[10]);
+    float fx674 = cosf(yaw674), fy674 = sinf(yaw674), rx674 = -fy674, ry674 = fx674;
+    float cz674 = kCar509Dim[3].hgt + k674[9];
+    int ph674 = (int)(gameClock * k674[2]) & 1;
+    for (int s674 = 0; s674 < 2; s674++) {
+        float sg674 = s674 ? k674[7] : -k674[7];
+        bool on674 = (ph674 == s674);
+        RGBA col674 = s674 ? (on674 ? makeColor(245, 248, 255) : makeColor(96, 103, 116))
+                           : (on674 ? makeColor(110, 190, 255) : makeColor(30, 52, 104));
+        box610(c674.x + fx674 * k674[8] + rx674 * sg674, c674.y + fy674 * k674[8] + ry674 * sg674,
+               cz674, k674[4], k674[5], k674[6], col674, yaw674, on674 ? 1 : 0);
+    }
+}
+
 // 637-FUSSBALL-BILD fussball637: weisser Ball mit schwarzen Flecken im
 // NORMALEN opaken 3D-Pass (wie emit610/627Deko: Z-Test + Z-Schreiben der
 // Szene, niemals Overlay) - der Ball wird von Spieler/Autos sauber
@@ -53976,6 +54049,7 @@ s_figTex548 = 0; // 548
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
+    blaulicht674(); // 674 blaulicht674 Wechselblaulicht opak (box610, Outdoor-Block guardet !playerInHall)
     emit673Voegel(); // 673 voegel673 kreisende Dorfvoegel opak (box610, Outdoor-Block guardet !playerInHall)
     }
     unsigned int profBox1 = cpu_ticks();
