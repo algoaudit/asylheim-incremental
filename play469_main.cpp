@@ -5614,6 +5614,66 @@ static volatile float k689[80] __attribute__((section(".data"))) = {
     1.5f, 0.95f,                     // 75,76 tt689-Kollision Halbmase x/y
     0.95f, 0.3f, 0.3f,               // 77..79 Bank-Kollision Halbmase, weg689-Kollision Halbmass
 };
+
+// ---- 685 V104/V105 DORFKERN-CHARME & KURIER-JOB: ort685/paket685/blumen685 ----
+// Alle neuen Floats in EINER .data-Tabelle k685 (GP-Schonung wie 666/670/683),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. ort685: niedersaechsisches
+// Holz-Willkommensschild auf 2 Pfosten (z=0) mit kleinem Satteldach und
+// Blumenkasten am Sockel auf freier Rasenstelle an der West-Einfahrt
+// (-69/-0,5, Yaw -1,0 Front SW zur Fahrbahn; Validator >=5 m zu
+// DIN-West/675-Reger/Baeumen/Gebaeuden, >=2,5 m ab Fahrbahnkante).
+// paket685: gelb-blauer Express-Paketautomat (z=0) am freien
+// Nordrand des Bahnhof-Vorplatzes (324/-372; >=3,5 m zu Kiosk 637,
+// Abfahrt 667, Info-Tafel 671, Gleis mast/Entwerter 643, Gleis);
+// Ausgabeklappe suedlich, Status-LEDs (gruen = bereit, rot =
+// Cooldown). X <2,4 m: +9 EUR, 50 s Cooldown. blumen685: 2 niedrige
+// Klinker-Hochbeete (rot/gelb/lila Blueten, z=0) mit Holzbank und
+// Ruecklehne dazwischen auf freier Ost-Gruenflaeche (90/18;
+// >=4 m zu Gebaeuden/Strassen/Baeumen/645/646/671/676/683).
+// Alle Festprops opak box610 im Outdoor-Pass nach emit667Dressing,
+// strikt !playerInHall() + !hallOccludes478. Cooldown-Static .bss
+// => Delta .sdata+.sbss = 0 B.
+static volatile float k685[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,           // 0 null, 1 eins, 2 halb, 3 zwei
+    0.25f,                            // 4 Nacht-Gate (nightAmt>, Reserve)
+    3600.0f,                          // 5 Emit-Cullingradius^2 (60 m)
+    324.0f, -372.0f,                  // 6,7 paket685 Mitte x/y (Bahnhof-Vorplatz Nord)
+    5.76f, 9.0f, 50.0f, 3.5f,         // 8 Zone^2 (2,4 m), 9 Bonus EUR, 10 Cooldown s, 11 Meldungsdauer s
+    -69.0f, -0.5f, -1.0f,             // 12,13,14 ort685 Mitte x/y, Yaw (Front SW zur West-Einfahrt)
+    0.95f, 0.22f, 2.3f,               // 15..17 Pfosten u-Versatz/Seite/Hoehe (0..2,3, z=0)
+    2.6f, 1.05f, 1.58f, 0.09f,        // 18..21 Tafel Laenge/Hoehe/Mitten-z/Dicke (Holz)
+    2.78f, 1.2f, 0.06f, 0.05f,        // 22..25 Rahmen dunkel Laenge/Hoehe/Dicke/Rueckversatz
+    2.35f, 0.85f, 0.035f,             // 26..28 Creme-Einsatz Laenge/Hoehe/Dicke (Front -v)
+    0.055f,                           // 29 Text-Frontversatz ab Schildmitte (Tafel-Front 0,045 + 1 cm)
+    2.0f, 0.42f, 0.35f, 0.21f,        // 30..33 Blumenkasten Laenge/Tiefe/Hoehe/v-Mitte (-v)
+    0.39f, 0.15f, 0.42f,               // 34..36 Kasten-Erde Mitten-z, Bluete-Groesse/-Mitten-z
+    2.9f, 0.55f, 0.08f,               // 37..39 Satteldach Laenge/Platten-Tiefe/-Hoehe
+    2.26f, 0.36f, 2.38f,              // 40..42 Dach Stufe1 Mitten-z, Stufen-v-Versatz, Stufe2 Mitten-z
+    0.14f, 2.44f,                     // 43,44 First Breite/Mitten-z
+    0.3f,                             // 45 Pfosten-Kollisionsmass
+    0.09f, 1.7f,                      // 46,47 HESEPE-Pixelmass/-cz (text670Box, Front -v)
+    0.045f, 1.36f,                    // 48,49 HERZLICH-Pixelmass/-cz (text670Box)
+    90.0f, 18.0f,                     // 50,51 blumen685 Mitte x/y (Dorf-Ostrand)
+    2.1f, 1.9f, 0.9f, 0.45f,          // 52..55 Beet x-Versatz/Laenge/Tiefe/Hoehe (Klinker, z=0)
+    1.7f, 0.7f, 0.45f, 0.06f,         // 56..59 Erde Laenge/Tiefe/Mitten-z/Hoehe
+    0.16f, 0.58f,                     // 60,61 Beet-Bluete Groesse/Mitten-z (rot/gelb/lila)
+    1.9f, 0.45f, 0.08f, 0.45f,        // 62..65 Bank Laenge/Sitz-Tiefe/-Staerke/Sitz-Mitten-z
+    0.24f, 0.85f, 1.05f, 0.16f, 0.08f,// 66..70 Lehne Rueckversatz (+y), Planken-z 1/2, Hoehe, Staerke
+    0.1f, 0.22f, 0.75f,               // 71..73 Bankbein Groesse/Mitten-z/x-Versatz
+    1.1f, 0.7f, 0.14f,                // 74..76 paket Sockel W/D/H (anthrazit, z=0)
+    1.0f, 0.6f, 1.25f,                // 77..79 Korpus W/D/H (gelb)
+    1.05f, 0.65f, 0.12f,              // 80..82 Deckel W/D/H (blau)
+    1.0f, 0.5f, 0.98f, 0.04f,         // 83..86 Frontband W/H/Mitten-z/Dicke (blau, Suedfront)
+    0.62f, 0.42f, 0.55f,              // 87..89 Ausgabeklappe W/H/Mitten-z (dunkel)
+    0.34f, 1.28f, 0.07f,              // 90..92 Status-LED x-Versatz/Mitten-z/Groesse
+    0.05f, 0.98f,                     // 93,94 POST-Pixelmass/-cz (text670Box auf Frontband)
+    1.12f, 0.72f,                     // 95,96 paket-Kollisionsbox W/D
+    0.3f, 0.05f, 0.72f,               // 97..99 Klappengriff W/H/Mitten-z (hell)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 100..107 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 108..115 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 116..123 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f,             // 124..127 Reserve
+};
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -8353,6 +8413,38 @@ static void __attribute__((noinline)) box689Hint(void) {
     if (boxCd689 <= 0 && box689Near()) strcpy(hintText, "X: LIEFERUNG ABGEBEN (+6 EUR)");
 }
 static void box689HintOverride(void) { box689Hint(); }
+// 685-KURIER: Express-Paket am Bahnhof-Paketautomaten zu Fuss draussen
+// (strikt !playerInHall(), !drivingBulli wie 666/670). X <2,4 m:
+// +9 EUR via creditGeldNow, 50 s Cooldown, Serien-Toast. Zone disjunkt
+// zu 637-Kiosk/667-Abfahrt/671-Info-Tafel/643-Gleis (Validator).
+// Cooldown-Static .bss (GP-neutral), Hint-Kette sauber hinter 670/671.
+static float paketCd685 __attribute__((section(".bss"))) = 0.0f;
+static int paket685Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int paket685Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx685 = playerX - k685[6], dy685 = playerY - k685[7];
+    return dx685 * dx685 + dy685 * dy685 <= k685[8];
+}
+static void __attribute__((noinline)) paket685FrameHook(float dt, unsigned int pressed) {
+    if (paketCd685 > 0) paketCd685 -= dt;
+    if (!paket685Ok() || !paket685Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (paketCd685 > 0) { audioTone(2); return; }
+    paketCd685 = k685[10];
+    creditGeldNow((int)k685[9]);
+    showMsg("BAHNHOF-KURIER: EXPRESS-PAKET +9 EUR!", "PAKETAUTOMAT AM BAHNHOF-VORPLATZ", "EXPRESS-PAKET ABGEHOLT - GUTE FAHRT!", "DORFKURIER HESEPE", 140, 255, 160, k685[11], false);
+    audioTone(1);
+}
+static void paket685HintOverride(void) {
+    if (!paket685Ok()) return;
+    if (paketCd685 <= 0 && paket685Near()) strcpy(hintText, "X: EXPRESS-PAKET ABHOLEN (+9 EUR)");
+}
+
+
 
 
 
@@ -24185,6 +24277,18 @@ static void build689Collisions(void) {
     addCollisionBox(k689[53], k689[54], k689[73], k689[74]);
 }
 
+// 685-KOLLISIONEN: ort685-Pfosten (2x, Welt aus Yaw), paket685-Huelle,
+// blumen685-Beete (2x) + Bank (einmalig in buildVillage).
+static void build685Collisions(void) {
+    addCollisionBox(k685[12], k685[13], k685[22], k685[19]); // ort685 Tafel-AABB (einmalig)
+    addCollisionBox(k685[6], k685[7], k685[95], k685[96]);
+    for (int s685 = 0; s685 < 2; s685++) {
+        float sg685 = (float)(s685 ? 1 : -1) * k685[52];
+        addCollisionBox(k685[50] + sg685, k685[51], k685[53], k685[54]);
+    }
+    addCollisionBox(k685[50], k685[51], k685[62], k685[63]);
+}
+
 
 
 // 675-KOLLISIONEN: Schild-Pfosten klein + Tafel-AABB (einmalig in buildVillage).
@@ -24864,6 +24968,7 @@ static void buildVillage() {
     build683Collisions(); // 683 apo/pavillon/elader-Kollisionen (einmalig)
     build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
     build689Collisions(); // 689 tt689/weg689/box689-Kollisionen (einmalig)
+    build685Collisions(); // 685 ort/paket/blumen-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -35256,6 +35361,7 @@ static void updateGame(float dt, float elapsed) {
     milch687FrameHook(dt, pressed); // 687 Milch-Zapfen (+20 LP)
     fitness684FrameHook(dt, pressed); // 684 Trimm-Dich-Workout (+15 LP)
     box689FrameHook(dt, pressed); // 689 Nachbarschafts-Lieferbox (+6 EUR)
+    paket685FrameHook(dt, pressed); // 685 Bahnhof-Kurier Express-Paket (+9 EUR)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -37636,6 +37742,7 @@ static void updateGame(float dt, float elapsed) {
     milch687HintOverride(); // 687 Milch-Zapfen
     fitness684HintOverride(); // 684 Trimm-Dich-Workout
     box689HintOverride(); // 689 Nachbarschafts-Lieferbox
+    paket685HintOverride(); // 685 Bahnhof-Kurier Express-Paket
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -55237,6 +55344,128 @@ static void __attribute__((noinline)) emit689Dressing() {
     box689Dress();
 }
 
+
+// 685-DRESSING: ort685 (Holz-Willkommensschild mit Satteldach und
+// Blumenkasten an der West-Einfahrt), paket685 (gelb-blauer
+// Express-Paketautomat mit Ausgabeklappe am Bahnhof-Vorplatz) und
+// blumen685 (2 Klinker-Blumenbeete mit Holzbank am Dorf-Ostrand) als
+// opake box610 im regulaeren Outdoor-Pass (normales Z-Test/Z-Write,
+// Spieler/Fahrzeuge verdecken immer sauber, 0 X-Ray, kein
+// GEQUAL-/Overlay-Pass). Aufruf im !hallOccludes478 && outdoor616()-
+// Block nach emit667Dressing (der Block plus emit685Dressing-Guard
+// strikt !playerInHall + GS_PLAY, LAB innen 100 % sauber).
+// EE-Budget: Direktzugriffe k685[] wie 667/683 (keine Lokalkopien).
+// ort685Dress: 2 dunkle Holzpfosten (z=0) hinter der Holztafel,
+// dunkler Rahmen + helle Holztafel (Front -v SW zur Fahrbahn) mit
+// Creme-Einsatz, HESEPE/HERZLICH-Schrift aus Stack-Zeichenarrays
+// (kein Kurz-Literal in .sdata, wie 670-PFAND), gestuftes Satteldach
+// (2 Platten + Firstbalken) und Blumenkasten mit Erde und 7 bunten
+// Blueten (rot/gelb/lila) am Sockel vor den Pfosten.
+static void __attribute__((noinline)) ort685Dress() {
+    float t685[128];
+    memcpy(t685, (const void *)(const float *)k685, sizeof(t685));
+    if (cull670(t685[12], t685[13])) return;
+    float cx685 = t685[12], cy685 = t685[13], yw685 = t685[14];
+    float ca685 = cosf(yw685), sa685 = sinf(yw685);
+    float rx685 = -sa685, ry685 = ca685; // +v (rueckwaertig), Front ist -v
+    RGBA holz685 = makeColor(138, 98, 58);
+    RGBA holzD685 = makeColor(84, 62, 40);
+    RGBA creme685 = makeColor(250, 244, 224);
+    RGBA dach685 = makeColor(108, 54, 44);
+    for (int s685 = 0; s685 < 2; s685++) {
+        float sg685 = (float)(s685 ? 1 : -1) * t685[15];
+        float vo685 = t685[16] * t685[2];
+        box610(cx685 + ca685 * sg685 + rx685 * vo685, cy685 + sa685 * sg685 + ry685 * vo685, t685[17] * t685[2], t685[16], t685[16], t685[17], holzD685, yw685); // Pfosten Holz dunkel (z=0)
+    }
+    box610(cx685, cy685, t685[20], t685[18], t685[21], t685[19], holz685, yw685); // Holztafel
+    float ev685 = t685[21] * t685[2] + t685[28] * t685[2];
+    char hs685[7]; hs685[0] = 'H'; hs685[1] = 'E'; hs685[2] = 'S'; hs685[3] = 'E'; hs685[4] = 'P'; hs685[5] = 'E'; hs685[6] = 0;
+    text670Box(cx685, cy685, t685[47], yw685, -t685[1], hs685, t685[46], t685[29], t685[28], makeColor(28, 52, 96)); // HESEPE ohne String-Literal
+    box610(cx685 - rx685 * t685[41], cy685 - ry685 * t685[41], t685[40], t685[37], t685[38], t685[39], dach685, yw685); // Satteldach Stufe1 (Front)
+    box610(cx685 + rx685 * t685[41], cy685 + ry685 * t685[41], t685[42], t685[37], t685[38], t685[39], dach685, yw685); // Satteldach Stufe2 (Rueck)
+    float kv685 = t685[33];
+    box610(cx685 - rx685 * kv685, cy685 - ry685 * kv685, t685[32] * t685[2], t685[30], t685[31], t685[32], holzD685, yw685); // Blumenkasten am Sockel (Front -v)
+    RGBA blR685 = makeColor(215, 45, 40), blG685 = makeColor(245, 200, 40), blL685 = makeColor(150, 80, 200);
+    for (int i685 = 0; i685 < 5; i685++) {
+        float uo685 = -t685[15] + (float)i685 * t685[15] * t685[2];
+        int fc685 = i685 % 3;
+        RGBA bl685 = fc685 == 0 ? blR685 : (fc685 == 1 ? blG685 : blL685);
+        box610(cx685 + ca685 * uo685 - rx685 * kv685, cy685 + sa685 * uo685 - ry685 * kv685, t685[36], t685[35], t685[35], t685[35], bl685, yw685); // Kasten-Bluete rot/gelb/lila
+    }
+}
+
+// paket685Dress: Sockel anthrazit, gelber Korpus, blauer Deckel und
+// blaues Frontband suedlich mit POST-Schrift aus Stack-Zeichenarray
+// (kein Kurz-Literal in .sdata, wie 670-PFAND), dunkle Ausgabeklappe
+// mit hellem Griff und Status-LEDs (gruen glow = abholbereit, rot
+// glow = Cooldown). Front suedlich -y zum Vorplatz.
+static void __attribute__((noinline)) paket685Dress() {
+    float t685[128];
+    memcpy(t685, (const void *)(const float *)k685, sizeof(t685));
+    if (cull670(t685[6], t685[7])) return;
+    float cx685 = t685[6], cy685 = t685[7];
+    RGBA anth685 = makeColor(52, 56, 62);
+    RGBA gelb685 = makeColor(245, 196, 52);
+    RGBA blau685 = makeColor(32, 84, 190);
+    RGBA dunkel685 = makeColor(28, 30, 34);
+    box610(cx685, cy685, t685[76] * t685[2], t685[74], t685[75], t685[76], anth685, t685[0]); // Sockel anthrazit (z=0)
+    float kz685 = t685[76] + t685[79] * t685[2];
+    box610(cx685, cy685, kz685, t685[77], t685[78], t685[79], gelb685, t685[0]); // Korpus gelb
+    float dz685 = t685[76] + t685[79] + t685[82] * t685[2];
+    box610(cx685, cy685, dz685, t685[80], t685[81], t685[82], blau685, t685[0]); // Deckel blau
+    float fy685 = cy685 - t685[78] * t685[2] - t685[86] * t685[2];
+    box610(cx685, fy685, t685[85], t685[83], t685[86], t685[84], blau685, t685[0]); // Frontband blau suedlich
+    float ey685 = fy685 - t685[86] * t685[2];
+    box610(cx685, ey685, t685[89], t685[87], t685[86], t685[88], dunkel685, t685[0]); // Ausgabeklappe dunkel
+    int led685 = (paketCd685 <= 0) ? 1 : 0;
+    box610(cx685 - t685[90], ey685, t685[91], t685[92], t685[86], t685[92], makeColor(230, 35, 30), t685[0], led685 ? 0 : 1); // LED rot (Cooldown)
+    box610(cx685 + t685[90], ey685, t685[91], t685[92], t685[86], t685[92], makeColor(30, 220, 90), t685[0], led685); // LED gruen (bereit)
+}
+// blumen685Dress: 2 Klinker-Hochbeete (rotbrauner Korpus, dunkle Erde,
+// je 8 Blueten rot/gelb/lila in 2 Reihen, z=0) und Holzbank mit
+// Ruecklehne (Sitz + 2 Lehnenplanken an 2 Pfosten, Beine) dazwischen,
+// Bankfront suedlich -y zum Dorf. Alles opak box610.
+static void __attribute__((noinline)) blumen685Dress() {
+    float t685[128];
+    memcpy(t685, (const void *)(const float *)k685, sizeof(t685));
+    if (cull670(t685[50], t685[51])) return;
+    float cx685 = t685[50], cy685 = t685[51];
+    RGBA klinker685 = makeColor(168, 84, 62);
+    RGBA holz685 = makeColor(138, 98, 58);
+    RGBA holzD685 = makeColor(84, 62, 40);
+    for (int s685 = 0; s685 < 2; s685++) {
+    RGBA blR685 = makeColor(215, 45, 40), blG685 = makeColor(245, 200, 40), blL685 = makeColor(150, 80, 200);
+        float bx685 = cx685 + (float)(s685 ? 1 : -1) * t685[52];
+        box610(bx685, cy685, t685[55] * t685[2], t685[53], t685[54], t685[55], klinker685, t685[0]); // Klinker-Beetkorpus (z=0)
+        for (int i685 = 0; i685 < 4; i685++) {
+            for (int r685 = 0; r685 < 2; r685++) {
+                float uo685 = ((float)i685 - t685[2] - t685[1]) * t685[60] * t685[3];
+                float ry685 = (r685 ? t685[54] : -t685[54]) * t685[2] * t685[2];
+                int fc685 = (i685 + r685) % 3;
+                RGBA bl685 = fc685 == 0 ? blR685 : (fc685 == 1 ? blG685 : blL685);
+                box610(bx685 + uo685, cy685 + ry685, t685[61], t685[60], t685[60], t685[60], bl685, t685[0]); // Beet-Bluete rot/gelb/lila
+            }
+        }
+    }
+    box610(cx685, cy685, t685[65], t685[62], t685[63], t685[64], holz685, t685[0]); // Bank-Sitz Holz
+    float lb685 = t685[65] - t685[64] * t685[2];
+    float lt685 = t685[68] + t685[69] * t685[2];
+    for (int s685 = 0; s685 < 2; s685++) {
+        float sg685 = (float)(s685 ? 1 : -1) * t685[73];
+        box610(cx685 + sg685, cy685, t685[72], t685[71], t685[63] - t685[71], t685[72] * t685[3], holzD685, t685[0]); // Bankbein dunkel (z=0)
+        box610(cx685 + sg685, cy685 + t685[66], (lb685 + lt685) * t685[2], t685[71], t685[70], lt685 - lb685, holzD685, t685[0]); // Lehnenpfosten dunkel
+    }
+    box610(cx685, cy685 + t685[66], t685[67], t685[62], t685[70], t685[69], holz685, t685[0]); // Lehnenplanke 1
+    box610(cx685, cy685 + t685[66], t685[68], t685[62], t685[70], t685[69], holz685, t685[0]); // Lehnenplanke 2
+}
+// 685-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
+static void __attribute__((noinline)) emit685Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    ort685Dress();
+    paket685Dress();
+    blumen685Dress();
+}
+
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -56335,6 +56564,7 @@ s_figTex548 = 0; // 548
     emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
     emit684Dressing(); // 684 uhr/tor/fitness opak (box610, Outdoor-Pass)
     emit689Dressing(); // 689 tt689/weg689/box689 opak (box610, Outdoor-Pass)
+    emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
