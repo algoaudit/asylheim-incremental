@@ -5404,6 +5404,56 @@ static volatile float k683[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 116..123 Reserve
     0.0f, 0.0f, 0.0f, 0.0f,             // 124..127 Reserve
 };
+// ---- 686 V102 STRASSEN-AUTHENTIZITAT + DORF-FLOHMARKT: halt686 (3 deutsche
+// H-Bushaltestellen-Mastschilder an versetzten Reger-Haltestellen) +
+// torampel686 (LAB-Einfahrtsampel mit Fahndungs-Rotlicht) + flohmarkt686
+// (Dorf-Flohmarkt- und Buechertisch mit +7-EUR-Verkauf). Alle neuen Floats in
+// EINER .data-Tabelle k686 (GP-Schonung wie 667/670/674), 0 neue .lit4-Werte,
+// 0 neue GS-Texturen. Alle Festprops opak box610 im Outdoor-Pass nach
+// emit667Dressing, strikt !playerInHall() + hallOccludes478-Guard, z=0.0.
+static volatile float k686[96] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,       // 0 null, 1 eins, 2 halb, 3 zwei
+    3600.0f,                      // 4 Emit-Cullingradius^2 (60 m)
+    0.25f,                        // 5 Nacht-Gate (nightAmt > 0,25)
+    -44.9043f, -26.4086f, 0.5739f, // 6,7,8 halt686 West (Reger s=50, Suedverge off 4,2 ab Spur: 2,6 m ab Fahrbahnkante)
+    29.1714f, 12.6518f, 0.3939f,   // 9,10,11 halt686 Mitte (Reger s=135, Suedverge, +10 m; Abstand zu elader683 s. Validator)
+    84.633f, 34.4159f, 0.3263f,   // 12,13,14 halt686 Ost (Reger s=195, Suedverge, versetzt zu 638-Osthalt s=205)
+    0.16f, 0.03f, 0.03f,          // 15,16,17 Mastfuss Halbe/Mitten-z/Halbe z (z=0)
+    0.045f, 1.35f, 1.35f,         // 18,19,20 Mast Halbe/Mitten-z/Halbe z (0..2,7 m Stahl)
+    0.34f, 0.020f, 2.35f, 0.34f,  // 21..24 H-Schild Rand gruen Halbe x/Halbe v/Mitten-z/Halbe z (0,68 m)
+    0.30f, 0.028f, 0.30f,         // 25,26,27 Gelbe Scheibe Halbe x/Halbe v/Halbe z (beidseitig vorstehend)
+    0.09f,                        // 28 H-Pixelgrosse (text640Box, Stack-String H)
+    0.22f, 0.05f, 1.15f, 0.30f,   // 29..32 Fahrplankasten Halbe x/Halbe v/Mitten-z/Halbe z am Mast
+    0.06f,                        // 33 Kastenversatz zur Strasse (+) ab Mast
+    0.18f, 0.012f,                // 34,35 Kastenfront Halbe x/Halbe v (abends warm leuchtend)
+    0.24f,                        // 36 Kastenfront Halbe z
+    0.055f,                       // 37 Kastenfront v-Versatz ab Kastenmitte
+    0.30f,                        // 38 Halt-Kollisionsmass (Mast)
+    -813.2679f, 541.7788f, 0.7889f, // 39,40,41 torampel686 Mitte x/y, LAB-Yaw (Frame u=-2,04, v=-22,01; +4,0 m NO ausserhalb LAB-Beet 635, s. Validator)
+    4.0f,                         // 42 Blinkrate (gameClock*4: 2 Hz Fahndungs-Blink, Periode 0,5 s)
+    0.18f, 0.04f, 0.04f,          // 43,44,45 Ampelfuss Halbe/Mitten-z/Halbe z (z=0)
+    0.05f, 1.40f, 1.40f,          // 46,47,48 Ampelmast Halbe/Mitten-z/Halbe z (0..2,8 m dunkelgrau)
+    2.45f, 0.16f, 0.11f, 0.34f,   // 49..52 Ampelkopf Mitten-z/Halbe x/Halbe v/Halbe z
+    0.09f, 0.020f, 0.09f,         // 53..55 Linse Halbe x/Halbe v/Halbe z (Front -v)
+    0.12f,                        // 56 Linsen-v-Versatz (Frontseite -v)
+    2.62f, 2.28f,                 // 57,58 Rot-/Gruen-Kammer Mitten-z
+    0.30f,                        // 59 Ampel-Kollisionsmass (Mast)
+    -9.0f, -38.0f, 0.0f,          // 60,61,62 flohmarkt686 Mitte x/y/Yaw (Sued-Dorfwiese)
+    5.76f, 7.0f, 45.0f, 3.5f,     // 63 Zone^2 (2,4 m), 64 Bonus EUR, 65 Cooldown s, 66 Meldungsdauer s
+    0.78f, 1.20f, 0.80f, 0.05f,   // 67..70 Tischplatte Mitten-z/Halbe x/Halbe v/Halbe z (Holztisch)
+    0.05f, 0.39f, 0.39f,          // 71..73 Tischbein Halbe/Mitten-z/Halbe z (4x)
+    1.05f, 0.65f,                 // 74,75 Tischbein u-/v-Versatz (+-)
+    0.045f, 1.15f, 1.15f,         // 76..78 Dachpfosten Halbe/Mitten-z/Halbe z (4x, 0..2,3)
+    1.15f, 0.75f,                 // 79,80 Dachpfosten u-/v-Versatz (+-)
+    2.36f, 1.35f, 0.95f, 0.06f,   // 81..84 Dachplatte Mitten-z/Halbe x/Halbe v/Halbe z (ueberdacht)
+    0.28f, 1.11f, 0.70f,          // 85..87 Flohmarktkiste Halbe/Mitten-z auf Tisch/Schritt u (3 bunte Kisten)
+    0.28f, 1.15f,                 // 88,89 Bodenkiste Mitten-z/v-Versatz suedseitig (2 Kisten am Tisch)
+    2.12f, 0.12f, 0.85f,          // 90..92 Schild FLOHMARKT Mitten-z/Halbe z/Halbe x (Dachfront -v)
+    -0.90f,                       // 93 Schild v-Versatz (Dachfront suedseitig)
+    0.04f,                        // 94 FLOHMARKT-Pixelgrosse (text640Box)
+    0.03f                         // 95 Schild Halbe v (Dicke)
+};
+static float flohCd686 __attribute__((section(".bss"))) = 0.0f; // 686: Flohmarkt-Cooldown s
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -8003,6 +8053,36 @@ static void apo683HintOverride(void) {
     if (!apo683Ok()) return;
     if (apoCd683 <= 0 && apo683Near()) strcpy(hintText, "X: VERBANDSKASTEN KAUFEN (4 EUR)");
 }
+// 686-FLOHMARKT flohmarkt686: Schnappchen-Verkauf zu Fuss draussen (<2,4 m,
+// strikt !playerInHall(), !drivingBulli wie 670): X = +7 EUR via
+// creditGeldNow, 45 s Cooldown. Zone disjunkt zu 636/640/666/670/671
+// (Validator >=4,0 m). Hint-Kette sauber hinter 670, ueberschreibt nie
+// Mission/Meldung (Guards wie 670). Cooldown-Static .bss (GP-neutral).
+static int floh686Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int floh686Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx686 = playerX - k686[60], dy686 = playerY - k686[61];
+    return dx686 * dx686 + dy686 * dy686 <= k686[63];
+}
+static void __attribute__((noinline)) flohmarkt686FrameHook(float dt, unsigned int pressed) {
+    if (flohCd686 > 0.0f) flohCd686 -= dt;
+    if (!floh686Ok() || !floh686Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (flohCd686 > 0.0f) { audioTone(2); return; }
+    flohCd686 = k686[65];
+    creditGeldNow((int)k686[64]);
+    showMsg("FLOHMARKT-FUND VERKAUFT: +7 EUR!", "DORF-FLOHMARKT AN DER SUDWIESE", "", "", 255, 205, 80, k686[66], false);
+    audioTone(1);
+}
+static void flohmarkt686HintOverride(void) {
+    if (!floh686Ok()) return;
+    if (flohCd686 <= 0.0f && floh686Near()) strcpy(hintText, "X: FLOHMARKT VERKAUFEN (+7 EUR)");
+}
+
 
 
 
@@ -23712,6 +23792,23 @@ static void build671Collisions(void) {
     addCollisionBox(k671[39], k671[40], k671[62], k671[62]);
     addCollisionBox(k671[63], k671[64], k671[85], k671[86]);
 }
+static void build686Collisions(void) {
+    for (int hi686 = 0; hi686 < 3; hi686++) {
+        int b686 = 6 + hi686 * 3;
+        float hc686 = cosf(k686[b686 + 2]), hs686 = sinf(k686[b686 + 2]);
+        if (hc686 < k686[0]) hc686 = -hc686;
+        if (hs686 < k686[0]) hs686 = -hs686;
+        float hm686 = k686[38] * (hc686 + hs686);
+        addCollisionBox(k686[b686], k686[b686 + 1], hm686, hm686);
+    }
+    float tc686 = cosf(k686[41]), ts686 = sinf(k686[41]);
+    if (tc686 < k686[0]) tc686 = -tc686;
+    if (ts686 < k686[0]) ts686 = -ts686;
+    float tm686 = k686[59] * (tc686 + ts686);
+    addCollisionBox(k686[39], k686[40], tm686, tm686);
+    addCollisionBox(k686[60], k686[61], k686[68], k686[69]);
+}
+
 
 // 675-KOLLISIONEN: Schild-Pfosten klein + Tafel-AABB (einmalig in buildVillage).
 static void build675Collisions(void) {
@@ -24387,6 +24484,7 @@ static void buildVillage() {
     build670Collisions(); // 670 Pfandautomat-Kollision (einmalig)
     build671Collisions(); // 671 Bank/Korb/Tafel-Kollisionen (einmalig)
     build683Collisions(); // 683 apo/pavillon/elader-Kollisionen (einmalig)
+    build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -34629,6 +34727,7 @@ static void updateGame(float dt, float elapsed) {
     luft682FrameHook(dt, pressed); // 682 Tank-Service-Saeule (5 EUR)
     flaschen682FrameHook(dt, pressed); // 682 Pfandflaschen-Sammelboxen (+4 EUR)
     apo683FrameHook(dt, pressed); // 683 Apotheken-Notdienst (-4 EUR, +35 LP)
+    flohmarkt686FrameHook(dt, pressed); // 686 Flohmarkt-Schnappchen-Verkauf (+7 EUR)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -37009,6 +37108,7 @@ static void updateGame(float dt, float elapsed) {
     luft682HintOverride(); // 682 Tank-Service-Saeule
     flaschen682HintOverride(); // 682 Pfandflaschen-Sammelboxen
     apo683HintOverride(); // 683 Apotheken-Notdienst
+    flohmarkt686HintOverride(); // 686 Flohmarkt-Verkauf
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -53678,6 +53778,118 @@ static void __attribute__((noinline)) emit683Dressing() {
     pavillon683Dress();
     elader683Dress();
 }
+// 686-DRESSING: halt686 (Stahlmast z=0 mit gelb-gruenem H-Schild und
+// Fahrplankasten, abends ab nightAmt>0,25 warm leuchtend), torampel686
+// (dunkelgrauer Ampelmast an der LAB-Einfahrt: gruen ruhig im Normalbetrieb,
+// bei Fahndung notorietyStars>0 blinkendes Rotlicht 2 Hz) und flohmarkt686
+// (ueberdachter Holztisch mit bunten Flohmarkt-Kisten) - ALLES als box610 im
+// opaken Outdoor-Pass (normales Z-Test/Z-Write, 0 X-Ray, kein Alpha-Quad).
+// Strikt !playerInHall() im emit686Dressing-Guard. EE-Budget: Direktzugriffe
+// k686[] wie 667 (keine Lokalkopien, keine neuen Float-Literale ausserhalb
+// der Tabelle; H-String als Stack-Array, kein Kurz-Literal in .sdata).
+static void __attribute__((noinline)) box686H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// halt686: schlanker Stahlmast (0..2,7 m) mit Fussplatte, gelb-gruenem
+// H-Schild (gruener Rand, gelbe Scheibe, gruenes H beidseitig) und
+// Fahrplankasten am Mast (Front zur Strasse, abends warm leuchtend opak).
+static void halt686Dress() {
+    char h686[2];
+    h686[0] = 'H'; h686[1] = 0;
+    int night686 = (nightAmt > k686[5]) ? 1 : 0;
+    for (int hi686 = 0; hi686 < 3; hi686++) {
+        int b686 = 6 + hi686 * 3;
+        float hx686 = k686[b686], hy686 = k686[b686 + 1], yaw686 = k686[b686 + 2];
+        float dx686 = hx686 - viewEye[0], dy686 = hy686 - viewEye[1];
+        if (dx686 * dx686 + dy686 * dy686 > k686[4]) continue;
+        float fx686 = cosf(yaw686), fy686 = sinf(yaw686);
+        float ax686 = -fy686, ay686 = fx686; // +v zeigt zur Strasse (Nordseite)
+        box686H(hx686, hy686, k686[16], k686[15], k686[15], k686[17], 92, 98, 104, yaw686, 0); // Fussplatte Stahl
+        box686H(hx686, hy686, k686[19], k686[18], k686[18], k686[20], 110, 116, 122, yaw686, 0); // Mast Stahl
+        box686H(hx686, hy686, k686[23], k686[21], k686[22], k686[24], 18, 92, 40, yaw686, 0); // Schildrand gruen
+        box686H(hx686, hy686, k686[23], k686[25], k686[26], k686[27], 248, 212, 42, yaw686, 0); // Gelbe Scheibe
+        RGBA hcol686 = makeColor(16, 84, 34);
+        text640Box(hx686, hy686, k686[23], yaw686, k686[1], h686, k686[28], hcol686); // H strassenseitig
+        text640Box(hx686, hy686, k686[23], yaw686, -k686[1], h686, k686[28], hcol686); // H rueckseitig
+        float kx686 = hx686 + ax686 * k686[33], ky686 = hy686 + ay686 * k686[33];
+        box686H(kx686, ky686, k686[31], k686[29], k686[30], k686[32], 44, 46, 50, yaw686, 0); // Fahrplankasten anthrazit
+        float px686 = hx686 + ax686 * (k686[33] + k686[37]), py686 = hy686 + ay686 * (k686[33] + k686[37]);
+        box686H(px686, py686, k686[31], k686[34], k686[35], k686[36],
+                night686 ? 255 : 196, night686 ? 214 : 202, night686 ? 138 : 188, yaw686, night686); // Kastenfront (abends warm)
+    }
+}
+// torampel686: dunkelgrauer Mast (0..2,8 m) mit Rot-/Gruen-Kammer an der
+// LAB-Einfahrt (Front -v zur Zufahrt). Normalbetrieb: gruene Kammer ruhig
+// leuchtend (opak). Fahndung (notorietyStars>0): sofort blinkendes Rotlicht
+// 2 Hz (gameClock*4, Periode 0,5 s), 100 % opak box610, kein Alpha-Quad.
+static void torampel686Dress() {
+    float dx686 = k686[39] - viewEye[0], dy686 = k686[40] - viewEye[1];
+    if (dx686 * dx686 + dy686 * dy686 > k686[4]) return;
+    float yaw686 = k686[41];
+    float fx686 = cosf(yaw686), fy686 = sinf(yaw686);
+    float ax686 = fy686, ay686 = -fx686; // -v-Front zur Zufahrt (LAB-Suedseite)
+    box686H(k686[39], k686[40], k686[44], k686[43], k686[43], k686[45], 70, 72, 76, yaw686, 0); // Fuss
+    box686H(k686[39], k686[40], k686[47], k686[46], k686[46], k686[48], 52, 54, 58, yaw686, 0); // Mast dunkelgrau
+    box686H(k686[39], k686[40], k686[49], k686[50], k686[51], k686[52], 30, 30, 34, yaw686, 0); // Ampelkopf schwarz
+    float lx686 = k686[39] + ax686 * k686[56], ly686 = k686[40] + ay686 * k686[56];
+    int fahnd686 = (notorietyStars > 0) ? 1 : 0;
+    int blink686 = ((int)(gameClock * k686[42])) & 1;
+    int rotAn686 = (fahnd686 && blink686) ? 1 : 0;
+    int gruenAn686 = fahnd686 ? 0 : 1;
+    box686H(lx686, ly686, k686[57], k686[53], k686[54], k686[55],
+            rotAn686 ? 255 : 95, rotAn686 ? 45 : 22, rotAn686 ? 35 : 18, yaw686, rotAn686); // Rotkammer (Fahndung blinkt)
+    box686H(lx686, ly686, k686[58], k686[53], k686[54], k686[55],
+            gruenAn686 ? 45 : 22, gruenAn686 ? 235 : 70, gruenAn686 ? 95 : 38, yaw686, gruenAn686); // Gruenkammer (Normalbetrieb ruhig)
+}
+// flohmarkt686: ueberdachter Holztisch (Platte auf 4 Beinen, 4 Dachpfosten,
+// Dachplatte) mit 3 bunten Kisten auf dem Tisch, 2 Bodenkisten suedseitig
+// und FLOHMARKT-Schild an der Dachfront (-v, Suedseite).
+static void flohmarkt686Dress() {
+    float dx686 = k686[60] - viewEye[0], dy686 = k686[61] - viewEye[1];
+    if (dx686 * dx686 + dy686 * dy686 > k686[4]) return;
+    float cx686 = k686[60], cy686 = k686[61], yaw686 = k686[62];
+    float fx686 = cosf(yaw686), fy686 = sinf(yaw686);
+    float ax686 = -fy686, ay686 = fx686;
+    box686H(cx686, cy686, k686[67], k686[68], k686[69], k686[70], 150, 105, 64, yaw686, 0); // Tischplatte Holz
+    for (int ui686 = -1; ui686 <= 1; ui686 += 2) {
+        for (int vi686 = -1; vi686 <= 1; vi686 += 2) {
+            float fu686 = (float)ui686, fv686 = (float)vi686;
+            box686H(cx686 + fx686 * fu686 * k686[74] + ax686 * fv686 * k686[75],
+                    cy686 + fy686 * fu686 * k686[74] + ay686 * fv686 * k686[75],
+                    k686[72], k686[71], k686[71], k686[73], 110, 78, 48, yaw686, 0); // Tischbein
+            box686H(cx686 + fx686 * fu686 * k686[79] + ax686 * fv686 * k686[80],
+                    cy686 + fy686 * fu686 * k686[79] + ay686 * fv686 * k686[80],
+                    k686[77], k686[76], k686[76], k686[78], 110, 78, 48, yaw686, 0); // Dachpfosten
+        }
+    }
+    box686H(cx686, cy686, k686[81], k686[82], k686[83], k686[84], 168, 62, 52, yaw686, 0); // Dachplatte rot
+    for (int ci686 = -1; ci686 <= 1; ci686++) {
+        float cu686 = (float)ci686 * k686[87];
+        int cr686 = (ci686 < 0) ? 205 : (ci686 > 0) ? 238 : 72;
+        int cg686 = (ci686 < 0) ? 92 : (ci686 > 0) ? 198 : 150;
+        int cb686 = (ci686 < 0) ? 58 : (ci686 > 0) ? 78 : 205;
+        box686H(cx686 + fx686 * cu686, cy686 + fy686 * cu686, k686[86], k686[85], k686[85], k686[85], cr686, cg686, cb686, yaw686, 0); // Tischkiste bunt
+    }
+    for (int gi686 = -1; gi686 <= 1; gi686 += 2) {
+        float gu686 = (float)gi686 * k686[74];
+        box686H(cx686 + fx686 * gu686 + ax686 * k686[89],
+                cy686 + fy686 * gu686 + ay686 * k686[89],
+                k686[88], k686[85], k686[85], k686[85], gi686 < 0 ? 118 : 92, gi686 < 0 ? 88 : 158, gi686 < 0 ? 58 : 108, yaw686, 0); // Bodenkiste
+    }
+    float sx686 = cx686 + ax686 * k686[93], sy686 = cy686 + ay686 * k686[93];
+    box686H(sx686, sy686, k686[90], k686[92], k686[95], k686[91], 245, 240, 220, yaw686, 0); // Schildbrett creme
+    text640Box(sx686, sy686, k686[90], yaw686, -k686[1], "FLOHMARKT", k686[94], makeColor(60, 45, 30));
+}
+// 686-GESAMT Dressing: opaker Tri-Pool-Pass (Aufruf nach emit667Dressing
+// im regulaeren Outdoor-Emit, wie 667).
+static void __attribute__((noinline)) emit686Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    halt686Dress();
+    torampel686Dress();
+    flohmarkt686Dress();
+}
+
 
 
 
@@ -55084,6 +55296,7 @@ s_figTex548 = 0; // 548
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
+    emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
