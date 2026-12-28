@@ -98,6 +98,7 @@ static int hpcmReadFile(void *ctx, unsigned char *buf, int want) {
 
 static const float kLit594[] = {0.0f,0.015f,0.005f,0.25f,0.31f,0.06f,0.55f,0.38f,0.12f,0.85f,1.45f,0.02f,0.03f,1.0f,2.0f,0.004f,7.0f,0.012f,9.0f,0.008f,1.4f,0.0028f,0.95f,0.0022f,0.32f,3.14159265f,0.35f,0.18f,0.64f,0.04f,0.16f,0.055f,0.255f,0.145f,0.075f,0.07f,0.095f,0.065f,0.025f,0.63f,0.265f,0.325f,0.7f,0.070f,0.8f,0.51f,0.335f,0.345f,0.045f,0.115f,0.112f,0.10f,0.17f,0.13f,0.100f,0.033f,0.031f,0.42f,0.5f,0.4f,0.45f,0.028f,0.058f,0.024f,0.029f,0.027f,0.046f,0.041f,0.035f,0.020f,0.20f,0.030f,0.014f,0.011f,0.010f,0.034f,0.022f,0.006f,0.013f,0.65f,0.50f,0.350f,0.110f,0.05f,0.036f,0.3f,0.30f,1.1f,1.5f,0.6f,0.11f,0.060f,0.15f,0.24f,0.75f,0.085f,1.2f,0.016f,0.052f,0.026f,0.155f,0.078f,0.238f,0.044f,0.074f,0.003f,0.08f,0.92f,0.28f,0.032f,0.038f,0.018f,0.056f,0.068f,0.105f,0.175f,0.023f,0.050f,0.240f,0.80f,0.22f,0.40f,0.040f,0.021f,0.60f,0.300f,0.190f,0.150f,0.260f,0.140f,0.34f,0.54f,0.197f,0.205f,0.002f,0.042f,0.017f,0.064f,0.072f,0.009f,0.126f,0.062f,0.178f,0.195f,0.165f,0.275f,0.52f,0.56f,1.30f,6.2831853f,1.35f,15.0f,5.0f,0.9f,0.001f,12.0f,900.0f,1450.0f,320.0f,224.0f,128.0f,0.68f,255.0f,127.0f,220.0f,16.0f,32768.0f,3.0f,256.0f,1000.0f,0.08727f,28.0f,160.0f,3.5f,100.0f,80.0f,1.6f,0.27f,0.0001f,99.0f,4.5f,0.01f,13.2f,7.2f,6.0f,10.0f,13.0f,7.84f,4.6f,11.0f,7.5f,41.4f,20.0f,25.2f,3.61f,0.70f,4.4f,0.98f,0.00000001f,640.0f,448.0f,4.8f,0.2f,14.2f,6.2f,6.8f,7.1f,8.2f,11.7f,35.4f,28.6f,2.2f,32.0f,26.0f,14.0f,16.5f,58.0f,22.0f,53.8f,124.0f,4.0f,21.5f,334.0f,409.5f,40.0f,44.0f,21.4f,19.8f,56.0f,45.2f,43.4f,66.0f,35.0f,54.0f,29.7f,26.3f,35.7f,45.7f,45.0f,41.0f,2.6f,8.0f,7.8f,6.76f,12.25f,2.5f,30.0f,18.0f,2.1f,1.7f,90.0f,39.8f,1.9f,4.9f,8.6f,2.4f,1.69f,180.0f,50.0f,5.76f,3.6f,4.84f,1.3f,19.5f,2.3f,0.999f,830.4351f,562.8288f,825.0780f,567.6559f,1.8f,5.5f,2.8f,5.2f,1.36f,1.13f,1.57f,1.705f,0.82f,1.40f,9.817477f,10.47198f,60.0f,4.2f,3.1f,0.0025f,0.0005f,8.72665f,9999.0f,9000.0f,1.25f,1.12f,0.09f,0.76f,0.36f,1.00f,0.14f,2.18f,0.27712813f,1.52f,1.17f,0.48f,1.37f,1.05f,0.90f,1.14f,0.26f,1.09f,1.22f,0.94f,1.18f,1.34f,1.10f,0.62f,0.44f,1.20f,1.28f,1.16f,0.72f,1.08f,1.15f,0.0003f,3.25f,0.85f,0.6f}; // 594 GP-Kur: Literale der 594-Funktionen tabelliert (GP-Fenster der Ship-ELF, wie V82-lit4)
 static volatile float k661[4] __attribute__((section(".data"))) = {110.0f, 1.0f, 115.0f, 0.0f}; // 661: [0] Bulli-Basis-Top km/h (Stock, Motorstufen-Mult separat) [1] Waden-Fuelllicht sunK-Anteil [2] Bulli-Absolutkappe km/h [3] Reserve
+static volatile float k665[20] __attribute__((section(".data"))) = {0.85f, 300.0f, 13.9f, 7.9f, 0.18f, 3000.0f, 1000.0f, 6500.0f, 195.0f, 85.0f, 0.001f, 187.0f, 215.0f, 166.0f, 182.0f, 27.0f, 69.0f, 174.0f, 0.0f, 0.0f}; // 665: [0] Waden-Knoechel-Zusatzfloor [1] bz-Vollbereich mm [2] Hallenwand-u-Bound [3] Hallenwand-v-Bound [4] Pullback-t-Min [5] Orange-Guard Breite (Pool-Einh.) [6] Orange-Guard Hoehe [7] Orange-Guard gz-Decke [8] Orange-Guard cvR-Min [9] Orange-Guard G-B-Min [10] Pullback-Achsen-Epsilon [11] WadenUV-b14-uMin [12] b14-uMax [13] b14/b18-vMin [14] b14-vMax [15] b18-uMin [16] b18-uMax [17] b18-vMax [18..19] Reserve
 static void hpcmInit(HpcmDec *d, HpcmReadFn fn, void *ctx) {
     d->read = fn;
     d->ctx = ctx;
@@ -12602,10 +12603,21 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         lab522Local(playerX, playerY, plu522, plv522);
         if (plInHall623 && plv522 > -7.35f) {
             lab522Local(eye[0], eye[1], peu522, pev522);
-            if (peu522 < -13.45f) peu522 = -13.45f;
-            if (peu522 >  13.45f) peu522 =  13.45f;
-            if (pev522 <  -7.45f) pev522 =  -7.45f;
-            if (pev522 >   7.45f) pev522 =   7.45f;
+            float du665 = peu522 - plu522, dv665 = pev522 - plv522, t665 = 1.0f; // 665: Auge entlang Spieler-Achse in die Hallenbounds ziehen (Azimut bleibt; ersetzt Achsen-Klemmung im Wandfall)
+            if (du665 >  k665[10] && peu522 >  k665[2]) t665 = ( k665[2] - plu522) / du665;
+            if (du665 < -k665[10] && peu522 < -k665[2]) t665 = (-k665[2] - plu522) / du665;
+            if (dv665 >  k665[10] && pev522 >  k665[3]) { float tv665 = ( k665[3] - plv522) / dv665; if (tv665 < t665) t665 = tv665; }
+            if (dv665 < -k665[10] && pev522 < -k665[3]) { float tv665 = (-k665[3] - plv522) / dv665; if (tv665 < t665) t665 = tv665; }
+            if (t665 < k665[4]) t665 = k665[4];
+            if (t665 < 1.0f) { peu522 = plu522 + du665 * t665; pev522 = plv522 + dv665 * t665; }
+            else {
+                if (peu522 < -13.45f) peu522 = -13.45f;
+                if (peu522 >  13.45f) peu522 =  13.45f;
+                if (pev522 <  -7.45f) pev522 =  -7.45f;
+                if (pev522 >   7.45f) pev522 =   7.45f;
+            }
+            if (peu522 < -k665[2]) peu522 = -k665[2]; if (peu522 > k665[2]) peu522 = k665[2]; // 665: harte Hallenbounds-Garantie (Spieler in der Ecke)
+            if (pev522 < -k665[3]) pev522 = -k665[3]; if (pev522 > k665[3]) pev522 = k665[3];
             lab522World(peu522, pev522, eye[0], eye[1]);
         }
     }
@@ -42333,9 +42345,11 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
                 int vi = idxs[k];
                 float q = sQv[vi];
                 ct->qv[k] = q;
-                ct->stv[k][0] = (float)uvs[vi * 2 + 0] * (kLit594[13] / kLit594[168]) * q;
-                ct->stv[k][1] = (float)uvs[vi * 2 + 1] * (kLit594[13] / kLit594[168]) * q;
-                if ((bones[vi] == 14 || bones[vi] == 18) && sShade[vi] < calfFloor661) sShade[vi] = calfFloor661; // 661: nur Unterschenkel-Haut 14/18 (651-Schuhzeile unangetastet)
+                float uu665 = (float)uvs[vi * 2 + 0], vv665 = (float)uvs[vi * 2 + 1];
+                if (var557 == 2 || var557 == -1) { if (bones[vi] == 14) { if (uu665 < k665[11]) uu665 = k665[11]; if (uu665 > k665[12]) uu665 = k665[12]; if (vv665 < k665[13]) vv665 = k665[13]; if (vv665 > k665[14]) vv665 = k665[14]; } else if (bones[vi] == 18) { if (uu665 < k665[15]) uu665 = k665[15]; if (uu665 > k665[16]) uu665 = k665[16]; if (vv665 < k665[13]) vv665 = k665[13]; if (vv665 > k665[17]) vv665 = k665[17]; } } // 665: Waden-UV in die helle Hautzone des FIG550-Atlas klemmen (nur FIG550-Figuren)
+                ct->stv[k][0] = uu665 * (kLit594[13] / kLit594[168]) * q;
+                ct->stv[k][1] = vv665 * (kLit594[13] / kLit594[168]) * q;
+                { int b665 = bones[vi]; bool ct665 = (bones[ia] == 14 || bones[ia] == 18 || bones[ib] == 14 || bones[ib] == 18 || bones[ic] == 14 || bones[ic] == 18); bool w665 = (b665 == 14 || b665 == 18); bool s665 = ct665 && (b665 == 15 || b665 == 16 || b665 == 19 || b665 == 20); if (w665 || s665) { float t665 = (k665[1] - verts[vi][2]) / k665[1]; if (t665 < 0.0f) t665 = 0.0f; if (t665 > 1.0f) t665 = 1.0f; float fl665 = calfFloor661 + k665[0] * t665; if (sShade[vi] < fl665) sShade[vi] = fl665; } } // 665: Waden-Floor Knoechel-nah gestaffelt + Schuh-Vertices in Waden-Tris mitgefloort (661-Basis erhalten)
                 float br = kLit594[162] * scaleR * sShade[vi];
                 float bg = kLit594[162] * scaleG * sShade[vi];
                 float bb = kLit594[162] * scaleB * sShade[vi];
@@ -42358,10 +42372,14 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             nv2[0] = NV[0][0] * anx + NV[0][1] * any2 + NV[0][2] * anz;
             nv2[1] = NV[1][0] * anx + NV[1][1] * any2 + NV[1][2] * anz;
             nv2[2] = NV[2][0] * anx + NV[2][1] * any2 + NV[2][2] * anz;
-            float uvA[2] = {(float)uvs[ia * 2 + 0] * (kLit594[13] / kLit594[168]), (float)uvs[ia * 2 + 1] * (kLit594[13] / kLit594[168])};
-            float uvB[2] = {(float)uvs[ib * 2 + 0] * (kLit594[13] / kLit594[168]), (float)uvs[ib * 2 + 1] * (kLit594[13] / kLit594[168])};
-            float uvC[2] = {(float)uvs[ic * 2 + 0] * (kLit594[13] / kLit594[168]), (float)uvs[ic * 2 + 1] * (kLit594[13] / kLit594[168])};
-            if (bones[ia] == 14 || bones[ia] == 18) { if (sShade[ia] < calfFloor661) sShade[ia] = calfFloor661; } if (bones[ib] == 14 || bones[ib] == 18) { if (sShade[ib] < calfFloor661) sShade[ib] = calfFloor661; } if (bones[ic] == 14 || bones[ic] == 18) { if (sShade[ic] < calfFloor661) sShade[ic] = calfFloor661; } // 661: Waden-Fuelllicht Clip-Pfad
+            float uuA665 = (float)uvs[ia * 2 + 0], vvA665 = (float)uvs[ia * 2 + 1];
+            float uuB665 = (float)uvs[ib * 2 + 0], vvB665 = (float)uvs[ib * 2 + 1];
+            float uuC665 = (float)uvs[ic * 2 + 0], vvC665 = (float)uvs[ic * 2 + 1];
+            if (var557 == 2 || var557 == -1) { if (bones[ia] == 14) { if (uuA665 < k665[11]) uuA665 = k665[11]; if (uuA665 > k665[12]) uuA665 = k665[12]; if (vvA665 < k665[13]) vvA665 = k665[13]; if (vvA665 > k665[14]) vvA665 = k665[14]; } else if (bones[ia] == 18) { if (uuA665 < k665[15]) uuA665 = k665[15]; if (uuA665 > k665[16]) uuA665 = k665[16]; if (vvA665 < k665[13]) vvA665 = k665[13]; if (vvA665 > k665[17]) vvA665 = k665[17]; } if (bones[ib] == 14) { if (uuB665 < k665[11]) uuB665 = k665[11]; if (uuB665 > k665[12]) uuB665 = k665[12]; if (vvB665 < k665[13]) vvB665 = k665[13]; if (vvB665 > k665[14]) vvB665 = k665[14]; } else if (bones[ib] == 18) { if (uuB665 < k665[15]) uuB665 = k665[15]; if (uuB665 > k665[16]) uuB665 = k665[16]; if (vvB665 < k665[13]) vvB665 = k665[13]; if (vvB665 > k665[17]) vvB665 = k665[17]; } if (bones[ic] == 14) { if (uuC665 < k665[11]) uuC665 = k665[11]; if (uuC665 > k665[12]) uuC665 = k665[12]; if (vvC665 < k665[13]) vvC665 = k665[13]; if (vvC665 > k665[14]) vvC665 = k665[14]; } else if (bones[ic] == 18) { if (uuC665 < k665[15]) uuC665 = k665[15]; if (uuC665 > k665[16]) uuC665 = k665[16]; if (vvC665 < k665[13]) vvC665 = k665[13]; if (vvC665 > k665[17]) vvC665 = k665[17]; } } // 665: Waden-UV Clip-Pfad wie Hauptpfad
+            float uvA[2] = {uuA665 * (kLit594[13] / kLit594[168]), vvA665 * (kLit594[13] / kLit594[168])};
+            float uvB[2] = {uuB665 * (kLit594[13] / kLit594[168]), vvB665 * (kLit594[13] / kLit594[168])};
+            float uvC[2] = {uuC665 * (kLit594[13] / kLit594[168]), vvC665 * (kLit594[13] / kLit594[168])};
+            { bool ct665 = (bones[ia] == 14 || bones[ia] == 18 || bones[ib] == 14 || bones[ib] == 18 || bones[ic] == 14 || bones[ic] == 18); int vv665[3] = { ia, ib, ic }; for (int kk665 = 0; kk665 < 3; kk665++) { int vi665 = vv665[kk665]; int b665 = bones[vi665]; bool w665 = (b665 == 14 || b665 == 18); bool s665 = ct665 && (b665 == 15 || b665 == 16 || b665 == 19 || b665 == 20); if (w665 || s665) { float t665 = (k665[1] - verts[vi665][2]) / k665[1]; if (t665 < 0.0f) t665 = 0.0f; if (t665 > 1.0f) t665 = 1.0f; float fl665 = calfFloor661 + k665[0] * t665; if (sShade[vi665] < fl665) sShade[vi665] = fl665; } } } // 665: Waden-Floor Clip-Pfad wie Hauptpfad (661-Basis erhalten)
             float shAvg = (sShade[ia] + sShade[ib] + sShade[ic]) * (kLit594[13] / kLit594[167]);
             int rr = (int)(kLit594[162] * scaleR * shAvg); if (rr > 255) rr = 255; if (rr < 0) rr = 0;
             int gg = (int)(kLit594[162] * scaleG * shAvg); if (gg > 255) gg = 255; if (gg < 0) gg = 0;
@@ -53347,7 +53365,7 @@ s_figTex548 = 0; // 548
                 int j = idx;
                 while (t < fit && j >= 0) {
                     const CpuTri *tr = &cpuTris[j];
-                    { int mnx9=tr->px[0],mxx9=mnx9,mny9=tr->py[0],mxy9=mny9; unsigned int mgz9=tr->gv[0]; for(int k9=1;k9<3;k9++){ if(tr->px[k9]<mnx9)mnx9=tr->px[k9]; if(tr->px[k9]>mxx9)mxx9=tr->px[k9]; if(tr->py[k9]<mny9)mny9=tr->py[k9]; if(tr->py[k9]>mxy9)mxy9=tr->py[k9]; if(tr->gv[k9]>mgz9)mgz9=tr->gv[k9]; } if(mxx9-mnx9>=4800&&(mxy9-mny9)<=544&&mny9<bandTopPx657&&mgz9>8000u&&(int)tr->cv[0][1]-(int)tr->cv[0][2]>=60){ j=triNext[j]; continue; } } // 657 Gruenband-Wache: nahes gesaettigtes Querband verwerfen
+                    { int mnx9=tr->px[0],mxx9=mnx9,mny9=tr->py[0],mxy9=mny9; unsigned int mgz9=tr->gv[0]; for(int k9=1;k9<3;k9++){ if(tr->px[k9]<mnx9)mnx9=tr->px[k9]; if(tr->px[k9]>mxx9)mxx9=tr->px[k9]; if(tr->py[k9]<mny9)mny9=tr->py[k9]; if(tr->py[k9]>mxy9)mxy9=tr->py[k9]; if(tr->gv[k9]>mgz9)mgz9=tr->gv[k9]; } if((mxx9-mnx9>=4800&&(mxy9-mny9)<=544&&mny9<bandTopPx657&&mgz9>8000u&&(int)tr->cv[0][1]-(int)tr->cv[0][2]>=60)||((float)(mxx9-mnx9)>=k665[5]&&(float)(mxy9-mny9)>=k665[6]&&mny9>=bandTopPx657&&mgz9<=(unsigned int)k665[7]&&tr->cv[0][0]==tr->cv[1][0]&&tr->cv[0][1]==tr->cv[1][1]&&tr->cv[0][2]==tr->cv[1][2]&&(int)tr->cv[0][0]>=(int)k665[8]&&(int)tr->cv[0][1]-(int)tr->cv[0][2]>=(int)k665[9])){ j=triNext[j]; continue; } } // 665: LAB-Kuechenmatten-Riesendreieck in der Spawn-Wandpose (657-Bandwache davor unveraendert)
                     dw[0] = GIF_SET_RGBAQ(tr->cv[0][0], tr->cv[0][1], tr->cv[0][2],
                                           0x80, 0x3F800000);
                     dw[1] = GIF_SET_XYZ(tr->px[0],
