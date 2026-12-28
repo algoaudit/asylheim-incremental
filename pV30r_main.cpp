@@ -4649,6 +4649,75 @@ static volatile float k637[] __attribute__((section(".data"))) = {
     84.8624f, 43.0975f, 0.9472f, 0.3205f,   // 124..127 Gully6 (s=198)
     114.7860f, 48.2613f, 0.9472f, 0.3205f,  // 128..131 Gully7 (s=228)
 };
+// ---- 666 V101 LEBENDIGES DORF: obst666/eis666/washSign666 ----
+// Alle neuen Floats in EINER .data-Tabelle k666 (GP-Schonung wie 641/646),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. obst666: Wochenmarkt-Obststand
+// (19,-12) Markt-Rasen SO, Holzstand mit gruen-weiss gestreifter Markise,
+// 3 Holzkisten (Aepfel/Bananen/Orangen), Schild OBST; X <2,4 m: -2 EUR/
+// +15 LP (Cap 100), 20 s Cooldown. eis666: Retro-Eiswagen (-2,-33)
+// Suedrand Dorfplatz, pastellblau/creme, Verkaufsklappe suedlich,
+// Eistueten-Dachschild mit EIS-Schrift, 4 Raeder bodenbuendig (z=0);
+// X <2,6 m: -3 EUR/+20 LP (Cap 100), 25 s Cooldown. washSign666:
+// opake LED-Tafel WASCHANLAGE FREI buendig an der Suedseite des
+// 627b-Waschportals (82,5/25,5, Lat -1,88; Saeulen-Aussenflaeche 1,825),
+// Gruen-Balken nachts leuchtend (glow opak im Weltpass, kein GEQUAL).
+// Alle Festprops opak box610 im Outdoor-Pass nach emit643Dressing,
+// strikt !playerInHall(). Cooldown-Statics .bss => Delta GP 0 B.
+static volatile float k666[138] __attribute__((section(".data"))) = {
+    3600.0f,                    // 0 Cullingradius^2 ab viewEye (60 m)
+    0.25f,                      // 1 Nacht-Schwelle (nightAmt>)
+    19.0f, -12.0f,              // 2,3 obst666 Mitte x/y (Markt-Rasen SO, Validator >=2,5 m frei)
+    5.76f, 2.0f, 15.0f, 100.0f, // 4 Zone^2 (2,4 m), 5 Preis EUR, 6 Heilung LP, 7 LP-Max
+    20.0f, 3.5f,                // 8 Obst-Cooldown s, 9 Meldungsdauer s
+    -2.0f, -33.0f,              // 10,11 eis666 Mitte x/y (Suedrand Dorfplatz)
+    6.76f, 3.0f, 20.0f, 25.0f,  // 12 Zone^2 (2,6 m), 13 Preis EUR, 14 Heilung LP, 15 Eis-Cooldown s
+    82.5f, 25.5f, 0.394f,       // 16,17,18 Waschmitte/Yaw (= k627[9,10,11])
+    -1.88f,                     // 19 Wasch-Latversatz (Suedseite buendig, Luecke 0,015)
+    1.0f, 0.5f, 2.0f,           // 20 eins, 21 halb, 22 zwei (Formelbasis statt Literale)
+    2.9f, 2.1f, 0.14f,          // 23,24,25 Markise Stufe1 W/D/H
+    2.37f, 0.58f,               // 26,27 Stufe1 Mitten-z, Segment-Schritt (5 Segmente)
+    2.51f, 2.3f, 1.55f,         // 28,29,30 Stufe2 Mitten-z/W/D
+    2.6f, 1.7f, 0.08f,          // 31,32,33 Bodenplatte W/D/H
+    2.2f, 1.3f, 0.12f,          // 34,35,36 Korpus W/D, Wandstaerke (Info)
+    1.9f, 1.35f,                // 37,38 Rueckwand-/Seitenwand-Hoehe
+    0.59f, 1.04f, 1.18f,        // 39,40,41 Versaetze Rueck(+y)/Seite(+-x), Seitenwand-Tiefe
+    0.95f, -0.59f,              // 42,43 Thekenfront-Hoehe, Frontversatz (-y Sued)
+    2.4f, 0.4f, 0.08f, -0.55f,  // 44,45,46,47 Thekenplatte W/D/H, Plattenversatz y
+    1.05f, 0.6f, 2.3f, 0.09f,   // 48..51 Pfosten Versatz x/y, Hoehe, Breite
+    0.75f, 0.55f, 0.35f, 0.22f, // 52..55 Kisten Schritt x, W/D/H (auf der Theke)
+    0.12f, 0.17f,               // 56,57 Frucht-Mass/-Schritt (Raster 3x2 je Kiste)
+    2.3f, 1.4f,                 // 58,59 Kollisionsbox W/D
+    1.8f, 0.42f, 2.23f, 0.06f,  // 60..63 Schild OBST W/H/Mitten-z/Dicke (Front -y)
+    -0.68f, 0.07f, 0.045f,      // 64,65,66 Schild-Versatz y, Pixel-Mass/-Dicke
+    0.0f,                       // 67 Reserve
+    4.64f, 2.38f,               // 68,69 eis666 Huellmasse L/B (Kollision, inkl. Raeder/Scheinwerfer)
+    3.0f, -0.7f,                // 70,71 Kasten-Aufbau Laenge, X-Versatz (lokal)
+    0.70f, 0.80f, 1.60f, 1.00f, // 72..75 Kasten unten(blau)/oben(creme) Mitten-z/Hoehen
+    1.1f, 1.65f, 0.75f, 0.60f,  // 76..79 Haube (blau) Laenge/X-Versatz/Mitten-z/Hoehe
+    1.70f,                      // 80 Hauben-Breite
+    1.3f, 1.35f, 1.45f, 0.80f,  // 81..84 Kabine (creme) Laenge/X/Mitten-z/Hoehe
+    1.80f,                      // 85 Kabinen-Breite
+    1.62f, 0.46f,               // 86,87 Fensterband Mitten-z/Hoehe (Front+Seiten, dunkel)
+    1.50f, 2.04f,               // 88,89 Frontfenster Breite, X-Mitte (Kabinenfront 2,0 + Panel)
+    0.92f, 0.90f,               // 90,91 Seitenfenster Y-Versatz (+-), Laenge
+    1.8f, 1.45f, 0.70f, -0.99f, // 92..95 Verkaufsklappe Laenge/Mitten-z/Hoehe/Y-Versatz (Sued -y)
+    0.28f, 1.02f, -1.05f,       // 96,97,98 Verkaufstheke Tiefe/Mitten-z/Y-Versatz
+    1.3f, 2.38f, 0.5f, 0.08f,   // 99..102 Dachschild-Tafel Laenge/Mitten-z/Hoehe/duenne Panel-Dicke
+    -0.7f,                      // 103 Dachschild X-Versatz (Kastenmitte)
+    0.30f, 2.78f,               // 104,105 Eistuete (Waffel) Mass/Mitten-z (auf Tafel 2,63)
+    0.38f, 3.12f,               // 106,107 Eiskugel Mass/Mitten-z (rosa)
+    0.62f, 0.24f, 0.62f, 0.31f, // 108..111 Rad Laenge/Breite/Hoehe/Mitten-z (bodenbuendig 0..0,62)
+    1.45f, 0.95f,               // 112,113 Rad-Versaetze x/y (+-)
+    0.26f,                      // 114 Radnaben-Mass (hell, aussen)
+    0.07f, 0.05f,               // 115,116 EIS-Pixel Mass/Dicke (Dachschild beidseitig)
+    2.8f, 0.85f, 2.05f, 0.08f,  // 117..120 washSign-Tafel Laenge/Hoehe/Mitten-z/Dicke (entlang Waschachse)
+    2.4f, 0.34f, 1.90f,         // 121,122,123 FREI-Balken Laenge/Hoehe/Mitten-z (beidseitig)
+    0.05f, 0.06f, 0.03f,        // 124,125,126 Pixel-Mass WASCHANLAGE/FREI, Pixel-Dicke
+    0.62f, 0.18f,               // 127,128 Scheinwerfer Y-Versatz (+-), Mass (Front + Rueckleuchte)
+    1.9f,                       // 129 Kasten-Breite (blau/creme Aufbau; Huelle s. 69)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 130..137 Reserve
+};
+
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -7021,6 +7090,47 @@ static void zelle640HintOverride(void) {
     if (playerInHall()) return;
     if (zelleCd640 <= 0.0f && zelle640Near()) strcpy(hintText, "X: BUECHERZELLE (+5 EUR)");
 }
+// 666-OBST/EIS: Kaeufe zu Fuss draussen (strikt !playerInHall(), !drivingBulli
+// wie 641, gemeinsame sale666Ok-Guards). obst666 <2,4 m: X = -2 EUR/+15 LP
+// (Cap 100), 20 s Cooldown. eis666 <2,6 m: X = -3 EUR/+20 LP (Cap 100),
+// 25 s Cooldown. Zonen disjunkt zu 617/624/636/638/640 (Validator).
+// Cooldown-Statics .bss (GP-neutral), Slot-Basis obst=2/eis=10 (+8).
+static float obstCd666 __attribute__((section(".bss"))) = 0.0f;
+static float eisCd666 __attribute__((section(".bss"))) = 0.0f;
+static int sale666Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int sale666Near(int mode666) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx666 = playerX - k666[2 + mode666 * 8], dy666 = playerY - k666[3 + mode666 * 8];
+    return dx666 * dx666 + dy666 * dy666 <= k666[4 + mode666 * 8];
+}
+static void sale666Buy(float dt, unsigned int pressed, int mode666) {
+    float *cd666 = mode666 ? &eisCd666 : &obstCd666;
+    if (*cd666 > 0) *cd666 -= dt;
+    if (!sale666Ok() || !sale666Near(mode666)) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (*cd666 > 0) { audioTone(2); return; }
+    if (geld < (int)k666[5 + mode666 * 8]) { audioTone(2); return; }
+    *cd666 = k666[mode666 ? 15 : 8];
+    geld -= (int)k666[5 + mode666 * 8];
+    playerHp += k666[6 + mode666 * 8];
+    if (playerHp > k666[7]) playerHp = k666[7];
+    showMsg(mode666 ? "VANILLE-EIS +20 LP" : "FRISCHES OBST +15 LP", mode666 ? "EISWAGEN AM DORFPLATZ" : "WOCHENMARKT OBSTSTAND", "", "", 140, 255, 160, k666[9], false);
+    audioTone(1);
+}
+static void obst666FrameHook(float dt, unsigned int pressed) { sale666Buy(dt, pressed, 0); }
+static void eis666FrameHook(float dt, unsigned int pressed) { sale666Buy(dt, pressed, 1); }
+static void sale666Hint(int mode666) {
+    float cd666 = mode666 ? eisCd666 : obstCd666;
+    if (!sale666Ok()) return;
+    if (cd666 <= 0.0f && sale666Near(mode666)) strcpy(hintText, mode666 ? "X: EIS KAUFEN (3 EUR)" : "X: OBST KAUFEN (2 EUR)");
+}
+static void obst666HintOverride(void) { sale666Hint(0); }
+static void eis666HintOverride(void) { sale666Hint(1); }
+
 
 // 637-FUSSBALL fussball637: spielbarer Ball am Bolzplatz (2D-Physik je
 // Bild: Spielerlauf schiesst, Bodenreibung, Abprall an den 4 Torpfosten,
@@ -22630,6 +22740,12 @@ static void build646Collisions(void) {
         addCollisionBox(k646[112] + bx646 * pu646, k646[113] + by646 * pu646, k646[139], k646[139]); // bogen646 Pfosten
     }
 }
+// 666-KOLLISIONEN: Obststand + Eiswagen-Huelle (einmalig in buildVillage).
+// washSign666 bewusst ohne Kollision (buendig am Portal wie 627-Schilder).
+static void build666Collisions(void) {
+    addCollisionBox(k666[2], k666[3], k666[58], k666[59]);
+    addCollisionBox(k666[10], k666[11], k666[68], k666[69]);
+}
 
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
@@ -23264,6 +23380,7 @@ static void buildVillage() {
     build638Collisions(); // 638 Packstation/Osthalt/Leitpfosten-Kollisionen (einmalig)
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
     build646Collisions(); // 646 Stapler/Pokal/Bogen-Kollisionen (einmalig)
+    build666Collisions(); // 666 Obststand/Eiswagen-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -33377,6 +33494,8 @@ static void updateGame(float dt, float elapsed) {
     ball637FrameHook(dt); // 637 fussball637
     kiosk637FrameHook(dt, pressed); // 637 kiosk637
     zelle640FrameHook(dt, pressed); // 640 Buecherzelle-Tipp
+    obst666FrameHook(dt, pressed); // 666 Obststand-Kauf
+    eis666FrameHook(dt, pressed); // 666 Eiswagen-Kauf
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -35745,6 +35864,8 @@ static void updateGame(float dt, float elapsed) {
     stapler646HintOverride(); // 646 stapler646 Hinweis X: PALETTE STAPELN (+20 EUR)
     pokal646HintOverride(); // 646 pokal646 Hinweis X: V100 BONUS (+50 EUR)
     zelle640HintOverride(); // 640 Buecherzelle
+    obst666HintOverride(); // 666 Obststand
+    eis666HintOverride(); // 666 Eiswagen
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -51664,6 +51785,107 @@ static void __attribute__((noinline)) emit643Dressing() {
     tanke643Dress();
     gleis643Dress();
 }
+// 666-DRESSING: obst666/eis666/washSign666 als opake box610 im regulaeren
+// Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge verdecken immer
+// sauber, 0 X-Ray, kein Overlay-/GEQUAL-Pass fuer Festprops). Aufruf im
+// !hallOccludes478 && outdoor616()-Block nach emit643Dressing (der Block
+// guardet strikt !playerInHall + GS_PLAY, LAB innen 100 % sauber).
+static int cull666(float x666, float y666) {
+    float dx666 = x666 - viewEye[0], dy666 = y666 - viewEye[1];
+    return dx666 * dx666 + dy666 * dy666 > k666[0];
+}
+static void __attribute__((noinline)) text666Box(float cx, float cy, float cz, float yaw, float side,
+                                                 const char *text, float px, float off, float thick, RGBA col) {
+    float fx666 = cosf(yaw), fy666 = sinf(yaw);
+    float nx666 = -fy666 * side, ny666 = fx666 * side;
+    int n666 = 0; while (text[n666]) n666++;
+    float tot666 = (float)(n666 * 4 - 1) * px;
+    for (int ci666 = 0; ci666 < n666; ci666++) {
+        char ch666 = text[ci666];
+        int g666 = glyphIdx627(ch666);
+        for (int row666 = 0; row666 < 5; row666++) {
+            int mask666 = (ch666 == 'I') ? ((row666 == 0 || row666 == 4) ? 7 : 2) : glyph627At(g666, row666); // I-Glyphe (627 ohne I)
+            for (int col666 = 0; col666 < 3; col666++) {
+                if (!(mask666 & (1 << (2 - col666)))) continue;
+                float u666 = -tot666 * k666[21] + (float)(ci666 * 4 + col666) * px + px * k666[21];
+                if (side > 0) u666 = -u666;
+                float zz666 = cz + (k666[22] - (float)row666) * px;
+                box610(cx + fx666 * u666 + nx666 * off, cy + fy666 * u666 + ny666 * off, zz666, px, thick, px, col, yaw);
+            }
+        }
+    }
+}
+// obst666: Holz-Marktstand (Rueckwand, Thekenplatte, 2 Vorderpfosten),
+// gruen-weiss gestreifte Markise (5 Segmente), 3 Holzkisten mit
+// Frucht-Wuerfeln (rot/gelb/orange), Schildtafel OBST an der Front.
+static void __attribute__((noinline)) obst666Dress() {
+    if (cull666(k666[2], k666[3])) return;
+    float cx666 = k666[2], cy666 = k666[3];
+    RGBA holz666 = makeColor(150, 104, 58);
+    RGBA gruen666 = makeColor(36, 138, 66), weiss666 = makeColor(246, 246, 240), creme666 = makeColor(250, 238, 198);
+    for (int s666 = -1; s666 <= 1; s666 += 2) // Vorderpfosten (Front -y)
+        box610(cx666 + (float)s666 * k666[48], cy666 - k666[49], k666[50] * k666[21], k666[51], k666[51], k666[50], holz666);
+    box610(cx666, cy666 + k666[47], k666[42] + k666[46] * k666[21], k666[44], k666[45], k666[46], holz666); // Thekenplatte
+    for (int s666 = 0; s666 < 5; s666++) { // Markise gruen/weiss gestreift (5 Segmente)
+        float rx666 = cx666 - k666[23] * k666[21] + k666[27] * k666[21] + (float)s666 * k666[27];
+        box610(rx666, cy666, k666[26], k666[27], k666[24], k666[25], (s666 % 2) ? weiss666 : gruen666);
+    }
+    for (int k666i = -1; k666i <= 1; k666i++) {
+        float kx666 = cx666 + (float)k666i * k666[52];
+        float kz666 = k666[42] + k666[46] + k666[55] * k666[21];
+        box610(kx666, cy666 + k666[47], kz666, k666[53], k666[54], k666[55], holz666); // Holzkiste
+        RGBA fc666 = (k666i < 0) ? makeColor(215, 40, 35) : (k666i > 0) ? makeColor(245, 140, 40) : makeColor(245, 200, 60); // Aepfel/Bananen/Orangen
+        box610(kx666, cy666 + k666[47], kz666 + k666[55] * k666[21] + k666[56] * k666[21], k666[53] - k666[56], k666[54] - k666[56], k666[56], fc666); // Obst-Menge
+    }
+}
+// eis666: Retro-Eiswagen (Kasten blau/creme, Haube, Kabine mit Fensterband,
+// Verkaufsklappe suedlich, Eistueten-Dachschild mit EIS-Schrift
+// beidseitig, 4 Raeder bodenbuendig z=0 mit Naben, Scheinwerfer/Rueckleuchten).
+static void __attribute__((noinline)) eis666Dress() {
+    if (cull666(k666[10], k666[11])) return;
+    float cx666 = k666[10], cy666 = k666[11];
+    RGBA blau666 = makeColor(150, 200, 235), creme666 = makeColor(248, 243, 225);
+    RGBA dunkel666 = makeColor(25, 25, 28), glas666 = makeColor(52, 74, 96);
+    RGBA nabe666 = makeColor(220, 220, 215);
+    for (int s666 = 0; s666 < 2; s666++) // Kasten unten blau / oben creme
+        box610(cx666 + k666[71], cy666, (s666 ? k666[74] : k666[72]), k666[70], k666[129], (s666 ? k666[75] : k666[73]), s666 ? creme666 : blau666);
+    box610(cx666 + k666[77], cy666, k666[78], k666[76], k666[80], k666[79], blau666); // Haube vorn
+    box610(cx666 + k666[82], cy666, k666[83], k666[81], k666[85], k666[84], creme666); // Kabine
+    box610(cx666 + k666[71], cy666 + k666[95], k666[93], k666[92], k666[102], k666[94], creme666); // Verkaufsklappe suedlich
+    box610(cx666 + k666[103], cy666, k666[100], k666[99], k666[102], k666[101], creme666); // Dachschild-Tafel
+    for (int a666 = -1; a666 <= 1; a666 += 2) for (int b666 = -1; b666 <= 1; b666 += 2) {
+        float fa666 = (float)a666, fb666 = (float)b666;
+        box610(cx666 + fa666 * k666[112], cy666 + fb666 * k666[113], k666[111], k666[108], k666[109], k666[110], dunkel666); // Rad bodenbuendig
+    }
+    for (int s666 = -1; s666 <= 1; s666 += 2) {
+        float eoff666 = k666[102] * k666[21] + k666[116] * k666[21];
+        text666Box(cx666 + k666[103], cy666, k666[100], 0, (float)s666, "EIS", k666[115], eoff666, k666[116], makeColor(215, 50, 60));
+    }
+}
+// washSign666: opake LED-Tafel buendig an der 627b-Suedseite (Lat -1,88,
+// Innenflaeche 1,84 zu Saeulen-Aussenflaeche 1,825 = Luecke 0,015, von
+// aussen nie sichtbar unterbrochen). FREI-Balken beidseitig rein opak:
+// nachts glow (helles Gruen im Weltpass, normales Z), tags dunkelgruen.
+// Kein GEQUAL-/Overlay-Pass: Tafel wird von Autos/Spieler immer verdeckt.
+static void __attribute__((noinline)) washSign666Dress() {
+    float fx666 = cosf(k666[18]), fy666 = sinf(k666[18]);
+    float rx666 = -fy666, ry666 = fx666;
+    float wx666 = k666[16] + rx666 * k666[19], wy666 = k666[17] + ry666 * k666[19];
+    if (cull666(wx666, wy666)) return;
+    int night666 = (nightAmt > k666[1]) ? 1 : 0;
+    box610(wx666, wy666, k666[119], k666[117], k666[120], k666[118], makeColor(35, 38, 44), k666[18], 0); // LED-Tafel opak anthrazit
+    float boff666 = k666[120] * k666[21] + k666[126] * k666[21];
+    float foff666 = boff666 + k666[126] * k666[21];
+    float tcz666 = k666[123] + k666[122] * k666[21] + k666[124] * k666[22] + k666[124] * k666[21];
+    RGBA balken666 = night666 ? makeColor(70, 255, 110) : makeColor(24, 110, 45);
+    for (int s666 = -1; s666 <= 1; s666 += 2) {
+        float fs666 = (float)s666;
+        box610(wx666 + rx666 * fs666 * boff666, wy666 + ry666 * fs666 * boff666, k666[123], k666[121], k666[126], k666[122], balken666, k666[18], night666); // FREI-Balken opak
+        text666Box(wx666, wy666, tcz666, k666[18], fs666, "WASCHANLAGE", k666[124], boff666, k666[126], makeColor(240, 240, 235));
+        text666Box(wx666, wy666, k666[123], k666[18], fs666, "FREI", k666[125], foff666, k666[126], makeColor(14, 54, 26));
+    }
+}
+
 // 667-DRESSING: blitzer667 (anthrazite Blitzersaeule mit 3 Sichtfenstern +
 // roter Linse, Kollisionsbox), abfahrt667 (blaue DB-Abfahrtstafel mit gelben/
 // weissen Pixel-Zeilen beidseitig an eigenem Pfosten auf Bahnsteig 1) und
@@ -52773,6 +52995,7 @@ s_figTex548 = 0; // 548
             emit640Dressing(); // 640 Wegweiser/Buecherzelle/Ladenlicht (opaker 3D-Pass)
             emit668Dressing(); // 668 dorfFenster668 warme Wohnfenster (opaker box610-Pass)
     emit643Dressing(); // 643 fest643/tankeDeko643/gleis643 opak (box610, Outdoor-Pass)
+    obst666Dress(); eis666Dress(); washSign666Dress(); // 666 obst/eis/washSign opak (box610, Outdoor-Block guardet !playerInHall)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
     }
     unsigned int profBox1 = cpu_ticks();
