@@ -5463,6 +5463,61 @@ static volatile float k686[96] __attribute__((section(".data"))) = {
     0.03f                         // 95 Schild Halbe v (Dicke)
 };
 static float flohCd686 __attribute__((section(".bss"))) = 0.0f; // 686: Flohmarkt-Cooldown s
+// ---- 687 V102 OSNABRUECKER-LAND-DETAILS: milch687 (Hofladen-Milchtankstelle
+// +20 LP fuer 2 EUR am Dorf-Suedwestrand Richtung Felder) + stein687
+// (Hesepe-Gedenkstein/Granit-Findling mit gold-brauner Tafel und Blumenkranz
+// im Dorf-Nord/Ostbereich) + poller687 (2 beleuchtete Granit-Fussgaengerpoller
+// am Kirchstrassen-Zugang). Alle neuen Floats in EINER .data-Tabelle k687
+// (GP-Schonung wie 667/670/674), 0 neue .lit4-Werte, 0 neue GS-Texturen.
+// Alle Festprops opak box610 im Outdoor-Pass nach emit667Dressing, strikt
+// !playerInHall() + hallOccludes478-Guard, z=0.0. Positionen per Voll-
+// Geometrieprobe (Validator): Milch (-26,-63) >=6,0 m frei (Gebaeude haus78/
+// Baum), Stein (55,9) >=15,0 m frei, Pollerpaar Kirchstrasse t=35 off=+8
+// >=5,0 m ab Fahrbahnkante und >=13 m zu 671-Baenken.
+static volatile float k687[106] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,       // 0 null, 1 eins, 2 halb, 3 zwei
+    3600.0f,                      // 4 Emit-Cullingradius^2 (60 m)
+    0.25f,                        // 5 Nacht-Gate (nightAmt > 0,25)
+    -26.0f, -63.0f, 2.3562f,      // 6,7,8 milch687 Mitte x/y, Yaw (Front -v = NOe zum Dorf)
+    5.76f, 2.0f, 20.0f, 100.0f,   // 9 Zone^2 (2,4 m), 10 Preis EUR, 11 Heilung LP, 12 LP-Max
+    25.0f, 3.5f,                  // 13 Cooldown s, 14 Meldungsdauer s
+    1.30f, 1.00f, 0.05f, 0.05f,   // 15..18 Fundamentplatte Halbe u/v, Mitten-z, Halbe z (z=0)
+    0.06f, 1.10f, 1.10f,          // 19..21 Eckpfosten Halbe, Mitten-z, Halbe z (0..2,2 m Holz)
+    1.05f, 0.75f,                 // 22,23 Pfosten u-/v-Versatz (+-)
+    1.11f,                        // 24 Rueckwand Halbe u
+    1.15f, 1.05f,                 // 25,26 Wand Mitten-z/Halbe z (0,10..2,20)
+    0.75f, 0.03f,                 // 27,28 Rueckwand v-Versatz (+v), Wand Halbe Dicke
+    2.28f, 2.52f,                 // 29,30 Dachplatten (Satteldach gestuft) Mitten-z front/back
+    -0.45f, 0.30f,                // 31,32 Dachplatten v-Versatz front(-v)/back(+v)
+    1.35f, 0.55f, 0.05f,          // 33..35 Dachplatte Halbe u/v/z
+    2.64f, 1.40f, 0.07f,          // 36..38 Firstbalken Mitten-z, Halbe u, Halbe v/z
+    2.02f, 0.18f, -0.78f,         // 39..41 Frontschildbrett Mitten-z, Halbe z, v-Versatz (Front -v)
+    0.75f, 0.65f, 0.35f, 0.28f,   // 42..45 Milchautomat Korpus Mitten-z, Halbe z, Halbe u/v (weiss)
+    0.38f,                        // 46 Automat v-Vers. zur Rueckwand (+v)
+    1.38f, 0.06f, 0.37f, 0.30f,   // 47..50 Kopfband blau Mitten-z, Halbe z, Halbe u/v
+    0.65f, 0.25f, 0.22f,          // 51..53 Ausgabe-Klappe Mitten-z, Halbe z, Halbe u (dunkel)
+    0.08f, 0.02f,                 // 54,55 Klappe v-Vers. (Frontflaeche -v), Halbe Dicke
+    2.18f, -0.55f, 0.09f,         // 56..58 Dachlampe Mitten-z, v-Vers. (Front), Halbe (abends warm opak)
+    0.045f,                       // 59 FRISCHMILCH-Pixelgroesse (text675Box)
+    1.15f, 0.85f,                 // 60,61 Milch-Huetten-Kollision Halbe u/v
+    55.0f, 9.0f, 3.1416f,         // 62,63,64 stein687 Mitte x/y, Yaw (Front -v = Nord zur Reger)
+    0.90f, 0.70f, 0.10f, 0.10f,   // 65..68 Pflastersockel Halbe u/v, Mitten-z, Halbe z (z=0)
+    0.62f, 0.48f, 0.30f, 0.10f,   // 69..72 Mittelstufe Halbe u/v, Mitten-z, Halbe z (gestuft grau)
+    0.48f, 0.36f, 0.70f, 0.30f,   // 73..76 Granit-Findling Halbe u/v, Mitten-z, Halbe z (0,40..1,00)
+    0.68f, 0.20f, 0.42f,          // 77..79 Gedenktafel gold-braun Mitten-z, Halbe z, Halbe u
+    -0.38f, 0.02f,                // 80,81 Tafel v-Vers. (Front -v), Halbe Dicke
+    0.018f,                       // 82 GEDENKSTEIN-Pixelgroesse (text675Box)
+    0.24f, 0.06f, 0.70f, 0.10f,   // 83..86 Blumenkranz-Gruen Halbe? Mitten-z, Halbe z, Halbe u/v
+    -0.58f,                       // 87 Kranz v-Vers. (Fuss Front -v)
+    0.33f, 0.09f, 0.28f,          // 88..90 Bluete Mitten-z, Halbe, u-Schritt (5 Stueck bunt)
+    0.85f, 0.65f,                 // 91,92 Stein-Kollision Halbe u/v (Yaw pi = achsparallel)
+    127.8896f, -193.8040f, 1.0916f, // 93..95 poller687 Paarmitte x/y, Yaw (Kirchstrassen-Richtung)
+    1.20f,                        // 96 Poller Halbabstand (2,4 m zueinander)
+    0.16f, 0.475f, 0.475f,        // 97..99 Granitpoller Halbe, Mitten-z, Halbe z (0..0,95 m)
+    0.90f, 0.05f, 0.20f,          // 100..102 Pollerkappe Mitten-z, Halbe z, Halbe (dunkler Granit)
+    0.78f, 0.04f, 0.175f          // 103..105 Leuchtring unter Kappe Mitten-z, Halbe z, Halbe (warm-weiss opak)
+};
+static float milchCd687 __attribute__((section(".bss"))) = 0.0f; // 687: Milch-Cooldown s
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -8091,6 +8146,44 @@ static void flohmarkt686HintOverride(void) {
     if (!floh686Ok()) return;
     if (flohCd686 <= 0.0f && floh686Near()) strcpy(hintText, "X: FLOHMARKT VERKAUFEN (+7 EUR)");
 }
+// 687-MILCH milch687: Frischmilch-Zapfen zu Fuss draussen (<2,4 m, strikt
+// !playerInHall(), !drivingBulli wie 670): X = -2 EUR (nur bei geld>=2,
+// sonst MILCHTANKSTELLE: 2 EUR NOETIG!), heilt +20 LP (Deckel 100), 25 s
+// Cooldown. Zone disjunkt zu 636/640/666/670/671/678/679 (Validator >=4,0 m).
+// Hint-Kette sauber hinter 670/671, ueberschreibt nie Mission/Meldung.
+// Cooldown-Static .bss (GP-neutral).
+static int milch687Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int milch687Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx687 = playerX - k687[6], dy687 = playerY - k687[7];
+    return dx687 * dx687 + dy687 * dy687 <= k687[9];
+}
+static void __attribute__((noinline)) milch687FrameHook(float dt, unsigned int pressed) {
+    if (milchCd687 > 0.0f) milchCd687 -= dt;
+    if (!milch687Ok() || !milch687Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (milchCd687 > 0.0f) { audioTone(2); return; }
+    if (geld < (int)k687[10]) {
+        showMsg("MILCHTANKSTELLE: 2 EUR NOETIG!", "HOFMILCH-AUTOMAT AM FELDRAND", "", "", 255, 120, 110, k687[14], false);
+        audioTone(2);
+        return;
+    }
+    milchCd687 = k687[13];
+    geld -= (int)k687[10];
+    playerHp += k687[11];
+    if (playerHp > k687[12]) playerHp = k687[12];
+    showMsg("MILCHTANKSTELLE: FRISCHE MILCH (+20 LP)!", "HOFMILCH-AUTOMAT AM FELDRAND", "", "", 140, 255, 160, k687[14], false);
+    audioTone(1);
+}
+static void milch687HintOverride(void) {
+    if (!milch687Ok()) return;
+    if (milchCd687 <= 0.0f && milch687Near()) strcpy(hintText, "X: MILCH ZAPFEN (-2 EUR, +20 LP)");
+}
+
 
 
 
@@ -23801,6 +23894,19 @@ static void build671Collisions(void) {
     addCollisionBox(k671[39], k671[40], k671[62], k671[62]);
     addCollisionBox(k671[63], k671[64], k671[85], k671[86]);
 }
+static void build687Collisions(void) {
+    float mc687 = cosf(k687[8]), ms687 = sinf(k687[8]);
+    if (mc687 < k687[0]) mc687 = -mc687;
+    if (ms687 < k687[0]) ms687 = -ms687;
+    addCollisionBox(k687[6], k687[7], mc687 * k687[60] + ms687 * k687[61], ms687 * k687[60] + mc687 * k687[61]); // milch687 Huette (rotierte AABB wie 671)
+    addCollisionBox(k687[62], k687[63], k687[91], k687[92]); // stein687 Sockel (Yaw pi, achsparallel)
+    float pc687 = cosf(k687[95]), ps687 = sinf(k687[95]);
+    for (int pi687 = -1; pi687 <= 1; pi687 += 2) {
+        float pu687 = (float)pi687;
+        addCollisionBox(k687[93] + pc687 * pu687 * k687[96], k687[94] + ps687 * pu687 * k687[96], k687[97], k687[97]); // poller687 je Poller
+    }
+}
+
 static void build686Collisions(void) {
     for (int hi686 = 0; hi686 < 3; hi686++) {
         int b686 = 6 + hi686 * 3;
@@ -24492,6 +24598,7 @@ static void buildVillage() {
     build675Collisions(); // 675 Schild/Tafel-Kollisionen (einmalig)
     build670Collisions(); // 670 Pfandautomat-Kollision (einmalig)
     build671Collisions(); // 671 Bank/Korb/Tafel-Kollisionen (einmalig)
+    build687Collisions(); // 687 Milch/Findling/Poller-Kollisionen (einmalig)
     build683Collisions(); // 683 apo/pavillon/elader-Kollisionen (einmalig)
     build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
@@ -34737,6 +34844,7 @@ static void updateGame(float dt, float elapsed) {
     flaschen682FrameHook(dt, pressed); // 682 Pfandflaschen-Sammelboxen (+4 EUR)
     apo683FrameHook(dt, pressed); // 683 Apotheken-Notdienst (-4 EUR, +35 LP)
     flohmarkt686FrameHook(dt, pressed); // 686 Flohmarkt-Schnappchen-Verkauf (+7 EUR)
+    milch687FrameHook(dt, pressed); // 687 Milch-Zapfen (+20 LP)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -37118,6 +37226,7 @@ static void updateGame(float dt, float elapsed) {
     flaschen682HintOverride(); // 682 Pfandflaschen-Sammelboxen
     apo683HintOverride(); // 683 Apotheken-Notdienst
     flohmarkt686HintOverride(); // 686 Flohmarkt-Verkauf
+    milch687HintOverride(); // 687 Milch-Zapfen
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -54218,6 +54327,114 @@ static void __attribute__((noinline)) emit683Dressing() {
     pavillon683Dress();
     elader683Dress();
 }
+// 687-DRESSING: milch687 (ueberdachtes Holz-Haeuschen mit Satteldach-Stufen,
+// weiss-blauem Milchautomaten und opaker Dachlampe abends), stein687
+// (gestufter Granit-Findling auf Pflastersockel mit gold-brauner Gedenktafel
+// und Blumenkranz am Fuss) und poller687 (2 schlanke Granitpoller mit
+// warm-weissem Leuchtring unter der Kappe bei nightAmt>0,25) - ALLES als
+// box610 im opaken Outdoor-Pass (normales Z-Test/Z-Write, 0 X-Ray, kein
+// Alpha-Quad). Strikt !playerInHall() im emit687Dressing-Guard. EE-Budget:
+// Direktzugriffe k687[] wie 667 (keine Lokalkopien, keine neuen Float-
+// Literale ausserhalb der Tabelle; Texte >8 Zeichen).
+static void __attribute__((noinline)) box687H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// milch687: Holz-Haeuschen (z=0) mit Pflasterfundament, 4 Eckpfosten,
+// Rueck-/Seitenwaenden (Front -v offen zum Dorf), gestuftem Satteldach mit
+// Firstbalken, Frontschild FRISCHMILCH, weiss-blauem Milchautomat
+// (Klappe dunkel) und kleiner Dachlampe (abends warm opak leuchtend).
+static void milch687Dress() {
+    float dx687 = k687[6] - viewEye[0], dy687 = k687[7] - viewEye[1];
+    if (dx687 * dx687 + dy687 * dy687 > k687[4]) return;
+    float cx687 = k687[6], cy687 = k687[7], yaw687 = k687[8];
+    float fx687 = cosf(yaw687), fy687 = sinf(yaw687);
+    float ax687 = -fy687, ay687 = fx687; // +v zur Rueckwand (SW), Front = -v (NOe)
+    int night687 = (nightAmt > k687[5]) ? 1 : 0;
+    box687H(cx687, cy687, k687[17], k687[15], k687[16], k687[18], 148, 146, 142, yaw687, 0); // Fundament Pflaster
+    for (int ui687 = -1; ui687 <= 1; ui687 += 2) {
+        float fu687 = (float)ui687;
+        for (int vi687 = -1; vi687 <= 1; vi687 += 2) {
+            float fv687 = (float)vi687;
+            box687H(cx687 + fx687 * fu687 * k687[22] + ax687 * fv687 * k687[23],
+                    cy687 + fy687 * fu687 * k687[22] + ay687 * fv687 * k687[23],
+                    k687[20], k687[19], k687[19], k687[21], 112, 80, 50, yaw687, 0); // Eckpfosten Holz
+        }
+        box687H(cx687 + fx687 * fu687 * k687[22], cy687 + fy687 * fu687 * k687[22],
+                k687[25], k687[28], k687[23], k687[26], 150, 108, 66, yaw687, 0); // Seitenwand Holz
+    }
+    box687H(cx687 + ax687 * k687[27], cy687 + ay687 * k687[27],
+            k687[25], k687[24], k687[28], k687[26], 150, 108, 66, yaw687, 0); // Rueckwand Holz
+    float bx687 = cx687 + ax687 * k687[41], by687 = cy687 + ay687 * k687[41];
+    box687H(bx687, by687, k687[39], k687[22], k687[28], k687[40], 245, 240, 220, yaw687, 0); // Frontschildbrett creme
+    text675Box(bx687, by687, k687[39], yaw687, -k687[1], "FRISCHMILCH", k687[59], k687[28], k687[28], makeColor(40, 90, 180)); // 687-Fix: text675Box (kennt I/K)
+    box687H(cx687 + ax687 * k687[31], cy687 + ay687 * k687[31],
+            k687[29], k687[33], k687[34], k687[35], 148, 68, 52, yaw687, 0); // Dachplatte front (Satteldach-Stufe)
+    box687H(cx687 + ax687 * k687[32], cy687 + ay687 * k687[32],
+            k687[30], k687[33], k687[34], k687[35], 148, 68, 52, yaw687, 0); // Dachplatte back (Satteldach-Stufe)
+    box687H(cx687, cy687, k687[36], k687[37], k687[38], k687[38], 96, 44, 36, yaw687, 0); // Firstbalken
+    float vx687 = cx687 + ax687 * k687[46], vy687 = cy687 + ay687 * k687[46];
+    box687H(vx687, vy687, k687[42], k687[44], k687[45], k687[43], 240, 242, 245, yaw687, 0); // Milchautomat weiss
+    box687H(vx687, vy687, k687[47], k687[49], k687[50], k687[48], 40, 90, 180, yaw687, 0); // Kopfband blau
+    box687H(cx687 + ax687 * k687[54], cy687 + ay687 * k687[54],
+            k687[51], k687[53], k687[55], k687[52], 52, 54, 58, yaw687, 0); // Ausgabeklappe dunkel
+    box687H(cx687 + ax687 * k687[57], cy687 + ay687 * k687[57],
+            k687[56], k687[58], k687[58], k687[58],
+            night687 ? 255 : 110, night687 ? 214 : 110, night687 ? 138 : 105, yaw687, night687); // Dachlampe (abends warm)
+}
+// stein687: gestufter grauer Granit-Findling (Sockel/Stufe/Findling, z=0)
+// mit gold-brauner Gedenktafel vorn (-v, Nordseite) und buntem Blumenkranz
+// (Gruenband + 5 Blueten) am Fuss der Frontseite.
+static void stein687Dress() {
+    float dx687 = k687[62] - viewEye[0], dy687 = k687[63] - viewEye[1];
+    if (dx687 * dx687 + dy687 * dy687 > k687[4]) return;
+    float cx687 = k687[62], cy687 = k687[63], yaw687 = k687[64];
+    float fx687 = cosf(yaw687), fy687 = sinf(yaw687);
+    float ax687 = -fy687, ay687 = fx687; // +v suedseitig (Yaw pi), Front = -v (Nord)
+    box687H(cx687, cy687, k687[67], k687[65], k687[66], k687[68], 150, 150, 152, yaw687, 0); // Pflastersockel
+    box687H(cx687, cy687, k687[71], k687[69], k687[70], k687[72], 128, 128, 132, yaw687, 0); // Mittelstufe grau
+    box687H(cx687, cy687, k687[75], k687[73], k687[74], k687[76], 110, 108, 105, yaw687, 0); // Granit-Findling gestuft
+    float tx687 = cx687 + ax687 * k687[80], ty687 = cy687 + ay687 * k687[80];
+    box687H(tx687, ty687, k687[77], k687[79], k687[81], k687[78], 176, 128, 52, yaw687, 0); // Gedenktafel gold-braun
+    text675Box(tx687, ty687, k687[77], yaw687, -k687[1], "GEDENKSTEIN", k687[82], k687[81], k687[81], makeColor(60, 42, 18)); // 687-Fix: text675Box (kennt K/I)
+    float kx687 = cx687 + ax687 * k687[87], ky687 = cy687 + ay687 * k687[87];
+    box687H(kx687, ky687, k687[83], k687[85], k687[86], k687[84], 52, 122, 64, yaw687, 0); // Kranz-Gruenband am Fuss
+    for (int bi687 = -2; bi687 <= 2; bi687++) {
+        float bu687 = (float)bi687 * k687[90];
+        int br687 = (bi687 < 0) ? 205 : (bi687 > 0) ? 238 : 240;
+        int bg687 = (bi687 < 0) ? 62 : (bi687 > 0) ? 198 : 240;
+        int bb687 = (bi687 < 0) ? 62 : (bi687 > 0) ? 60 : 235;
+        box687H(cx687 + fx687 * bu687 + ax687 * k687[87], cy687 + fy687 * bu687 + ay687 * k687[87],
+                k687[88], k687[89], k687[89], k687[89], br687, bg687, bb687, yaw687, 0); // Bluete bunt (Kranz)
+    }
+}
+// poller687: 2 schlanke Granitpoller (0,95 m, z=0), 2,4 m auseinander an der
+// Kirchstrasse, mit warm-weissem opaken Leuchtring unter der Kappe bei
+// nightAmt>0,25 (kein Alpha-Quad, kein Durchzeichnen).
+static void poller687Dress() {
+    float dx687 = k687[93] - viewEye[0], dy687 = k687[94] - viewEye[1];
+    if (dx687 * dx687 + dy687 * dy687 > k687[4]) return;
+    float cx687 = k687[93], cy687 = k687[94], yaw687 = k687[95];
+    float fx687 = cosf(yaw687), fy687 = sinf(yaw687);
+    int night687 = (nightAmt > k687[5]) ? 1 : 0;
+    for (int si687 = -1; si687 <= 1; si687 += 2) {
+        float su687 = (float)si687 * k687[96];
+        float px687 = cx687 + fx687 * su687, py687 = cy687 + fy687 * su687;
+        box687H(px687, py687, k687[98], k687[97], k687[97], k687[99], 128, 126, 124, yaw687, 0); // Pollerschaft Granit
+        box687H(px687, py687, k687[103], k687[105], k687[105], k687[104],
+                night687 ? 255 : 150, night687 ? 224 : 148, night687 ? 160 : 142, yaw687, night687); // Leuchtring warm-weiss (nachts)
+        box687H(px687, py687, k687[100], k687[102], k687[102], k687[101], 92, 90, 88, yaw687, 0); // Pollerkappe dunkler Granit
+    }
+}
+// 687-GESAMT Dressing: opaker Tri-Pool-Pass (Aufruf nach emit667Dressing
+// im regulaeren Outdoor-Emit, wie 667).
+static void __attribute__((noinline)) emit687Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    milch687Dress();
+    stein687Dress();
+    poller687Dress();
+}
+
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -55313,6 +55530,7 @@ s_figTex548 = 0; // 548
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
+    emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
