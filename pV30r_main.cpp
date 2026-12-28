@@ -5298,6 +5298,56 @@ static volatile float k676[96] __attribute__((section(".data"))) = {
     0.35f, -0.18f,            // 94,95 Bierkrug 2 X-/Y-Versatz auf Tisch
 };
 
+// ---- 682 V104 DORF-INTERAKTION & STRASSENLEBEN: luft682/flaschen682/bake682 ----
+// Alle neuen Floats in EINER .data-Tabelle k682 (GP-Schonung wie 666/670),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. luft682: blau-weisse Luftdruck-/
+// Schnellreparatur-Saeule mit Manometer-Kopf auf freier Westflaeche der
+// Tankstelle (8,0/22,0; Validator >=3 m zu Pumpen/Waschportal 627b/
+// Kuehlbox 641/Werkstattecke 642/Deko-Reihe 643/Koffer 3/Preismast 628/
+// Gebaeude/Strassen/Baeumen). X zu Fuss <2,5 m oder im stehenden Bulli
+// <4,0 m: -5 EUR (nur bei geld>=5), Bulli-Zustand +25 % (bulliCrashDmg
+// gedeckelt 0), +15 % Sprit (bulliTank gedeckelt), 45 s Cooldown.
+// flaschen682: 3 Pfandflaschen-Sammelboxen (gruen/gelb, Einwurf-Deckel)
+// Bahnhof-Vorplatz (305,-385), Schulhof-Rand (Frame 522d3 u=11 v=-27) und
+// Thomas-Philipps-Rand (10,-11); je >=3,5 m frei (Validator inkl. 670/671-
+// Bestand). X <2,4 m: +4 EUR, 45 s Cooldown je Box. bake682: 2 rot-weiss
+// gestreifte Warnbaken am Nordrand der Regerstrasse Ost (s=184/192,
+// lat +6,2 m = 3,45 m ausserhalb der Fahrbahnkante 2,75; >=5 m zum
+// 667-Blitzer s=90), gelbes Blinklicht 1,5 Hz bei Nacht/Regen.
+// Alles opak box610 im Outdoor-Pass nach emit667Dressing, strikt
+// !playerInHall() + hallOccludes478-Guard. Cooldown-Statics .bss.
+static volatile float k682[86] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.25f,      // 0 null, 1 eins, 2 halb, 3 Cull^2, 4 Nacht-Gate
+    8.0f, 22.0f,                           // 5,6 luft682 Mitte x/y (Tankstelle Westflaeche)
+    6.25f, 16.0f, 5.0f, 45.0f,             // 7 Zone^2 Fuss (2,5 m), 8 Zone^2 Bulli (4,0 m), 9 Preis EUR, 10 Cooldown s
+    3.5f,                                  // 11 Meldungsdauer s (geteilt)
+    25.0f, 0.15f, 0.05f,                   // 12 Reparatur %, 13 Sprit-Anteil, 14 Bulli-stehend-Epsilon
+    305.0f, -385.0f, 1.0935f,              // 15,16,17 flaschen682 Bahnhof x/y, Front-Yaw (zum Vorplatz)
+    3.9694f, -292.1778f, -1.3065f,         // 18,19,20 flaschen682 Schule x/y (522d3 u=11 v=-27), Front-Yaw (zum Korb)
+    10.0f, -11.0f, 0.0f,                   // 21,22,23 flaschen682 Thomas-Philipps-Rand x/y, Front-Yaw (suedlich)
+    5.76f, 4.0f, 45.0f,                    // 24 Zone^2 (2,4 m), 25 Bonus EUR, 26 Cooldown s je Box
+    0.12f, 0.62f, 0.50f,                   // 27..29 luft Sockel H/W/D
+    0.585f, 1.17f, 0.45f, 0.38f,           // 30..33 luft Koerper cz (0..1,17)/H/W/D (weiss, bodenbuendig)
+    1.245f, 0.15f, 0.52f, 0.44f,           // 34..37 luft Kopf cz (1,17..1,32)/H/W/D (blau)
+    0.93f, 0.30f, 0.04f,                   // 38..40 Frontband cz/H/Dicke (blau, Front -y)
+    0.26f,                                 // 41 Manometer-Groesse (Scheibe auf dem Band)
+    0.045f, 1.20f,                         // 42,43 LUFT-Schrift Pixelmass/Basis-z (Kopf-Front, Stack-Text)
+    0.62f, 0.50f,                          // 44,45 luft Kollisionsbox W/D
+    0.10f, 1.10f, 0.70f, 0.55f, 1.10f,     // 46..50 flasche Sockel-H(Reserve), Koerper W/D/cz(0..1,10)/H (gruen)
+    1.16f, 0.76f, 1.16f, 0.12f,            // 51..54 Deckel W/D/cz(1,10..1,22)/H (gelb)
+    0.50f, 0.12f, 0.92f, 0.04f,            // 55..58 Einwurfslot W/H/cz, Frontdicke
+    0.62f, 0.20f, 0.55f,                   // 59..61 Etikett W/H/cz (weiss, Front)
+    0.90f, 0.90f,                          // 62,63 flaschen Kollisionsbox W/D (quadratisch, yaw-sicher)
+    0.0f, 0.0f,                            // 64,65 Reserve
+    70.3670f, 42.2569f, 0.3263f,           // 66,67,68 bake682 A x/y, Strassen-Yaw Reger (s=184 lat+6,2)
+    77.9449f, 44.8212f,                    // 69,70 bake682 B x/y (s=192 lat+6,2, gleicher Yaw)
+    0.30f, 0.55f, 0.08f,                   // 71..73 Bake Fuss (tangential/lateral/H, schwarz)
+    0.12f, 0.37f, 0.58f,                   // 74..76 Pfosten Q/cz (0,08..0,66)/H (hellgrau)
+    0.05f, 0.65f, 0.10f, 0.1133f,          // 77..80 Brett Dicke(tangential)/Breite(lateral)/z0/Band-H (rot-weiss-rot, fussbuendig)
+    0.11f, 0.495f, 1.5f,                   // 81..83 Warnlicht Q/cz, Blinkrate Hz
+    0.70f,                                 // 84 Bake Kollisionsmass (quadratisch)
+    0.13f,                                 // 85 Lampengehaeuse Q (schwarz, um das Warnlicht)
+};
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -29137,6 +29187,90 @@ static void __attribute__((noinline)) stuntWash627Tick(float dt, uint32 buttons,
     }
 }
 
+
+// ---- 682 INTERAKTIONEN: luft682 Tank-Service + flaschen682 Sammelboxen ----
+// luft682Ok: strikt !playerInHall(), kein Pause-/Modal-/Shop-Zustand;
+// erlaubt zu Fuss ODER im stehenden Bulli (wie 627-Waschanlage, aber
+// als eigenstaendiger Hook in der 670er-Kette). Preis/Reparatur/Sprit/
+// Cooldown ausschliesslich aus k682 (keine neuen Float-Literale).
+static float luftCd682 __attribute__((section(".bss"))) = 0.0f;
+static float flaschenCd682a __attribute__((section(".bss"))) = 0.0f;
+static float flaschenCd682b __attribute__((section(".bss"))) = 0.0f;
+static float flaschenCd682c __attribute__((section(".bss"))) = 0.0f;
+static int luft682Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int luft682Near(void) {
+    float dx682, dy682;
+    if (drivingBulli) {
+        if (bulliSpeed > k682[14] || bulliSpeed < -k682[14]) return 0; // nur stehender Bulli
+        dx682 = bulliX - k682[5]; dy682 = bulliY - k682[6];
+        return dx682 * dx682 + dy682 * dy682 <= k682[8];
+    }
+    dx682 = playerX - k682[5]; dy682 = playerY - k682[6];
+    return dx682 * dx682 + dy682 * dy682 <= k682[7];
+}
+static void luft682FrameHook(float dt, unsigned int pressed) {
+    if (luftCd682 > 0) luftCd682 -= dt;
+    if (!luft682Ok() || !luft682Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (luftCd682 > 0) { audioTone(2); return; }
+    if (geld >= (int)k682[9]) {
+        geld -= (int)k682[9];
+        luftCd682 = k682[10];
+        float nd682 = bulliCrashDmg - k682[12]; // +25 % Wagenzustand (Deckel: Schaden 0)
+        if (nd682 < k682[0]) nd682 = k682[0];
+        bulliCrashDmg = nd682;
+        if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) trafficCars[stolenCarIdx].crashDmg = nd682;
+        float mx682 = bulliTankMax();
+        float nt682 = bulliTank + mx682 * k682[13]; // +15 % Sprit (Deckel: Tank voll)
+        bulliTank = nt682 > mx682 ? mx682 : nt682;
+        showMsg("TANK-SERVICE: BULLI GEWARTET!", "LUFTDRUCK + REPARATUR + SPRIT", "SERVICE-SAEULE AN DER TANKSTELLE", "5 EUR - GUTE FAHRT!", 140, 255, 160, k682[11], false);
+        audioTone(1);
+    } else {
+        showMsg("TANK-SERVICE: 5 EUR NOETIG!", "BITTE ERST GELD VERDIENEN", "SERVICE-SAEULE AN DER TANKSTELLE", "LUFT + REPARATUR KOSTET 5 EUR", 255, 180, 90, k682[11], false);
+        audioTone(2);
+    }
+}
+static int flaschen682Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int __attribute__((noinline)) flaschen682Near(int i682) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx682 = playerX - k682[15 + i682 * 3], dy682 = playerY - k682[16 + i682 * 3];
+    return dx682 * dx682 + dy682 * dy682 <= k682[24];
+}
+static void flaschen682FrameHook(float dt, unsigned int pressed) {
+    if (flaschenCd682a > 0) flaschenCd682a -= dt;
+    if (flaschenCd682b > 0) flaschenCd682b -= dt;
+    if (flaschenCd682c > 0) flaschenCd682c -= dt;
+    if (!flaschen682Ok()) return;
+    for (int i682 = 0; i682 < 3; i682++) {
+        if (!flaschen682Near(i682)) continue;
+        if (!(pressed & (uint32)sk::PADCROSS)) return;
+        float cd682 = i682 == 0 ? flaschenCd682a : (i682 == 1 ? flaschenCd682b : flaschenCd682c);
+        if (cd682 > 0) return;
+        if (i682 == 0) flaschenCd682a = k682[26]; else if (i682 == 1) flaschenCd682b = k682[26]; else flaschenCd682c = k682[26];
+        creditGeldNow((int)k682[25]);
+        showMsg("PFANDFLASCHEN GESAMMELT: +4 EUR!", "SAMMELBOX IM DORF GELEERT", "RECYCLING BRINGT GELD", "DANKE FUER SAUBERES DORF!", 140, 255, 160, k682[11], false);
+        audioTone(1);
+        return;
+    }
+}
+static void luft682HintOverride(void) {
+    if (!luft682Ok() || luftCd682 > 0) return;
+    if (luft682Near()) strcpy(hintText, "X: LUFT + SERVICE (5 EUR)");
+}
+static void flaschen682HintOverride(void) {
+    if (!flaschen682Ok()) return;
+    for (int i682 = 0; i682 < 3; i682++) {
+        float cd682 = i682 == 0 ? flaschenCd682a : (i682 == 1 ? flaschenCd682b : flaschenCd682c);
+        if (cd682 <= 0 && flaschen682Near(i682)) { strcpy(hintText, "X: PFANDFLASCHEN (+4 EUR)"); return; }
+    }
+}
 // ===== Ende 620 Block A =====
 
 static struct Service614 {
@@ -34374,6 +34508,8 @@ static void updateGame(float dt, float elapsed) {
     pfand670FrameHook(dt, pressed); // 670 Flaschenpfand-Automat (+8 EUR)
     post670FrameHook(dt, pressed); // 670 Briefkasten-Postjob (+6 EUR)
     hydrant670FrameHook(dt, pressed); // 670 Hydranten-Druckprobe (+12 EUR)
+    luft682FrameHook(dt, pressed); // 682 Tank-Service-Saeule (5 EUR)
+    flaschen682FrameHook(dt, pressed); // 682 Pfandflaschen-Sammelboxen (+4 EUR)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -36751,6 +36887,8 @@ static void updateGame(float dt, float elapsed) {
     pfand670HintOverride(); // 670 Pfandautomat
     post670HintOverride(); // 670 Briefkasten-Postjob
     hydrant670HintOverride(); // 670 Hydranten-Druckprobe
+    luft682HintOverride(); // 682 Tank-Service-Saeule
+    flaschen682HintOverride(); // 682 Pfandflaschen-Sammelboxen
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -53250,6 +53388,66 @@ static void __attribute__((noinline)) emit667Dressing() {
     abfahrt667Dress();
     fwTor667Dress();
 }
+// 682-DRESSING: luft682 (blau-weisse Service-Saeule mit Frontband,
+// Manometer-Scheibe und LUFT-Schrift am Kopf), flaschen682 (3 gruene
+// Sammelboxen mit gelbem Deckel, Einwurfslot und Etikett) und bake682
+// (2 rot-weiss gestreifte Warnbaken mit gelbem Blinklicht) als opake
+// box610 im regulaeren Outdoor-Pass (normales Z-Test/Z-Write, Spieler/
+// Fahrzeuge verdecken immer sauber, 0 X-Ray, kein Overlay-/GEQUAL-Pass
+// fuer Festprops). Aufruf im !hallOccludes478-Outdoor-Block nach
+// emit667Dressing (Guard strikt !playerInHall + GS_PLAY, LAB innen sauber).
+static void __attribute__((noinline)) luft682Dress() {
+    float cx682 = k682[5], cy682 = k682[6];
+    RGBA weiss682 = makeColor(242, 244, 246);
+    RGBA dunkel682 = makeColor(40, 44, 50);
+    box610(cx682, cy682, k682[30], k682[32], k682[33], k682[31], weiss682); // Koerper weiss
+    float gy682 = cy682 - k682[33] * k682[2] - k682[40] * k682[2] - k682[40] * k682[2];
+    box610(cx682, gy682, k682[38], k682[41], k682[40], k682[41], dunkel682); // Manometer dunkel an der Front
+}
+
+static void __attribute__((noinline)) flasche682Dress(int i682) {
+    float cx682 = k682[15 + i682 * 3], cy682 = k682[16 + i682 * 3], yaw682 = k682[17 + i682 * 3];
+    float fx682 = cosf(yaw682), fy682 = sinf(yaw682);
+    float rx682 = -fy682, ry682 = fx682; // Frame-u/v (Front = -v)
+    float fo682 = k682[48] * k682[2] + k682[58] * k682[2];
+    float px682 = cx682 - rx682 * fo682, py682 = cy682 - ry682 * fo682;
+    RGBA gruen682 = makeColor(34, 138, 64);
+    RGBA gelb682 = makeColor(240, 200, 60);
+    RGBA dunkel682 = makeColor(30, 32, 30);
+    box610(cx682, cy682, k682[49], k682[47], k682[48], k682[50], gruen682, yaw682); // Koerper gruen
+    box610(cx682, cy682, k682[53], k682[51], k682[52], k682[54], gelb682, yaw682); // Deckel gelb
+    box610(px682, py682, k682[57], k682[55], k682[58], k682[56], dunkel682, yaw682); // Einwurfslot dunkel
+}
+
+static void __attribute__((noinline)) bake682Dress(int i682) {
+    float cx682 = i682 ? k682[69] : k682[66], cy682 = i682 ? k682[70] : k682[67];
+    float yaw682 = k682[68];
+    RGBA schwarz682 = makeColor(26, 26, 28);
+    RGBA rot682 = makeColor(208, 36, 30);
+    RGBA weiss682 = makeColor(246, 246, 240);
+    box610(cx682, cy682, k682[73] * k682[2], k682[71], k682[72], k682[73], schwarz682, yaw682); // Gummifuss schwarz
+    float bz682 = k682[79] + k682[80] * k682[2];
+    box610(cx682, cy682, bz682, k682[77], k682[78], k682[80], rot682, yaw682); // Brett rot (unten)
+    box610(cx682, cy682, bz682 + k682[80], k682[77], k682[78], k682[80], weiss682, yaw682); // Brett weiss (Mitte)
+    box610(cx682, cy682, bz682 + k682[80] + k682[80], k682[77], k682[78], k682[80], rot682, yaw682); // Brett rot (oben)
+    int an682 = 0;
+    if (nightAmt > k682[4] || weatherState == 2) {
+        float ph682 = fmodf(gameClock * k682[83], k682[1]);
+        an682 = ph682 < k682[2] ? 1 : 0;
+    }
+    RGBA lamp682 = an682 ? makeColor(255, 176, 0) : makeColor(110, 78, 18);
+    box610(cx682, cy682, k682[82], k682[81], k682[81], k682[81], lamp682, yaw682, an682); // Warnlicht gelb (blinkend opak)
+}
+static void __attribute__((noinline)) emit682Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    luft682Dress();
+    flasche682Dress(0);
+    flasche682Dress(1);
+    flasche682Dress(2);
+    bake682Dress(0);
+    bake682Dress(1);
+}
+
 
 // 677-LICHTER: brake677 (2 Heck-Bremsfelder + schmale 3. Bremsleuchte oben
 // mittig, hellrot glow), rev677 (2 weisse Rueckfahr-Kammern darunter) und
@@ -54652,6 +54850,7 @@ s_figTex548 = 0; // 548
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
+    emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
