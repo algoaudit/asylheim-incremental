@@ -5349,6 +5349,62 @@ static volatile float k682[86] __attribute__((section(".data"))) = {
     0.70f,                                 // 84 Bake Kollisionsmass (quadratisch)
     0.13f,                                 // 85 Lampengehaeuse Q (schwarz, um das Warnlicht)
 };
+
+// ---- 683 V102 DORF-LEBEN & MODERNE DETAILS: apo683/pavillon683/elader683 ----
+// Alle neuen Floats in EINER .data-Tabelle k683 (GP-Schonung wie 666/670/674),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. apo683: weiss-gruener
+// Apotheken-Notdienst-Automat buendig an der Markt-Suedwand Ostteil
+// (12,0/-5,72; Wand y=-5,5, Luecke 0,02), rotes Apotheken-Kreuz darueber,
+// nachts (nightAmt > 0,25) hell-gruen opak leuchtend. X <2,4 m: -4 EUR,
+// +35 LP (Deckel 100), 25 s Cooldown. pavillon683: offener Holzpavillon
+// (~3,2x3,2 m, Podest z=0) auf freier Rasenflaeche westlich der Kirche
+// Hesepe (99/-232; >=9 m zu Kirche/Strasse, >=28 m zu 671-Baenken), 8 warme
+// Lampenwuerfel unter dem Traufrahmen, nachts amber opak leuchtend.
+// elader683: weiss-gruene E-Ladesaeule (z=0) an der Reger-Suedverge
+// nordostlich des Markts (20,0/7,5, Yaw = Strassen-Yaw 0,3939), dunkles
+// Display, Ladekabel-Buegel seitlich, 2 gruene Status-LEDs oben, nachts
+// hellgruen opak leuchtend. Alle Festprops opak box610 im Outdoor-Pass
+// nach emit667Dressing, strikt !playerInHall() + !hallOccludes478.
+// Cooldown-Static .bss => Delta .sdata+.sbss = 0 B.
+static volatile float k683[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f, 0.25f, 3600.0f, // 0 null, 1 eins, 2 halb, 3 zwei, 4 Nacht-Gate, 5 Cull^2 (60 m)
+    12.0f, -5.72f,                    // 6,7 apo683 Mitte x/y (Markt-Suedwand Ostteil)
+    5.76f, 4.0f, 35.0f, 100.0f,       // 8 Zone^2 (2,4 m), 9 Preis EUR, 10 Heilung LP, 11 LP-Max
+    25.0f, 3.5f,                      // 12 Cooldown s, 13 Meldungsdauer s
+    1.0f, 0.44f, 0.14f,               // 14..16 Sockel W/D/H (anthrazit)
+    0.92f, 0.36f, 1.30f,              // 17..19 Korpus W/D/H (weiss)
+    0.12f,                            // 20 Deckel-H (dunkelgruen)
+    0.30f, 1.15f, 0.04f,              // 21..23 Frontband H/Mitten-z/-Dicke (gruen, Suedfront)
+    0.50f, 0.58f, 0.34f,              // 24..26 Ausgabeklappe W/Mitten-z/H (dunkel)
+    0.32f, 0.92f, 0.08f,              // 27..29 Status-LED x-Versatz/Mitten-z/Groesse
+    1.82f, 0.52f, 0.15f, 0.06f,       // 30..33 Leuchtkreuz Mitten-z/Laenge/Staerke/Dicke
+    0.028f,                           // 34 APOTHEKE-Pixelmass (text675Box)
+    1.0f, 0.44f,                       // 35,36 apo-Kollisionsbox W/D
+    99.0f, -232.0f,                   // 37,38 pavillon683 Mitte x/y (Kirchplatz-Wiese West)
+    3.4f, 0.12f,                       // 39,40 Podest W/H (buendig z=0)
+    1.45f, 0.14f, 2.20f,              // 41..43 Eckpfosten Versatz/Staerke/Hoehe (0,12..2,32)
+    2.42f, 3.20f, 0.16f, 0.14f,       // 44..47 Traufrahmen Mitten-z/Laenge/Tiefe/Hoehe
+    3.9f, 2.56f, 0.16f,               // 48..50 Dach Stufe1 W/Mitten-z/H (dunkles Ziegelrot)
+    2.6f, 2.71f, 0.14f,               // 51..53 Dach Stufe2 (45 Grad gedreht) W/Mitten-z/H
+    2.84f, 0.7854f, 0.18f,            // 54..56 Dachfiniale Mitten-z, pi/4, Groesse
+    2.27f, 0.12f, 0.75f,              // 57..59 Lampenwuerfel Mitten-z/Groesse/Laengsversatz (8x)
+    0.30f,                            // 60 Pfosten-Kollisionsmass
+    20.0f, 7.5f, 0.3939f,             // 61,62,63 elader683 Mitte x/y, Yaw (Reger s. Markt-Bucht)
+    0.62f, 0.42f, 0.12f,              // 64..66 Sockel W/D/H (anthrazit)
+    0.52f, 0.34f, 1.20f, 0.72f,       // 67..70 Korpus W/D/H/Mitten-z (weiss)
+    0.04f, -0.19f, 0.92f, 0.52f,      // 71..74 Frontband Dicke/-v-Versatz/Mitten-z/Hoehe (gruen)
+    -0.225f, 0.30f, 1.06f, 0.22f,     // 75..78 Display -v-Versatz/W/Mitten-z/Hoehe (dunkel)
+    0.58f, 0.40f, 1.38f, 0.10f,       // 79..82 Kappe W/D/Mitten-z/H (dunkel)
+    -0.18f, 1.24f, 0.13f, 0.16f, 0.06f, // 83..87 Status-LEDs -v-Versatz/Mitten-z/U-Versatz/W/H (2x)
+    0.29f, 0.80f, 0.90f,              // 88..90 Kabelhalter u-Versatz/Mitten-z/Hoehe
+    1.24f, 0.38f, 0.92f,              // 91..93 Buegelquer Mitten-z, Stecker u-Versatz/-Mitten-z
+    0.80f, 0.70f,                       // 94,95 elader-Kollisionshuelle W/D (AABB)
+    0.08f, 0.22f, 0.12f, 0.10f,       // 96..99 Halter W, Buegelquer Laenge, Stecker-Groesse, Buegelquer Tiefe
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 100..107 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 108..115 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 116..123 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f,             // 124..127 Reserve
+};
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -7911,6 +7967,53 @@ static void __attribute__((noinline)) job670Hint(int mode670) {
 static void pfand670HintOverride(void) { job670Hint(0); }
 static void post670HintOverride(void) { job670Hint(1); }
 static void hydrant670HintOverride(void) { job670Hint(2); }
+// 683-APOTHEKE: Verbandskasten am Notdienst-Automaten zu Fuss draussen
+// (strikt !playerInHall(), !drivingBulli wie 666/670). X <2,4 m: LP voll
+// -> LP-Meldung, Geld <4 -> NOETIG-Meldung, sonst -4 EUR und +35 LP
+// (Deckel 100), 25 s Cooldown. Zone disjunkt zu 670-Pfand (7,5 m) und
+// allen Dorf-Zonen (Validator). Cooldown-Static .bss (GP-neutral).
+static float apoCd683 __attribute__((section(".bss"))) = 0.0f;
+static int __attribute__((noinline)) apo683Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int __attribute__((noinline)) apo683Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx683 = playerX - k683[6], dy683 = playerY - k683[7];
+    return dx683 * dx683 + dy683 * dy683 <= k683[8];
+}
+static void __attribute__((noinline)) apo683FrameHook(float dt, unsigned int pressed) {
+    if (apoCd683 > 0) apoCd683 -= dt;
+    if (!apo683Ok() || !apo683Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    const char *t1683 = "APOTHEKE: VERBANDSKASTEN (+35 LP)!";
+    const char *t3683 = "SPENDE HESEPE APOTHEKE";
+    int r683 = 140, g683 = 255, b683 = 160, snd683 = 1;
+    if (playerHp >= k683[11]) {
+        t1683 = "APOTHEKE: LP BEREITS VOLL!";
+        t3683 = "HEILUNG NUR BIS 100 LP";
+        r683 = 255; g683 = 190; b683 = 120; snd683 = 2;
+    } else if (geld < (int)k683[9]) {
+        t1683 = "APOTHEKE: 4 EUR NOETIG!";
+        t3683 = "VERBANDSKASTEN KOSTET 4 EUR";
+        r683 = 255; g683 = 120; b683 = 110; snd683 = 2;
+    } else if (apoCd683 > 0) { audioTone(2); return; }
+    else {
+        apoCd683 = k683[12];
+        geld -= (int)k683[9];
+        playerHp += k683[10];
+        if (playerHp > k683[11]) playerHp = k683[11];
+    }
+    showMsg(t1683, "NOTDIENST-AUTOMAT AM MARKT", t3683, "DORFAPOTHEKE HESEPE", r683, g683, b683, k683[13], false);
+    audioTone(snd683);
+}
+static void apo683HintOverride(void) {
+    if (!apo683Ok()) return;
+    if (apoCd683 <= 0 && apo683Near()) strcpy(hintText, "X: VERBANDSKASTEN KAUFEN (4 EUR)");
+}
+
+
 
 
 
@@ -23674,6 +23777,20 @@ static void build670Collisions(void) {
 
 // 671-KOLLISIONEN: Bank-Huellen (achsparallele AABB aus Yaw-Ausdehnung),
 // Korbpfosten, Tafel-Fusslinie (einmalig in buildVillage).
+
+// 683-KOLLISIONEN: apo683 an der Markt-Suedwand, pavillon683-Pfosten (4x),
+// elader683-Huelle (einmalig in buildVillage).
+static void build683Collisions(void) {
+    addCollisionBox(k683[6], k683[7], k683[35], k683[36]);
+    for (int s683 = 0; s683 < 2; s683++) {
+        float sg683 = (float)(s683 ? 1 : -1);
+        for (int t683 = 0; t683 < 2; t683++) {
+            float tg683 = (float)(t683 ? 1 : -1);
+            addCollisionBox(k683[37] + sg683 * k683[41], k683[38] + tg683 * k683[41], k683[60], k683[60]);
+        }
+    }
+    addCollisionBox(k683[61], k683[62], k683[94], k683[95]);
+}
 static void build671Collisions(void) {
     float bc671 = cosf(k671[9]), bs671 = sinf(k671[9]);
     if (bc671 < k671[0]) bc671 = -bc671;
@@ -24359,6 +24476,7 @@ static void buildVillage() {
     build675Collisions(); // 675 Schild/Tafel-Kollisionen (einmalig)
     build670Collisions(); // 670 Pfandautomat-Kollision (einmalig)
     build671Collisions(); // 671 Bank/Korb/Tafel-Kollisionen (einmalig)
+    build683Collisions(); // 683 apo/pavillon/elader-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -34746,6 +34864,7 @@ static void updateGame(float dt, float elapsed) {
     hydrant670FrameHook(dt, pressed); // 670 Hydranten-Druckprobe (+12 EUR)
     luft682FrameHook(dt, pressed); // 682 Tank-Service-Saeule (5 EUR)
     flaschen682FrameHook(dt, pressed); // 682 Pfandflaschen-Sammelboxen (+4 EUR)
+    apo683FrameHook(dt, pressed); // 683 Apotheken-Notdienst (-4 EUR, +35 LP)
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -37121,6 +37240,7 @@ static void updateGame(float dt, float elapsed) {
     hydrant670HintOverride(); // 670 Hydranten-Druckprobe
     luft682HintOverride(); // 682 Tank-Service-Saeule
     flaschen682HintOverride(); // 682 Pfandflaschen-Sammelboxen
+    apo683HintOverride(); // 683 Apotheken-Notdienst
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -53835,6 +53955,118 @@ static void __attribute__((noinline)) emit682Dressing() {
     bake682Dress(1);
 }
 
+// 683-DRESSING: apo683 (Notdienst-Automat + Leuchtkreuz), pavillon683
+// (Holzpavillon mit 8 Abend-Lampenwuerfeln) und elader683 (E-Ladesaeule
+// mit Display/Kabelbuegel/Status-LEDs) als opake box610 im regulaeren
+// Outdoor-Pass (normales Z-Test/Z-Write, Spieler/Fahrzeuge verdecken
+// immer sauber, 0 X-Ray, kein GEQUAL-/Overlay-Pass). Aufruf im
+// !hallOccludes478 && outdoor616()-Block nach emit667Dressing (der Block
+// plus emit683Dressing-Guard strikt !playerInHall + GS_PLAY, LAB innen
+// 100 % sauber). Nacht-Gate nightAmt > 0,25 (k683[4]) nur opake Farben.
+// EE-Budget: Direktzugriffe k683[] wie 667 (keine Lokalkopien).
+// apo683Dress: Sockel anthrazit, Korpus weiss, Deckel dunkelgruen,
+// gruener Frontband suedlich mit APOTHEKE-Schrift (Stack-Text
+// via text675Box, 0 B .sdata) und Leuchtkreuz ueber dem Deckel
+// (tags rot, nachts hellgruen leuchtend, opak).
+static void __attribute__((noinline)) apo683Dress() {
+    if (cull670(k683[6], k683[7])) return;
+    float cx683 = k683[6], cy683 = k683[7];
+    RGBA anth683 = makeColor(52, 56, 62);
+    RGBA weiss683 = makeColor(242, 246, 242);
+    RGBA gruen683 = makeColor(28, 150, 78);
+    RGBA dunkel683 = makeColor(30, 34, 38);
+    box610(cx683, cy683, k683[16] * k683[2], k683[14], k683[15], k683[16], anth683, k683[0]); // Sockel
+    float kz683 = k683[16] + k683[19] * k683[2];
+    box610(cx683, cy683, kz683, k683[17], k683[18], k683[19], weiss683, k683[0]); // Korpus weiss
+    float dz683 = kz683 + k683[19] * k683[2] + k683[20] * k683[2];
+    box610(cx683, cy683, dz683, k683[17] + k683[23], k683[18] + k683[23], k683[20], makeColor(24, 104, 58), k683[0]); // Deckel dunkelgruen
+    float fy683 = cy683 - k683[18] * k683[2] - k683[23] * k683[2];
+    box610(cx683, fy683, k683[22], k683[17], k683[23], k683[21], gruen683, k683[0]); // Frontband gruen suedlich
+    char apo683Text[10] = {'A', 'P', 'O', 'T', 'H', 'E', 'K', 'E', 0}; // 683-Fix: Stack-Text APOTHEKE (0 B .sdata; K-Glyphe via text675Box)
+    text675Box(cx683, fy683, k683[22], k683[0], -k683[1], apo683Text, k683[34], k683[23], k683[23], makeColor(245, 245, 240)); // APOTHEKE-Schrift (8 Zeichen, text675Box)
+    int night683 = (nightAmt > k683[4]) ? 1 : 0;
+    RGBA kreuz683 = night683 ? makeColor(60, 255, 110) : makeColor(205, 40, 35);
+    float ky683 = cy683 - k683[18] * k683[2] - k683[33] * k683[2];
+    for (int ki683 = 0; ki683 < 2; ki683++)
+        box610(cx683, ky683, k683[30], ki683 ? k683[31] : k683[32], k683[33], ki683 ? k683[32] : k683[31], kreuz683, k683[0], night683); // Kreuz V/H (rot/gruen)
+}
+
+// pavillon683Dress: Holzpodest buendig (z 0..0,12),
+// 4 Eckpfosten, Traufrahmen (4 Balken), zweistufiges dunkles Ziegeldach
+// (Stufe 2 um 45 Grad gedreht) und 8 Lampenwuerfeln unter
+// dem Traufrahmen (nachts warm-amber leuchtend, opak, kein Alpha).
+static void __attribute__((noinline)) pavillon683Dress() {
+    if (cull670(k683[37], k683[38])) return;
+    float cx683 = k683[37], cy683 = k683[38];
+    RGBA holz683 = makeColor(138, 98, 58);
+    RGBA holzD683 = makeColor(96, 68, 42);
+    RGBA ziegel683 = makeColor(108, 54, 44);
+    box610(cx683, cy683, k683[40] * k683[2], k683[39], k683[39], k683[40], holz683, k683[0]); // Podest dunkel
+    float pfz683 = k683[40] + k683[43] * k683[2];
+    for (int s683 = 0; s683 < 2; s683++) {
+        float sg683 = (float)(s683 ? 1 : -1);
+        for (int t683 = 0; t683 < 2; t683++) {
+            float tg683 = (float)(t683 ? 1 : -1);
+            box610(cx683 + sg683 * k683[41], cy683 + tg683 * k683[41], pfz683, k683[42], k683[42], k683[43], holzD683, k683[0]); // Eckpfosten
+        }
+    }
+    for (int b683 = 0; b683 < 2; b683++) {
+        for (int s683 = 0; s683 < 2; s683++) {
+            float sg683 = (float)(s683 ? 1 : -1);
+            float bx683 = b683 ? cx683 + sg683 * k683[41] : cx683;
+            float by683 = b683 ? cy683 : cy683 + sg683 * k683[41];
+            box610(bx683, by683, k683[44], b683 ? k683[46] : k683[45], b683 ? k683[45] : k683[46], k683[47], holzD683, k683[0]); // Traufbalken
+        }
+    }
+    box610(cx683, cy683, k683[49], k683[48], k683[48], k683[50], ziegel683, k683[0]); // Dach Stufe 1
+    box610(cx683, cy683, k683[52], k683[51], k683[51], k683[53], ziegel683, k683[55]); // Dach Stufe 2 (45 Grad)
+    int night683 = (nightAmt > k683[4]) ? 1 : 0;
+    RGBA lamp683 = night683 ? makeColor(255, 190, 90) : makeColor(190, 150, 90);
+    for (int b683 = 0; b683 < 2; b683++) {
+        for (int s683 = 0; s683 < 2; s683++) {
+            float sg683 = (float)(s683 ? 1 : -1);
+            for (int t683 = 0; t683 < 2; t683++) {
+                float tg683 = (float)(t683 ? 1 : -1);
+                float lx683 = b683 ? sg683 * k683[41] : tg683 * k683[59];
+                float ly683 = b683 ? tg683 * k683[59] : sg683 * k683[41];
+                box610(cx683 + lx683, cy683 + ly683, k683[57], k683[58], k683[58], k683[58], lamp683, k683[0], night683); // Lampenwuerfel warm
+            }
+        }
+    }
+}
+// elader683Dress: Sockel anthrazit, Korpus weiss, gruener Frontband
+// (-v, strassenabgewandt zum Markt) mit dunklem Display,
+// 2 Status-LED-Balken oben in der Front (nachts hellgruen leuchtend)
+// und Ladekabel-Buegel mit Steckerbox an der +u-Seite.
+static void __attribute__((noinline)) elader683Dress() {
+    if (cull670(k683[61], k683[62])) return;
+    float cx683 = k683[61], cy683 = k683[62], yw683 = k683[63];
+    float ca683 = cosf(yw683), sa683 = sinf(yw683);
+    RGBA anth683 = makeColor(52, 56, 62);
+    RGBA weiss683 = makeColor(242, 246, 242);
+    RGBA gruen683 = makeColor(32, 150, 80);
+    box610(cx683, cy683, k683[66] * k683[2], k683[64], k683[65], k683[66], anth683, yw683); // Sockel
+    box610(cx683, cy683, k683[70], k683[67], k683[68], k683[69], weiss683, yw683); // Korpus weiss
+    box610(cx683 - sa683 * k683[72], cy683 + ca683 * k683[72], k683[73], k683[67], k683[71], k683[74], gruen683, yw683); // Frontband -v
+    box610(cx683 - sa683 * k683[75], cy683 + ca683 * k683[75], k683[77], k683[76], k683[71] * k683[2], k683[78], makeColor(20, 28, 34), yw683); // Display dunkel
+    int night683 = (nightAmt > k683[4]) ? 1 : 0;
+    RGBA led683 = night683 ? makeColor(80, 255, 140) : makeColor(34, 130, 66);
+    for (int s683 = 0; s683 < 2; s683++) {
+        float sg683 = (float)(s683 ? 1 : -1) * k683[85];
+        box610(cx683 + ca683 * sg683 - sa683 * k683[83], cy683 + sa683 * sg683 + ca683 * k683[83], k683[84], k683[86], k683[71] * k683[2], k683[87], led683, yw683, night683); // Status-LED oben
+    }
+    for (int bg683 = 0; bg683 < 2; bg683++)
+        box610(cx683 + ca683 * k683[88], cy683 + sa683 * k683[88], bg683 ? k683[91] : k683[89], bg683 ? k683[97] : k683[96], k683[99], bg683 ? k683[87] : k683[90], anth683, yw683); // Kabelhalter + Buegelquer
+}
+// 683-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
+static void __attribute__((noinline)) emit683Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    apo683Dress();
+    pavillon683Dress();
+    elader683Dress();
+}
+
+
 
 // 677-LICHTER: brake677 (2 Heck-Bremsfelder + schmale 3. Bremsleuchte oben
 // mittig, hellrot glow), rev677 (2 weisse Rueckfahr-Kammern darunter) und
@@ -55238,6 +55470,7 @@ s_figTex548 = 0; // 548
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
+    emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
