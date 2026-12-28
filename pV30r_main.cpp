@@ -4718,6 +4718,52 @@ static volatile float k666[138] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 130..137 Reserve
 };
 
+// ---- 671 V101 WAHRZEICHEN: kirche671/schule671/bahnInfo671 ----
+// Alle neuen Floats in EINER .data-Tabelle k671 (GP-Schonung wie 666/667),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. kirche671: zwei Holz-Ruhebaenke
+// am freien NW-Vorplatz der Kirche Hesepe (Frame 522d2 u=16/19, v=9/12;
+// >=2,5 m ab Kirchenwand/Tuer/Strasse osm238/Baeumen, SE-Front durch
+// osm0771 belegt) + Glockenschlag-Hinweis (s. kirche671FrameHook).
+// schule671: Basketballkorb am Westrand der Schulhof-Hofplatte (Frame
+// 522d3 u=-10, v=-19, exakt aus kVillageBuildings[schule] abgeleitet;
+// >=3 m ab Gebaeude-OBB/Strasse osm450+451/Kulissen/Fahnenmast/Baeumen).
+// bahnInfo671: WILLKOMMEN-IN-HESEPE-Tafel am freien Nordwest-Rand des
+// Bahnhof-Vorplatzes (326,-378; >=3 m ab Kiosk 637/Holzzaun 641/Gleisschild
+// 643/Abfahrt 667/Gleis/Strassen). Alle Festprops opak box610 im
+// Outdoor-Pass nach washSign666Dress, strikt !playerInHall().
+static volatile float k671[96] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,       // 0 null, 1 eins, 2 halb, 3 zwei
+    3600.0f,                      // 4 Emit-Cullingradius^2 (60 m)
+    5625.0f, 2.0f,                // 5 Glockenschlag-Radius^2 (75 m), 6 Hinweisdauer s
+    122.9f, -227.1f, 1.1957f,     // 7,8,9 Kirche Hesepe Mitte x/y, Yaw (kVillageBuildings)
+    120.3875f, -208.9152f,                 // 10,11 Bank A Welt x/y (522d2 u=16, v=9)
+    118.6952f, -205.0247f,                 // 12,13 Bank B Welt x/y (522d2 u=19, v=12)
+    16.0f, 9.0f, 19.0f, 12.0f,    // 14..17 Bank-Frames u/v (Validator-Abgleich)
+    1.9f, 0.62f,                  // 18,19 Bank Laenge (v) / Huellen-Tiefe (u)
+    0.435f, 0.05f, 0.14f, 0.19f,  // 20..23 Sitzplanke Mitten-z/Staerke/Tiefe/Schritt-u
+    0.30f, 0.85f, 0.62f, 0.16f,   // 24..27 Lehne u-Versatz (+u), Planken-z 1/2, Hoehe
+    0.05f, 0.82f, 0.5f, 0.08f, 0.21f, 0.42f, // 28..33 Lehne-Dicke, Bein v-Versatz/Tiefe/Staerke/Mitten-z/Hoehe
+    -20.8f, -276.8f, 0.62832f,    // 34,35,36 Schule Hesepe Mitte x/y, Yaw (kVillageBuildings)
+    -10.0f, -19.0f,               // 37,38 Korb Frame u/v (522d3, Hofplatte Westrand)
+    -17.7222f, -298.0492f,                 // 39,40 Korbpfosten Welt x/y (aus Frame abgeleitet)
+    3.45f, 0.12f,                 // 41,42 Pfosten Hoehe/Staerke (Stahl)
+    0.5f,                         // 43 Arm-Laenge (Pfosten -> Brett)
+    0.56f, 1.8f, 0.06f, 3.425f, 1.05f, // 44..48 Brett u-Versatz ab Pfosten, Breite(v)/Tiefe/Mitten-z/Hoehe
+    0.59f, 0.45f, 3.275f, 0.05f,  // 49..52 Zielrechteck Breite/Hoehe/Mitten-z/Linienstaerke (rot)
+    3.05f, 0.45f, 0.04f, 0.82f,   // 53..56 Ringhoehe (3,05 m)/Aussenmass/Stabstaerke/Mitten-u-Versatz
+    0.38f, 0.025f, 0.30f,         // 57..59 Netz Laenge/Stabstaerke/Unten-Mass (weiss)
+    0.5f, 0.15f, 0.35f,           // 60..62 Fuss Mass/Hoehe, Pfosten-Kollisionsmass
+    326.0f, -378.0f, 1.5708f,     // 63,64,65 Tafel Mitte x/y, Yaw (pi/2: Laenge entlang y, Front -x West)
+    2.5f, 1.2f, 1.55f, 0.07f,     // 66..69 Holzrahmen Laenge/Hoehe/Mitten-z/Dicke
+    2.3f, 1.0f, 0.09f,            // 70..72 Creme-Einsatz Laenge/Hoehe/Dicke
+    0.95f, 0.1f, 1.05f, 2.1f, 0.12f, // 73..77 Pfosten y-Versatz (+-)/Mass/Mitten-z/Hoehe/x-Versatz (+x Ost)
+    0.09f, 1.42f,                 // 78,79 HESEPE-Pixelmass/-Basis-z (text640Box)
+    0.05f, 1.18f,                 // 80,81 BAHNHOF-Pixelmass/-Basis-z (text640Box)
+    0.055f, 1.13f, 0.88f,         // 82..84 Karten-Pixel Mass/Mitten-z/y-Versatz (Ortskarte angedeutet)
+    0.4f, 2.5f,                   // 85,86 Tafel-Kollision W(x)/D(y)
+    0.08f,                        // 87 Korb-Arm Hoehe
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 88..95 Reserve
+};
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -22746,6 +22792,19 @@ static void build666Collisions(void) {
     addCollisionBox(k666[2], k666[3], k666[58], k666[59]);
     addCollisionBox(k666[10], k666[11], k666[68], k666[69]);
 }
+// 671-KOLLISIONEN: Bank-Huellen (achsparallele AABB aus Yaw-Ausdehnung),
+// Korbpfosten, Tafel-Fusslinie (einmalig in buildVillage).
+static void build671Collisions(void) {
+    float bc671 = cosf(k671[9]), bs671 = sinf(k671[9]);
+    if (bc671 < k671[0]) bc671 = -bc671;
+    if (bs671 < k671[0]) bs671 = -bs671;
+    float bew671 = bc671 * k671[19] + bs671 * k671[18];
+    float beh671 = bs671 * k671[19] + bc671 * k671[18];
+    addCollisionBox(k671[10], k671[11], bew671, beh671);
+    addCollisionBox(k671[12], k671[13], bew671, beh671);
+    addCollisionBox(k671[39], k671[40], k671[62], k671[62]);
+    addCollisionBox(k671[63], k671[64], k671[85], k671[86]);
+}
 
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
@@ -23381,6 +23440,7 @@ static void buildVillage() {
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
     build646Collisions(); // 646 Stapler/Pokal/Bogen-Kollisionen (einmalig)
     build666Collisions(); // 666 Obststand/Eiswagen-Kollisionen (einmalig)
+    build671Collisions(); // 671 Bank/Korb/Tafel-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -32290,6 +32350,33 @@ static void mood636HintOverride(void) {
     else if (moodKind636 == 2) strcpy(hintText, "ABENDROT IN HESEPE");
     else strcpy(hintText, "REGEN ZIEHT AUF");
 }
+// 671-GLOCKENSCHLAG: dezenter 2-s-Hinweis zur vollen Spielstunde an der
+// Kirche Hesepe (Muster mood636 ueber hintText): bei echtem Stundenwechsel
+// (dayClock-Ganzstunde) nur wenn der Spieler draussen (!playerInHall)
+// <75 m an der Kirchenmitte steht, keine Pause/kein Dialog (msgModal) und
+// keine Beschwerde-Leiste (msgSticky) aktiv ist. Die Anzeige selbst
+// ueberschreibt nie Missionszeilen (mood636MissionLike) und laeuft nur
+// 2 s in der unteren Info-Zeile - laufende Meldungskarten bleiben intakt.
+static float glockT671 __attribute__((section(".bss"))) = 0.0f;
+static float prevDay671 __attribute__((section(".bss"))) = 0.0f;
+static int glockInit671 __attribute__((section(".bss"))) = 0;
+static void kirche671FrameHook(float dt) {
+    if (glockT671 > k671[0]) glockT671 -= dt;
+    if (!glockInit671) { glockInit671 = 1; prevDay671 = dayClock; return; }
+    if (gameState == GS_PLAY && !playerInHall() && !pauseOpen && !msgModal) {
+        if ((int)dayClock != (int)prevDay671) {
+            float dx671 = playerX - k671[7], dy671 = playerY - k671[8];
+            if (dx671 * dx671 + dy671 * dy671 <= k671[5]) glockT671 = k671[6];
+        }
+    }
+    prevDay671 = dayClock;
+}
+static void kirche671HintOverride(void) {
+    if (glockT671 <= k671[0]) return;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || msgSticky || nb499ShopOpen) return;
+    if (!hintText[0] || mood636MissionLike(hintText)) return;
+    strcpy(hintText, "KIRCHENGLOCKEN LAEUTEN");
+}
 static const char *nb499ShopTitle(int typ) {
     if (typ == 0) return "GELDAUTOMAT - BANK";
     if (typ == 1) return "BAUMARKT";
@@ -33487,6 +33574,7 @@ static void updateGame(float dt, float elapsed) {
     automaten617FrameHook(dt, pressed); // 617-AUTOMATEN
     baecker636FrameHook(dt, pressed); // 636 baecker636
     mood636FrameHook(dt); // 636 mood636
+    kirche671FrameHook(dt); // 671 Glockenschlag
     cola641FrameHook(dt, pressed); // 641 Cola-Kuehlbox
     stapler646FrameHook(dt, pressed); // 646 stapler646 Hub-Minijob
     pokal646FrameHook(dt, pressed); // 646 pokal646 Einmalbonus
@@ -35853,6 +35941,7 @@ static void updateGame(float dt, float elapsed) {
     else strcpy(hintText, "ALLE STATIONEN OFFEN - WEITER SO");
     if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
     mood636HintOverride(); // 636 mood636 (vor Interaktions-Hinweisen 499/617/624/636)
+    kirche671HintOverride(); // 671 Glockenschlag (nach mood636, vor Interaktions-Hinweisen)
     neben499HintOverride(); // 499-NEBENAKTIVITAETEN
     automaten617HintOverride(); // 617-AUTOMATEN (nur in den 2,2-m-Zonen)
     rast624HintOverride(); // 624 rast624
@@ -51886,6 +51975,97 @@ static void __attribute__((noinline)) washSign666Dress() {
     }
 }
 
+// 671-DRESSING: kirche671 (2 Holz-Ruhebaenke), schule671 (Basketballkorb)
+// und bahnInfo671 (HESEPE-Willkommenstafel) als opake box610 im regulaeren
+// Outdoor-Pass (normales Z-Test/Z-Write, Spieler/Fahrzeuge verdecken immer
+// sauber, 0 X-Ray, kein Overlay-/GEQUAL-Pass fuer Festprops). Aufruf im
+// !hallOccludes478-Outdoor-Block nach den 666-Dressings (der Block plus
+// emit671Dressing-Guard strikt !playerInHall + GS_PLAY, LAB innen sauber).
+static int cull671(float x671, float y671) {
+    float dx671 = x671 - viewEye[0], dy671 = y671 - viewEye[1];
+    return dx671 * dx671 + dy671 * dy671 > k671[4];
+}
+static void __attribute__((noinline)) bank671Dress(float bx671, float by671) {
+    float fx671 = cosf(k671[9]), fy671 = sinf(k671[9]);
+    float rx671 = -fy671, ry671 = fx671;
+    RGBA holz671 = makeColor(138, 98, 58);
+    RGBA dunkel671 = makeColor(64, 52, 40);
+    for (int p671 = -1; p671 <= 1; p671++) // Sitzplanken (3x laengs v)
+        box610(bx671 + fx671 * (float)p671 * k671[23], by671 + fy671 * (float)p671 * k671[23], k671[20], k671[22], k671[18], k671[21], holz671, k671[9]);
+    for (int s671 = -1; s671 <= 1; s671 += 2) {
+        float fs671 = (float)s671;
+        float lx671 = bx671 + rx671 * fs671 * k671[29], ly671 = by671 + ry671 * fs671 * k671[29];
+        box610(lx671, ly671, k671[32], k671[30], k671[31], k671[33], dunkel671, k671[9]); // Beinpaar
+        box610(lx671 + fx671 * k671[24], ly671 + fy671 * k671[24], (k671[25] + k671[20]) * k671[2], k671[28], k671[31], k671[25] - k671[20] + k671[27] * k671[2], dunkel671, k671[9]); // Lehnenpfosten
+    }
+    for (int b671 = 0; b671 < 2; b671++) // Lehnenplanken
+        box610(bx671 + fx671 * k671[24], by671 + fy671 * k671[24], b671 ? k671[25] : k671[26], k671[28], k671[18], k671[27], holz671, k671[9]);
+}
+// schule671: Stahlpfosten (3,45 m) mit Fuss, Arm, weisses Brett (1,8 m)
+// mit rotem Zielrechteck, roter Ring auf 3,05 m und angedeutetes weisses
+// Netz (Streben + Unterrahmen). Brettfront zeigt +u in den Hof.
+static void __attribute__((noinline)) schule671Dress() {
+    if (cull671(k671[39], k671[40])) return;
+    float fx671 = cosf(k671[36]), fy671 = sinf(k671[36]);
+    float rx671 = -fy671, ry671 = fx671;
+    float px671 = k671[39], py671 = k671[40];
+    RGBA stahl671 = makeColor(120, 126, 132), weiss671 = makeColor(246, 246, 240);
+    RGBA rot671 = makeColor(208, 36, 30), beton671 = makeColor(158, 154, 146);
+    box610(px671, py671, k671[61] * k671[2], k671[60], k671[60], k671[61], beton671, k671[36]); // Fuss
+    box610(px671, py671, k671[41] * k671[2], k671[42], k671[42], k671[41], stahl671, k671[36]); // Pfosten
+    float bfx671 = px671 + fx671 * k671[44], bfy671 = py671 + fy671 * k671[44];
+    box610(px671 + fx671 * k671[44] * k671[2], py671 + fy671 * k671[44] * k671[2], k671[47] + k671[48] * k671[2], k671[43], k671[42], k671[87], stahl671, k671[36]); // Arm
+    box610(bfx671, bfy671, k671[47], k671[46], k671[45], k671[48], weiss671, k671[36]); // Brett weiss
+    float ffx671 = bfx671 + fx671 * (k671[46] * k671[2] + k671[58] * k671[2]), ffy671 = bfy671 + fy671 * (k671[46] * k671[2] + k671[58] * k671[2]);
+    for (int s671 = -1; s671 <= 1; s671 += 2) { // Zielrechteck rot (Frontseite)
+        float fs671 = (float)s671;
+        box610(ffx671, ffy671, k671[51] + fs671 * (k671[50] * k671[2] - k671[52] * k671[2]), k671[58], k671[49], k671[52], rot671, k671[36]);
+        box610(ffx671 + rx671 * fs671 * (k671[49] * k671[2] - k671[52] * k671[2]), ffy671 + ry671 * fs671 * (k671[49] * k671[2] - k671[52] * k671[2]), k671[51], k671[58], k671[52], k671[50], rot671, k671[36]);
+    }
+    float rgx671 = px671 + fx671 * k671[56], rgy671 = py671 + fy671 * k671[56];
+    for (int s671 = -1; s671 <= 1; s671 += 2) { // Ring rot (Quadratrahmen 0,45 m, z=3,05)
+        float fs671 = (float)s671;
+        float ro671 = k671[54] * k671[2] - k671[55] * k671[2];
+        box610(rgx671 + fx671 * fs671 * ro671, rgy671 + fy671 * fs671 * ro671, k671[53], k671[55], k671[54], k671[55], rot671, k671[36]);
+        box610(rgx671 + rx671 * fs671 * ro671, rgy671 + ry671 * fs671 * ro671, k671[53], k671[54], k671[55], k671[55], rot671, k671[36]);
+    }
+    for (int a671 = -1; a671 <= 1; a671 += 2) for (int b671 = -1; b671 <= 1; b671 += 2) { // Netz-Streben weiss
+        float fa671 = (float)a671, fb671 = (float)b671;
+        float eo671 = k671[54] * k671[2] - k671[58];
+        box610(rgx671 + fx671 * fa671 * eo671 + rx671 * fb671 * eo671, rgy671 + fy671 * fa671 * eo671 + ry671 * fb671 * eo671, k671[53] - k671[57] * k671[2], k671[58], k671[58], k671[57], weiss671, k671[36]);
+    }
+    // Netz nur als 4 Eck-Streben angedeutet (EE-Budget 671b).
+}
+// bahnInfo671: holzgerahmte Willkommenstafel (Front West zu den
+// Ankunftswegen): HESEPE-Pixelheader gross + BAHNHOF klein via text640Box
+// beidseitig, darunter angedeutete Ortskarten-Pixel (gruen/blau).
+static void __attribute__((noinline)) bahnInfo671Dress() {
+    if (cull671(k671[63], k671[64])) return;
+    float fx671 = cosf(k671[65]), fy671 = sinf(k671[65]);
+    float rx671 = -fy671, ry671 = fx671;
+    float cx671 = k671[63], cy671 = k671[64];
+    RGBA holz671 = makeColor(128, 92, 52), creme671 = makeColor(250, 244, 224);
+    box610(cx671, cy671, k671[68], k671[66], k671[69], k671[67], holz671, k671[65]); // Holzrahmen
+    box610(cx671, cy671, k671[68], k671[70], k671[72], k671[71], creme671, k671[65]); // Creme-Einsatz
+    for (int s671 = -1; s671 <= 1; s671 += 2) {
+        float fs671 = (float)s671;
+        box610(cx671 + fx671 * fs671 * k671[73] - rx671 * k671[77], cy671 + fy671 * fs671 * k671[73] - ry671 * k671[77], k671[75], k671[74], k671[74], k671[76], holz671, k671[65]); // Pfosten (Ostseite)
+    }
+    RGBA kopf671 = makeColor(28, 52, 96);
+    for (int s671 = -1; s671 <= 1; s671 += 2) {
+        float fs671 = (float)s671;
+        text640Box(cx671, cy671, k671[79], k671[65], fs671, "HESEPE", k671[78], kopf671);
+        text640Box(cx671, cy671, k671[81], k671[65], fs671, "BAHNHOF", k671[80], makeColor(96, 84, 60));
+    }
+    // Kartenpixel-Schleife entfaellt (EE-Budget 671c); Schrift bleibt beidseitig.
+}
+static void __attribute__((noinline)) emit671Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    if (!cull671(k671[10], k671[11])) bank671Dress(k671[10], k671[11]);
+    if (!cull671(k671[12], k671[13])) bank671Dress(k671[12], k671[13]);
+    schule671Dress();
+    bahnInfo671Dress();
+}
 // 667-DRESSING: blitzer667 (anthrazite Blitzersaeule mit 3 Sichtfenstern +
 // roter Linse, Kollisionsbox), abfahrt667 (blaue DB-Abfahrtstafel mit gelben/
 // weissen Pixel-Zeilen beidseitig an eigenem Pfosten auf Bahnsteig 1) und
@@ -52996,6 +53176,7 @@ s_figTex548 = 0; // 548
             emit668Dressing(); // 668 dorfFenster668 warme Wohnfenster (opaker box610-Pass)
     emit643Dressing(); // 643 fest643/tankeDeko643/gleis643 opak (box610, Outdoor-Pass)
     obst666Dress(); eis666Dress(); washSign666Dress(); // 666 obst/eis/washSign opak (box610, Outdoor-Block guardet !playerInHall)
+    emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
     }
     unsigned int profBox1 = cpu_ticks();
