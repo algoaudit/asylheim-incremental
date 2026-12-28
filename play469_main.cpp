@@ -5244,6 +5244,61 @@ static volatile float k679[155] __attribute__((section(".data"))) = {
     0.0f, // 154 Reserve/Null
 };
 
+// ---- 676 DORF-BIERGARTEN/BREZEL: biergarten676/brezel676 ----
+// Alle neuen Floats in EINER .data-Tabelle k676 (GP-Schonung wie 666/670),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen, keine kurzen String-Literale.
+// biergarten676: gemuetliche Biergarten-Ecke auf freiem Rasen eastl. des
+// Dorfkerns (39,-2; 7x5-m-Huelle). Rescan676 (Voll-Geometrie 1231
+// Gebaeude-OBBs/1126 OSM/roads596/PAK/367-383 Baeume/Hecken519/Bestand
+// V101 inkl. 514b-Container/618-Tische/630-Markise/634/636/637/638/640/
+// 643/646/666/670-Pfand): >=3,8 m ringsum (Baum 3,81 m, Gebaeude 4,30 m,
+// Container514b 5,00 m, OSM 999 m, roads596-Kante 16,70 m, PAK 19,44 m,
+// Obst666 16,37 m, Pfand670 30,57 m). Bauteile bodenbuendig (z=0):
+// 2 Holz-Biertischgarnituren (Platte, 4 Beine, je 2 Baenke m. Beinen,
+// 2 Bierkruege), 2 Sonnenschirme (Mast am Tischende + leicht abgesetztes
+// zweistufiges Schirmdach rot/creme, untere Platte um 45 Grad gedreht),
+// Holz-Eckzaun an der SW-Ecke (4 Pfosten + je 2 Latten sued/west),
+// Brezel-Tresen (41,-3.7) mit Holz-Brezelkorb (2 Brezeln aus
+// Ringsegmenten) und warmer
+// opaker Abendlampe am Tresen (glow opak im Weltpass ab nightAmt>0,25,
+// KEIN GEQUAL-Durchzeichnen). brezel676: X <2,4 m zu Fuss am Tresen:
+// -2 EUR/+18 LP (Cap 100), 20 s Cooldown, strikt !playerInHall().
+static volatile float k676[96] __attribute__((section(".data"))) = {
+    3600.0f,                  // 0 Cullingradius^2 ab viewEye (60 m)
+    0.25f,                    // 1 Nacht-Schwelle Abendlampe (nightAmt>)
+    39.0f, -2.0f,             // 2,3 biergarten676 Mitte x/y (Rescan676 inkl. 514b-Container, Huelle 7x5 m)
+    5.76f, 2.0f, 18.0f, 100.0f,// 4 Zone^2 (2,4 m), 5 Preis EUR, 6 Heilung LP, 7 LP-Max
+    20.0f, 3.5f,              // 8 Brezel-Cooldown s, 9 Meldungsdauer s
+    41.0f, -3.7f,             // 10,11 brezel676/Tresen Mitte x/y (Zone/Mitte)
+    3.5f, 2.5f,               // 12,13 Huell-Halbmassen HW/HD (7x5 m, Validator)
+    0.5f, 0.7853982f,         // 14 halb (Formelbasis), 15 pi/4 (Schirmdrehung)
+    1.8f, 0.6f,               // 16 Garnitur-X-Versatz (+-), 17 Garnitur-Y-Versatz
+    1.8f, 0.9f, 0.06f, 0.72f,  // 18..21 Tisch Laenge/Tiefe, Platten-Dicke/-Mitten-z
+    0.68f, 1.8f, 0.35f, 0.05f, 0.45f, // 22..26 Bank Versatz-y/Laenge/Tiefe/Dicke/-Mitten-z
+    0.345f, 0.08f, 0.70f, 0.30f,     // 27..30 Tischbein Mitten-z/Groesse/X-/Y-Versatz
+    0.21f, 0.72f,             // 31,32 Bankbein Mitten-z, Bankbein-X-Versatz
+    0.78f, 0.07f, 2.2f, 1.1f,  // 33..36 Mast X-Versatz/Groesse/Hoehe/-Mitten-z
+    2.6f, 2.0f, 0.06f,        // 37..39 Schirm unten (45-Grad-Platte) Groesse/-Mitten-z/Dicke
+    1.5f, 2.1f, 0.05f,        // 40..42 Schirm oben (leicht abgesetzt) Groesse/-Mitten-z/Dicke
+    0.18f, 0.12f,             // 43,44 Schirmdach-Versatz x/y ab Mast (leicht abgesetzt)
+    2.18f, 0.09f,             // 45,46 Schirmspitze Mitten-z/Groesse
+    -3.3f, -1.5f, -2.3f, -0.9f,// 47..50 Eckzaun-Pfosten-Versaetze x1/x2, y1/y2 (SW-Ecke)
+    0.09f, 0.85f, 0.425f,     // 51..53 Zaunpfosten Groesse/Hoehe/-Mitten-z
+    0.32f, 0.62f, 0.09f, 0.04f,// 54..57 Latten Mitten-z1/z2, Hoehe, Dicke
+    1.7f, 0.55f, 0.92f, 0.46f, // 58..61 Tresen-Korpus Laenge/Tiefe/Hoehe/-Mitten-z
+    1.9f, 0.7f, 0.06f, 0.95f,  // 62..65 Tresen-Platte Laenge/Tiefe/Dicke/-Mitten-z
+    -0.55f, 0.44f, 0.32f, 0.16f, 1.06f, // 66..70 Brezelkorb X-Versatz/Laenge/Tiefe/Hoehe/-Mitten-z
+    1.17f, 0.055f, 0.05f, 0.045f, 1.0472f, // 71..75 Brezel Basis-z/Ringradius/Segmentgroesse/-hoehe/Winkelschritt pi/3
+    0.10f,                    // 76 Brezel-2 X-Versatz im Korb
+    0.78f, 0.18f, 0.06f, 1.25f, 0.54f, // 77..81 Abendlampe Pfosten X-/Y-Versatz/Groesse/-Mitten-z/Hoehe
+    0.15f, 1.44f,             // 82,83 Abendlampe Groesse/-Mitten-z (warm opak, glow nachts)
+    0.24f, 1.54f, 0.04f,      // 84..86 Lampendeckel Groesse/-Mitten-z/Dicke
+    0.09f, 0.14f, 0.82f,      // 87..89 Bierkrug Groesse/Hoehe/-Mitten-z (auf Tischplatte)
+    -0.4f, 0.15f,             // 90,91 Bierkrug 1 X-/Y-Versatz auf Tisch
+    0.055f, 0.05f,            // 92,93 Brezel-2 Z-Schritt/Y-Versatz im Korb
+    0.35f, -0.18f,            // 94,95 Bierkrug 2 X-/Y-Versatz auf Tisch
+};
+
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -7722,6 +7777,41 @@ static void sale666Hint(int mode666) {
 }
 static void obst666HintOverride(void) { sale666Hint(0); }
 static void eis666HintOverride(void) { sale666Hint(1); }
+// 676-BREZEL: Brezel-Kauf zu Fuss draussen am Biergarten-Tresen (strikt
+// !playerInHall(), !drivingBulli wie 666, gemeinsame brezel676Ok-Guards).
+// brezel676 <2,4 m: X = -2 EUR/+18 LP (Cap 100), 20 s Cooldown, Meldung
+// FRISCHE BREZEL +18 LP. Zone disjunkt zu 636/638/640/666/670 (Validator).
+// Cooldown-Static .bss (GP-neutral). Hook/Hint nach der 666-Kette.
+static float brezelCd676 __attribute__((section(".bss"))) = 0.0f;
+static int brezel676Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int brezel676Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx676 = playerX - k676[10], dy676 = playerY - k676[11];
+    return dx676 * dx676 + dy676 * dy676 <= k676[4];
+}
+static void __attribute__((noinline)) brezel676Buy(float dt, unsigned int pressed) {
+    if (brezelCd676 > 0) brezelCd676 -= dt;
+    if (!brezel676Ok() || !brezel676Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (brezelCd676 > 0) { audioTone(2); return; }
+    if (geld < (int)k676[5]) { audioTone(2); return; }
+    brezelCd676 = k676[8];
+    geld -= (int)k676[5];
+    playerHp += k676[6];
+    if (playerHp > k676[7]) playerHp = k676[7];
+    showMsg("FRISCHE BREZEL +18 LP", "BIERGARTEN-TRESEN", "", "", 140, 255, 160, k676[9], false);
+    audioTone(1);
+}
+static void __attribute__((noinline)) brezel676FrameHook(float dt, unsigned int pressed) { brezel676Buy(dt, pressed); }
+static void brezel676HintOverride(void) {
+    if (!brezel676Ok()) return;
+    if (brezelCd676 <= 0.0f && brezel676Near()) strcpy(hintText, "X: BREZEL KAUFEN (2 EUR)");
+}
+
 
 // 670-PFAND/POST/HYDRANT: wiederholbare Dorf-Nebenjobs zu Fuss draussen
 // (strikt !playerInHall(), !drivingBulli wie 666, gemeinsame job670Ok-
@@ -23513,6 +23603,18 @@ static void build666Collisions(void) {
     addCollisionBox(k666[2], k666[3], k666[58], k666[59]);
     addCollisionBox(k666[10], k666[11], k666[68], k666[69]);
 }
+// 676-KOLLISIONEN: 2 Biertisch-Garnituren (inkl. Baenke), 2 Schirmmasten,
+// Brezel-Tresen (einmalig in buildVillage). Eckzaun/Lampe ohne eigene
+// Kollision (niedrig bzw. auf dem Tresen stehend).
+static void build676Collisions(void) {
+    for (int g676 = 0; g676 < 2; g676++) {
+        float ts676 = g676 ? k676[16] : -k676[16];
+        addCollisionBox(k676[2] + ts676, k676[3] + k676[17], k676[18], k676[22] + k676[22] + k676[24]); // Garnitur Tisch+Baenke
+        addCollisionBox(k676[2] + ts676 + k676[33], k676[3] + k676[17], k676[28] + k676[28] + k676[28], k676[28] + k676[28] + k676[28]); // Schirmmast
+    }
+    addCollisionBox(k676[10], k676[11], k676[62], k676[63]); // Brezel-Tresen
+}
+
 // 670-KOLLISION: Pfandautomat-Huelle (einmalig in buildVillage).
 // post670/hydrant670 ohne neue Kollision (622-Briefkasten bzw.
 // 631b-Hydrant stehen bereits; Wasserbogen rein visuell).
@@ -24201,6 +24303,7 @@ static void buildVillage() {
     build641Collisions(); // 641 Kuehlbox/Zaun-Kollisionen (einmalig)
     build646Collisions(); // 646 Stapler/Pokal/Bogen-Kollisionen (einmalig)
     build666Collisions(); // 666 Obststand/Eiswagen-Kollisionen (einmalig)
+    build676Collisions(); // 676 Biergarten/Brezel-Tresen-Kollisionen (einmalig)
     build679Collisions(); // 679 Leitpfosten/Rubbellos/Windsack-Kollisionen (einmalig)
     build678Collisions(); // 678 Heuballen/Zaun/Bank/Stein-Kollisionen (einmalig)
     build675Collisions(); // 675 Schild/Tafel-Kollisionen (einmalig)
@@ -34502,6 +34605,7 @@ static void updateGame(float dt, float elapsed) {
     obst666FrameHook(dt, pressed); // 666 Obststand-Kauf
     tafel675FrameHook(dt, pressed); // 675 Entdecker-Tafel +10 EUR
     eis666FrameHook(dt, pressed); // 666 Eiswagen-Kauf
+    brezel676FrameHook(dt, pressed); // 676 Brezel-Kauf am Biergarten-Tresen
     lotto679FrameHook(dt, pressed); // 679 Rubbellos-Automat (3 EUR, Gewinnstaffel)
     pfand670FrameHook(dt, pressed); // 670 Flaschenpfand-Automat (+8 EUR)
     post670FrameHook(dt, pressed); // 670 Briefkasten-Postjob (+6 EUR)
@@ -36874,6 +36978,7 @@ static void updateGame(float dt, float elapsed) {
     obst666HintOverride(); // 666 Obststand
     tafel675HintOverride(); // 675 Entdecker-Tafel Hinweis
     eis666HintOverride(); // 666 Eiswagen
+    brezel676HintOverride(); // 676 Brezel-Kauf
     lotto679HintOverride(); // 679 Rubbellos-Automat
     pfand670HintOverride(); // 670 Pfandautomat
     post670HintOverride(); // 670 Briefkasten-Postjob
@@ -53191,6 +53296,100 @@ static void __attribute__((noinline)) washSign666Dress() {
     }
 }
 
+// 676-DRESSING: biergarten676 (gemuetliche Biergarten-Ecke oestl. des
+// Markts: 2 Holz-Biertischgarnituren, 2 Sonnenschirme rot/creme,
+// Holz-Eckzaun SW-Ecke, Brezel-Tresen mit Brezelkorb und warmer opaker
+// Abendlampe) als opake box610 im regulaeren Outdoor-Pass (normales
+// Z-Test/Z-Write; Spieler/Fahrzeuge verdecken immer sauber, 0 X-Ray,
+// kein Overlay-/GEQUAL-Pass fuer Festprops, Abendlampe glow opak im
+// Weltpass). Aufruf im !hallOccludes478 && outdoor616()-Block nach
+// washSign666 (der Block guardet strikt !playerInHall + GS_PLAY,
+// LAB innen 100 % sauber).
+static int cull676(float x676, float y676) {
+    float dx676 = x676 - viewEye[0], dy676 = y676 - viewEye[1];
+    return dx676 * dx676 + dy676 * dy676 > k676[0];
+}
+static void __attribute__((noinline)) biergarten676Dress() {
+    if (playerInHall()) return;
+    if (cull676(k676[2], k676[3])) return;
+    float cx676 = k676[2], cy676 = k676[3];
+    RGBA holz676 = makeColor(150, 104, 58);
+    RGBA holzd676 = makeColor(110, 72, 36);
+    RGBA rot676 = makeColor(185, 45, 35);
+    RGBA creme676 = makeColor(248, 238, 205);
+    RGBA metall676 = makeColor(140, 140, 135);
+    RGBA krug676 = makeColor(190, 130, 50);
+    RGBA korb676 = makeColor(170, 125, 70);
+    RGBA brezel676 = makeColor(170, 105, 45);
+    RGBA lampe676 = makeColor(255, 180, 90);
+    int night676 = (nightAmt > k676[1]) ? 1 : 0;
+    for (int g676 = 0; g676 < 2; g676++) { // 2 Holz-Biertischgarnituren + Sonnenschirme
+        float ts676 = g676 ? k676[16] : -k676[16];
+        float tx676 = cx676 + ts676, ty676 = cy676 + k676[17];
+        box610(tx676, ty676, k676[21], k676[18], k676[19], k676[20], holz676); // Tischplatte Holz
+        for (int a676 = -1; a676 <= 1; a676 += 2) for (int b676 = -1; b676 <= 1; b676 += 2) {
+            float fa676 = (float)a676, fb676 = (float)b676;
+            box610(tx676 + fa676 * k676[29], ty676 + fb676 * k676[30], k676[27], k676[28], k676[28], k676[27] + k676[27], holzd676); // Tischbein dunkel
+        }
+        for (int s676 = -1; s676 <= 1; s676 += 2) { // je 2 Baenke mit Beinen
+            float fs676 = (float)s676;
+            float by676 = ty676 + fs676 * k676[22];
+            box610(tx676, by676, k676[26], k676[23], k676[24], k676[25], holz676); // Bank-Sitz Holz
+            for (int a676 = -1; a676 <= 1; a676 += 2) {
+                float fa676 = (float)a676;
+                box610(tx676 + fa676 * k676[32], by676, k676[31], k676[28], k676[24], k676[31] + k676[31], holzd676); // Bankbein dunkel
+            }
+        }
+        for (int k676i = 0; k676i < 2; k676i++) { // 2 Bierkruege auf der Tischplatte
+            float kx676 = tx676 + (k676i ? k676[94] : k676[90]);
+            float ky676 = ty676 + (k676i ? k676[95] : k676[91]);
+            box610(kx676, ky676, k676[89], k676[87], k676[87], k676[88], krug676); // Bierkrug
+        }
+        float mx676 = tx676 + k676[33], my676 = ty676; // Schirmmast am Tischende (abgesetzt)
+        box610(mx676, my676, k676[36], k676[34], k676[34], k676[35], holzd676); // Schirmmast Holz
+        RGBA unten676 = g676 ? creme676 : rot676;
+        RGBA oben676 = g676 ? rot676 : creme676;
+        box610(mx676 + k676[43], my676 + k676[44], k676[38], k676[37], k676[37], k676[39], unten676, k676[15]); // Schirmdach unten (45 Grad, rot/creme)
+        box610(mx676 + k676[43], my676 + k676[44], k676[41], k676[40], k676[40], k676[42], oben676); // Schirmdach oben leicht abgesetzt (creme/rot)
+        box610(mx676, my676, k676[45], k676[46], k676[46], k676[46], metall676); // Schirmspitze
+    }
+    { // Holz-Eckzaun an der SW-Ecke: 4 Pfosten + je 2 Latten suedlich/westlich
+        float px676[4] = {cx676 + k676[47], cx676 + k676[48], cx676 + k676[47], cx676 + k676[48]};
+        float py676[4] = {cy676 + k676[49], cy676 + k676[49], cy676 + k676[50], cy676 + k676[50]};
+        for (int p676 = 0; p676 < 4; p676++)
+            box610(px676[p676], py676[p676], k676[53], k676[51], k676[51], k676[52], holzd676); // Zaunpfosten (Eckzaun, 4 Stueck)
+        float lmx676 = cx676 + (k676[47] + k676[48]) * k676[14];
+        float lmy676 = cy676 + (k676[49] + k676[50]) * k676[14];
+        for (int l676 = 0; l676 < 2; l676++) {
+            float lz676 = l676 ? k676[55] : k676[54];
+            box610(lmx676, cy676 + k676[49], lz676, k676[48] - k676[47], k676[57], k676[56], holz676); // Zaunlatte suedlich
+            box610(cx676 + k676[47], lmy676, lz676, k676[57], k676[50] - k676[49], k676[56], holz676); // Zaunlatte westlich
+        }
+    }
+    { // Brezel-Tresen: Holz-Korpus + Platte, Brezelkorb mit 2 Brezeln, Abendlampe
+        float trx676 = k676[10], try676 = k676[11];
+        box610(trx676, try676, k676[61], k676[58], k676[59], k676[60], holzd676); // Tresen-Korpus dunkles Holz
+        box610(trx676, try676, k676[65], k676[62], k676[63], k676[64], holz676); // Tresen-Platte helles Holz
+        float kx676 = trx676 + k676[66];
+        box610(kx676, try676, k676[70], k676[67], k676[68], k676[69], korb676); // Brezelkorb auf der Platte
+        for (int b676 = 0; b676 < 2; b676++) { // 2 Brezeln (Ring aus 6 Segmenten + Kreuzbalken)
+            float bx676 = kx676 + (float)b676 * k676[76];
+            float by676 = try676 + (float)b676 * k676[93];
+            float bz676 = k676[71] + (float)b676 * k676[92];
+            for (int i676 = 0; i676 < 6; i676++) {
+                float a676 = (float)i676 * k676[75] + (float)b676 * k676[15];
+                box610(bx676 + cosf(a676) * k676[72], by676 + sinf(a676) * k676[72], bz676, k676[73], k676[73], k676[74], brezel676, a676); // Brezel-Ringsegment
+            }
+            box610(bx676, by676, bz676, k676[72] + k676[72], k676[73], k676[74], brezel676, (float)b676 * k676[15] + k676[15]); // Brezel-Kreuzbalken
+        }
+        float lx676 = trx676 + k676[77], ly676 = try676 + k676[78];
+        box610(lx676, ly676, k676[80], k676[79], k676[79], k676[81], holzd676); // Lampenpfosten auf dem Tresen
+        box610(lx676, ly676, k676[83], k676[82], k676[82], k676[82], lampe676, 0, night676); // Abendlampe warm opak (glow ab nightAmt>0,25)
+        box610(lx676, ly676, k676[85], k676[84], k676[84], k676[86], holzd676); // Lampendeckel
+    }
+}
+
+
 // 670-DRESSING: pfand670 (grauer/gruener Pfandautomat buendig an der
 // Markt-Suedwand, Front suedlich -y: Sockel, Korpus, gruener Frontband-
 // bereich mit Einwurfloch, Rueckgabeklappe, rot/gruener Status-LED
@@ -54836,6 +55035,7 @@ s_figTex548 = 0; // 548
             emit668Dressing(); // 668 dorfFenster668 warme Wohnfenster (opaker box610-Pass)
     emit643Dressing(); // 643 fest643/tankeDeko643/gleis643 opak (box610, Outdoor-Pass)
     obst666Dress(); eis666Dress(); washSign666Dress(); // 666 obst/eis/washSign opak (box610, Outdoor-Block guardet !playerInHall)
+    biergarten676Dress(); // 676 biergarten676/Brezel-Tresen opak (box610, Outdoor-Block guardet !playerInHall)
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
