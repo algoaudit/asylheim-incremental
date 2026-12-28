@@ -4572,6 +4572,31 @@ static volatile float k640[112] __attribute__((section(".data"))) = {
     0.038f,                   // 106 Wegweiser-Schrift Pixelgrosse (3x5-Glyphen wie 627)
     1.55f, 0.20f, 0.09f, 2.60f, 0.75f, // 107..111 Shop476 Spanne-Einzug, Glas-Einzug, Sill+, Glas-Oberkante, Mitte-Versatz
 };
+// ---- 668: GTA-IV-Nacht-Atmosphaere. lampPool668 warme Laternen-Bodenpools
+// (GEQUAL vor 578), dorfFenster668 warme Wohnfenster Kern-Haeuser (opak box610),
+// sterne668 funkelnde Sterne >=22 Grad (Himmelspass vor der Welt). Alle neuen
+// Floats in EINER .data-Tabelle k668 (0 neue .lit4, 0 neue GS-Texturen, GP-neutral).
+static volatile float k668[] __attribute__((section(".data"))) = {
+    0.25f, 0.75f, 38.0f, 2.6f, 35.0f, 45.0f, 10.0f, 0.05f,   // 0..7 Pool: Nacht-Gate/Norm, AlphaMax(38, 668b), Radius, FadeStart/MaxDist/Spanne, Bodenlift
+    10.0f, 0.60f, 2025.0f,                    // 8..10 Pool: Max. Pools/Frame, Saumfaktor, MaxDist^2
+    0.25f, 3600.0f, 0.03f, 0.04f,           // 11..14 Fenster: Nacht-Gate, Culling^2 (60 m), Fassaden-Ueberstand 3 cm, Pane-Dicke
+    0.95f, 1.25f, 1.65f, 1.9f,               // 15..18 Fenster: Breite/Hoehe/Mitten-z, |x|-Versatz ab Hausmitte
+    -4.0f, -49.0f, 8.0f, 6.0f,  -12.0f, -49.0f, 8.0f, 6.0f,   // 19..26 haus25/haus2 (x,y,w,d) tuerNord=1, Front +y
+    4.0f, -49.0f, 8.0f, 6.0f,   12.0f, -49.0f, 8.0f, 6.0f,   // 27..34 haus3/haus9
+    20.0f, -49.0f, 8.0f, 6.0f,  18.5f, -39.5f, 7.0f, 6.0f,   // 35..42 haus10/haus4
+    28.0f, -39.5f, 8.0f, 6.0f,               // 43..46 haus6 (disjunkt zu 640-Sparkasse/Philipps)
+    0.45f, 0.55f, 120.0f, 180.0f,           // 47..50 Sterne: Nacht-Gate/Norm, Alpha, Kuppelradius
+    0.75f, 0.25f, 0.9f, 0.37f,              // 51..54 Sterne: Blink-Min/-Amp, Rate, Schritt
+    3.0f, 2.0f, 0.5f,                       // 55..57 Sterne: Gross/Klein (px), Halb
+    2.387449f, 0.974736f, 2.077112f, 0.647119f, 0.274741f, 0.967291f, 0.088124f, 0.922447f,   // 58..65 Sterne az/el (el=sin Elevation >= 22 Grad)
+    0.242586f, 0.797169f, 3.886485f, 0.886232f, 2.915232f, 0.944307f, 4.717649f, 0.750863f,   // 66..73 Sterne az/el (el=sin Elevation >= 22 Grad)
+    0.179396f, 0.606288f, 0.580635f, 0.790842f, 1.737855f, 0.526636f, 3.481073f, 0.410243f,   // 74..81 Sterne az/el (el=sin Elevation >= 22 Grad)
+    0.702641f, 0.548587f, 4.818846f, 0.577487f, 1.633527f, 0.416698f, 1.110259f, 0.661759f,   // 82..89 Sterne az/el (el=sin Elevation >= 22 Grad)
+    3.520423f, 0.828099f, 1.603111f, 0.688903f, 1.425123f, 0.557136f, 3.745650f, 0.378568f,   // 90..97 Sterne az/el (el=sin Elevation >= 22 Grad)
+    2.953573f, 0.434391f, 5.722649f, 0.785030f, 0.751978f, 0.527683f, 1.178901f, 0.844249f,   // 98..105 Sterne az/el (el=sin Elevation >= 22 Grad)
+    0.870491f, 0.682874f, 3.352181f, 0.673050f, 1.063905f, 0.615610f, 2.895300f, 0.736821f,   // 106..113 Sterne az/el (el=sin Elevation >= 22 Grad)
+    36.0f,                    // 114 Pool: Kamera-Nahschutz^2 (6 m ab viewEye; Aussenradius 4,16 m + Nahebene 0,9 m)
+};
 // 637-BOLZPLATZ/KIOSK/GULLY: alle neuen Floats in einer .data-Tabelle
 // (GP-Fenster-Schonung wie 628/635/636). Bolzplatz bolzplatz637 auf freier
 // Dorfwiese (-22/26; Validator >=6 m zu Strassen/Gebaeuden), Tore 15 m,
@@ -49124,6 +49149,35 @@ static void __attribute__((noinline)) fan615(qword_t **pq, float cx, float cy, f
         nightTri590(pq, cx, cy, 0, aC, cx + k615[185 + k * 2] * rx, cy + k615[186 + k * 2] * ry, 0, aE, cx + k615[185 + k1 * 2] * rx, cy + k615[186 + k1 * 2] * ry, 0, aE, r, g, b);
     }
 }
+// 668-sterne668: ~28 dezente Sterne nur bei klarer Nacht (nightAmt>0,45, kein
+// Regen), Elevation >=22 Grad (k668 el=sin), sanftes Blinken. Laeuft im
+// Himmelspass vor der 3D-Welt (wie emitSkyBodies615) und wird daher von
+// Gebaeuden/Baeumen/Daechern sauber ueberdeckt, strikt !playerInHall().
+static void __attribute__((noinline)) emit668Stars(qword_t **pq) {
+    if (playerInHall()) return;
+    if (weatherState == 2) return;
+    if (nightAmt <= k668[47]) return;
+    float nf668 = (nightAmt - k668[47]) / k668[48];
+    if (nf668 > 1.0f) nf668 = 1.0f;
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) return;
+    static float s_ch668[28] __attribute__((section(".bss")));
+    static int s_chDone668 __attribute__((section(".bss")));
+    if (!s_chDone668) { for (int j668 = 0; j668 < 28; j668++) { float e668 = k668[59 + j668 * 2]; s_ch668[j668] = sqrtf(1.0f - e668 * e668); } s_chDone668 = 1; }
+    for (int i668 = 0; i668 < 28; i668++) {
+        float az668 = k668[58 + i668 * 2], el668 = k668[59 + i668 * 2];
+        float sp668[3] = {viewEye[0] + cosf(az668) * s_ch668[i668] * k668[50], viewEye[1] + sinf(az668) * s_ch668[i668] * k668[50], viewEye[2] + el668 * k668[50]};
+        float sv668[3]; toView(sp668, sv668);
+        if (sv668[2] < k615[221]) continue;
+        float sx668 = k615[217] + k615[223] * sv668[0] / sv668[2];
+        float sy668 = k615[218] - k615[223] * sv668[1] / sv668[2];
+        if (sx668 < -4.0f || sx668 > 644.0f || sy668 < -4.0f || sy668 > 452.0f) continue;
+        float tw668 = k668[51] + k668[52] * sinf(gameClock * (k668[53] + (float)(i668 % 5) * k668[54]) + (float)i668 * k668[54]);
+        int sb668 = (int)(k668[49] * nf668 * tw668);
+        float sz668 = (i668 % 4 == 0) ? k668[55] : k668[56];
+        emitScreenQuad(pq, sx668, sy668, sz668, sz668, sb668, sb668, sb668 + sb668 / 8);
+    }
+}
+
 static void __attribute__((noinline)) emitSkyBodies615(qword_t **pq) {
     static float gx615 __attribute__((section(".bss"))), gy615 __attribute__((section(".bss")));
     static int have615 __attribute__((section(".bss"))), inside615 __attribute__((section(".bss")));
@@ -49356,6 +49410,7 @@ static void emitSky(qword_t **pq) {
         }
     }
     emitSkyBodies615(pq); // 615: Sonne/Mond/Sterne vor der 3D-Welt (ohne Z-Schreiben)
+    emit668Stars(pq); // 668 sterne668 klare Nacht-Sterne vor der 3D-Welt (ueberdeckt von Welt)
     celDrawSky(dayClock,
                atan2f(viewFwd[1], viewFwd[0]),
                asinf(clampf(viewFwd[2], -1.0f, 1.0f)),
@@ -51485,6 +51540,27 @@ static void __attribute__((noinline)) emit640Dressing() {
     zelle640Dress();
     ladenlicht640Dress();
 }
+// 668-dorfFenster668: warm beleuchtete Wohnfenster an 7 zentralen tuerNord-
+// Wohnhaeusern (echte Gebaeudetabelle: Frontflaeche hy+d/2, tuerNord-Front +y).
+// Buendige opake box610-Panes, Rueckseite exakt 3 cm vor der Fassade (0 Z-Fight),
+// normales Z-Test/-Write: Baeume/Spieler/Autos verdecken sauber. Nur nachts
+// (nightAmt>0,25), strikt !playerInHall() (LAB innen 0 Draws). Disjunkt zu 640.
+static void __attribute__((noinline)) emit668Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    if (nightAmt <= k668[11]) return;
+    RGBA warm668 = makeColor(255, 196, 105);
+    for (int h668 = 0; h668 < 7; h668++) {
+        float hx668 = k668[19 + h668 * 4], hy668 = k668[20 + h668 * 4];
+        float hd668 = k668[22 + h668 * 4];
+        float dx668 = hx668 - viewEye[0], dy668 = hy668 - viewEye[1];
+        if (dx668 * dx668 + dy668 * dy668 > k668[12]) continue;
+        float py668 = hy668 + hd668 * k668[57] + k668[13] + k668[14] * k668[57];
+        for (int s668 = -1; s668 <= 1; s668 += 2) {
+            float px668 = hx668 + (float)s668 * k668[18];
+            box610(px668, py668, k668[17], k668[15], k668[14], k668[16], warm668, 0, 1);
+        }
+    }
+}
 
 // 643-DRESSING: fest643 (3-stufige Tanne, Stern, 8 Lichtkugeln nachts warm opak),
 // tankeDeko643 (4 anthrazite Anlehnbuegel + gelbe Tonne mit Klappdeckel),
@@ -52072,6 +52148,54 @@ static void __attribute__((noinline)) lampHalo626(qword_t **pq) {
     }
     emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie 590/580
 }
+// 668-lampPool668: warme Laternen-Bodenpools unter den 568-Laternen im Ortskern,
+// <=45 m um den Spieler, max. 10 Pools/Frame, ab nightAmt>0,25 weich auf die
+// bestehende 626-Pool-Lage gelegt (AlphaMax 38). GEQUAL ohne Z-Schreiben, strikt
+// vor emitContactShadows578 (Caller), strikt !playerInHall() (LAB/Innenraum 0 Draws).
+// 668b (P0-4 Bild01): Pool-Zentren <6 m ab Kamera (viewEye) werden uebersprungen -
+// kein Ring-Vertex (Aussenradius 4,16 m) kommt der Nahebene (0,9 m) in die Naehe.
+static void __attribute__((noinline)) emit668LampPools(qword_t **pq) {
+    if (gameState != GS_PLAY || playerInHall() || insideEnterableBuilding(playerX, playerY, 0)) return;
+    if (nightAmt <= k668[0]) return;
+    float nf668 = (nightAmt - k668[0]) / k668[1];
+    if (nf668 > 1.0f) nf668 = 1.0f;
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
+    { // GEQUAL-Test + Alpha + ZBUF ohne Z-Schreiben (wie lampHalo626)
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 1), GS_REG_ZBUF_1); q++;
+        *pq = q;
+    }
+    int n668 = 0;
+    for (int i = 0; i < numCpuMeshes && n668 < (int)k668[8]; i++) {
+        CpuMeshInst &m = cpuMeshes[i];
+        if (m.hidden || m.secSt == 2) continue;
+        short id = m.meshId;
+        if (id != MESH_LAMP568 && id != MESH_LAMP568_MID) continue;
+        float dx668 = m.x - playerX, dy668 = m.y - playerY;
+        float d2_668 = dx668 * dx668 + dy668 * dy668;
+        if (d2_668 > k668[10]) continue;
+        float dxc668 = m.x - viewEye[0], dyc668 = m.y - viewEye[1];
+        if (dxc668 * dxc668 + dyc668 * dyc668 < k668[114]) continue; // 668b Kamera-Nahschutz 6 m ab Auge: kein Blob-Vertex an/hinter der Nahebene
+        float d668 = sqrtf(d2_668);
+        float fade668 = d668 > k668[4] ? (k668[5] - d668) / k668[6] : 1.0f;
+        int a668 = (int)(k668[2] * nf668 * fade668);
+        if (a668 < 3) continue;
+        n668++;
+        nightBlob590(pq, m.x, m.y, m.z + k668[7], k668[3], k668[3], 0.0f, a668, 255, 190, 95, k668[3] * k668[9]);
+    }
+    {
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_ZBUF(zVramAddr >> 11, GS_ZBUF_16, 0), GS_REG_ZBUF_1); q++;
+        *pq = q;
+    }
+    emitTest1(pq, 0, 0, 1); // HUD-Zustand zurueck wie 626
+}
 // 630: Kirchturmuhr + Wetterhahn (kirche630), Fussgaengerampel (pedSignal630),
 // Markt-Markise + warme Schaufenster (shops630). Alle neuen Float-Konstanten
 // gebuendelt in k630 (.data, 0 neue .lit4-Werte); im Code nur 0.0f/1.0f.
@@ -52629,6 +52753,7 @@ s_figTex548 = 0; // 548
             bogen646Dress(); // 646 bogen646 opak (box610, Outdoor-Pass)
             pokal646Dress(); // 646 pokal646 opak (box610, Outdoor-Pass)
             emit640Dressing(); // 640 Wegweiser/Buecherzelle/Ladenlicht (opaker 3D-Pass)
+            emit668Dressing(); // 668 dorfFenster668 warme Wohnfenster (opaker box610-Pass)
     emit643Dressing(); // 643 fest643/tankeDeko643/gleis643 opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
     }
@@ -52950,6 +53075,7 @@ s_figTex548 = 0; // 548
     emit646(&q); // 646 feuerwerk646/Rundumlicht GEQUAL strikt vor emitContactShadows578
     emit638NightGlow(&q); // 638 Nacht-Glanzer vor Kontaktschatten (GEQUAL, kein Z-Schreiben)
     emitGully637(&q); // 637 gully637 + Kiosk-Nacht-Bodenschimmer vor Kontaktschatten (GEQUAL)
+    emit668LampPools(&q); // 668 lampPool668 Laternen-Bodenpools strikt vor emitContactShadows578 (GEQUAL, kein Z-Schreiben)
     emitContactShadows578(&q); // 578 Kontakt-Schatten: nach Welt+ VU1-Flush, vor HUD (GEQUAL vs. Szenen-Z)
     emitLampHalos580(&q); // 580 Laternen-Halos: gleicher Pass-Platz (GEQUAL, Okklusion, Distanz-Fade)
     drawHud(&q);
