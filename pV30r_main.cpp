@@ -983,7 +983,7 @@ static float k615[226] = {0.03f, 2.0f, 0.5f, 0.32f, 65.0f, 0.4f, 0.4f, 10.56f, 0
 // 21/22/23 PfeilLinks/PfeilRechts/FL-X (Panel-rel.), 24 Ind-y, 25/26 Pfeil-Halbbreite/-hoehe,
 // 27 Pfeil-Kerbe, 28 Streifen-Hoehe, 30 ZaunHecke0-X -30,5, 31/32 494-P2-X/Y.
 static volatile float k626[33] = {0.25f, 0.75f, 70.0f, 4900.0f, 2.0f, 1.8f, 4.2f, 48.0f, 0.92f, 0.92f,
-                                   1.25f, 0.7f, 2.2f, 95.0f, 2.5f, 0.05f, 46.0f, 24.0f, 1.44f, 0.785398f, 1.2f,
+                                   1.25f, 0.7f, 2.2f, 95.0f, 2.5f, 0.05f, 30.0f, 12.0f, 1.44f, 0.785398f, 1.2f,
                                    214.0f, 238.0f, 262.0f, 93.0f, 8.0f, 6.0f, 2.0f, 18.0f, 0.0f, -30.5f, -47.1f, -14.5f};
 // 660: Regerstrassen-/Sparkassen-Front-Aufraeumung (Parkwagen/Kuebel/Kisten/Ueberhaenge, GP-neutral .data).
 // 0/1 Baumarkt-Dachplatte (typ1) Einzug W/D gegen PAK-Wandversatz, 2 Hochbeet-Reihe dy (Wagen B2 Heck frei),
@@ -4596,7 +4596,18 @@ static volatile float k668[] __attribute__((section(".data"))) = {
     3.520423f, 0.828099f, 1.603111f, 0.688903f, 1.425123f, 0.557136f, 3.745650f, 0.378568f,   // 90..97 Sterne az/el (el=sin Elevation >= 22 Grad)
     2.953573f, 0.434391f, 5.722649f, 0.785030f, 0.751978f, 0.527683f, 1.178901f, 0.844249f,   // 98..105 Sterne az/el (el=sin Elevation >= 22 Grad)
     0.870491f, 0.682874f, 3.352181f, 0.673050f, 1.063905f, 0.615610f, 2.895300f, 0.736821f,   // 106..113 Sterne az/el (el=sin Elevation >= 22 Grad)
-    36.0f,                    // 114 Pool: Kamera-Nahschutz^2 (6 m ab viewEye; Aussenradius 4,16 m + Nahebene 0,9 m)
+    100.0f,                   // 114 Pool: Kamera-Nahschutz^2 (669: 10 m ab viewEye; Fix6 Dorfplatz-Band)
+};
+// ---- 669: P1-2 Nacht-Glow-Nahguards (668b-Befund): Fan-Mindest-viewZ (size+), Frustum-Faktor, Pool-Mindestdistanz, Ladenlicht-Paneel-Mindestdistanz^2. .data (GP-neutral).
+static volatile float k669[] __attribute__((section(".data"))) = {
+    3.4f,                // 0 Fan-Mindest-viewZ = size + 3.4 (669-Fix3: Band-Lampen bei 4-6 m)
+    1.08f,               // 1 Frustum-x-Faktor (wie puff614 NL590(3))
+    0.817f,              // 2 Frustum-y-Faktor (0.756 * 1.08)
+    6.0f,                // 3 Halo580-Mindest-viewZ = rOut + 6.0 (669-Fix3: Keil-Lampe bei ~5-7 m)
+    10.0f,               // 4 Pool-Mindestdistanz horizontal (m): Kamera im Pool -> Scheibe aus (669-Fix6: 10 m wie 668-Guard)
+    100.0f,               // 5 Ladenlicht-Paneel-Mindestdistanz^2 (10 m; 669-Fix2: Quad bei ~8 m)
+    12.0f,                // 6 Kegel-Reichweite+Reserve (m): Kamera frontal im Kegel -> kein Wash
+    0.0f,                 // 7 Kegel: nur zeichnen wenn Kamera hinter Fahrzeugebene (camFwd<=0) oder jenseits Reichweite
 };
 // ---- 672: GTA-IV-Wetter & Daemmerung. puddle672 dezente Regen-Pfuetzen auf
 // der Regerstrasse nur bei Regen (weatherState==2, GEQUAL vor 578, 6-m-
@@ -50399,8 +50410,8 @@ static void emitLampHalos580(qword_t **pq) {
         float cw580[3] = {hx580, hy580, hz580};
         float cv580[3];
         toView(cw580, cv580);
-        if (cv580[2] < 1.2f) continue;
-        if (fabsf(cv580[0]) > 1.75f * cv580[2] + rOut580 || fabsf(cv580[1]) > 1.25f * cv580[2] + rOut580) continue;
+        if (cv580[2] < rOut580 + k669[3]) continue; // 669: Zentrum ausserhalb Aussenradius + Nahreserve
+        if (fabsf(cv580[0]) > cv580[2] * k669[1] + rOut580 || fabsf(cv580[1]) > cv580[2] * k669[2] + rOut580) continue; // 669
         float invZ580 = 1.0f / cv580[2];
         unsigned int gz580 = gsZFromInvZSt524f(invZ580, kGsZScale, 0);
         unsigned int gzB580 = gz580 > 65407u ? 65535u : gz580 + 128u; // Bias: Glaskopf selbst verdeckt den Kern nicht
@@ -50449,7 +50460,7 @@ static void emitLampHalos580(qword_t **pq) {
 // 9=0.45, 10=2.35, 11=0.03, 12=0.05, 13=46, 14=1.2, 15=22, 16=24,
 // 17=68, 18=2.65(590b), 19=1.7, 20=5.0(590b), 21=0.92, 22=0.55, 23=34, 24=16,
 // 25=18, 26=72, 27=36(590b), 28=5.0, 29=3.15(590b), 30=1.05(590b), 31=0.95, 32=1.10(590b).
-static float kLit590[43] = {1.0f, 2048.0f, 0.9f, 1.08f, 0.756f, 320.0f, 224.0f, 0.5f, 0.6283185f, 0.45f, 2.35f, 0.03f, 0.05f, 46.0f, 1.2f, 22.0f, 24.0f, 68.0f, 2.65f, 1.7f, 5.0f, 0.92f, 0.55f, 34.0f, 16.0f, 18.0f, 72.0f, 36.0f, 5.0f, 3.15f, 1.05f, 0.95f, 1.10f, 16.0f, 47.0f, 2116.0f, 0.18f, 0.16f, 3.14159265f, -1.0f, 0.0f, 415.0f, 39321.0f};
+static float kLit590[43] = {1.0f, 2048.0f, 0.9f, 1.08f, 0.756f, 320.0f, 224.0f, 0.5f, 0.6283185f, 0.45f, 2.35f, 0.03f, 0.05f, 30.0f, 1.2f, 12.0f, 24.0f, 68.0f, 2.65f, 1.7f, 5.0f, 0.92f, 0.55f, 34.0f, 16.0f, 18.0f, 72.0f, 36.0f, 5.0f, 3.15f, 1.05f, 0.95f, 1.10f, 16.0f, 47.0f, 2116.0f, 0.18f, 0.16f, 3.14159265f, -1.0f, 0.0f, 415.0f, 39321.0f};
 #define NL590(i) (kLit590[i])
 static void __attribute__((noinline)) nightTri590(qword_t **pq, float x0, float y0, unsigned int z0, int a0,
                         float x1, float y1, unsigned int z1, int a1,
@@ -50606,6 +50617,7 @@ static void __attribute__((noinline)) nightCone590(qword_t **pq, float cx, float
     float ca = cosf(yaw), sa = sinf(yaw);
     float fx = ca, fy = sa;
     float rx = -sa, ry = ca;
+    { float camF590 = (viewEye[0]-cx)*fx + (viewEye[1]-cy)*fy; if (camF590 > k669[7] && camF590 < k669[6]) return; } // 669: Kamera frontal im Lichtkegel -> kein Wash
     float frontX = cx + fx * NL590(10), frontY = cy + fy * NL590(10);
     float wv[31][3];
     float vv[31][3];
@@ -50671,7 +50683,7 @@ static void __attribute__((noinline)) ring614(qword_t **pq,float x,float y,int r
 // Kameraparallele Gouraud-Faecher, Szenentiefe am Mittelpunkt, Rand transparent.
 static void __attribute__((noinline)) puff614(qword_t **pq,float x,float y,float z,float size,float stretch,int alpha,int blue) {
     float w[3]={x,y,z},v[3]; toView(w,v);
-    if(v[2]<NL590(2) || fabsf(v[0])>v[2]*NL590(3)+size || fabsf(v[1])>v[2]*NL590(4)+size) return;
+    if(v[2]<size+k669[0] || fabsf(v[0])>v[2]*k669[1]+size || fabsf(v[1])>v[2]*k669[2]+size) return; // 669
     float f=NL590(41)/v[2],cx=NL590(5)+v[0]*f,cy=NL590(6)-v[1]*f;
     unsigned int depth=gsZFromInvZSt524f(NL590(0)/v[2],NL590(42),0);
     float rx=f*size,ry=rx*stretch,px=cx+rx,py=cy;
@@ -50838,7 +50850,7 @@ static void __attribute__((noinline)) emitKoffer624(qword_t **pq) {
 static void __attribute__((noinline)) puff617(qword_t **pq,float x,float y,float z,float size,float stretch,int alpha) {
     // 617b: weiche Tropfen wie puff614, aber schaumiges Weiss-Cyan (210,238,255)
     float w[3]={x,y,z},v[3]; toView(w,v);
-    if(v[2]<NL590(2) || fabsf(v[0])>v[2]*NL590(3)+size || fabsf(v[1])>v[2]*NL590(4)+size) return;
+    if(v[2]<size+k669[0] || fabsf(v[0])>v[2]*k669[1]+size || fabsf(v[1])>v[2]*k669[2]+size) return; // 669
     float f=NL590(41)/v[2],cx=NL590(5)+v[0]*f,cy=NL590(6)-v[1]*f;
     unsigned int depth=gsZFromInvZSt524f(NL590(0)/v[2],NL590(42),0);
     float rx=f*size,ry=rx*stretch,px=cx+rx,py=cy;
@@ -51915,6 +51927,8 @@ static void __attribute__((noinline)) ladenlicht640Dress() {
             pb640.cen[0] = bx640 + ca640 * m640 - sa640 * vv640;
             pb640.cen[1] = doorY640 + sa640 * m640 + ca640 * vv640;
             pb640.cen[2] = czp640;
+            { float pdx640 = pb640.cen[0] - viewEye[0], pdy640 = pb640.cen[1] - viewEye[1];
+              if (pdx640 * pdx640 + pdy640 * pdy640 < k669[5]) continue; } // 669: Paneel-Nahguard
             pb640.ax0[0] = ca640; pb640.ax0[1] = sa640;
             pb640.ax1[0] = -sa640; pb640.ax1[1] = ca640;
             pb640.ax2[2] = 1.0f;
@@ -52619,7 +52633,7 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
         float d2_590 = dx590 * dx590 + dy590 * dy590;
         if (d2_590 > NL590(13) * NL590(13)) continue; // 644: sqrt erst im Nahbereich (Aussen-Grenze: Fade-Alpha dort < 3, kein Draw-Unterschied)
         float d590 = sqrtf(d2_590);
-        if (d590 < NL590(14)) continue;
+        if (d590 < k669[4]) continue; // 669: Kamera im Pool (10 m) -> Insel aus
         float gz590 = m.z + NL590(11);
         // 610: lift the pool above the junction's overlapping road decks.
         if(fabsf(m.x+k610[131])<k610[132] && fabsf(m.y+k610[133])<k610[132])
@@ -52690,7 +52704,8 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
 // automatisches Nacht-Fernlicht. GEQUAL-Test, kein Z-Schreiben, vor 578.
 static void __attribute__((noinline)) puff615(qword_t **pq, float x, float y, float z, float size, int alpha, int r, int g, int b) {
     float w[3] = {x, y, z}, v[3]; toView(w, v);
-    if (v[2] < k615[42]) return;
+    if (v[2] < size + k669[0]) return;
+    if (fabsf(v[0]) > v[2] * k669[1] + size || fabsf(v[1]) > v[2] * k669[2] + size) return; // 669
     float f = NL590(41) / v[2], cx = NL590(5) + v[0] * f, cy = NL590(6) - v[1] * f;
     unsigned int depth = gsZFromInvZSt524f(NL590(0) / v[2], NL590(42), 0);
     if (depth > 65535u) depth = 65535u;
@@ -52755,7 +52770,8 @@ static void __attribute__((noinline)) carSignals615(qword_t **pq) {
 // GEQUAL ohne Z-Schreiben; Pools strikt VOR emitContactShadows578 (Caller).
 static void __attribute__((noinline)) corona626(qword_t **pq, float x, float y, float z, float size, int alpha) {
     float w[3] = {x, y, z}, v[3]; toView(w, v);
-    if (v[2] < k626[20]) return;
+    if (v[2] < size + k669[0]) return;
+    if (fabsf(v[0]) > v[2] * k669[1] + size || fabsf(v[1]) > v[2] * k669[2] + size) return; // 669: Offscreen-Zentrum -> keine Riesenfaecher
     float f626 = NL590(41) / v[2], cx626 = NL590(5) + v[0] * f626, cy626 = NL590(6) - v[1] * f626;
     unsigned int depth626 = gsZFromInvZSt524f(NL590(0) / v[2], NL590(42), 0);
     depth626 = depth626 > 65407u ? 65535u : depth626 + 128u; // 580-Bias: Leuchtflaeche verdeckt Kern nicht
@@ -52800,7 +52816,7 @@ static void __attribute__((noinline)) lampHalo626(qword_t **pq) {
         n626++;
         float rPool626 = k626[4] * m.sz;
         if (rPool626 < k626[5]) rPool626 = k626[5]; else if (rPool626 > k626[6]) rPool626 = k626[6];
-        if (aPool626 >= 3) nightBlob590(pq, m.x, m.y, m.z + k626[15], rPool626, rPool626 * k626[9], 0, aPool626, 255, 178, 92, rPool626 * k626[8]);
+        if (aPool626 >= 3 && d2_626 >= k669[4] * k669[4]) nightBlob590(pq, m.x, m.y, m.z + k626[15], rPool626, rPool626 * k626[9], 0, aPool626, 255, 178, 92, rPool626 * k626[8]); // 669: Kamera im Pool -> Scheibe aus
         float rCor626 = k626[10] * m.sz;
         if (rCor626 < k626[11]) rCor626 = k626[11]; else if (rCor626 > k626[12]) rCor626 = k626[12];
         if (aCor626 >= 3) corona626(pq, m.x, m.y, m.z + k626[14] * m.sz, rCor626, aCor626);
