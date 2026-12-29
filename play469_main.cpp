@@ -1820,6 +1820,7 @@ static float playerX = kLab522SpawnX;
 static float playerY = kLab522SpawnY;
 // 650 (GP-neutral): Konstanten Dach-/Clip-Fix (VU-Guard-Kugel, Funnel-Wache, secSt-Hysterese)
 static volatile float k650[] __attribute__((section(".data"))) = {1.45f, 0.75f, 0.35f, 12.0f, 3600.0f, 4624.0f, 36100.0f, 29584.0f, 0.30f, 0.75f, 0.85f}; // 650b: [8] Schuerzen-Z-Abstand, [9] Gebaeude-Nebel-Distanzskala, [10] Gebaeude-Nebel-Obergrenze
+static volatile float k704[] __attribute__((section(".data"))) = {76.0f, 1.65f, 40.0f, 0.05f, 8.0f, -50.0f, 28.0f, -68.0f, -58.0f, 9.0f, 3.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}; // 704: [0] Gebaeude-Cull-Marge m, [1] Gebaeude-rad-Schwelle, [2] Fern-Haus-Cap (Doku), [3] Furchen-hz-Schwelle, [4] Furchen-Mindesthalbe, [5..8] Dorf-Sued-Rechteck x0,x1,y0,y1
 static int s_cnt650VuFall __attribute__((section(".bss")))= 0; // 650: VU-Guard-Fallbacks (vu551c-Log)
 static int s_cnt650Funnel __attribute__((section(".bss")))= 0; // 650: Funnel-Wachen-Verwerfungen (vu551c-Log)
 
@@ -33087,8 +33088,20 @@ static void skid611Tick(bool braking, float steer) { // 611: Bremsspur-Anker bei
     if (skid611State[2] > k681[2]) {
         float dlx = lqx - skid611State[3], dly = lqy - skid611State[4];
         float drx = rqx - skid611State[5], dry = rqy - skid611State[6];
-        if (dlx * dlx + dly * dly < T[25] * T[25] && drx * drx + dry * dry < T[25] * T[25]) return;
+        float dl2 = dlx * dlx + dly * dly, dr2 = drx * drx + dry * dry;
+        if (dl2 > k704[9] || dr2 > k704[9]) { skid611State[3] = lqx; skid611State[4] = lqy; skid611State[5] = rqx; skid611State[6] = rqy; skid611State[2] = k681[1]; return; } // 704B: Anker-Sprung (Teleport/Spawn) verwerfen statt Schmierband
+        if (dl2 < T[25] * T[25] && dr2 < T[25] * T[25]) return;
     }
+    { bool onRoad704 = false; // 704B: Bremsspuren nur auf Fahrbahn, nicht als Gras-Schleifband
+      for (int bi704 = 0; bi704 < numCpuBoxes; bi704++) {
+          const CpuBox *rb704 = &cpuBoxes[bi704];
+          if (rb704->hidden || rb704->texTop != TEX_ROAD478) continue;
+          float rdx704 = cx - rb704->cen[0], rdy704 = cy - rb704->cen[1];
+          if (rdx704 * rdx704 + rdy704 * rdy704 > rb704->rad * rb704->rad) continue;
+          float lx704 = rdx704 * rb704->ax0[0] + rdy704 * rb704->ax0[1], ly704 = rdx704 * rb704->ax1[0] + rdy704 * rb704->ax1[1];
+          if (fabsf(lx704) <= rb704->hx && fabsf(ly704) <= rb704->hy) { onRoad704 = true; break; }
+      }
+      if (!onRoad704) { skid611State[3] = lqx; skid611State[4] = lqy; skid611State[5] = rqx; skid611State[6] = rqy; skid611State[2] = k681[1]; return; } }
     int i = (int)skid611State[0];
     skid611Seg[i][0] = skid611State[2] > k681[2] ? skid611State[3] : lqx; skid611Seg[i][1] = skid611State[2] > k681[2] ? skid611State[4] : lqy;
     skid611Seg[i][2] = lqx; skid611Seg[i][3] = lqy;
@@ -39903,6 +39916,7 @@ static void boxSpatialBootHook() {
 static bool hallOccludes478 __attribute__((section(".bss")))=false;
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
+    if (b->hz < k704[3] && (b->hx > k704[4] || b->hy > k704[4]) && b->cen[0] > k704[5] && b->cen[0] < k704[6] && b->cen[1] > k704[7] && b->cen[1] < k704[8]) return false; // 704C: flache PAK-Furchenplatten im bebauten Dorf-Sued (Milch/TT) nicht mitzeichnen
     if (gPakGeoOk && s_ringBoxHi564 > s_ringBoxLo564 && b >= &cpuBoxes[s_ringBoxLo564] && b < &cpuBoxes[s_ringBoxHi564]) return false; // 564: PAK-Welt laeuft ueber den 180-m-Kernring hinaus; Ringwaende quer ueber Strassen/Felder entfallen (Fallback ohne PAK behaelt den Horizontschluss)
     bool isPlayer554 = false; // 554: Spieler-Boxen nie per Frustum-/Interior-Test verwerfen
     if (playerCpuStart >= 0 && playerCpuCount > 0) {
@@ -39943,6 +39957,7 @@ static bool cpuBoxVisible(const CpuBox *b) {
     else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 130.0f : (s_boxBudgetTight ? 145.0f : 165.0f); // 558a
     else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 145.0f : (s_boxBudgetTight ? 160.0f : 180.0f); // 558a
     else                maxD = kCullZ; // grosse Boxen: erst hinter Vollnebel ausblenden
+    if (r >= k704[1] || b->pattern == 47 || b->pattern == 49 || b->pattern == 50 || b->pattern == 51) maxD += k704[0]; // 704A: Gebaeude-Teile kohaerent bis 180+76 m, kein schwebendes L durch Einzel-Cull
     if (vz - r > maxD) return false;
     // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
     if (!isPlayer554) { // 554: Seiten-/Hoehen-Frustum und Interior-Cull gelten nicht fuer den Spieler
@@ -43381,8 +43396,8 @@ static void emitFarHouses510e() { // 510e: billige Fernstufe 224-300 m, eigener 
             if (!m->hidden && feat510IsFarHouse(m->meshId)) s_idx510e[s_cnt510e++] = i;
         }
     }
-    static int pickIdx510e[24];
-    static float pickD2_510e[24];
+    static int pickIdx510e[40];
+    static float pickD2_510e[40];
     int nPick510e = 0;
     for (int k = 0; k < s_cnt510e; k++) {
         int idx = s_idx510e[k];
@@ -43404,14 +43419,14 @@ static void emitFarHouses510e() { // 510e: billige Fernstufe 224-300 m, eigener 
         if (fabsf(vy) > vz * 0.65f) continue;
         if (interiorCulled(m->x, m->y, m->z, r)) continue;
         float d2 = dx * dx + dy * dy;
-        if (nPick510e >= 24 && d2 >= pickD2_510e[23]) continue;
-        int top510e = nPick510e < 24 ? nPick510e : 23;
+        if (nPick510e >= 40 && d2 >= pickD2_510e[39]) continue; // 704A: Fern-Haus-Cap 24->40 (geschlossene Dorf-Fernsich)
+        int top510e = nPick510e < 40 ? nPick510e : 39;
         int pos510e = top510e;
         while (pos510e > 0 && pickD2_510e[pos510e - 1] > d2) pos510e--;
         for (int j = top510e; j > pos510e; j--) { pickIdx510e[j] = pickIdx510e[j - 1]; pickD2_510e[j] = pickD2_510e[j - 1]; }
         pickIdx510e[pos510e] = idx;
         pickD2_510e[pos510e] = d2;
-        if (nPick510e < 24) nPick510e++;
+        if (nPick510e < 40) nPick510e++;
     }
     for (int k = 0; k < nPick510e; k++) emitFarHouse510(&cpuMeshes[pickIdx510e[k]]);
 }
@@ -52405,7 +52420,7 @@ static void emitSkid611(qword_t **pq) { // 611: Bremsspuren als laengliche Schat
             float x0 = skid611Seg[i][w * 4 + 0], y0 = skid611Seg[i][w * 4 + 1];
             float x1 = skid611Seg[i][w * 4 + 2], y1 = skid611Seg[i][w * 4 + 3];
             float dx = x1 - x0, dy = y1 - y0, ll = sqrtf(dx * dx + dy * dy);
-            if (ll < T[48]) continue;
+            if (ll < T[48] || ll > k704[10]) continue; // 704B: ueberlange Anker-Segmente nie als Schmierband zeichnen
             shadowBlob578(pq, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zz, ll * 0.5f + 0.14f, hw, atan2f(dy, dx), al, 0.85f, 0.0f);
         }
     }
