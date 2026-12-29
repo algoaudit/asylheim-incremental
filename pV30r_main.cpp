@@ -5793,6 +5793,18 @@ static volatile float k710[16] __attribute__((section(".data"))) = {
     -60.0f, -44.0f, 1.0f, 0.02f, 0.98f, 0.0001f, 0.0f, 0.0f, // 8..15 (14..15 Reserve)
 };
 
+// ---- 714 V104 VISUAL-POLISH F: k714 (GP-neutral, .data) ----
+// [0] Pass-Buch Mesh Hoehenoffset ueber HandR (0,84+0,05, Hand im Buch)
+// [1] Pass-Buch Mesh Voroffset ab HandR (Front gesamt 0,08 statt 0,36)
+// [2] F1-Reserve (tt-Brett: kein externer Emitter, s. BERICHT_714.md)
+// [3] Paket-Naht dx (Drittel von 2,6), [4] Paket-Luefter dx, [5] Nahtstaerke,
+// [6] Naht-Hoehe, [7] Naht-Mitten-z, [8] Luefterbreite, [9] Luefterhoehe,
+// [10] Luefter Basis-z, [11] Luefter z-Schritt, [12] Leisten-Tiefe,
+// [13] Bedienfeld-Rahmen Halbmass, [14] Kopfleisten-Breite, [15] Kopfleisten-z
+static volatile float k714[16] __attribute__((section(".data"))) = {
+    0.05f, 0.02f, 1.0f, 0.433f, 0.87f, 0.035f, 1.7f, 1.14f,
+    0.55f, 0.07f, 0.55f, 0.4f, 0.04f, 0.36f, 2.62f, 2.06f,
+};
 // ---- 685 V104/V105 DORFKERN-CHARME & KURIER-JOB: ort685/paket685/blumen685 ----
 // Alle neuen Floats in EINER .data-Tabelle k685 (GP-Schonung wie 666/670/683),
 // 0 neue .lit4-Werte, 0 neue GS-Texturen. ort685: niedersaechsisches
@@ -26572,17 +26584,19 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
     } else { // Mesh-Figur: Arme haengen, Requisiten an Gesicht/Haende/Bart
         for (int ci = 0; ci < 7; ci++) hideCpuBox(n->fig.cpu[ci]);
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes) cpuMeshes[n->fig.meshIdx].hidden = 0;
-        handRx = X + rx * k681[23] + fx * k681[51]; handRy = Y + ry * k681[23] + fy * k681[51]; handRz = k681[491]; // 535e
+        handRx = X + rx * k681[569] + fx * k681[56]; handRy = Y + ry * k681[569] + fy * k681[56]; handRz = k681[312]; // 714: Mesh-Hand gespiegelt zur gemessenen Linken (535e) statt Box-Brusthand
         handLx = X - rx * k681[569] + fx * k681[56]; handLy = Y - ry * k681[569] + fy * k681[56]; handLz = k681[312]; // 535e: Flasche in der Mesh-Hand (gemessen x0,17/z0,87)
     }
-    passSetBox535(passProp535[16], X + fx * (boxMode ? k681[58] : k681[563]), Y + fy * (boxMode ? k681[58] : k681[563]), k681[490], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[20] : k681[318], k681[291], k681[301]); // Bruststreifen am Torso (535e, Mesh front gemessen +0,117)
-    passSetBox535(passProp535[17], X + fx * (boxMode ? k681[58] : k681[563]), Y + fy * (boxMode ? k681[58] : k681[563]), k681[492], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[20] : k681[318], k681[291], k681[301]); // Bruststreifen am Torso (535e)
+    if (boxMode) { // 714: Bruststreifen nur im Box-Modus; im Mesh sind es schwebende Blau-Quads auf dem Torso
+        passSetBox535(passProp535[16], X + fx * k681[58], Y + fy * k681[58], k681[490], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[20], k681[291], k681[301]);
+        passSetBox535(passProp535[17], X + fx * k681[58], Y + fy * k681[58], k681[492], rx, ry, 0, fx, fy, 0, 0, 0, 1, k681[20], k681[291], k681[301]);
+    } else { hideCpuBox(passProp535[16]); hideCpuBox(passProp535[17]); }
     passSetBox535(passProp535[0], X + fx * (boxMode ? k681[20] : k681[570]), Y + fy * (boxMode ? k681[20] : k681[570]), boxMode ? k681[507] : k681[571], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[58] : k681[572], boxMode ? k681[56] : k681[567], boxMode ? k681[271] : k681[519]); // Vollbart am Kinn/Kiefer (535e, Mesh-Kopf gemessen: Kinn z1,438, front +0,098)
     passSetBox535(passProp535[15], X + fx * (boxMode ? k681[36] : k681[573]), Y + fy * (boxMode ? k681[36] : k681[573]), boxMode ? k681[574] : k681[575], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[280] : k681[576], boxMode ? k681[310] : k681[317], boxMode ? k681[577] : k681[578]); // Schnauzer Oberlippe (535e, front buendig +0,103)
     passSetBox535(passProp535[1], X - fx * (boxMode ? k681[579] : k681[339]), Y - fy * (boxMode ? k681[579] : k681[339]), boxMode ? k681[296] : k681[580], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[364] : k681[508], boxMode ? k681[272] : k681[581], boxMode ? k681[455] : k681[280]); // Haar hinten kurz/glatt (535e, Kopf-Halbbreite gemessen ~0,06)
     passSetBox535(passProp535[2], X + fx * (boxMode ? k681[20] : k681[573]) - rx * (boxMode ? k681[271] : k681[301]), Y + fy * (boxMode ? k681[20] : k681[573]) - ry * (boxMode ? k681[271] : k681[301]), boxMode ? k681[582] : k681[583], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[519] : k681[291], boxMode ? k681[295] : k681[274], boxMode ? k681[301] : k681[578]); // Auge (535e, Mesh-Gesicht gemessen)
     passSetBox535(passProp535[3], X + fx * (boxMode ? k681[20] : k681[573]) + rx * (boxMode ? k681[271] : k681[301]), Y + fy * (boxMode ? k681[20] : k681[573]) + ry * (boxMode ? k681[271] : k681[301]), boxMode ? k681[582] : k681[583], rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? k681[519] : k681[291], boxMode ? k681[295] : k681[274], boxMode ? k681[301] : k681[578]);
-    float pcx = handRx + fx * k681[23], pcy = handRy + fy * k681[23], pcz = handRz + k681[318];
+    float pcx = handRx + fx * (boxMode ? k681[23] : k714[1]), pcy = handRy + fy * (boxMode ? k681[23] : k714[1]), pcz = handRz + (boxMode ? k681[318] : k714[0]); // 714: Mesh-Buch an der Hand statt Brusthoehe
     float ca = cosf(k681[2]), sa = sinf(k681[2]); // Pass weiter aufgeklappt (535b)
     float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca;
     float nrx = fx * ca - fy * sa, nry = fx * sa + fy * ca;
@@ -49675,7 +49689,7 @@ static int seg628Mask(char c628) {
     if (c628 >= '0' && c628 <= '9') return segDig628[c628 - '0'];
     switch (c628) {
     case 'E': return 121; case 'S': return 109; case 'U': return 62; case 'P': return 115;
-    case 'R': return 115; case 'D': return 63; case 'I': return 6; case 'L': return 56;
+    case 'R': return 119; case 'D': return 191; case 'I': return 6; case 'L': return 56; // 714: R mit LR-Schenkel (119 wie P+Bit2), D mit Zusatzbit7 (191=63|128, s. segChar628)
     default: return 0;
     }
 }
@@ -49695,6 +49709,14 @@ static void segChar628(float cx, float cy, float cz, float yaw628, int mask628, 
         if (sg628 == 1 || sg628 == 5) dz628 = hh628 * k628[2];
         if (sg628 == 2 || sg628 == 4) dz628 = -hh628 * k628[2];
         box610(cx + ux628 * du628, cy + uy628 * du628, cz + dz628, sw628, t628, sh628, col628, yaw628, glow628);
+    }
+    if ((mask628 & 128) != 0) { // 714 D: breiter gesetzter Innenbalken (Stamm -0,055..+0,015) -> klar vs. 0/O (symmetrisch/duenn)
+        float duI714 = ht628 - cw628 * k628[2] + t628 + t628 * k628[2];
+        box610(cx + ux628 * duI714, cy + uy628 * duI714, cz, t628, t628, hh628 + hh628, col628, yaw628, glow628);
+    }
+    if (mask628 == 119) { // 714 R: Fuss-Schenkel unten rechts (LR-Segment + Fussstrich ab Mitte, buendig rechts) -> klar lesbares R statt P/A
+        float fw714 = cw628 * k628[2], duF714 = cw628 * k628[2] - fw714 * k628[2];
+        box610(cx + ux628 * duF714, cy + uy628 * duF714, cz + ht628 - hh628, fw714, t628, t628, col628, yaw628, glow628);
     }
 }
 static void __attribute__((noinline)) segText628(const char *text628, float duStart628, float fcx628, float fcy628, float fux628, float fuy628, float rz628, float fYaw628, RGBA col628, int gl628) {
@@ -55750,6 +55772,37 @@ static void __attribute__((noinline)) paket685Dress() {
 // je 8 Blueten rot/gelb/lila in 2 Reihen, z=0) und Holzbank mit
 // Ruecklehne (Sitz + 2 Lehnenplanken an 2 Pfosten, Beine) dazwischen,
 // Bankfront suedlich -y zum Dorf. Alles opak box610.
+// 714: 638-Paketstation (9,-11) optisch ausarbeiten: blanke Gelb-Flaechen
+// (Nord/West/Ost + Bedienfeld/Fachlinien Sued) bekommen dunkle Schrank-
+// naehte, Lueftungsschlitze und Kopfleiste als opake box610 (Outdoor-Pass
+// wie 689, kein X-Ray). Masse aus k638 + k714 (GP-neutral, .data).
+static void __attribute__((noinline)) emit714Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    RGBA dunkel714 = makeColor(32, 34, 38);
+    float cx714 = k638[0], cy714 = k638[1];
+    float hd714 = k638[11] * k681[2] + k714[12] * k681[2]; // Flaechenmitte Nord/Sued (0,32)
+    float hw714 = k638[10] * k681[2] + k714[12] * k681[2]; // Flaechenmitte West/Ost (1,32)
+    for (int s714 = -1; s714 <= 1; s714 += 2) { // Nord: Schranknaehte + Luefter
+        box610(cx714 + s714 * k714[3], cy714 + hd714, k714[7], k714[5], k714[12], k714[6], dunkel714);
+        box610(cx714 + s714 * hw714, cy714, k714[7], k714[12], k714[5], k714[6], dunkel714);
+    }
+    for (int s714 = -1; s714 <= 1; s714++) // Nord-Luefter (3 Schlitze)
+        box610(cx714 + s714 * k714[4], cy714 + hd714, k714[10], k714[8], k714[12], k714[9], dunkel714);
+    box610(cx714, cy714 - hd714, k714[15], k714[14], k714[12], k714[5] + k714[5], dunkel714); // Kopfleiste Sued
+    box610(cx714, cy714 + hd714, k714[15], k714[14], k714[12], k714[5] + k714[5], dunkel714); // Kopfleiste Nord
+    for (int v714 = 0; v714 < 3; v714++) { // West/Ost-Luefter (3 Schlitze je Seite)
+        float vz714 = k714[10] + v714 * k714[11];
+        box610(cx714 - hw714, cy714, vz714, k714[12], k714[8], k714[9], dunkel714);
+        box610(cx714 + hw714, cy714, vz714, k714[12], k714[8], k714[9], dunkel714);
+    }
+    for (int f714 = 0; f714 < 4; f714++) // Sued: Fachlinien dunkel verstaerkt (638-Basislinien)
+        box610(cx714 + k638[28] + f714 * k638[33], cy714 - hd714, k638[30] + k638[32] * k681[2], k638[29], k714[12], k638[32], dunkel714);
+    float px714 = cx714 + k638[15], pz714 = k638[17] + k638[20] * k681[2]; // Sued: Bedienfeld-Rahmen (Panel z0/Hohe = k638[17]/[20])
+    box610(px714, cy714 - hd714, pz714 + k714[13], k638[18] + k714[12] + k714[12], k714[12], k714[5], dunkel714);
+    box610(px714, cy714 - hd714, pz714 - k714[13], k638[18] + k714[12] + k714[12], k714[12], k714[5], dunkel714);
+    box610(px714 - k638[18] * k681[2] - k714[12] * k681[2], cy714 - hd714, pz714, k714[5], k714[12], k638[20] + k714[12] + k714[12], dunkel714);
+    box610(px714 + k638[18] * k681[2] + k714[12] * k681[2], cy714 - hd714, pz714, k714[5], k714[12], k638[20] + k714[12] + k714[12], dunkel714);
+}
 static void __attribute__((noinline)) blumen685Dress() {
     float t685[128];
     memcpy(t685, (const void *)(const float *)k685, sizeof(t685));
@@ -57229,6 +57282,7 @@ s_figTex548 = 0; // 548
     emit689Dressing(); // 689 tt689/weg689/box689 opak (box610, Outdoor-Pass)
     emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
     emit690Dressing(); // 690 flagge690/brett690 opak (box610, Outdoor-Pass)
+    emit714Dressing(); // 714 Paketstation-Details opak (box610, Outdoor-Pass)
     emit713Dressing(); // 713 Kirchenfenster/Portal opak (box610, Outdoor-Pass)
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
