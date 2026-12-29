@@ -2634,6 +2634,21 @@ static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WI
 // 609: Toleranzen fuer gemeinsame Dach-/Giebelkanten in Metern (Daten statt GP-Literale).
 static float gable609[7] = {0.03f,0.30f,0.20f,0.25f,0.025f,0.02f,0.4f};
 static int s_budget572=0; static unsigned int s_budgetTick572=0; // 572: Lazy-Suchbudget je Frame (cpu_ticks/9830 = 1/30s-Fenster)
+// 712: Nachtlicht-Politur + Fensterrahmen der 389-Fernform. k712 in .data (GP-neutral, keine neuen .lit4).
+// 0 Kegel-Alpha-Skale, 1 Nah-Apex-Skip (m ab Kamera hinter Apex), 2 Chase-Korridor-Laenge,
+// 3 Korridor-Halbbreite, 4 Korridor-Zusatzdaempfung, 5 Halo580-Alpha, 6 Halo580-Radius,
+// 7 Rahmen-Auslage ab Fenster-Ebene (m), 8 Rahmen-Streifenbreite (m), 9 Sohlbank-Tiefe unter Fenster (m),
+// 10 Sohlbank Ueberstand/Auslage (m), 11..26 Reserve, 27 Sockel-Mitten-z, 28 Sockel-Auslage,
+// 29 Sockel-Halbe (Band 0..0,66 m), 30 haus77-x, 31 Positions-Toleranz, 32 haus77-y,
+// 33 haus27-x, 34 haus27-y, 35 Reserve, 36 Halo-Nahgrenze (m), 37 Halo-Nahdaempfung,
+// 38..47 FIX2-Glowplatten: x1,y1,x2,y2,x3,z,hx,hy,hz,Toleranz.
+static volatile float k712[48] __attribute__((section(".data"))) = {
+    0.40f, 6.0f, 12.0f, 3.0f, 0.35f, 0.45f, 0.80f, 0.03f, 0.07f, 0.10f,
+    0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.33f, 0.03f, 0.33f,
+    -45.0f, 0.6f, -69.5f, -46.0f, 2.2f, 0.0f, 12.0f, 0.35f,
+    6.0f, -34.7f, 25.5f, -35.2f, -42.5f, 3.62f, 0.43f, 0.04f, 0.32f, 0.06f,
+};
 // ---- 703 P0-VISUAL-FIXES A (V104): Lampenkopf-Schrumpfung, Schild-Cluster-
 // Hide (8,-70), verwaiste Orange-Glow-Platten Dorfplatz + Strassenschild-Mesh.
 // Alle neuen Floats in EINER .data-Tabelle k703 (GP-Schonung wie 694),
@@ -2717,6 +2732,16 @@ static void publish473() {
         if (dx703 * dx703 + dy703 * dy703 <= k703[39]) mm703.hidden = 1;
     }
 
+    { // 712-FIX2: grelle Laternen-Glowplatten (255,194,102) ueber Baecker-Dach ausblenden (Armatur bleibt)
+        float plate712[3][3] = {{k712[38], k712[39], k712[43]}, {k712[40], k712[41], k712[43]}, {k712[42], k712[41], k712[43]}};
+        for (int i712 = 0; i712 < numCpuBoxes; i712++) {
+            CpuBox &b712 = cpuBoxes[i712];
+            if (!b712.glow || b712.hidden) continue;
+            if (fabsf(b712.hx - k712[44]) > k712[47] || fabsf(b712.hy - k712[45]) > k712[47] || fabsf(b712.hz - k712[46]) > k712[47]) continue;
+            for (int j712 = 0; j712 < 3; j712++)
+                if (fabsf(b712.cen[0] - plate712[j712][0]) < k712[47] && fabsf(b712.cen[1] - plate712[j712][1]) < k712[47] && fabsf(b712.cen[2] - plate712[j712][2]) < k712[47]) { b712.hidden = 1; break; }
+        }
+    }
     memcpy(s_pakLive408,s_pakStage408,sizeof(s_pakLive408));
     copyWindow473(cpuBoxes+PAK_BOX_WIN_START,s_pakStageBox408,s_pakStageB408*sizeof(CpuBox));
     copyWindow473(cpuMeshes+PAK_MESH_WIN_START,s_pakStageMesh408,s_pakStageM408*sizeof(CpuMeshInst));
@@ -43284,6 +43309,26 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         emitGable389(m, eaveX * m->sx, hxW * m->sx, hyW * m->sy, wallTop * m->sz, ridgeZ * m->sz,
                      roofR, roofG, roofB, roofTex, 206, 196, 182, wallTex); // 389-ferne
         emitHouseOpenings389(m, hx, hy); // 389-ferne
+        if (id == MESH_HOUSE_B_HD && ((fabsf(m->x - k712[30]) < k712[31] && fabsf(m->y - k712[32]) < k712[31]) || (fabsf(m->x - k712[33]) < k712[31] && fabsf(m->y - k712[34]) < k712[31]))) { // 712-FIX3v2: Rahmen/Sockel exakt auf den 389-Fensterkanten der Fernform
+            float fw712 = k712[8];
+            for (int fc712 = 0; fc712 < 4; fc712++) {
+                float off712 = (fc712 < 2 ? hy + 0.02f : hx + 0.02f) + k712[7];
+                float cWin712[3][2], zWin712[2];
+                int nWin712 = 0;
+                if (fc712 == 0) { cWin712[0][0] = -0.40f * m->sx; cWin712[0][1] = 0.60f * m->sx; cWin712[1][0] = 1.35f * m->sx; cWin712[1][1] = 2.35f * m->sx; nWin712 = 2; zWin712[0] = 1.05f * m->sz; zWin712[1] = 2.05f * m->sz; }
+                else if (fc712 == 1) { cWin712[0][0] = -2.35f * m->sx; cWin712[0][1] = -1.35f * m->sx; cWin712[1][0] = -0.50f * m->sx; cWin712[1][1] = 0.50f * m->sx; cWin712[2][0] = 1.35f * m->sx; cWin712[2][1] = 2.35f * m->sx; nWin712 = 3; zWin712[0] = 1.05f * m->sz; zWin712[1] = 2.05f * m->sz; }
+                else { cWin712[0][0] = -0.45f * m->sy; cWin712[0][1] = 0.45f * m->sy; nWin712 = 1; zWin712[0] = 1.10f * m->sz; zWin712[1] = 2.00f * m->sz; }
+                for (int wi712 = 0; wi712 < nWin712; wi712++) {
+                    float cw0 = cWin712[wi712][0], cw1 = cWin712[wi712][1];
+                    quadFace389(m, cy, sy, fc712, cw0 - fw712, cw0, zWin712[0], zWin712[1], off712, 215, 210, 200, tintR, tintG, tintB, 0, 0);
+                    quadFace389(m, cy, sy, fc712, cw1, cw1 + fw712, zWin712[0], zWin712[1], off712, 215, 210, 200, tintR, tintG, tintB, 0, 0);
+                    quadFace389(m, cy, sy, fc712, cw0 - fw712, cw1 + fw712, zWin712[1], zWin712[1] + fw712, off712, 215, 210, 200, tintR, tintG, tintB, 0, 0);
+                    quadFace389(m, cy, sy, fc712, cw0 - fw712, cw1 + fw712, zWin712[0] - fw712, zWin712[0], off712, 215, 210, 200, tintR, tintG, tintB, 0, 0);
+                    quadFace389(m, cy, sy, fc712, cw0 - k712[10], cw1 + k712[10], zWin712[0] - k712[9], zWin712[0], off712 + k712[10], 168, 162, 152, tintR, tintG, tintB, 0, 0);
+                }
+                quadFace389(m, cy, sy, fc712, (fc712 < 2 ? -hx : -hy), (fc712 < 2 ? hx : hy), k712[27] - k712[29], k712[27] + k712[29], off712, 112, 104, 96, tintR, tintG, tintB, 0, 0); // Sockelband buendig ueber volle Wandbreite
+            }
+        }
         return;
     }
     if (id == MESH_BARN) { // R16: Scheune 11.8 x 6.8 m, First 5.7 m
@@ -52648,10 +52693,11 @@ static void emitLampHalos580(qword_t **pq) {
         if (d580 > 46.0f || d580 < 1.2f) continue;
         if (shadowOccluded578(hx580, hy580, hz580)) continue; // hinter Haus/Stamm kein Halo
         float fade580 = d580 > 22.0f ? (46.0f - d580) / 24.0f : 1.0f;
-        int aCore580 = (int)(118.0f * amt580 * fade580);
+        int aCore580 = (int)(118.0f * amt580 * fade580 * k712[5]); // 712: Halo-Faecher weicher (Kopf/Pool bleiben)
+        if (d580 < k712[36]) aCore580 = (int)((float)aCore580 * k712[37]); // 712: Nahkappe gegen Faecher-Kloetze naher Laternen
         if (aCore580 < 3) continue;
         int aMid580 = aCore580 * 36 / 100;
-        float rOut580 = 0.95f * m.sz;
+        float rOut580 = 0.95f * m.sz * k712[6]; // 712
         if (rOut580 < 0.55f) rOut580 = 0.55f; else if (rOut580 > 1.7f) rOut580 = 1.7f;
         float rMid580 = rOut580 * 0.62f;
         float rCore580 = rOut580 * 0.30f;
@@ -52865,7 +52911,14 @@ static void __attribute__((noinline)) nightCone590(qword_t **pq, float cx, float
     float ca = cosf(yaw), sa = sinf(yaw);
     float fx = ca, fy = sa;
     float rx = -sa, ry = ca;
-    { float camF590 = (viewEye[0]-cx)*fx + (viewEye[1]-cy)*fy; if (camF590 > k669[7] && camF590 < k669[6]) return; } // 669: Kamera frontal im Lichtkegel -> kein Wash
+    float coneScale712 = k712[0];
+    { float camF590 = (viewEye[0]-cx)*fx + (viewEye[1]-cy)*fy; if (camF590 > k669[7] && camF590 < k669[6]) return; // 669: Kamera frontal im Lichtkegel -> kein Wash
+      float camS712 = (viewEye[0]-cx)*rx + (viewEye[1]-cy)*ry;
+      if (camF590 < NL590(40) && fabsf(camS712) < k712[3]) { // 712: Kamera hinter Fahrzeug (Chase/Naehe): Apex-Wash kappen
+          float behind712 = NL590(10) - camF590;
+          if (behind712 < k712[1]) return;
+          if (behind712 < k712[2] + NL590(10)) coneScale712 *= k712[4];
+      } }
     float frontX = cx + fx * NL590(10), frontY = cy + fy * NL590(10);
     float wv[31][3];
     float vv[31][3];
@@ -52873,14 +52926,14 @@ static void __attribute__((noinline)) nightCone590(qword_t **pq, float cx, float
     float sx[31], syv[31];
     unsigned int gv[31];
     int oc[31];
-    wv[0][0] = frontX; wv[0][1] = frontY; wv[0][2] = cz; va[0] = (float)aCore;
+    wv[0][0] = frontX; wv[0][1] = frontY; wv[0][2] = cz; va[0] = (float)aCore * coneScale712;
     for (int r = 0; r < 3; r++) {
         float bx = frontX + fx * kConeD590[r], by = frontY + fy * kConeD590[r];
         for (int c = 0; c < 5; c++) {
             int id = 1 + r * 5 + c;
             float off = kConeOff590[c] * kConeW590[r];
             wv[id][0] = bx + rx * off; wv[id][1] = by + ry * off; wv[id][2] = cz;
-            va[id] = (float)aCore * kConeA590[r] * kConeSide590[c];
+            va[id] = va[0] * kConeA590[r] * kConeSide590[c];
         }
     }
     for (int k = 16; k < 31; k++) { wv[k][0] = frontX; wv[k][1] = frontY; wv[k][2] = cz; va[k] = NL590(40); }
