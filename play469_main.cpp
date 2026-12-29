@@ -5932,6 +5932,62 @@ static volatile float k718[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 114..121 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,             // 122..127 Reserve
 };
+// ---- 729 V107 DORF-ATMOSPHAERE N: pav729 (gerahmter Holz-Schaukasten mit
+// 3 Dorf-Aushängen + INFO-Kopfband an neuer beiger Pavillon-Rückwand +
+// warme opake Deckenlampe unter dem pavillon683-Dach (99/-232)), bhf729
+// (deutsche gelb-blaue Abfahrtstafel mit ZUG-Schrift auf Doppelpfosten am
+// Bahnsteig HES-04-Nordteil (Frame522d4 u=-25,v=-0,5) + dunkelgrauer
+// Bahnsteig-Mülleimer daneben, rot-weiss gestreiftes Markisen-Vordach +
+// Holz-Verkaufstresen bündig am kiosk637-Ausgabefenster (333,5/-382)) und
+// kirch729 (2 dunkle Holz-Kirchenbänke mit Gusseisen-Füssen + schwarze
+// Schmiedelaterne auf der NW-Wiese am Kirchplatz, v=+16/+17,7 im
+// Kirchen-Frame k713, frei von spende718 (140/-238)).
+// Alle neuen Floats in EINER .data-Tabelle k729 (GP-Schonung wie
+// 718/719), 0 neue .lit4-Werte ausserhalb der Tabelle, 0 neue
+// GS-Texturen, keine neuen Globals mit Init => Delta (.sdata+.sbss) = 0 B.
+// Alle Festprops opak box610 im Outdoor-Pass, Nacht-Gate
+// nightAmt > k729[4] (0,15) nur opake Farben (kein Alpha/Blendband).
+static volatile float k729[146] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f, 0.15f, 3600.0f, // 0 null, 1 eins, 2 halb, 3 zwei, 4 Nacht-Gate, 5 Cull^2 (60 m, Reserve)
+    99.0f, -232.0f,                   // 6,7 pavillon683 Mitte x/y (k683[37,38])
+    1.45f, 2.76f, 0.08f, 0.12f, 2.09f, // 8..12 Rueckwand: Pfostenlinien-Versatz/Breite/Staerke/z0/Hoehe (buendig Podest-Oberkante/Lampenwuerfel-Unterkante 2,21)
+    2.20f, 1.44f, 1.42f, 0.10f, 0.18f, // 13..17 Schaukasten Rahmen: Breite/Hoehe/Mitten-z/Stiel-Breite/Tiefe (Front 0,18 vor Wandflucht)
+    1.05f, 0.16f, 0.04f, 1.35f, 2.00f, // 18..22 Stiel-Versatz/Riegel-Hoehe/Ruecktafel-Staerke/-Mittenversatz (y)/Breite
+    0.56f, 0.78f, 0.66f, 0.03f,       // 23..26 Aushang Breite/Hoehe/Schritt/Staerke (buendig Ruecktafel-Front)
+    0.44f, 0.20f, 0.16f, 0.42f,       // 27..30 Wanderkarte B/Ho/Hu, Textzeilen-Breite
+    0.035f, 0.03f, 1.30f, 0.04f,      // 31..34 Textzeilen-Hoehe, Deko-Staerke, Kopfband Breite/Staerke
+    0.028f, 0.15f, 0.04f, 0.36f,      // 35..38 INFO-Pixelmass/-Frontversatz/-Tiefe, Deckenlampen-Gehäuse B=T
+    0.16f, 2.40f, 0.28f, 0.05f,       // 39..42 Deckenlampe Gehaeuse-Hoehe/-Mitten-z (Oberkante 2,48 buendig Dach k683[49]-k683[50]/2), Diffusor B=T/Hoehe
+    2.295f, 1.41f, 0.06f, 0.16f,      // 43..46 Diffusor-Mitten-z, Wand-Suedflucht (Versatz), Deko-Rand, Zeilen-Schritt
+    0.06f,                            // 47 Terminbalken-Hoehe (Mitte-Aushang)
+    341.6801f, -375.2970f, 1.5708f, 0.25f, // 48..51 Abfahrtstafel x/y/Yaw (Frame522d4 u=-25,v=-0,5), Bahnsteig-Oberkante (k667[45])
+    1.60f, 1.15f, 1.85f, 0.05f,       // 52..55 Tafel Breite/Hoehe/z0, Ruecktafel-Staerke (Pfosten-Oberkante == Tafel-z0)
+    0.34f, 0.08f, 1.44f, 0.77f,       // 56..59 Kopfband Hoehe/Staerke, Blatt Breite/Hoehe (gelb)
+    0.14f, 1.20f, 0.07f, 0.05f,       // 60..63 Blatt-Staerke (0,06 Staffel vor Kopfband-Front), Fahrzeilen Breite/Hoehe/Staerke (buendig Blatt-Front)
+    2.44f, 0.16f, 0.05f, 0.13f,       // 64..67 oberste Zeile cz/Schritt, ZUG-Pixelmass/-Frontversatz
+    0.05f, 3.1416f, 0.55f, 0.09f,     // 68..71 ZUG-Tiefe, pi (Text-Yaw pi-Versatz), Pfosten-Versatz/Staerke
+    1.56f, 0.24f, 0.04f, 342.7301f,   // 72..75 Pfosten-Hoehe (0,29..1,85 buendig Fussplatte/Tafel-Unterkante), Fussplatte B=T/Hoehe, Muelleimer x (Frame u=-25,v=+0,55)
+    0.42f, 0.75f, 0.48f, 0.08f,       // 76..79 Muelleimer B=T/Hoehe (ab Bahnsteig), Rand B=T/Hoehe
+    0.30f, 0.03f,                     // 80,81 Muelleimer-Oeffnung B=T/Hoehe (buendig Rand-Oberkante)
+    333.5f, -382.0f, 0.95f, 0.60f,    // 82..85 Kiosk-Mitte x/y (k637[32,33]), Korpus-Halbtiefe (Suedflucht), Vordach-Tiefe
+    0.08f, 2.10f, 0.37f, 0.95f,       // 86..89 Vordach-Hoehe/-Mitten-z, Streifen-Schritt (=volle Breite, Stoss-an-Stoss), Stuetzen-Versatz
+    0.08f, 1.00f, 1.56f, -1.36f,      // 90..93 Stuetzen B=T/Hoehe/-Mitten-z (Thekenplatte 1,06 bis Vordach-Unterkante 2,06)/y-Versatz
+    1.80f, 0.48f, 0.08f, 1.10f,       // 94..97 Tresen-Platte (ueberhaengt Theken-Front um 0,04) Breite/Tiefe/Hoehe/-Mitten-z (buendig Theken-Oberkante + Fensterfront)
+    0.04f, 0.25f, 0.935f, 1.01f,      // 98..101 Tresen-Blende Staerke (Rueckflaeche buendig Theken-Front)/Hoehe/-Mitten-z, Fensterfront-Versatz ab Kiosk-Mitte (k637[45]/2+k637[50])
+    109.9908f, -216.2137f, 4.3373f, 2.80f, // 102..105 Bank-A x/y (Kirchen-Frame u=+5,4,v=+16 NW-Wiese), Yaw k713+pi (Front zur Kirche), Bank-Schritt (B = A + u*2,8 = u=+2,6), Yaw (k713[6]), Bank-Schritt u (B = A + u*2,8)
+    0.75f, 0.07f, 0.55f, 0.45f,       // 106..109 Seitenfuss u-Versatz/Eisen-Staerke/Front-Rueck-Tiefe/Hoehe (z=0)
+    0.3175f, 0.20f, 0.085f, 0.06f,    // 110..113 Fusszehe v-Versatz/u-Breite/v-Tiefe/Hoehe (buendig Seitenfuss, z=0)
+    1.90f, 0.13f, 0.15f, 0.475f,      // 114..117 Sitzlaenge, Sitzlatten-Tiefe/-Schritt, Sitz-Mitten-z
+    0.05f, 0.80f, -0.24f, 0.74f,      // 118..121 Sitz-Hoehe, Rueckenpfosten u-Versatz/v-Lage/-Mitten-z
+    0.48f, 1.53f, 0.05f, 0.11f,       // 122..125 Rueckenpfosten Hoehe, Lehnenlaenge (Pfosten-Innenfluchten), Lehnen-Staerke/-Hoehe
+    0.655f, 0.855f,                   // 126,127 Lehnen-Mitten-z unten/oben
+    107.8961f, -216.8935f, 0.26f, 0.18f, // 128..131 Laterne x/y (Kirchen-Frame u=+4,v=+17,7), Fuss B=T/Hoehe (z=0)
+    0.09f, 2.42f, 0.30f, 2.60f,       // 132..135 Mast B=T/Hoehe (0,18..2,60 buendig Fuss-Oberkante), Bodenplatte B=T/z0
+    0.06f, 0.20f, 0.28f, 0.34f,       // 136..139 Platten-Hoehe, Leuchtkern B=T/Hoehe (warm opak ab Nacht-Gate), Kopfplatte1 B=T
+    0.22f, 0.08f, 0.08f, 0.10f,       // 140..143 Kopfplatte2 B=T/Hoehe, Knauf B=T/Hoehe
+    0.04f, 0.12f,                     // 144,145 Eckstaebe B=T/Versatz (buendig Leuchtkern-Fluchten)
+};
+
 static float flohCd686 __attribute__((section(".bss"))) = 0.0f; // 686: Flohmarkt-Cooldown s
 // ---- 720 V106 TEMPO/ALTGLAS/EIERAUTOMAT: tempo720/altglas720/eier720 ----
 // Alle neuen Floats in EINER .data-Tabelle k720 (GP-Schonung wie
@@ -56472,6 +56528,198 @@ static void __attribute__((noinline)) emit718Dressing() {
     plakat718Dress();
     s_triSoftCap = triCapSave718; }
 }
+static RGBA col729(unsigned int w729) { union { RGBA c729; unsigned int v729; } u729; u729.v729 = w729; return u729.c729; } // 729: Farbwort (R,G,B,Alpha=255) wie makeColor, EE-schonend
+// 729-DRESSING: pav729 (beige Rueckwand-Neuling buendig zwischen den
+// pavillon683-Nordpfosten (Podest-Oberkante bis Lampenwuerfel-Unterkante)
+// mit gerahmtem Holz-Schaukasten davor: Stiele/Riegel/Ruecktafel/Kopfband
+// Tiefe 0,18 buendig an der Wand-Suedflucht, Ruecktafel 0,04 davor,
+// 3 Aushaenge buendig auf der Ruecktafel (Wanderkarte gruen/blau,
+// gelber Terminplan, weisser Aushang mit dunklen Zeilen), Deko-Fronten
+// 0,04 hinter der Rahmen-Front, INFO-Kopfband auf dem oberen Riegel
+// (text675Box-Stack-Text, Front -v: Yaw+pi/Seite +1 wie 723-Fix1) und
+// opake Deckenlampe buendig unter der Dach-Unterkante (nachts warm
+// leuchtend, tags dunkel)), bhf729 (klassische gelb-blaue
+// Abfahrtstafel: dunkelblaue Kopfbandtafel mit weissem ZUG
+// (Stack-Text, Front +v: Yaw+pi/Seite -1), gelbes Fahrplanblatt mit
+// 4 dunklen Zeilen buendig in Tiefenstaffel 0,06/0,05,
+// Doppelpfosten mit Fussplatten auf dem Bahnsteig (Oberkante ==
+// Tafel-Unterkante, kein Durchstoss), dunkelgrauer Bahnsteig-
+// Muelleimer daneben) + kiosk729 (6 rot-weiss gestreifte
+// Vordach-Segmente Stoss-an-Stoss buendig an der Kiosk-Suedfassade,
+// 2 Stuetzen buendig auf der Thekenplatte, Holz-Tresenplatte +
+// -blende buendig an der Fensterfront/Thekenplatte) und kirch729
+// (2 dunkle Holzbaenke: Gusseisen-Seitenfuesse z=0,
+// 3 Sitzlatten, Rueckenpfosten + 2 Lehnlatten buendig verbunden,
+// Front zur Kirche; schwarze Schmiedelaterne: Fuss/Mast/
+// Bodenplatte/warmer Leuchtkern/Kopfstufen/Knauf, alles
+// buendig gestapelt) - ALLES als opake box610 in EINER Funktion
+// dress729 mit EINER Stack-Kopie t729 aus k729 (EE-Codegroesse wie
+// 717; Geometrie bitgleich zur Elementliste im Validator). Aufruf
+// aus emit729Dressing im !hallOccludes478-Block nach
+// emit718Dressing (Guard strikt !playerInHall + GS_PLAY, LAB innen
+// sauber), Nacht-Gate nightAmt > k729[4] (0,15) nur opake Farben.
+static void dress729() {
+    float t729[146]; memcpy(t729, (const void *)(const float *)k729, sizeof(t729)); // 729: Stack-Kopie statt volatile-Reloads (EE-Codegroesse wie 717)
+    { // pav729: Schaukasten + Deckenlampe am pavillon683 (99/-232)
+    float cx729 = t729[6], cy729 = t729[7];
+    RGBA beige729 = col729(0xFFACD4E4u);
+    RGBA rahmen729 = col729(0xFF2A4460u);
+    box610(cx729, cy729 + t729[8], t729[11] + t729[12] * t729[2], t729[9], t729[10], t729[12], beige729, t729[0]); // Rueckwand beige (buendig)
+    float yFrame729 = cy729 + t729[44] - t729[17] * t729[2]; // Rahmen-Mitte y (Rueckseite buendig Wand-Suedflucht)
+    float railZ729 = (t729[14] - t729[19]) * t729[2]; // Riegel-Mittenversatz ab Rahmenmitte
+    float stileH729 = t729[14] - t729[19] - t729[19]; // Hoehe Stiele/Ruecktafel zwischen den Riegeln
+    float yBand729 = yFrame729 - t729[17] * t729[2] - t729[34] * t729[2]; // Kopfband-Mitte (buendig Riegel-Front)
+    for (int s729 = 0; s729 < 6; s729++) {
+        float sg729 = (s729 & 1) ? t729[1] : -t729[1];
+        int stil729 = (s729 < 2) ? 1 : 0;
+        float bx729 = stil729 ? cx729 + sg729 * t729[18] : cx729;
+        float by729 = (s729 == 4) ? cy729 + t729[21] : (s729 == 5) ? yBand729 : yFrame729;
+        float bz729 = (s729 == 2) ? t729[15] - railZ729 : (s729 == 3 || s729 == 5) ? t729[15] + railZ729 : t729[15];
+        RGBA fc729 = (s729 == 4) ? col729(0xFF24364Au) : (s729 == 5) ? col729(0xFF32541Eu) : rahmen729;
+        box610(bx729, by729, bz729, stil729 ? t729[16] : (s729 == 4) ? t729[22] : (s729 == 5) ? t729[33] : t729[13],
+               (s729 == 4) ? t729[20] : (s729 == 5) ? t729[34] : t729[17],
+               (stil729 || s729 == 4) ? stileH729 : t729[19], fc729, t729[0]); // Stiele/Riegel/Ruecktafel/Kopfband
+    }
+    char infoText729[5];
+    infoText729[0] = 'I'; infoText729[1] = 'N'; infoText729[2] = 'F'; infoText729[3] = 'O'; infoText729[4] = 0; // Stack-Text INFO (0 B .sdata)
+    text675Box(cx729, yFrame729, t729[15] + railZ729, t729[69], t729[1], infoText729, t729[35], t729[36], t729[37], col729(0xFFDCF0F5u)); // INFO-Schrift (Front -v: Yaw+pi/Seite +1, ungespiegelt)
+    float yPanel729 = cy729 + t729[21] - t729[20] * t729[2] - t729[26] * t729[2]; // Aushang-Mitte (buendig Ruecktafel-Front)
+    float yDeko729 = yPanel729 - t729[26] * t729[2] - t729[32] * t729[2]; // Deko-Mitte (buendig Aushang-Front)
+    for (int i729 = 0; i729 < 3; i729++) {
+        float px729 = cx729 + ((float)i729 - t729[1]) * t729[25];
+        RGBA blatt729 = (i729 == 0) ? col729(0xFFE6F0EEu) : (i729 == 1) ? col729(0xFF5AD6F4u) : col729(0xFFF0F6F6u);
+        box610(px729, yPanel729, t729[15], t729[23], t729[26], t729[24], blatt729, t729[0]); // Aushang (Karte/Terminplan/weiss)
+        if (i729 == 0) {
+            float mz729 = t729[15] + t729[24] * t729[2] - t729[45] - t729[28] * t729[2]; // Kartenfeld gruen (Mitte)
+            for (int j729 = 0; j729 < 2; j729++) {
+                float mh729 = j729 ? t729[29] : t729[28];
+                box610(px729, yDeko729, mz729, t729[27], t729[32], mh729, j729 ? col729(0xFFBE6E34u) : col729(0xFF4A9642u), t729[0]); // Wanderkarte gruen/blau
+                mz729 -= (mh729 + (j729 ? t729[28] : t729[29])) * t729[2] + t729[45];
+            }
+        }
+        for (int j729 = 0; j729 < 4; j729++) {
+            if (i729 == 2) {
+                float lz729 = t729[15] + t729[24] * t729[2] - t729[45] - t729[31] * t729[2] - (float)j729 * t729[46];
+                box610(px729, yDeko729, lz729, t729[30], t729[32], t729[31], col729(0xFF383434u), t729[0]); // Textzeile dunkel
+            }
+        }
+    }
+    int night729 = (nightAmt > t729[4]) ? 1 : 0;
+    RGBA diffus729 = night729 ? col729(0xFF6EC4FFu) : col729(0xFF788C96u);
+    float lz729 = t729[43] - t729[42] * t729[2]; // Diffusor-Unterkante (Stapel: Diffusor buendig Gehaeuse, Gehaeuse-Oberkante buendig Dach-Unterkante)
+    for (int j729 = 0; j729 < 2; j729++) {
+        float lw729 = j729 ? t729[38] : t729[41];
+        float lh729 = j729 ? t729[39] : t729[42];
+        box610(cx729, cy729, lz729 + lh729 * t729[2], lw729, lw729, lh729, j729 ? col729(0xFF282E34u) : diffus729, t729[0], j729 ? 0 : night729); // Diffusor warm opak + Gehaeuse dunkel
+        lz729 += lh729;
+    }
+    }
+    { // bhf729: Abfahrtstafel + Muelleimer (Bahnsteig HES-04) und Kiosk-Vordach/Tresen
+    float cx729 = t729[48], cy729 = t729[49], yw729 = t729[50];
+    float ca729 = t729[0], sa729 = t729[1]; // u laengs Bahnsteig (Nord), v Front nach West (Yaw pi/2 exakt: cos~0/sin~1)
+    float vx729 = -sa729, vy729 = ca729;
+    float plattZ729 = t729[54] + t729[53] * t729[2]; // Tafel-Mitten-z
+    float headCz729 = t729[54] + t729[53] - t729[56] * t729[2];
+    for (int j729 = 0; j729 < 3; j729++) {
+        float off729 = (j729 == 0) ? t729[0] : t729[55] * t729[2] + (j729 == 2 ? t729[60] : t729[57]) * t729[2]; // Front-Mitte (+v, buendig Ruecktafel-Front; Blatt 0,06 vor Kopfband-Front)
+        float cz729 = (j729 == 0) ? plattZ729 : (j729 == 2) ? t729[54] + t729[59] * t729[2] : headCz729;
+        RGBA tc729 = (j729 == 0) ? col729(0xFF342E2Cu) : (j729 == 2) ? col729(0xFF2DCDF5u) : col729(0xFF8C3A17u);
+        box610(cx729 + vx729 * off729, cy729 + vy729 * off729, cz729,
+               (j729 == 0) ? t729[52] : t729[58], (j729 == 0) ? t729[55] : (j729 == 2) ? t729[60] : t729[57],
+               (j729 == 0) ? t729[53] : (j729 == 2) ? t729[59] : t729[56], tc729, yw729); // Ruecktafel/Kopfband dunkelblau/Fahrplanblatt gelb
+    }
+    float rowOff729 = t729[55] * t729[2] + t729[60] + t729[63] * t729[2]; // Zeilen-Mitte (+v, buendig Blatt-Front)
+    for (int j729 = 0; j729 < 4; j729++) {
+        float rz729 = t729[64] - (float)j729 * t729[65];
+        box610(cx729 + vx729 * rowOff729, cy729 + vy729 * rowOff729, rz729, t729[61], t729[63], t729[62], col729(0xFF28201Eu), yw729); // Abfahrtszeile dunkel
+    }
+    char zugText729[4];
+    zugText729[0] = 'Z'; zugText729[1] = 'U'; zugText729[2] = 'G'; zugText729[3] = 0; // Stack-Text ZUG (0 B .sdata)
+    text675Box(cx729, cy729, headCz729, yw729 + t729[69], -t729[1], zugText729, t729[66], t729[67], t729[68], col729(0xFFF5F5F5u)); // ZUG-Schrift (Front +v: Yaw+pi/Seite -1, ungespiegelt)
+    for (int s729 = -1; s729 <= 1; s729 += 2) {
+        float sg729 = (float)s729 * t729[70];
+        float px729 = cx729 + ca729 * sg729, py729 = cy729 + sa729 * sg729;
+        float pz729 = t729[51]; // Stapel ab Bahnsteig-Oberkante: Fussplatte buendig Pfosten buendig Tafel-Unterkante
+        for (int k729 = 0; k729 < 2; k729++) {
+            float pw729 = k729 ? t729[71] : t729[73];
+            float ph729 = k729 ? t729[72] : t729[74];
+            box610(px729, py729, pz729 + ph729 * t729[2], pw729, pw729, ph729, k729 ? col729(0xFF6C6460u) : col729(0xFF3C3634u), yw729); // Fussplatte + Doppelpfosten Stahl
+            pz729 += ph729;
+        }
+    }
+    float bz729 = t729[51]; // Muelleimer-Stapel ab Bahnsteig-Oberkante
+    for (int j729 = 0; j729 < 3; j729++) {
+        float bw729 = (j729 == 0) ? t729[76] : (j729 == 1) ? t729[78] : t729[80];
+        float bh729 = (j729 == 0) ? t729[77] : (j729 == 1) ? t729[79] : t729[81];
+        RGBA bc729 = (j729 == 0) ? col729(0xFF3A3634u) : (j729 == 1) ? col729(0xFF2C2826u) : col729(0xFF121010u);
+        box610(t729[75], cy729, bz729 + bh729 * t729[2], bw729, bw729, bh729, bc729, t729[0]); // Muelleimer/Rand/Oeffnung dunkelgrau
+        bz729 += bh729;
+    }
+    float kx729 = t729[82], ky729 = t729[83];
+    float rand729 = ky729 - t729[84]; // Kiosk-Suedflucht (Korpus)
+    for (int i729 = 0; i729 < 6; i729++) {
+        float sx729 = kx729 + ((float)i729 - t729[3] - t729[2]) * t729[88];
+        RGBA str729 = (i729 & 1) ? col729(0xFFC6EEFAu) : col729(0xFF262CCDu);
+        box610(sx729, rand729 - t729[85] * t729[2], t729[87], t729[88], t729[85], t729[86], str729, t729[0]); // Vordach-Streifen rot/weiss
+    }
+    for (int s729 = -1; s729 <= 1; s729 += 2) {
+        float sg729 = (float)s729;
+        box610(kx729 + sg729 * t729[89], ky729 + t729[93], t729[92], t729[90], t729[90], t729[91], col729(0xFF322E2Cu), t729[0]); // Vordach-Stuetze (Thekenplatte bis Vordach)
+    }
+    for (int j729 = 0; j729 < 2; j729++) {
+        float ty729 = j729 ? ky729 - t729[101] - t729[95] + t729[98] * t729[2] : ky729 - t729[101] - t729[95] * t729[2]; // Platte/Blende (buendig Fensterfront/Thekenplatte)
+        box610(kx729, ty729, j729 ? t729[100] : t729[97], t729[94], j729 ? t729[98] : t729[95], j729 ? t729[99] : t729[96],
+               j729 ? col729(0xFF3E6E9Eu) : col729(0xFF5C94C6u), t729[0]); // Tresenplatte helles Holz / Tresenblende warmes Holz
+    }
+    }
+    { // kirch729: 2 Kirchenbaenke + Schmiedelaterne (NW-Wiese am Kirchplatz)
+    float ca729 = cosf(t729[104]), sa729 = sinf(t729[104]); // Bank-u / v-Front zur Kirche
+    float vx729 = -sa729, vy729 = ca729;
+    for (int b729 = 0; b729 < 2; b729++) {
+        float du729 = (float)b729 * t729[105];
+        float bcx729 = t729[102] + ca729 * du729, bcy729 = t729[103] + sa729 * du729;
+        for (int s729 = -1; s729 <= 1; s729 += 2) {
+            float sg729 = (float)s729;
+            float su729 = sg729 * t729[106];
+            box610(bcx729 + ca729 * su729, bcy729 + sa729 * su729, t729[109] * t729[2], t729[107], t729[108], t729[109], col729(0xFF2A2626u), t729[104], 0); // Seitenfuss Gusseisen (z=0)
+            float pu729 = sg729 * t729[119];
+            box610(bcx729 + ca729 * pu729 + vx729 * t729[120], bcy729 + sa729 * pu729 + vy729 * t729[120], t729[121], t729[107], t729[107], t729[122], col729(0xFF284260u), t729[104], 0); // Rueckenpfosten dunkles Holz
+        }
+        for (int j729 = -1; j729 <= 1; j729++) {
+            float jg729 = (float)j729 * t729[116];
+            box610(bcx729 + vx729 * jg729, bcy729 + vy729 * jg729, t729[117], t729[114], t729[115], t729[118], col729(0xFF325478u), t729[104], 0); // Sitzlatte (buendig Seitenfuesse)
+        }
+        for (int j729 = 0; j729 < 2; j729++) {
+            float lz729 = t729[126] + (float)j729 * (t729[127] - t729[126]);
+            box610(bcx729 + vx729 * t729[120], bcy729 + vy729 * t729[120], lz729, t729[123], t729[124], t729[125], col729(0xFF284260u), t729[104], 0); // Lehnenlatte (buendig Rueckenpfosten)
+        }
+    }
+    float lx729 = t729[128], ly729 = t729[129];
+    float dx729 = lx729 - viewEye[0], dy729 = ly729 - viewEye[1];
+    if (dx729 * dx729 + dy729 * dy729 <= t729[5]) {
+    RGBA eisen729 = col729(0xFF1E1A1Au);
+    int night729 = (nightAmt > t729[4]) ? 1 : 0;
+    RGBA kern729 = night729 ? col729(0xFF6EC4FFu) : col729(0xFF748A96u);
+    float zz729 = t729[0]; // Laternen-Stapel ab Boden (alles buendig gestapelt)
+    float lwA729[7], lhA729[7];
+    lwA729[0] = t729[130]; lwA729[1] = t729[132]; lwA729[2] = t729[134]; lwA729[3] = t729[137]; lwA729[4] = t729[139]; lwA729[5] = t729[140]; lwA729[6] = t729[143];
+    lhA729[0] = t729[131]; lhA729[1] = t729[133]; lhA729[2] = t729[136]; lhA729[3] = t729[138]; lhA729[4] = t729[136]; lhA729[5] = t729[142]; lhA729[6] = t729[143] * t729[3] * t729[2];
+    for (int j729 = 0; j729 < 7; j729++) {
+        float lw729 = lwA729[j729];
+        float lh729 = lhA729[j729];
+        box610(lx729, ly729, zz729 + lh729 * t729[2], lw729, lw729, lh729, (j729 == 3) ? kern729 : eisen729, t729[0], (j729 == 3) ? night729 : 0); // Stapelstufe (Kern warm opak nur nachts)
+        zz729 += lh729;
+    }
+    }
+    }
+}
+// 729-GESAMT Dressing: opaker Outdoor-Pass nach emit718Dressing.
+static void emit729Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    { int triCapSave729 = s_triSoftCap; s_triSoftCap = kTriBudget; // 729: wenige Tris aus der Silhouetten-Reserve (wie 718)
+    dress729();
+    s_triSoftCap = triCapSave729; }
+}
 // 717-DRESSING: notfall717 (Feuerwehr-Erste-Hilfe-Saeule mit weissem
 // Kreuz auf gruenem Kopffeld, "112"-Schrift aus glyphExtra703,
 // nachts hellgruen glow opak), blumen717 (Holzstand mit rot-weiss
@@ -59556,6 +59804,7 @@ s_figTex548 = 0; // 548
     emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
     emit690Dressing(); // 690 flagge690/brett690 opak (box610, Outdoor-Pass)
     emit718Dressing(); // 718 spende718/plakat718/sirene718 opak (box610, Outdoor-Pass)
+    emit729Dressing(); // 729 pav729/bhf729/kiosk729/kirch729 opak (box610, Outdoor-Pass)
     emit711Dressing(); // 711 Schulfenster/Tuerrahmen opak (box610, Outdoor-Pass)
     emit714Dressing(); // 714 Paketstation-Details opak (box610, Outdoor-Pass)
     emit713Dressing(); // 713 Kirchenfenster/Portal opak (box610, Outdoor-Pass)
