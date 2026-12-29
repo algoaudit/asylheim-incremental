@@ -5366,6 +5366,60 @@ static volatile float k723[72] __attribute__((section(".data"))) = {
     4.0f, 0.44f,                             // 65,66 Kollisionshuellen voll W/D: Stand quadratisch yaw-sicher / Weg-Mast
     3.1415927f, 0.06f, -0.08f, -0.58f, 0.42f, // 67 Pi (RAD yaw+Pi-Fix), 68 Reifen-Dicke (Fix2 Ring), 69 Tretlager-u, 70 Bike2-v, 71 Lenkerbreite
 };
+// ---- 731 V107 DORF-DETAILS P: wasch731 (blau-silbernes Tankstellen-
+// Waschportal (22/40, Yaw 0.394) auf der freien Flaeche N der Tankstelle:
+// 2 dunkle Bodenplatten (z=0), 2 breite silberne Staender buendig darauf,
+// blauer Querbalken buendig auf den Staender-Oberkanten (0 mm Spalt),
+// WASH-Schrift (text675Box-Stack-Text) buendig auf der Balkenfront (-v,
+// SE zur Regerstrasse), 2 dunkelblaue Buersten-Rollen haengen buendig
+// unter dem Balken (3 Baender gestapelt, Unterkante 0,55) und eine
+// gruene FREI-Signallampe buendig in dunklem Gehaeuse auf der Front),
+// schild731 (2 deutsche Tempo-50-Schilder: Reger West s=44 Suedverge
+// off 6,2 (-49,73/-30,00) und Reger Ost s=224 Nordverge off -6,2
+// (108,26/55,08); graue Bodenplatte z=0, Stahlmast endet buendig an der
+// Tafel-Unterkante (kein Durchstoss), rote Tafel + weisse Einsatztafel
+// buendig in Tiefenstaffel, schwarzes "50" via text675Box/glyphExtra703
+// mit buendiger Glyphen-Rueckflaeche) und hydr731 (2 rote Ueberflur-
+// hydranten auf grauer Bodenplatte: A Feuerwehr-Vorplatz (89/-292),
+// B Dorfplatz-NO-Rand (12/-16); Standzylinder/Kragen buendig gestapelt,
+// silberne Kupplungsdeckel links/rechts buendig am Zylinder, dunkel-
+// graue Stufenhaube + Kappe buendig) plus Feuerwehr-H-Schild (weiss,
+// roter Rand, dunkles "H", Rueckflaeche 0,04 vor der Frame522d4-Wand-
+// flucht u=10,70 bei v=6,2 frei zwischen Tor1 und Pfeiler).
+// Alle neuen Floats in EINER .data-Tabelle k731 (GP-Schonung wie
+// 723/729), 0 neue .lit4-Werte ausserhalb der Tabelle, 0 neue
+// GS-Texturen, keine neuen Globals mit Init => Delta (.sdata+.sbss) = 0 B.
+// Alle Festprops opak box610 im Outdoor-Pass, Nacht-Gate
+// nightAmt > k731[4] (0,15) nur opake Farben (kein Alpha/Blendband).
+static volatile float k731[89] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.15f,     // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate
+    22.0f, 40.0f, 0.394f,                 // 5,6,7 wasch731 Mitte x/y, Yaw (Reger-Richtung, Front -v SE)
+    1.9f, 0.95f, 0.75f, 0.08f,            // 8..11 Staender-u-Versatz, Bodenplatte Laenge/Tiefe/Hoehe (z=0)
+    0.55f, 0.45f, 2.42f,                  // 12..14 Staender Breite/Tiefe/Hoehe (0,08..2,50 buendig Platte/Balkensohle)
+    4.8f, 0.5f, 0.6f, 2.8f,               // 15..18 Querbalken Laenge/Dicke/Hoehe/Mitten-z (Unterkante 2,50 buendig)
+    0.09f, 0.03f,                         // 19,20 WASH-Pixelmass/-Dicke (text675Box, Stack-Text)
+    0.85f, 0.42f, 0.65f, 0.55f,           // 21..24 Buerste u-Versatz/B=T/Segment-Hoehe/Unterkante (Oberkante 2,50 buendig Balkensohle)
+    1.55f, 0.34f, 0.18f, 0.10f,           // 25..28 FREI-Gehaeuse u-Mitte/Breite/Hoehe/Dicke (Rueckflaeche buendig Balkenfront)
+    0.26f, 0.12f, 0.05f,                  // 29..31 FREI-Linse Breite/Hoehe/Dicke (buendig Gehaeuse-Front)
+    -49.7257f, -30.0022f, 0.5739473f,     // 32,33,34 schild731 West x/y, Reger-Yaw (s=44, off +6,2 Sued)
+    108.2566f, 55.0781f, 0.3262891f,      // 35,36,37 schild731 Ost x/y, Reger-Yaw (s=224, off -6,2 Nord)
+    1.5708f, 3.1416f,                     // 38,39 pi/2, pi (Text-Yaw-Versatz)
+    0.4f, 0.06f, 0.07f, 1.85f,            // 40..43 Fussplatte B=T/Hoehe (z=0), Mast B=T/Oberkante (== Tafel-Unterkante)
+    0.78f, 0.05f, 0.62f, 0.04f,           // 44..47 Rottafel B=H/Dicke, Weisstafel B=H/Dicke (buendig Staffel)
+    2.24f, 0.065f, 0.03f, 0.06f,          // 48..51 Tafel-Mitten-z, "50"-Pixelmass/-Dicke, Tafel-Frontversatz ab Mastmitte (Mast/2+Tafel/2)
+    89.0f, -292.0f, -0.4454f,             // 52,53,54 hydr731 A x/y/Yaw (Feuerwehr-Vorplatz, Frame522d4)
+    12.0f, -16.0f, 0.0f,                  // 55,56,57 hydr731 B x/y/Yaw (Dorfplatz-NO-Rand)
+    0.62f, 0.08f, 0.34f, 0.62f,           // 58..61 Bodenplatte B=T/Hoehe (z=0), Standzylinder B=T/Hoehe (buendig)
+    0.4f, 0.08f,                          // 62,63 Kragen B=T/Hoehe (buendig Zylinder-Oberkante 0,70)
+    0.12f, 0.16f, 0.22f, 0.23f, 0.41f,    // 64..68 Kupplungsdeckel u-Groesse/v-Groesse/Hoehe/u-Versatz (Zyl.-Flucht buendig)/Mitten-z
+    0.36f, 0.18f, 0.28f, 0.12f,           // 69..72 Haube1 B=T/Hoehe (buendig Kragen), Haube2 B=T/Hoehe
+    0.14f, 0.08f,                         // 73,74 Kappe B=T/Hoehe (buendig Haube2, Oberkante 1,16)
+    83.837f, -284.102f, -0.4454f,         // 75,76,77 Feuerwehr-Frame Ursprung x/y, Yaw (522d4, tu-Wandflucht u=10,70 s. Validator)
+    10.77f, 6.2f, 2.4f,                   // 78,79,80 H-Schild Frame-u/-v/-Mitten-z (Rueckflaeche 0,04 vor Wandflucht)
+    0.5f, 0.5f, 0.06f, 0.4f,              // 81..84 H-Rottafel Breite(v)/Hoehe/Dicke(u), Weisstafel Breite
+    0.4f, 0.05f, 0.055f, 0.03f,           // 85..88 Weisstafel Hoehe/Dicke, H-Pixelmass/-Dicke
+};
+
 // ---- 679 V101 STRASSEN-ATMOSPHAERE + DORF-MINISPIEL: leit679 (12 paarweise
 // deutsche Leitpfosten entlang der Landstrasse LAB<->Dorf auf der echten
 // PAK-Ribbon-Asphaltkette (Ribbon-Polyline geo679chain2 wie 678-Z,
@@ -57678,6 +57732,131 @@ static void __attribute__((noinline)) emit723Dressing() {
         }
     }
 }
+// 731-DRESSING: wasch731 (Tankstellen-Waschportal NO der Tankstelle:
+// Bodenplatten z=0, silberne Staender buendig, blauer Querbalken
+// buendig auf den Staender-Oberkanten, WASH-Schrift buendig auf der
+// Balkenfront (-v: Yaw+pi/Seite +1 wie 723-Fix1, Stack-Text), 2
+// Buersten-Rollen dunkelblau unter dem Balken haengend (Oberkante
+// buendig Balkensohle, 3 Baender buendig gestapelt), gruene
+// FREI-Lampe im Gehaeuse buendig auf der Balkenfront), schild731
+// (Tempo-50 an Reger West/Ost: Fussplatte z=0, Mast buendig an der
+// Tafel-Unterkante, Rot-/Weisstafel buendig in Tiefenstaffel vor dem
+// Mast, "50" schwarz buendig auf der Weisstafel-Front) und hydr731
+// (Ueberflurhydranten: Bodenplatte/Standzylinder/Kragen/Haube/Kappe
+// buendig gestapelt ab z=0, silberne Kupplungsdeckel buendig an den
+// Zylinder-Fluchten links/rechts) + Feuerwehr-H-Schild (Rott-/Weiss-
+// tafel buendig gestapelt, H buendig, Rueckflaeche 0,04 vor der
+// Frame522d4-Wandflucht) - ALLES als opake box610 in EINER Funktion
+// dress731 mit EINER Stack-Kopie t731 aus k731 (EE-Codegroesse wie
+// 729; Geometrie bitgleich zur Elementliste im Validator). Aufruf
+// aus emit731Dressing im !hallOccludes478-Block nach
+// emit723Dressing (Guard strikt !playerInHall + GS_PLAY, LAB innen
+// sauber), Nacht-Gate nightAmt > k731[4] (0,15) nur opake Farben.
+static void __attribute__((noinline)) dress731() {
+    float t731[89]; memcpy(t731, (const void *)(const float *)k731, sizeof(t731)); // 731: Stack-Kopie statt volatile-Reloads (EE-Codegroesse wie 729)
+    { // wasch731: Waschportal (22/40) N der Tankstelle
+    if (!cull670(t731[5], t731[6])) {
+    float cx731 = t731[5], cy731 = t731[6], yw731 = t731[7];
+    float ca731 = cosf(yw731), sa731 = sinf(yw731); // u laengs Reger, v Front -v (SE zur Strasse)
+    float vx731 = -sa731, vy731 = ca731;
+    for (int s731 = -1; s731 <= 1; s731 += 2) { // Bodenplatten + Seitenstaender (buendig gestapelt)
+        float sg731 = (float)s731 * t731[8];
+        float px731 = cx731 + ca731 * sg731, py731 = cy731 + sa731 * sg731;
+        box610(px731, py731, t731[11] * t731[2], t731[9], t731[10], t731[11], makeColor(44, 46, 52), yw731); // Bodenplatte dunkel (z=0)
+        box610(px731, py731, t731[11] + t731[14] * t731[2], t731[12], t731[13], t731[14], makeColor(168, 172, 178), yw731); // Seitenstaender silber (Oberkante = Balkensohle)
+    }
+    box610(cx731, cy731, t731[18], t731[15], t731[16], t731[17], makeColor(30, 90, 190), yw731); // Querbalken blau (buendig auf Staendern)
+    char washText731[5];
+    washText731[0] = 'W'; washText731[1] = 'A'; washText731[2] = 'S'; washText731[3] = 'H'; washText731[4] = 0; // Stack-Text WASH (0 B .sdata)
+    text675Box(cx731, cy731, t731[18], yw731 + t731[39], t731[1], washText731, t731[19], t731[16] * t731[2] + t731[20] * t731[2], t731[20], makeColor(245, 245, 245)); // WASH-Schrift (Front -v: Yaw+pi/Seite +1, ungespiegelt)
+    for (int s731 = -1; s731 <= 1; s731 += 2) { // 2 Buersten-Rollen haengend unter dem Balken (Baender buendig, Oberkante = Balkensohle)
+        float bu731 = (float)s731 * t731[21];
+        float bx731 = cx731 + ca731 * bu731, by731 = cy731 + sa731 * bu731;
+        float zz731 = t731[24];
+        for (int j731 = 0; j731 < 3; j731++) {
+            box610(bx731, by731, zz731 + t731[23] * t731[2], t731[22], t731[22], t731[23], (j731 & 1) ? makeColor(52, 110, 190) : makeColor(24, 58, 140), yw731); // Buerstenband dunkel/mittelblau
+            zz731 += t731[23];
+        }
+    }
+    int night731 = (nightAmt > t731[4]) ? 1 : 0;
+    float lx731 = cx731 + ca731 * t731[25] - vx731 * (t731[16] * t731[2] + t731[28] * t731[2]); // FREI-Gehaeuse (Rueckflaeche buendig Balkenfront)
+    float ly731 = cy731 + sa731 * t731[25] - vy731 * (t731[16] * t731[2] + t731[28] * t731[2]);
+    box610(lx731, ly731, t731[18], t731[26], t731[28], t731[27], makeColor(44, 46, 52), yw731); // FREI-Gehaeuse dunkel
+    float gx731 = cx731 + ca731 * t731[25] - vx731 * (t731[16] * t731[2] + t731[28] + t731[31] * t731[2]); // FREI-Linse (buendig Gehaeuse-Front)
+    float gy731 = cy731 + sa731 * t731[25] - vy731 * (t731[16] * t731[2] + t731[28] + t731[31] * t731[2]);
+    box610(gx731, gy731, t731[18], t731[29], t731[31], t731[30], night731 ? makeColor(80, 255, 140) : makeColor(46, 160, 84), yw731, night731); // FREI-Linse gruen (nachts hell opak)
+    }
+    }
+    { // schild731: Tempo-50 West (s=44 Sued) + Ost (s=224 Nord)
+    char zielText731[3];
+    zielText731[0] = '5'; zielText731[1] = '0'; zielText731[2] = 0; // Stack-Text 50 (0 B .sdata, Glyphen via glyphExtra703)
+    for (int i731 = 0; i731 < 2; i731++) {
+        int sb731 = i731 ? 35 : 32;
+        float cx731 = t731[sb731], cy731 = t731[sb731 + 1], rw731 = t731[sb731 + 2];
+        if (cull670(cx731, cy731)) continue;
+        float fo731 = i731 ? t731[1] : -t731[1]; // Frontnormal: West -u (WSW), Ost +u (ONO)
+        float nx731 = cosf(rw731) * fo731, ny731 = sinf(rw731) * fo731;
+        float yw731 = i731 ? rw731 + t731[38] : rw731 - t731[38]; // Tafel-Yaw (Front = -v der Box)
+        box610(cx731, cy731, t731[41] * t731[2], t731[40], t731[40], t731[41], makeColor(96, 98, 102), rw731); // Fussplatte grau (z=0)
+        box610(cx731, cy731, t731[41] + (t731[43] - t731[41]) * t731[2], t731[42], t731[42], t731[43] - t731[41], makeColor(110, 116, 122), rw731); // Mast Stahlgrau (Oberkante buendig Tafel-Unterkante)
+        float rx731 = cx731 + nx731 * t731[51], ry731 = cy731 + ny731 * t731[51];
+        box610(rx731, ry731, t731[48], t731[44], t731[45], t731[44], makeColor(214, 32, 38), yw731); // Rottafel (Rueckflaeche buendig Mastfront)
+        float wx731 = cx731 + nx731 * (t731[51] + t731[45] * t731[2] + t731[47] * t731[2]); // Weisstafel (buendig Rottafel-Front)
+        float wy731 = cy731 + ny731 * (t731[51] + t731[45] * t731[2] + t731[47] * t731[2]);
+        box610(wx731, wy731, t731[48], t731[46], t731[47], t731[46], makeColor(245, 245, 240), yw731); // Weisstafel weiss
+        text675Box(rx731, ry731, t731[48], yw731 + t731[39], t731[1], zielText731, t731[49], t731[45] * t731[2] + t731[47] + t731[50] * t731[2], t731[50], makeColor(18, 18, 20)); // "50"-Schrift schwarz (Front -v: Yaw+pi/Seite +1, buendig)
+    }
+    }
+    { // hydr731 A+B: Ueberflurhydranten + Feuerwehr-H-Schild
+    for (int i731 = 0; i731 < 2; i731++) {
+        int hb731 = i731 ? 55 : 52;
+        float cx731 = t731[hb731], cy731 = t731[hb731 + 1], yw731 = t731[hb731 + 2];
+        if (cull670(cx731, cy731)) continue;
+        float ca731 = cosf(yw731), sa731 = sinf(yw731); // u = Kupplungs-Achse links/rechts
+        float zz731 = t731[0]; // Hydranten-Stapel ab Boden (alles buendig)
+        for (int j731 = 0; j731 < 3; j731++) { // Bodenplatte / Standzylinder / Kragen (buendig gestapelt)
+            float bw731 = (j731 == 0) ? t731[58] : (j731 == 1) ? t731[60] : t731[62];
+            float bh731 = (j731 == 0) ? t731[59] : (j731 == 1) ? t731[61] : t731[63];
+            RGBA bc731 = (j731 == 0) ? makeColor(96, 98, 102) : (j731 == 1) ? makeColor(196, 42, 36) : makeColor(160, 36, 30);
+            box610(cx731, cy731, zz731 + bh731 * t731[2], bw731, bw731, bh731, bc731, yw731); // Platte grau / Zylinder rot / Kragen dunkelrot
+            zz731 += bh731;
+        }
+        for (int s731 = -1; s731 <= 1; s731 += 2) { // silberne Kupplungsdeckel links/rechts (Innenflaeche buendig Zylinder-Flucht)
+            float su731 = (float)s731 * t731[67];
+            box610(cx731 + ca731 * su731, cy731 + sa731 * su731, t731[68], t731[64], t731[65], t731[66], makeColor(178, 182, 188), yw731); // Kupplungsdeckel silber
+        }
+        for (int j731 = 0; j731 < 3; j731++) { // Stufenhaube dunkelgrau + Kappe (buendig auf dem Kragen)
+            float bw731 = (j731 == 0) ? t731[69] : (j731 == 1) ? t731[71] : t731[73];
+            float bh731 = (j731 == 0) ? t731[70] : (j731 == 1) ? t731[72] : t731[74];
+            RGBA bc731 = (j731 == 0) ? makeColor(52, 54, 58) : makeColor(38, 40, 44);
+            box610(cx731, cy731, zz731 + bh731 * t731[2], bw731, bw731, bh731, bc731, yw731); // Haube1/Haube2/Kappe dunkelgrau
+            zz731 += bh731;
+        }
+    }
+    { // Feuerwehr-H-Schild an der Frame522d4-Wand (tu=10,78-Torfront, Wandflucht u=10,70)
+    float ca731 = cosf(t731[77]), sa731 = sinf(t731[77]);
+    float ux731 = ca731, uy731 = sa731; // Frame-u (Wandnormale, SO)
+    float vx731 = -sa731, vy731 = ca731; // Frame-v (entlang Front, NO)
+    float rx731 = t731[75] + ux731 * t731[78] + vx731 * t731[79]; // Rottafel-Mitte
+    float ry731 = t731[76] + uy731 * t731[78] + vy731 * t731[79];
+    float yw731 = t731[77] + t731[38]; // Tafel-Yaw (Breite entlang Frame-v, Front = -v der Box = +u)
+    box610(rx731, ry731, t731[80], t731[81], t731[83], t731[82], makeColor(214, 32, 38), yw731); // Rottafel rot (Rueckflaeche 0,04 vor Wandflucht)
+    float wx731 = rx731 + ux731 * (t731[83] * t731[2] + t731[86] * t731[2]); // Weisstafel (buendig Rottafel-Front)
+    float wy731 = ry731 + uy731 * (t731[83] * t731[2] + t731[86] * t731[2]);
+    box610(wx731, wy731, t731[80], t731[84], t731[86], t731[85], makeColor(245, 245, 240), yw731); // Weisstafel weiss
+    char hText731[2];
+    hText731[0] = 'H'; hText731[1] = 0; // Stack-Text H (0 B .sdata)
+    text675Box(rx731, ry731, t731[80], yw731 + t731[39], t731[1], hText731, t731[87], t731[83] * t731[2] + t731[86] + t731[88] * t731[2], t731[88], makeColor(24, 24, 28)); // H-Schrift dunkel (Front -v der Box: Yaw+pi/Seite +1, buendig)
+    }
+    }
+}
+// 731-GESAMT Dressing: opaker Outdoor-Pass nach emit723Dressing.
+static void __attribute__((noinline)) emit731Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    { int triCapSave731 = s_triSoftCap; s_triSoftCap = kTriBudget; // 731: wenige Tris aus der Silhouetten-Reserve (wie 729)
+    dress731();
+    s_triSoftCap = triCapSave731; }
+}
 // 715 FIX4: LAB-Vorhof-Fusswege + West-Rasen-Weg als flache opake box610-Platten
 // (Outdoor-Pass, strikt !playerInHall(), Basis z=0 wie 685/690-Dressing, keine
 // Kollision - box610 registriert keine CpuBox). Hauptweg entlang der LAB-
@@ -59424,6 +59603,7 @@ s_figTex548 = 0; // 548
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit725Dressing(); // 725 Eingangsstufen/Fussmatten Sparkasse+Markt opak (box610, Outdoor-Pass)
     emit723Dressing(); // 723 weg723/stand723 opak (box610, Outdoor-Pass)
+    emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
