@@ -5841,6 +5841,55 @@ static volatile float k690[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 120..127 Reserve
 };
 
+// ---- 713 P1 POLITUR: Kirchenfenster/Portal + Flaggen-Glaettung + Ball-Rundung + LAB-UV ----
+// Alle neuen Floats in EINER .data-Tabelle k713 (GP-Schonung wie 690/711),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. Kirchenwerte bitgenau aus
+// buildKirche522d2-lit88 (Wand/Tuer/Zierplatten) und kVillageBuildings
+// (Mitte/Yaw/21,8x19,7) kopiert; LAB-Frame aus LAB522-lit623. Details
+// und alle Ableitungen in validate713.py (unabhaengige Nachrechnung).
+static volatile float k713[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f,                 // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m)
+    122.9f, -227.1f, 1.1957f,                  // 4,5,6 Kirche HES-01 Mitte x/y, Yaw (kVillageBuildings)
+    10.9f, 9.85f, 0.175f,                      // 7,8,9 halbe Laenge/Breite (21,8/19,7), halbe Wandstaerke (0,35)
+    0.29f, 0.36f, 0.40f,                     // 10..12 Mittenversatz Rahmen/Glas/Stab ab Wandmitte (Aussenplan +0,175; Zierplattenfront +0,24)
+    1.18f, 3.88f, 3.0f,                        // 13..15 Rahmen B/H/cz (Zierplatte 1,1x3,8 bei cz 3,0)
+    0.98f, 2.86f, 2.73f,                       // 16..18 Glas Hauptfenster B/H/cz
+    0.62f, 0.40f, 4.36f,                       // 19..21 Bogenstufe B/H/cz
+    0.34f, 0.28f, 4.70f,                       // 22..24 Bogenspitze B/H/cz
+    0.07f,                                     // 25 Stabstaerke (Mittel-/Querstab)
+    0.29f, 1.34f, 0.12f, 1.0f, 0.23f,          // 26..30 Sims Versatz/B/H/cz/Tiefe (Rueckseite am Aussenplan +0,175)
+    0.10f, 0.04f, 0.04f,                       // 31..33 Tiefen Rahmen/Glas/Stab
+    6.0f, 2.5f,                                // 34,35 Fenster-u der Langwaende (lit88 6,0), SW-v (lit88 2,5)
+    1.38f, 1.82f, 1.14f, 1.50f, 5.25f,          // 36..40 NE-Fenster Rahmen B/H, Glas B/H, cz (Zierplatte 1,3x1,7 bei 5,25)
+    1.14f, 0.24f, 2.6f, 0.14f,                 // 41..44 Portal Pilaster v/B/H/Tiefe
+    2.9f, 0.34f, 2.77f,                        // 45..47 Portal Sturz B/H/cz
+    1.6f, 0.30f, 3.09f, 0.12f,                 // 48..51 Portalgiebel B/H/cz/Tiefe
+    0.48f, 0.45f, 0.12f, 0.25f,                // 52..55 Flagge Segmentlaenge (0,03 Ueberlappung bei 0,45 Abstand), Phasenschritt/Segment, Yaw-Amp, Z-Bob-Faktor
+    0.40f, 0.38f,                               // 56,57 Ball Kubus B/C Mass (A = k684[26] 0,44)
+    0.20f, 0.72f, 1.25f,                       // 58..60 Ball Yaw-Versatz A/B/C ab Schul-Yaw k684[17]
+    0.20f, 0.05f, 0.18f, 0.05f, 0.01f,          // 61..65 Ball Flecke oben B/H, Seite B/Tiefe, Einlass (0,01)
+    -832.3f, 563.5f, 0.704626f, 0.709579f,     // 66..69 LAB-Mitte x/y, LAB-Frame cos/sin (LAB522-lit623)
+    -28.0f, 32.0f, -20.0f, 24.0f, 2.0f,        // 70..74 LAB-Rechteck uMin/uMax/vMin/vMax (Halle -23..26,8/-15..18,9 plus Rand), UV-Faktor
+    1.5707963f,                                // 75 pi/2 (Giebel-/Tuerfront-Yaw)
+    0.045f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 76 Fleck-Vorstand Seiten, 77..83 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 84..91 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 92..99 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 100..107 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 108..115 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 116..123 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, // 124..127 Reserve
+};
+
+// 713: LAB-Hallenrechteck im LAB522-Frame (Mitte 66..69, Rechteck 70..73):
+// nur Boxen im LAB-Campus bekommen lokal verdichtete UV-Kachelung (FIX4).
+static int labUv713(const CpuBox *b713) {
+    float dx713 = b713->cen[0] - k713[66], dy713 = b713->cen[1] - k713[67];
+    float u713 = dx713 * k713[68] + dy713 * k713[69];
+    float v713 = -dx713 * k713[69] + dy713 * k713[68];
+    if (u713 < k713[70] || u713 > k713[71] || v713 < k713[72] || v713 > k713[73]) return 0;
+    return 1;
+}
+
 static int privHausStufe  __attribute__((section(".bss")))= 0;
 
 static int privAutoStufe  __attribute__((section(".bss")))= 0;
@@ -41724,6 +41773,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     U[k478]=u478+u+0.31f*v; V[k478]=v478+v-0.23f*u;
                 }
             }
+            if (b->texTop != TEX_GRASS && b->texTop != TEX_ROAD478 && b->texTop != TEX_GRAVEL && b->texTop != TEX_ASPHALT && labUv713(b)) { for (int k713uv = 0; k713uv < 4; k713uv++) { U[k713uv] *= k713[74]; V[k713uv] *= k713[74]; } } // 713 FIX4: LAB-Kachel lokal halbiert (P1-15), Gras/Weg/Asphalt mit Weltphase unberuehrt
             float faceMax = 2.0f * (b->hx > b->hy ? b->hx : b->hy);
             int nx = 1, ny = 1;
             if (depthMean <= 12.0f && faceMax > 6.5f) {
@@ -41853,6 +41903,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
         if (f >= 2 && b->texSide >= 0) {
             if (tileTex497 != b->texSide) { float tile = texTileWorld[b->texSide]; tileTex497 = b->texSide; tileRuHy497 = (2.0f * b->hy) / tile; tileRuHx497 = (2.0f * b->hx) / tile; tileRv497 = (2.0f * b->hz) / tile; } // 497-TILECACHE
             float ru = faceAx[f] == 0 ? tileRuHy497 : tileRuHx497, rv = tileRv497;
+            if (b->texSide != TEX_WAND && b->texSide != TEX_GRAFFITI535 && labUv713(b)) { ru *= k713[74]; rv *= k713[74]; } // 713 FIX4: LAB-Seitenkachel lokal halbiert (P1-15), Wandbild/Graffiti-Einzelbild unberuehrt
             const float *tc0 = vc[fq[0]], *tc1 = vc[fq[1]];
             const float *tc2 = vc[fq[2]], *tc3 = vc[fq[3]];
             float U[4], V[4];
@@ -55698,12 +55749,19 @@ static void __attribute__((noinline)) tor684Dress() {
         float ny684 = cy684 + fv684 * k684[23] + vv684 * vo684;
         box610(nx684, ny684, k684[24] * k684[2], k684[25], k684[25], k684[24], netz684, k684[17]); // Netz-Staebe hinten
     }
-    float blx684 = cx684 - fu684 * k684[18], bly684 = cy684 - fv684 * k684[18];
+    float blx684 = cx684 - fu684 * k684[18], bly684 = cy684 - fv684 * k684[18]; // 713: Ballmitte unveraendert aus k684 (706-Versatz wandert mit)
     if (!(torCol684 & 4)) { addCollisionBox(blx684, bly684, k684[70], k684[70]); torCol684 |= 4; }
     RGBA schwarz684 = makeColor(24, 24, 28);
-    box610(blx684, bly684, k684[26] * k684[2], k684[26], k684[26], k684[26], weiss684, k684[17]); // Ball weiss
-    box610(blx684, bly684, k684[26] - k684[27] * k684[2], k684[27], k684[27], k684[27], schwarz684, k684[17]); // Ball-Fleck oben
-    box610(blx684 - fu684 * k684[26] * k684[2], bly684 - fv684 * k684[26] * k684[2], k684[26] * k684[2], k684[27], k684[27], k684[27], schwarz684, k684[17]); // Fleck Mundseite
+    float bywA684 = k684[17] + k713[58], bywB684 = k684[17] + k713[59], bywC684 = k684[17] + k713[60]; // 713: drei Ueberlagerte Kuben, je um Yaw-Schritt gedreht
+    box610(blx684, bly684, k684[26] * k684[2], k684[26], k684[26], k684[26], weiss684, bywA684); // 713: Ball-Kubus A weiss (0,44)
+    box610(blx684, bly684, k713[56] * k684[2], k713[56], k713[56], k713[56], weiss684, bywB684); // 713: Ball-Kubus B gedreht
+    box610(blx684, bly684, k713[57] * k684[2], k713[57], k713[57], k713[57], weiss684, bywC684); // 713: Ball-Kubus C gedreht
+    box610(blx684, bly684, k684[26] + k713[62] * k684[2] - k713[65], k713[61], k713[61], k713[62], schwarz684, bywA684); // 713: Fleck oben, eingelassen und vorragend
+    float bpd684 = k684[26] * k684[2] + k713[76]; // 713: Seitenfleck-Abstand ab Ballmitte
+    box610(blx684 - fu684 * bpd684, bly684 - fv684 * bpd684, k684[26] * k684[2], k713[64], k713[63], k713[63], schwarz684, k684[17]); // 713: Fleck Mundseite
+    box610(blx684 + fu684 * bpd684, bly684 + fv684 * bpd684, k684[26] * k684[2], k713[64], k713[63], k713[63], schwarz684, k684[17]); // 713: Fleck Rueckseite
+    box610(blx684 - vu684 * bpd684, bly684 - vv684 * bpd684, k684[26] * k684[2], k713[63], k713[64], k713[63], schwarz684, k684[17]); // 713: Fleck Seite minus-v
+    box610(blx684 + vu684 * bpd684, bly684 + vv684 * bpd684, k684[26] * k684[2], k713[63], k713[64], k713[63], schwarz684, k684[17]); // 713: Fleck Seite plus-v
 }
 static void __attribute__((noinline)) fitness684Dress() {
     float cx684 = k684[28], cy684 = k684[29], yaw684 = k684[30];
@@ -56042,12 +56100,12 @@ static void __attribute__((noinline)) flagge690Dress() {
         RGBA fc690 = st690 == 0 ? makeColor(18, 18, 18) : (st690 == 1 ? makeColor(220, 0, 0) : makeColor(255, 206, 0));
         float cz690 = k690[23] - (float)st690 * k690[24];
         for (int sg690 = 0; sg690 < 4; sg690++) {
-            float ph690 = gameClock * fq690 + (float)(sg690 + st690) * k690[32];
             float uo690 = k690[27] + ((float)sg690 + k690[2]) * k690[25];
+            float ph690 = gameClock * fq690 + (float)sg690 * k713[53]; // 713: Phase steigt je Segment sanft (Streifenversatz entfernt: Naehte fluchten in v/z)
             float vo690 = sinf(ph690) * am690 * ((float)sg690 + k690[2]) * k690[2];
-            float zz690 = cz690 + sinf(ph690) * am690 * k690[2];
-            float yw2 = yw690 + sinf(ph690 + k690[32]) * k690[33];
-            box610(cx690 + ca690 * uo690 + rx690 * vo690, cy690 + sa690 * uo690 + ry690 * vo690, zz690, k690[25], k690[26], k690[24], fc690, yw2); // Flaggensegment schwarz/rot/gold
+            float zz690 = cz690 + sinf(ph690) * am690 * k713[55]; // 713: Hoehenbob geglaettet
+            float yw2 = yw690 + cosf(ph690) * k713[54] * ((float)sg690 + k690[2]) * k690[2]; // 713: Yaw aus der Wellenableitung statt Phasenversatz
+            box610(cx690 + ca690 * uo690 + rx690 * vo690, cy690 + sa690 * uo690 + ry690 * vo690, zz690, k713[52], k690[26], k690[24], fc690, yw2); // 713: Segment mit Ueberlappung (Laenge 0,48 bei Abstand 0,45)
         }
     }
 }
@@ -56086,6 +56144,127 @@ static void __attribute__((noinline)) brett690Dress() {
     box610(cx690, cy690, k690[56], k690[49], k690[55], k690[51] + k690[51], holz690, yw690); // Firstbalken Holz
     int lamp690 = (nightAmt > k690[5]) ? 1 : 0;
     box610(cx690 - rx690 * k690[52], cy690 - ry690 * k690[52], k690[58], k690[57], k690[57], k690[57], makeColor(255, 214, 120), yw690, lamp690); // Abendlampe warm (glow nachts)
+}
+// 713-KIRCHE: hohe Schmalfenster mit Bogenstufen (heller Steinrahmen,
+// dunkelblaues Glas, Mittel-/Querstab, Steinsims) buendig auf den
+// echten Zierplatten von buildKirche522d2 (Langwaende u=+-6,0,
+// SW-Giebel v=+-2,5, NE ueber der Tuer) plus dunkles Holzportal an
+// der NE-Tuerfront. Die 522d2-Glaeser liegen in der Wand (Front
+// +0,10 gegen Aussenplan +0,175) und sind von aussen unsichtbar;
+// diese opaken box610-Paneele sitzen mit Rueckseite exakt auf der
+// Zierplattenfront (+0,24 ab Wandmitte), 0 Z-Fight. Alles opak
+// box610 im Outdoor-Pass (Aufruf nach emit690, Guard strikt
+// !playerInHall() + GS_PLAY + !hallOccludes478, LAB innen sauber).
+static void __attribute__((noinline)) box713(float x713, float y713, float z713, float w713, float d713, float h713, RGBA col713, float yaw713) {
+    CpuBox b713 = {}; // 713: wie box610, aber Direkt-Emission (s.u.)
+    b713.cen[0] = x713; b713.cen[1] = y713; b713.cen[2] = z713;
+    b713.hx = w713 * k713[2]; b713.hy = d713 * k713[2]; b713.hz = h713 * k713[2];
+    b713.ax0[0] = cosf(yaw713); b713.ax0[1] = sinf(yaw713); b713.ax0[2] = 0.0f;
+    b713.ax1[0] = -sinf(yaw713); b713.ax1[1] = cosf(yaw713); b713.ax1[2] = 0.0f;
+    b713.ax2[0] = 0.0f; b713.ax2[1] = 0.0f; b713.ax2[2] = 1.0f;
+    b713.rad = sqrtf(w713 * w713 + d713 * d713 + h713 * h713) * k713[2];
+    b713.texTop = -1; b713.texSide = -1; b713.col = col713; b713.colB = col713;
+    float dx713 = x713 - viewEye[0], dy713 = y713 - viewEye[1];
+    if (dx713 * dx713 + dy713 * dy713 > k713[3]) return; // 713: gleiche Distanzgrenze wie der Dress-Cull
+    float dz713 = z713 - viewEye[2];
+    float vz713 = dx713 * viewFwd[0] + dy713 * viewFwd[1] + dz713 * viewFwd[2];
+    if (vz713 + b713.rad < kNearZ) return;
+    float vx713 = dx713 * viewRight[0] + dy713 * viewRight[1] + dz713 * viewRight[2];
+    if (fabsf(vx713) > vz713 * 0.7711f + b713.rad * 1.27f) return; // 713: Frustum wie cpuBoxVisible
+    float vy713 = dx713 * viewUp[0] + dy713 * viewUp[1] + dz713 * viewUp[2];
+    if (fabsf(vy713) > vz713 * 0.5398f + b713.rad * 1.14f) return;
+    emitCpuBox(&b713); // 713: Direkt-Emission ohne interiorCulled (528b haelt Wandpaneele fuer Innenobjekte)
+}
+static void __attribute__((noinline)) kirche713Dress() {
+    float dx713 = k713[4] - viewEye[0], dy713 = k713[5] - viewEye[1];
+    if (dx713 * dx713 + dy713 * dy713 > k713[3]) return;
+    float eu713 = cosf(k713[6]), ev713 = sinf(k713[6]); // Kirchen-u-Achse (522d2: wx=x+u*cos-v*sin)
+    RGBA stein713 = makeColor(226, 222, 208);
+    RGBA glas713 = makeColor(36, 54, 88);
+    RGBA glasSt713 = makeColor(56, 76, 118);
+    RGBA holz713 = makeColor(74, 54, 36);
+    for (int s713 = -1; s713 <= 1; s713 += 2) {
+        float fs713 = (float)s713;
+        for (int i713 = -1; i713 <= 1; i713++) {
+            float uu713 = (float)i713 * k713[34];
+            float vf713 = fs713 * (k713[8] + k713[10]);
+            float wx713 = k713[4] + eu713 * uu713 - ev713 * vf713;
+            float wy713 = k713[5] + ev713 * uu713 + eu713 * vf713;
+            box713(wx713, wy713, k713[15], k713[13], k713[31], k713[14], stein713, k713[6]); // 713: Steinrahmen auf Zierplatte
+            float vg713 = fs713 * (k713[8] + k713[11]);
+            float gx713 = k713[4] + eu713 * uu713 - ev713 * vg713;
+            float gy713 = k713[5] + ev713 * uu713 + eu713 * vg713;
+            box713(gx713, gy713, k713[18], k713[16], k713[32], k713[17], glas713, k713[6]); // 713: hohes Schmalfenster dunkelblau
+            box713(gx713, gy713, k713[21], k713[19], k713[32], k713[20], glasSt713, k713[6]); // 713: Bogenstufe
+            box713(gx713, gy713, k713[24], k713[22], k713[32], k713[23], glasSt713, k713[6]); // 713: Bogenspitze
+            float vm713 = fs713 * (k713[8] + k713[12]);
+            float mx713 = k713[4] + eu713 * uu713 - ev713 * vm713;
+            float my713 = k713[5] + ev713 * uu713 + eu713 * vm713;
+            box713(mx713, my713, k713[18], k713[25], k713[33], k713[17], stein713, k713[6]); // 713: Mittelstab
+            box713(mx713, my713, k713[18], k713[16], k713[33], k713[25], stein713, k713[6]); // 713: Querstab
+            float vs713 = fs713 * (k713[8] + k713[26]);
+            float sx713 = k713[4] + eu713 * uu713 - ev713 * vs713;
+            float sy713 = k713[5] + ev713 * uu713 + eu713 * vs713;
+            box713(sx713, sy713, k713[29], k713[27], k713[30], k713[28], stein713, k713[6]); // 713: Steinsims (Rueckseite am Aussenplan)
+        }
+        { // SW-Giebelwand: Fenster wie Langwand, um eine Vierteldrehung versetzt
+            float vf713 = fs713 * k713[35];
+            float uf713 = -(k713[7] + k713[10]);
+            float wx713 = k713[4] + eu713 * uf713 - ev713 * vf713;
+            float wy713 = k713[5] + ev713 * uf713 + eu713 * vf713;
+            box713(wx713, wy713, k713[15], k713[13], k713[31], k713[14], stein713, k713[6] + k713[75]);
+            float ug713 = -(k713[7] + k713[11]);
+            float gx713 = k713[4] + eu713 * ug713 - ev713 * vf713;
+            float gy713 = k713[5] + ev713 * ug713 + eu713 * vf713;
+            box713(gx713, gy713, k713[18], k713[16], k713[32], k713[17], glas713, k713[6] + k713[75]);
+            box713(gx713, gy713, k713[21], k713[19], k713[32], k713[20], glasSt713, k713[6] + k713[75]);
+            box713(gx713, gy713, k713[24], k713[22], k713[32], k713[23], glasSt713, k713[6] + k713[75]);
+            float um713 = -(k713[7] + k713[12]);
+            float mx713 = k713[4] + eu713 * um713 - ev713 * vf713;
+            float my713 = k713[5] + ev713 * um713 + eu713 * vf713;
+            box713(mx713, my713, k713[18], k713[25], k713[33], k713[17], stein713, k713[6] + k713[75]);
+            box713(mx713, my713, k713[18], k713[16], k713[33], k713[25], stein713, k713[6] + k713[75]);
+            float us713 = -(k713[7] + k713[26]);
+            float sx713 = k713[4] + eu713 * us713 - ev713 * vf713;
+            float sy713 = k713[5] + ev713 * us713 + eu713 * vf713;
+            box713(sx713, sy713, k713[29], k713[27], k713[30], k713[28], stein713, k713[6] + k713[75]);
+        }
+    }
+    { // NE-Tuerfront: Fenster ueber der Tuer plus dunkles Holzportal
+        float uf713 = k713[7] + k713[10];
+        float wx713 = k713[4] + eu713 * uf713;
+        float wy713 = k713[5] + ev713 * uf713;
+        box713(wx713, wy713, k713[40], k713[36], k713[31], k713[37], stein713, k713[6] + k713[75]); // 713: Fassung ueber der Tuer
+        float ug713 = k713[7] + k713[11];
+        float gx713 = k713[4] + eu713 * ug713;
+        float gy713 = k713[5] + ev713 * ug713;
+        box713(gx713, gy713, k713[40], k713[38], k713[32], k713[39], glas713, k713[6] + k713[75]);
+        float um713 = k713[7] + k713[12];
+        float mx713 = k713[4] + eu713 * um713;
+        float my713 = k713[5] + ev713 * um713;
+        box713(mx713, my713, k713[40], k713[25], k713[33], k713[39], stein713, k713[6] + k713[75]);
+        box713(mx713, my713, k713[40], k713[38], k713[33], k713[25], stein713, k713[6] + k713[75]);
+        float up713 = k713[7] + k713[9] + k713[44] * k713[2]; // Pilastermitte: Rueckseite exakt am Aussenplan
+        for (int s713 = -1; s713 <= 1; s713 += 2) {
+            float vp713 = (float)s713 * k713[41];
+            float px713 = k713[4] + eu713 * up713 - ev713 * vp713;
+            float py713 = k713[5] + ev713 * up713 + eu713 * vp713;
+            box713(px713, py713, k713[43] * k713[2], k713[42], k713[44], k713[43], holz713, k713[6] + k713[75]); // 713: Portalpilaster Holz dunkel
+        }
+        float lx713 = k713[4] + eu713 * up713;
+        float ly713 = k713[5] + ev713 * up713;
+        box713(lx713, ly713, k713[47], k713[45], k713[44], k713[46], holz713, k713[6] + k713[75]); // 713: Portalsturz Holz
+        float ud713 = k713[7] + k713[9] + k713[51] * k713[2];
+        float epx713 = k713[4] + eu713 * ud713;
+        float epy713 = k713[5] + ev713 * ud713;
+        box713(epx713, epy713, k713[50], k713[48], k713[51], k713[49], holz713, k713[6] + k713[75]); // 713: Portalgiebel Holz
+    }
+}
+static void __attribute__((noinline)) emit713Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    int cap713 = s_triSoftCap; s_triSoftCap = kTriBudget; // 713: Kirchenfenster aus der Reserve (577-Muster)
+    kirche713Dress();
+    s_triSoftCap = cap713;
 }
 static void __attribute__((noinline)) emit690Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
@@ -57197,6 +57376,7 @@ s_figTex548 = 0; // 548
     emit689Dressing(); // 689 tt689/weg689/box689 opak (box610, Outdoor-Pass)
     emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
     emit690Dressing(); // 690 flagge690/brett690 opak (box610, Outdoor-Pass)
+    emit713Dressing(); // 713 Kirchenfenster/Portal opak (box610, Outdoor-Pass)
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
