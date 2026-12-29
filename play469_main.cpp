@@ -5367,6 +5367,60 @@ static volatile float k723[72] __attribute__((section(".data"))) = {
     4.0f, 0.44f,                             // 65,66 Kollisionshuellen voll W/D: Stand quadratisch yaw-sicher / Weg-Mast
     3.1415927f, 0.06f, -0.08f, -0.58f, 0.42f, // 67 Pi (RAD yaw+Pi-Fix), 68 Reifen-Dicke (Fix2 Ring), 69 Tretlager-u, 70 Bike2-v, 71 Lenkerbreite
 };
+// ---- 732 V107 DORF-DETAILS Q: fw732 (Feuerwehr-Halle HES-05, Frame522d4
+// Ursprung (83,837/-284,102), Yaw -0,4454, SO-Fassade Wandflucht u=10,70):
+// je Tor (v=3,5/11,0, Blatt u 10,69..10,87, Breite 3,8, Hoehe 3,6) dunkel-
+// rote Einfassung (2 Pfosten + Sturz + Schwelle, Rueckflaeche u=10,91 =
+// 0,04 vor Torfront) mit horizontalem Gliederungsstreifen (Rueckflaeche
+// 0,04 vor Torfront) und je 3 hellblau-grauen Tor-Lichtfenstern (Rueck-
+// flaeche u=10,95 = 0,08 vor Torfront, +4/+8-cm-Staffel), plus weisses
+// FEUERWEHR-Fassadenschild mit rotem Rahmen (Rueckflaeche 0,04 vor der
+// Front des 522d4-Schildbands u=11,00) mittig (v=7,25) ueber den Toren.
+// rast732: bodengegruendete Holz-Picknickbank-Kombination auf freier
+// Ost-Gruenflaeche (102/22: Tischplatte, 2 Sitzbaenke, 4 Tischbeine +
+// 4 Bankbeine + 2 Querlatten flush, alles ab z=0 bzw. buendig gestapelt)
+// und klassischer gelber Stand-Briefkasten am Bahnhof-Vorplatz
+// (340/-378, Front NW): schwarzer Fuss z=0, Pfosten buendig, gelber
+// Kasten + Dach buendig, dunkler Einwurfschlitz buendig auf der Front,
+// weisses Leerungszeiten-Schild (Rueckflaeche 0,04 vor Kastenfront) mit
+// 2 dunklen Zeilen buendig.
+// Alle neuen Floats in EINER .data-Tabelle k732 (GP-Schonung wie
+// 723/731), 0 neue .lit4-Werte ausserhalb der Tabelle, 0 neue
+// GS-Texturen, keine neuen Globals mit Init => Delta (.sdata+.sbss) = 0 B.
+// Alle Festprops opak box610 im Outdoor-Pass, Nacht-Gate
+// nightAmt > k732[4] (0,15) nur opake Farben (kein Alpha/Blendband).
+static volatile float k732[90] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.15f,     // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate
+    83.837f, -284.102f, -0.4454f,         // 5,6,7 fw732 Frame522d4 Ursprung x/y, Yaw (Feuerwehr HES-05)
+    1.5708f,                              // 8 pi/2 (Tafel-Yaw-Versatz)
+    3.5f, 11.0f,                          // 9,10 Tor1/Tor2 Frame-v (k681[43]/[49])
+    10.91f, 0.12f,                        // 11,12 Einfassungs-Rueckflaeche u (0,04 vor Torfront 10,87), Tiefe u
+    0.26f, 2.03f, 3.6f,                   // 13..15 Pfosten Breite(v)/Mittenversatz ab Torachse/Hoehe (z 0..3,60, Oberkante buendig Sturz-Unterkante)
+    0.26f, 3.6f, 4.32f,                   // 16..18 Sturz Hoehe(z 3,60..3,86)/Unterkante/Breite(v)
+    2.15f, 0.16f, 0.06f,                  // 19..21 Gliederungsstreifen Mitten-z/Hoehe/Tiefe u (Rueckflaeche 10,91)
+    10.95f, 0.06f,                        // 22,23 Torfenster-Rueckflaeche u (0,08 vor Torfront)/Tiefe u
+    0.72f, 0.34f, 3.15f, 1.15f,           // 24..27 Torfenster Breite(v)/Hoehe/Mitten-z/u-Versatz (je 3 je Tor)
+    3.8f, 0.18f,                          // 28,29 Torbreite(v) (Gliederung/Schwelle), Schwellen-Hoehe (z 0..0,18)
+    11.04f, 4.6f, 0.72f, 0.08f,           // 30..33 FEUERWEHR-Schild Rueckflaeche u (0,04 vor Schildband-Front 11,00), Rotrahmen B(v)/H/D(u)
+    4.775f, 4.28f, 0.48f, 0.06f,          // 34..37 Schildmitten-z, Weissplatte B(v)/H/D(u) (buendig Rot-Front)
+    7.25f, 0.07f, 0.03f,                  // 38..40 Schildmitte Frame-v (zwischen Toren), FEUERWEHR-Pixelmass/-Dicke (text675Box, Stack-Text)
+    3.1416f,                              // 41 pi (Text-Yaw)
+    102.0f, 22.0f, 0.0f,                  // 42,43,44 rast732 Picknickbank Mitte x/y, Yaw (Ost-Gruenflaeche)
+    1.8f, 0.9f, 0.74f, 0.06f,             // 45..48 Tischplatte Laenge/Breite/Tisch-Oberkante/Dicke (Unterkante 0,68)
+    1.8f, 0.28f, 0.62f, 0.45f, 0.05f,     // 49..53 Sitzbank Laenge/Tiefe/Mittenversatz v/Bank-Oberkante/Dicke (Unterkante 0,40)
+    0.72f, 0.09f, 0.68f, 0.4f,            // 54..57 Bein-u-Versatz/Bein-Kantenmass/Tischbein-Oberkante/Bankbein-Oberkante (buendig Platten-Unterkanten)
+    0.47f, 0.09f, 0.45f,                  // 58..60 Querlatte Laenge(v, buendig zwischen Tischbeinen)/Hoehe/Mitten-z
+    340.0f, -378.0f, -2.3562f,            // 61,62,63 Briefkasten Mitte x/y, Yaw (Front NW, Bahnhof-Vorplatz-Ost)
+    0.62f, 0.5f, 0.12f,                   // 64..66 Fuss Breite/Tiefe/Hoehe (schwarz, z=0..0,12)
+    0.16f, 0.62f,                         // 67,68 Pfosten Kantenmass/Oberkante (= Kasten-Unterkante, buendig)
+    0.58f, 0.42f, 0.62f, 0.78f,           // 69..72 Kasten Breite/Tiefe/Unterkante/Oberkante (buendig Pfosten, z 0,62..1,40)
+    0.66f, 0.5f, 0.08f,                   // 73..75 Dach Breite/Tiefe/Hoehe (buendig Kasten-Oberkante 1,40)
+    0.36f, 0.07f, 0.04f, 1.18f,           // 76..79 Einwurfschlitz Breite/Hoehe/Dicke (buendig Kasten-Front)/Mitten-z
+    0.34f, 0.22f, 0.03f, 0.88f, 0.04f,    // 80..84 Leerungsschild Breite/Hoehe/Dicke/Mitten-z/Rueckversatz vor Kastenfront (+0,04)
+    0.24f, 0.03f, 0.02f, 0.05f,           // 85..88 Schildzeilen Breite/Hoehe/Dicke (buendig Schild-Front)/z-Versatz zu Schildmitte
+    0.28f,                                // 89 Tischbein-v-Versatz
+};
+
 // ---- 731 V107 DORF-DETAILS P: wasch731 (blau-silbernes Tankstellen-
 // Waschportal (22/40, Yaw 0.394) auf der freien Flaeche N der Tankstelle:
 // 2 dunkle Bodenplatten (z=0), 2 breite silberne Staender buendig darauf,
@@ -58288,6 +58342,118 @@ static void __attribute__((noinline)) emit723Dressing() {
         }
     }
 }
+// 732-DRESSING: fw732 (Feuerwehr-Halle HES-05 an der Frame522d4-SO-
+// Fassade, Wandflucht u=10,70, Torfront u=10,87): je Tor dunkelrote
+// Einfassung (Pfosten/Sturz/Schwelle, Rueckflaeche 0,04 vor Torfront)
+// mit Gliederungsstreifen (Rueckflaeche 0,04 vor Torfront) und 3
+// hellblau-grauen Tor-Lichtfenstern (Rueckflaeche 0,08 vor Torfront,
+// nachts opak heller), weisses FEUERWEHR-Schild mit rotem Rahmen auf
+// dem 522d4-Schildband (Rueckflaeche 0,04 vor Bandfront, Text
+// text675Box-Stack-Text, Front -v der Tafelbox: Yaw+pi/Seite +1 wie
+// 731-H-Schild) - alles >=0,04 vor Wand/Torfront (0 Z-Fight).
+// rast732: Holz-Picknickbank (102/22, bodengegruendet: Tischbeine/
+// Bankbeine ab z=0 buendig unter den Platten, Querlatten buendig
+// zwischen den Tischbeinen) und gelber Stand-Briefkasten (340/-378,
+// schwarzer Fuss z=0, Pfosten/Kasten/Dach buendig gestapelt,
+// Einwurfschlitz buendig auf der Kastenfront, Leerungsschild-Weiss-
+// platte 0,04 vor der Kastenfront mit dunklen Zeilen buendig).
+// ALLES als opake box610 in EINER Funktion dress732 mit EINER
+// Stack-Kopie t732 aus k732 (EE-Codegroesse wie 731; Geometrie
+// bitgleich zur Elementliste im Validator). Aufruf aus
+// emit732Dressing im !hallOccludes478-Block nach emit723Dressing
+// (Guard strikt !playerInHall + GS_PLAY, LAB innen sauber),
+// Nacht-Gate nightAmt > k732[4] (0,15) nur opake Farben.
+static void __attribute__((noinline)) dress732() {
+    float t732[90]; memcpy(t732, (const void *)(const float *)k732, sizeof(t732)); // 732: Stack-Kopie statt volatile-Reloads (EE-Codegroesse wie 731)
+    int night732 = (nightAmt > t732[4]) ? 1 : 0;
+    if (!cull670(t732[5], t732[6])) { // fw732: Feuerwehr-SO-Fassade (Frame522d4)
+    float ca732 = cosf(t732[7]), sa732 = sinf(t732[7]);
+    float ux732 = ca732, uy732 = sa732; // Frame-u (Wandnormale, SO)
+    float vx732 = -sa732, vy732 = ca732; // Frame-v (entlang Front, NO)
+    float yw732 = t732[7] + t732[8]; // Tafel-Yaw (Breite entlang Frame-v, Front = -v der Box = +u)
+    float uFrame732 = t732[11] + t732[12] * t732[2]; // Einfassungs-Mitte u
+    float uGlied732 = t732[11] + t732[21] * t732[2]; // Gliederungs-Mitte u (Rueckflaeche wie Einfassung)
+    float uWin732 = t732[22] + t732[23] * t732[2]; // Torfenster-Mitte u (Rueckflaeche 0,04 vor Einfassungs-Rueckflaeche)
+    RGBA rahmen732 = makeColor(120, 28, 22), glied732 = makeColor(150, 34, 26);
+    RGBA fenster732 = night732 ? makeColor(190, 212, 228) : makeColor(150, 176, 196);
+    for (int i732 = 0; i732 < 2; i732++) { // je Hallentor (Blatt u 10,69..10,87, v Tor-+/-1,9, z 0..3,6)
+        float torV732 = i732 ? t732[10] : t732[9];
+        for (int s732 = -1; s732 <= 1; s732 += 2) { // 2 Pfosten der Einfassung (Rueckflaeche 0,04 vor Torfront)
+            float pv732 = torV732 + (float)s732 * t732[14];
+            box610(t732[5] + ux732 * uFrame732 + vx732 * pv732, t732[6] + uy732 * uFrame732 + vy732 * pv732, t732[15] * t732[2], t732[13], t732[12], t732[15], rahmen732, yw732); // Torpfosten dunkelrot (z=0 buendig)
+        }
+        box610(t732[5] + ux732 * uFrame732 + vx732 * torV732, t732[6] + uy732 * uFrame732 + vy732 * torV732, t732[17] + t732[16] * t732[2], t732[18], t732[12], t732[16], rahmen732, yw732); // Torsturz dunkelrot (Unterkante buendig Tor-Oberkante 3,60)
+        box610(t732[5] + ux732 * uFrame732 + vx732 * torV732, t732[6] + uy732 * uFrame732 + vy732 * torV732, t732[29] * t732[2], t732[28], t732[12], t732[29], rahmen732, yw732); // Torschwelle dunkelrot (z=0 buendig)
+        box610(t732[5] + ux732 * uGlied732 + vx732 * torV732, t732[6] + uy732 * uGlied732 + vy732 * torV732, t732[19], t732[28], t732[21], t732[20], glied732, yw732); // Gliederungsstreifen rot (Rueckflaeche 0,04 vor Torfront, zwischen 522d4-Baendern z=1,55/2,60)
+        for (int j732 = -1; j732 <= 1; j732++) { // 3 Tor-Lichtfenster je Tor (Rueckflaeche 0,08 vor Torfront)
+            float wv732 = torV732 + (float)j732 * t732[27];
+            box610(t732[5] + ux732 * uWin732 + vx732 * wv732, t732[6] + uy732 * uWin732 + vy732 * wv732, t732[26], t732[24], t732[23], t732[25], fenster732, yw732, night732); // Torfenster hellblau-grau (nachts opak hell)
+        }
+    }
+    { // FEUERWEHR-Schild mittig ueber den Toren auf dem 522d4-Schildband (Front u=11,00, z 4,35..5,20)
+    float uRot732 = t732[30] + t732[33] * t732[2]; // Rotrahmen-Mitte u (Rueckflaeche 0,04 vor Bandfront)
+    float rx732 = t732[5] + ux732 * uRot732 + vx732 * t732[38];
+    float ry732 = t732[6] + uy732 * uRot732 + vy732 * t732[38];
+    box610(rx732, ry732, t732[34], t732[31], t732[33], t732[32], makeColor(199, 25, 38), yw732); // Rotrahmen rot
+    float uWeiss732 = uRot732 + t732[33] * t732[2] + t732[37] * t732[2];
+    box610(t732[5] + ux732 * uWeiss732 + vx732 * t732[38], t732[6] + uy732 * uWeiss732 + vy732 * t732[38], t732[34], t732[35], t732[37], t732[36], makeColor(245, 245, 240), yw732); // Weissplatte weiss (buendig Rot-Front)
+    char fwText732[10];
+    fwText732[0] = 'F'; fwText732[1] = 'E'; fwText732[2] = 'U'; fwText732[3] = 'E'; fwText732[4] = 'R'; fwText732[5] = 'W'; fwText732[6] = 'E'; fwText732[7] = 'H'; fwText732[8] = 'R'; fwText732[9] = 0; // Stack-Text FEUERWEHR (0 B .sdata; U/W via glyphExtra703)
+    text675Box(rx732, ry732, t732[34], yw732 + t732[41], t732[1], fwText732, t732[39], t732[33] * t732[2] + t732[37] + t732[40] * t732[2], t732[40], makeColor(178, 30, 32)); // FEUERWEHR-Schrift dunkelrot (Front -v der Box: Yaw+pi/Seite +1, buendig Weiss-Front)
+    }
+    }
+    if (!cull670(t732[42], t732[43])) { // rast732: Holz-Picknickbank (102/22, Ost-Gruenflaeche)
+    float cx732 = t732[42], cy732 = t732[43], yw732 = t732[44];
+    float ca732 = cosf(yw732), sa732 = sinf(yw732); // u laengs Tisch, v quer (Bankseite)
+    float vx732 = -sa732, vy732 = ca732;
+    box610(cx732, cy732, t732[47] - t732[48] * t732[2], t732[45], t732[46], t732[48], makeColor(178, 142, 92), yw732); // Tischplatte Holz hell (Oberkante 0,74)
+    for (int s732 = -1; s732 <= 1; s732 += 2) { // 2 Sitzbaenke + 4 Bankbeine (Beine z=0 buendig Bank-Unterkante)
+        float sg732 = (float)s732 * t732[51];
+        float bx732 = cx732 + vx732 * sg732, by732 = cy732 + vy732 * sg732;
+        box610(bx732, by732, t732[52] - t732[53] * t732[2], t732[49], t732[50], t732[53], makeColor(158, 122, 76), yw732); // Sitzbank Holz mittel (Oberkante 0,45)
+        for (int q732 = -1; q732 <= 1; q732 += 2) { // Bankbeine
+            float qu732 = (float)q732 * t732[54];
+            box610(bx732 + ca732 * qu732, by732 + sa732 * qu732, t732[57] * t732[2], t732[55], t732[55], t732[57], makeColor(112, 84, 52), yw732); // Bankbein Holz dunkel (z=0)
+        }
+    }
+    for (int s732 = -1; s732 <= 1; s732 += 2) { // 4 Tischbeine (z=0 buendig Tischplatten-Unterkante) + 2 Querlatten buendig zwischen ihnen
+        float su732 = (float)s732 * t732[54];
+        float px732 = cx732 + ca732 * su732, py732 = cy732 + sa732 * su732;
+        for (int q732 = -1; q732 <= 1; q732 += 2) { // Tischbeine je Seite
+            float qv732 = (float)q732 * t732[89];
+            box610(px732 + vx732 * qv732, py732 + vy732 * qv732, t732[56] * t732[2], t732[55], t732[55], t732[56], makeColor(112, 84, 52), yw732); // Tischbein Holz dunkel (z=0)
+        }
+        box610(px732, py732, t732[60], t732[55], t732[58], t732[59], makeColor(128, 98, 60), yw732); // Querlatte Holz (Innenflaechen buendig Tischbein-Fluchten)
+    }
+    }
+    if (!cull670(t732[61], t732[62])) { // rast732: gelber Stand-Briefkasten (340/-378, Bahnhof-Vorplatz, Front NW)
+    float cx732 = t732[61], cy732 = t732[62], yw732 = t732[63];
+    float ca732 = cosf(yw732), sa732 = sinf(yw732);
+    float fx732 = sa732, fy732 = -ca732; // Frontnormale (-v der Box): NW zum Vorplatz
+    box610(cx732, cy732, t732[66] * t732[2], t732[64], t732[65], t732[66], makeColor(44, 46, 52), yw732); // Fuss schwarz (z=0)
+    box610(cx732, cy732, t732[66] + (t732[68] - t732[66]) * t732[2], t732[67], t732[67], t732[68] - t732[66], makeColor(44, 46, 52), yw732); // Pfosten schwarz (buendig Fuss-Oberkante/Kasten-Unterkante)
+    box610(cx732, cy732, t732[71] + t732[72] * t732[2], t732[69], t732[70], t732[72], makeColor(245, 196, 52), yw732); // Kasten gelb (Post-Gelb)
+    box610(cx732, cy732, t732[71] + t732[72] + t732[75] * t732[2], t732[73], t732[74], t732[75], makeColor(222, 172, 40), yw732); // Dach gelb dunkler (buendig Kasten-Oberkante)
+    float sx732 = cx732 + fx732 * (t732[70] * t732[2] + t732[78] * t732[2]);
+    float sy732 = cy732 + fy732 * (t732[70] * t732[2] + t732[78] * t732[2]);
+    box610(sx732, sy732, t732[79], t732[76], t732[78], t732[77], makeColor(28, 30, 34), yw732); // Einwurfschlitz dunkel (Rueckflaeche buendig Kasten-Front)
+    float px732 = cx732 + fx732 * (t732[70] * t732[2] + t732[84] + t732[82] * t732[2]);
+    float py732 = cy732 + fy732 * (t732[70] * t732[2] + t732[84] + t732[82] * t732[2]);
+    box610(px732, py732, t732[83], t732[80], t732[82], t732[81], makeColor(245, 245, 240), yw732); // Leerungsschild weiss (Rueckflaeche 0,04 vor Kasten-Front)
+    for (int s732 = -1; s732 <= 1; s732 += 2) { // 2 dunkle Schildzeilen (Rueckflaeche buendig Schild-Front)
+        float lz732 = t732[83] + (float)s732 * t732[88];
+        float lo732 = t732[70] * t732[2] + t732[84] + t732[82] + t732[87] * t732[2];
+        box610(cx732 + fx732 * lo732, cy732 + fy732 * lo732, lz732, t732[85], t732[87], t732[86], makeColor(44, 44, 48), yw732); // Schildzeile dunkel
+    }
+    }
+}
+// 732-GESAMT Dressing: opaker Outdoor-Pass nach emit723Dressing.
+static void __attribute__((noinline)) emit732Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    { int triCapSave732 = s_triSoftCap; s_triSoftCap = kTriBudget; // 732: wenige Tris aus der Silhouetten-Reserve (wie 731)
+    dress732();
+    s_triSoftCap = triCapSave732; }
+}
 // 731-DRESSING: wasch731 (Tankstellen-Waschportal NO der Tankstelle:
 // Bodenplatten z=0, silberne Staender buendig, blauer Querbalken
 // buendig auf den Staender-Oberkanten, WASH-Schrift buendig auf der
@@ -60159,6 +60325,7 @@ s_figTex548 = 0; // 548
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit725Dressing(); // 725 Eingangsstufen/Fussmatten Sparkasse+Markt opak (box610, Outdoor-Pass)
     emit723Dressing(); // 723 weg723/stand723 opak (box610, Outdoor-Pass)
+    emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
