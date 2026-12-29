@@ -206,6 +206,7 @@ static int hpcmReadFile(void *ctx, unsigned char *buf, int want) {
 static const float kLit594[] = {0.0f,0.015f,0.005f,0.25f,0.31f,0.06f,0.55f,0.38f,0.12f,0.85f,1.45f,0.02f,0.03f,1.0f,2.0f,0.004f,7.0f,0.012f,9.0f,0.008f,1.4f,0.0028f,0.95f,0.0022f,0.32f,3.14159265f,0.35f,0.18f,0.64f,0.04f,0.16f,0.055f,0.255f,0.145f,0.075f,0.07f,0.095f,0.065f,0.025f,0.63f,0.265f,0.325f,0.7f,0.070f,0.8f,0.51f,0.335f,0.345f,0.045f,0.115f,0.112f,0.10f,0.17f,0.13f,0.100f,0.033f,0.031f,0.42f,0.5f,0.4f,0.45f,0.028f,0.058f,0.024f,0.029f,0.027f,0.046f,0.041f,0.035f,0.020f,0.20f,0.030f,0.014f,0.011f,0.010f,0.034f,0.022f,0.006f,0.013f,0.65f,0.50f,0.350f,0.110f,0.05f,0.036f,0.3f,0.30f,1.1f,1.5f,0.6f,0.11f,0.060f,0.15f,0.24f,0.75f,0.085f,1.2f,0.016f,0.052f,0.026f,0.155f,0.078f,0.238f,0.044f,0.074f,0.003f,0.08f,0.92f,0.28f,0.032f,0.038f,0.018f,0.056f,0.068f,0.105f,0.175f,0.023f,0.050f,0.240f,0.80f,0.22f,0.40f,0.040f,0.021f,0.60f,0.300f,0.190f,0.150f,0.260f,0.140f,0.34f,0.54f,0.197f,0.205f,0.002f,0.042f,0.017f,0.064f,0.072f,0.009f,0.126f,0.062f,0.178f,0.195f,0.165f,0.275f,0.52f,0.56f,1.30f,6.2831853f,1.35f,15.0f,5.0f,0.9f,0.001f,12.0f,900.0f,1450.0f,320.0f,224.0f,128.0f,0.68f,255.0f,127.0f,220.0f,16.0f,32768.0f,3.0f,256.0f,1000.0f,0.08727f,28.0f,160.0f,3.5f,100.0f,80.0f,1.6f,0.27f,0.0001f,99.0f,4.5f,0.01f,13.2f,7.2f,6.0f,10.0f,13.0f,7.84f,4.6f,11.0f,7.5f,41.4f,20.0f,25.2f,3.61f,0.70f,4.4f,0.98f,0.00000001f,640.0f,448.0f,4.8f,0.2f,14.2f,6.2f,6.8f,7.1f,8.2f,11.7f,35.4f,28.6f,2.2f,32.0f,26.0f,14.0f,16.5f,58.0f,22.0f,53.8f,124.0f,4.0f,21.5f,334.0f,409.5f,40.0f,44.0f,21.4f,19.8f,56.0f,45.2f,43.4f,66.0f,35.0f,54.0f,29.7f,26.3f,35.7f,45.7f,45.0f,41.0f,2.6f,8.0f,7.8f,6.76f,12.25f,2.5f,30.0f,18.0f,2.1f,1.7f,90.0f,39.8f,1.9f,4.9f,8.6f,2.4f,1.69f,180.0f,50.0f,5.76f,3.6f,4.84f,1.3f,19.5f,2.3f,0.999f,830.4351f,562.8288f,825.0780f,567.6559f,1.8f,5.5f,2.8f,5.2f,1.36f,1.13f,1.57f,1.705f,0.82f,1.40f,9.817477f,10.47198f,60.0f,4.2f,3.1f,0.0025f,0.0005f,8.72665f,9999.0f,9000.0f,1.25f,1.12f,0.09f,0.76f,0.36f,1.00f,0.14f,2.18f,0.27712813f,1.52f,1.17f,0.48f,1.37f,1.05f,0.90f,1.14f,0.26f,1.09f,1.22f,0.94f,1.18f,1.34f,1.10f,0.62f,0.44f,1.20f,1.28f,1.16f,0.72f,1.08f,1.15f,0.0003f,3.25f,0.85f,0.6f}; // 594 GP-Kur: Literale der 594-Funktionen tabelliert (GP-Fenster der Ship-ELF, wie V82-lit4)
 static volatile float k661[4] __attribute__((section(".data"))) = {110.0f, 1.0f, 115.0f, 0.0f}; // 661: [0] Bulli-Basis-Top km/h (Stock, Motorstufen-Mult separat) [1] Waden-Fuelllicht sunK-Anteil [2] Bulli-Absolutkappe km/h [3] Reserve
 static volatile float k665[20] __attribute__((section(".data"))) = {0.85f, 300.0f, 13.9f, 7.9f, 0.18f, 3000.0f, 1000.0f, 6500.0f, 195.0f, 85.0f, 0.001f, 187.0f, 215.0f, 166.0f, 182.0f, 27.0f, 69.0f, 174.0f, 0.0f, 0.0f}; // 665: [0] Waden-Knoechel-Zusatzfloor [1] bz-Vollbereich mm [2] Hallenwand-u-Bound [3] Hallenwand-v-Bound [4] Pullback-t-Min [5] Orange-Guard Breite (Pool-Einh.) [6] Orange-Guard Hoehe [7] Orange-Guard gz-Decke [8] Orange-Guard cvR-Min [9] Orange-Guard G-B-Min [10] Pullback-Achsen-Epsilon [11] WadenUV-b14-uMin [12] b14-uMax [13] b14/b18-vMin [14] b14-vMax [15] b18-uMin [16] b18-uMax [17] b18-vMax [18..19] Reserve
+static volatile float k709[24] __attribute__((section(".data"))) = {0.86f, 0.38f, 0.58f, 0.62f, 0.055f, 0.04f, 0.03f, 24.0f, 1.35f, 1.05f, 20.0f, 200.0f, 0.001f, 0.10f, 2.0f, 7.1428f, 1.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}; // 709: [0] Flare-Gate cos(cam,sunH) [1] Flare-Alpha-Skalierung [2] Flare-Groessen-Skalierung [3] Blueten-Groessen-Skalierung [4..6] Blueten-Jitter u/v/z [7] Horizont-Warmband-Fade px [8] Waden-Floor sunK-Anteil [9] Waden-Knoechel-Zusatz [10..11] FlareQuad-Fenster px [12] Epsilon [13] Flare-Sonnenhoehen-Min [14] Zwei (Jitter-Mitte) [15] Gate-Norm 1/(1-[0]) [16] Kranz-Spreizung [17..23] Reserve
 static void hpcmInit(HpcmDec *d, HpcmReadFn fn, void *ctx) {
     d->read = fn;
     d->ctx = ctx;
@@ -39294,7 +39295,8 @@ static inline void skyColor578(float y, int *orr, int *ogg, int *obb) {
     if (dy > -170.0f && dy < 170.0f) {
         float u = dy * (1.0f / 48.0f);
         float g = 1.0f / (1.0f + u * u);
-        float amt = 0.30f * (1.0f - nightAmt) * (weatherState == 0 ? 1.0f : 0.45f) * g;
+        float hf709 = dy < 0.0f ? (-dy) / ((-dy) + k709[7]) : 0.0f; // 709-FIX3: Warmband am Horizont (dy=0) exakt 0 -> kein weisser Strich gegen Nebel-/Bodenfarbe; Glow bleibt ueber dem Horizont
+        float amt = 0.30f * (1.0f - nightAmt) * (weatherState == 0 ? 1.0f : 0.45f) * g * hf709;
         if (amt > 0.001f) {
             float wr = (float)((sunColR + horR) >> 1) + 34.0f; if (wr > 255.0f) wr = 255.0f;
             float wg = (float)((sunColG + horG) >> 1) + 20.0f; if (wg > 255.0f) wg = 255.0f;
@@ -44547,7 +44549,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             if (tvz > kFogStart) { sFogV[i] = fogFactor(tvz); anyFog = true; }
         }
     }
-    float calfFloor661 = dayAmb + sunK * k661[1]; // 661: Waden-Fuelllicht (Ambient + Sonnenanteil) gegen ambient-only dunkle Unterschenkel
+    float calfFloor661 = dayAmb + sunK * k709[8]; // 709-FIX4: Waden-Fuelllicht auf Hautniveau der Arme (sunK-Anteil 1.35 statt 1.0) // 661: Waden-Fuelllicht (Ambient + Sonnenanteil) gegen ambient-only dunkle Unterschenkel
     for (int ti = 0; ti < ntEmit574; ti++) { // 574b: Extras (Kappe/Krawatte) nur wenn extraOk574
         int ia = tris[ti][0], ib = tris[ti][1], ic = tris[ti][2];
         if ((unsigned)ia >= (unsigned)nv || (unsigned)ib >= (unsigned)nv || (unsigned)ic >= (unsigned)nv) continue;
@@ -44575,7 +44577,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
                 if (var557 == 2 || var557 == -1) { if (bones[vi] == 14) { if (uu665 < k665[11]) uu665 = k665[11]; if (uu665 > k665[12]) uu665 = k665[12]; if (vv665 < k665[13]) vv665 = k665[13]; if (vv665 > k665[14]) vv665 = k665[14]; } else if (bones[vi] == 18) { if (uu665 < k665[15]) uu665 = k665[15]; if (uu665 > k665[16]) uu665 = k665[16]; if (vv665 < k665[13]) vv665 = k665[13]; if (vv665 > k665[17]) vv665 = k665[17]; } } // 665: Waden-UV in die helle Hautzone des FIG550-Atlas klemmen (nur FIG550-Figuren)
                 ct->stv[k][0] = uu665 * (kLit594[13] / kLit594[168]) * q;
                 ct->stv[k][1] = vv665 * (kLit594[13] / kLit594[168]) * q;
-                { int b665 = bones[vi]; bool ct665 = (bones[ia] == 14 || bones[ia] == 18 || bones[ib] == 14 || bones[ib] == 18 || bones[ic] == 14 || bones[ic] == 18); bool w665 = (b665 == 14 || b665 == 18); bool s665 = ct665 && (b665 == 15 || b665 == 16 || b665 == 19 || b665 == 20); if (w665 || s665) { float t665 = (k665[1] - verts[vi][2]) / k665[1]; if (t665 < 0.0f) t665 = 0.0f; if (t665 > 1.0f) t665 = 1.0f; float fl665 = calfFloor661 + k665[0] * t665; if (sShade[vi] < fl665) sShade[vi] = fl665; } } // 665: Waden-Floor Knoechel-nah gestaffelt + Schuh-Vertices in Waden-Tris mitgefloort (661-Basis erhalten)
+                { int b665 = bones[vi]; bool ct665 = (bones[ia] == 14 || bones[ia] == 18 || bones[ib] == 14 || bones[ib] == 18 || bones[ic] == 14 || bones[ic] == 18); bool w665 = (b665 == 14 || b665 == 18); if (w665) { /*709-FIX4: nur Waden 14/18 liften, Schuhe ohne Floor (651-Linie bleibt)*/ float t665 = (k665[1] - verts[vi][2]) / k665[1]; if (t665 < 0.0f) t665 = 0.0f; if (t665 > 1.0f) t665 = 1.0f; float fl665 = calfFloor661 + k709[9] * t665; if (sShade[vi] < fl665) sShade[vi] = fl665; } } // 665: Waden-Floor Knoechel-nah gestaffelt + Schuh-Vertices in Waden-Tris mitgefloort (661-Basis erhalten)
                 float br = kLit594[162] * scaleR * sShade[vi];
                 float bg = kLit594[162] * scaleG * sShade[vi];
                 float bb = kLit594[162] * scaleB * sShade[vi];
@@ -44605,7 +44607,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             float uvA[2] = {uuA665 * (kLit594[13] / kLit594[168]), vvA665 * (kLit594[13] / kLit594[168])};
             float uvB[2] = {uuB665 * (kLit594[13] / kLit594[168]), vvB665 * (kLit594[13] / kLit594[168])};
             float uvC[2] = {uuC665 * (kLit594[13] / kLit594[168]), vvC665 * (kLit594[13] / kLit594[168])};
-            { bool ct665 = (bones[ia] == 14 || bones[ia] == 18 || bones[ib] == 14 || bones[ib] == 18 || bones[ic] == 14 || bones[ic] == 18); int vv665[3] = { ia, ib, ic }; for (int kk665 = 0; kk665 < 3; kk665++) { int vi665 = vv665[kk665]; int b665 = bones[vi665]; bool w665 = (b665 == 14 || b665 == 18); bool s665 = ct665 && (b665 == 15 || b665 == 16 || b665 == 19 || b665 == 20); if (w665 || s665) { float t665 = (k665[1] - verts[vi665][2]) / k665[1]; if (t665 < 0.0f) t665 = 0.0f; if (t665 > 1.0f) t665 = 1.0f; float fl665 = calfFloor661 + k665[0] * t665; if (sShade[vi665] < fl665) sShade[vi665] = fl665; } } } // 665: Waden-Floor Clip-Pfad wie Hauptpfad (661-Basis erhalten)
+            { bool ct665 = (bones[ia] == 14 || bones[ia] == 18 || bones[ib] == 14 || bones[ib] == 18 || bones[ic] == 14 || bones[ic] == 18); int vv665[3] = { ia, ib, ic }; for (int kk665 = 0; kk665 < 3; kk665++) { int vi665 = vv665[kk665]; int b665 = bones[vi665]; bool w665 = (b665 == 14 || b665 == 18); if (w665) { /*709-FIX4: nur Waden 14/18 liften, Schuhe ohne Floor (651-Linie bleibt)*/ float t665 = (k665[1] - verts[vi665][2]) / k665[1]; if (t665 < 0.0f) t665 = 0.0f; if (t665 > 1.0f) t665 = 1.0f; float fl665 = calfFloor661 + k709[9] * t665; if (sShade[vi665] < fl665) sShade[vi665] = fl665; } } } // 665: Waden-Floor Clip-Pfad wie Hauptpfad (661-Basis erhalten)
             float shAvg = (sShade[ia] + sShade[ib] + sShade[ic]) * (kLit594[13] / kLit594[167]);
             int rr = (int)(kLit594[162] * scaleR * shAvg); if (rr > 255) rr = 255; if (rr < 0) rr = 0;
             int gg = (int)(kLit594[162] * scaleG * shAvg); if (gg > 255) gg = 255; if (gg < 0) gg = 0;
@@ -49621,8 +49623,18 @@ static void emitScreenCelDiscA(qword_t **pq, float cx, float cy, float rx, float
     }
 }
 static void p42QuadSinkFn(void *ctx, float x, float y, float w, float h,
-                          int r, int g, int b, int a) { // GTA-PS2-GFX-P42-POSTFX HOOK: sink for p42DrawPostFx (like emitScreenQuadA); 520-F3: Flare-Quads als Scheiben, Streifen/Tropfen bleiben
+                          int r, int g, int b, int a) { // GTA-PS2-GFX-P42-POSTFX HOOK: sink for p42DrawPostFx (like emitScreenQuadA); 520-F3: Flare-Quads als Scheiben, Streifen/Tropfen bleiben; 709-FIX1: Flare nur bei direktem Sonnenblick, stark gedaempft
     int aa = a < 0 ? 0 : (a > 255 ? 255 : a);
+    if (w > k709[10] && h > k709[10] && w < k709[11] && h < k709[11]) { // 709-FIX1: Flare-Fenster (Vignetten-Streifen 640x15/13x448 + Tropfen <20 px fallen raus)
+        float sl709 = sqrtf(daySunDir[0] * daySunDir[0] + daySunDir[1] * daySunDir[1]);
+        float vl709 = sqrtf(viewFwd[0] * viewFwd[0] + viewFwd[1] * viewFwd[1]);
+        float cd709 = (sl709 > k709[12] && vl709 > k709[12]) ? (viewFwd[0] * daySunDir[0] + viewFwd[1] * daySunDir[1]) / (sl709 * vl709) : k709[12];
+        if (cd709 < k709[0] || daySunDir[2] < k709[13]) return; // 709-FIX1: keine Sechseck-Saeulen quer ueber Hauswaenden - Flare nur bei freier Sonne im Blickzentrum
+        float gs709 = (cd709 - k709[0]) * k709[15]; if (gs709 > 1.0f) gs709 = 1.0f; if (gs709 < 0.0f) gs709 = 0.0f; // 709-FIX1: sanfter Anstieg zum Sonnenzentrum
+        aa = (int)((float)aa * k709[1] * gs709); // 709-FIX1: Alpha stark daempfen (max 36 -> ~14)
+        float nw709 = w * k709[2], nh709 = h * k709[2];
+        x += (w - nw709) * k681[2]; y += (h - nh709) * k681[2]; w = nw709; h = nh709; // 709-FIX1: Groesse um die Mitte schrumpfen
+    }
     if (w >= k681[166] && h >= k681[15] && w <= k681[407] && h <= k681[392]) {
         emitScreenCelDiscA((qword_t **)ctx, x + w * k681[2], y + h * k681[2], w * k681[2], h * k681[2], r, g, b, aa > 128 ? 128 : aa);
     } else {
@@ -55636,11 +55648,13 @@ static void stein687Dress() {
     box687H(kx687, ky687, k687[83], k687[85], k687[86], k687[84], 52, 122, 64, yaw687, 0); // Kranz-Gruenband am Fuss
     for (int bi687 = -2; bi687 <= 2; bi687++) {
         float bu687 = (float)bi687 * k687[90];
-        int br687 = (bi687 < 0) ? 205 : (bi687 > 0) ? 238 : 240;
-        int bg687 = (bi687 < 0) ? 62 : (bi687 > 0) ? 198 : 240;
-        int bb687 = (bi687 < 0) ? 62 : (bi687 > 0) ? 60 : 235;
-        box687H(cx687 + fx687 * bu687 + ax687 * k687[87], cy687 + fy687 * bu687 + ay687 * k687[87],
-                k687[88], k687[89], k687[89], k687[89], br687, bg687, bb687, yaw687, 0); // Bluete bunt (Kranz)
+        int br687 = (bi687 < 0) ? 198 : (bi687 > 0) ? 234 : 238; // 709-FIX2: sanfte Naturtoene
+        int bg687 = (bi687 < 0) ? 96 : (bi687 > 0) ? 198 : 238;
+        int bb687 = (bi687 < 0) ? 90 : (bi687 > 0) ? 98 : 230;
+        float pu709 = bu687 * k709[16] + (float)(((bi687 + 2) * 7) % 5) * k709[4]; // 709-FIX2: Kranz gespreizt + versetzt statt Wuerfelreihe
+        float sz687709 = k687[89] * k709[3]; // 709-FIX2: feinere Kranzblueten
+        box687H(cx687 + fx687 * pu709 + ax687 * k687[87], cy687 + fy687 * pu709 + ay687 * k687[87],
+                k687[88], sz687709, sz687709, sz687709, br687, bg687, bb687, yaw687, 0); // Bluete bunt (Kranz), feiner
     }
 }
 // poller687: 2 schlanke Granitpoller (0,95 m, z=0), 2,4 m auseinander an der
@@ -56007,7 +56021,7 @@ static void __attribute__((noinline)) blumen685Dress() {
     RGBA holz685 = makeColor(138, 98, 58);
     RGBA holzD685 = makeColor(84, 62, 40);
     for (int s685 = 0; s685 < 2; s685++) {
-    RGBA blR685 = makeColor(215, 45, 40), blG685 = makeColor(245, 200, 40), blL685 = makeColor(150, 80, 200);
+    RGBA blR685 = makeColor(198, 98, 90), blG685 = makeColor(234, 198, 98), blL685 = makeColor(160, 126, 186); // 709-FIX2: sanfte Naturtoene statt greller Baukloetze
         float bx685 = cx685 + (float)(s685 ? 1 : -1) * t685[52];
         box610(bx685, cy685, t685[55] * t685[2], t685[53], t685[54], t685[55], klinker685, t685[0]); // Klinker-Beetkorpus (z=0)
         for (int i685 = 0; i685 < 4; i685++) {
@@ -56016,7 +56030,11 @@ static void __attribute__((noinline)) blumen685Dress() {
                 float ry685 = (r685 ? t685[54] : -t685[54]) * t685[2] * t685[2];
                 int fc685 = (i685 + r685) % 3;
                 RGBA bl685 = fc685 == 0 ? blR685 : (fc685 == 1 ? blG685 : blL685);
-                box610(bx685 + uo685, cy685 + ry685, t685[61], t685[60], t685[60], t685[60], bl685, t685[0]); // Beet-Bluete rot/gelb/lila
+                float ju709 = (float)(((i685 * 3 + r685 * 5 + s685 * 7) % 5) - 2) * k709[4]; // 709-FIX2: organischer Versatz statt Spielzeugreihe
+                float jv709 = (float)(((i685 * 5 + r685 * 3 + s685 * 11) % 5) - 2) * k709[5];
+                float jz709 = (float)(((i685 * 7 + r685 * 11 + s685 * 5) % 5) - 2) * k709[6];
+                float sz709 = t685[60] * k709[3]; // 709-FIX2: feiner statt grober Wuerfel (0,16 m -> ~0,10 m)
+                box610(bx685 + uo685 + ju709, cy685 + ry685 + jv709, t685[61] + jz709, sz709, sz709, sz709, bl685, t685[0]); // Beet-Bluete rot/gelb/lila, natuerlich versetzt
             }
         }
     }
