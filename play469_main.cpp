@@ -133,6 +133,24 @@ static volatile float k681[677] __attribute__((section(".data"))) = {
     0.024f, 0.022f, 0.056f, 0.033f, 0.007f, 0.73f, 0.299f, 0.587f,
     0.114f, 642.7164f, 0.5127852f, 15.7f, 54.3f,
 };
+// 715: Visual-Polish G (Banner/Wiesen/Giebel/LAB-Vorhof). k715 in .data (GP-neutral).
+// 0 Sticky-Verfall s, 1 Karten-Textscale, 2 Karten-Zeilenpitch, 3 Karten-Top-Padding,
+// 4 Karten-Basis-Padding, 5 Karten-Breite, 6 Fusszeilen-Hoehe, 7 Fusszeilen-Extra,
+// 8 Platten-hz-Max, 9..12 S8-Zone x0/x1/y0/y1, 13..16 S10-Zone x0/x1/y0/y1,
+// 17 Apex-Klemm-Toleranz, 18 Weg-Hoehe, 19 Pad-Hoehe, 20 Bordstein-Hoehe,
+// 21 Stufe-Hoehe, 22 Hauptweg-Laenge, 23 Hauptweg-Breite, 24 Bordstein-Versatz,
+// 25 Bordstein-Breite, 26 Pad-Laenge, 27 Pad-Breite, 28 Hauptweg-v-Mitte,
+// 29 Tuer-v (LAB lokal, SE-Luecke), 30 Pad-v-Mitte, 31 Westweg-Laenge,
+// 32 Westweg-Breite, 33 Westweg-Hoehe, 34 Westweg-x, 35 Westweg-y-Mitte,
+// 36 Westweg-Yaw, 37 Reserve, 38 Stufe-v-Versatz, 39 Stufe-Laenge, 40 Stufe-Breite.
+static volatile float k715[48] __attribute__((section(".data"))) = {
+    14.0f, 0.82f, 14.2f, 3.5f, 5.0f, 330.0f, 15.0f, 2.0f,
+    0.05f, 110.0f, 215.0f, -125.0f, -45.0f, -120.0f, -55.0f, -40.0f, 58.0f,
+    0.05f, 0.07f, 0.09f, 0.11f, 0.10f, 24.8f, 2.2f, 1.19f, 0.18f,
+    7.0f, 6.0f, -20.6f, -8.2f, -14.0f, 9.0f, 1.6f, 0.07f,
+    -66.5f, 12.5f, 1.5708f, 0.0f, 0.8f, 1.6f, 3.4f, 0.0f,
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+};
 
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
 /* 397-CODEC HPC1: verlustfreier blockweiser PCM16-(Mono-)Decoder, C++98.
@@ -6657,7 +6675,7 @@ static void downNpcPerson(int idx, const char *why) {
 // updateGame; flushPending allein ist nur ereignisgetrieben).
 static void complaintBannerExpire544() {
     if (msgSticky && !msgModal && complaintBannerSince544 >= k681[0]
-        && gameClock - complaintBannerSince544 >= k681[108]) {
+        && gameClock - complaintBannerSince544 >= k715[0]) { // 715 FIX1: 14 s statt 30 s (k681[108] bleibt fuer Modal-Basis-Hoehe)
         if (complaintCount > 0) {
             complaintDeadRes544 = complaints[0].resIdx;
             complaintDeadAnz544 = complaints[0].anzeige;
@@ -39962,6 +39980,10 @@ static bool cpuBoxVisible(const CpuBox *b) {
     if (!isPlayer554 && hallOccludes478 && b->cen[2]<0 && b->hz<=0.11f &&
         (b->texTop==TEX_GRASS || b->texTop==TEX_ROAD478 ||
          b->texTop==TEX_GRAVEL || b->texTop==TEX_ASPHALT)) return false;
+    if (!b->glow && b->pattern == 0 && b->hz <= k715[8] && (b->texTop == TEX_GRASS || b->texTop == TEX_HEDGE)) { // 715 FIX2: flache Wiesenplatten in S8/S10-Zonen nicht zeichnen (dunkle Seitenkante = Nahtlinie; Grundplatte darunter bleibt)
+        if (b->cen[0] >= k715[9] && b->cen[0] <= k715[10] && b->cen[1] >= k715[11] && b->cen[1] <= k715[12]) return false;
+        if (b->cen[0] >= k715[13] && b->cen[0] <= k715[14] && b->cen[1] >= k715[15] && b->cen[1] <= k715[16]) return false;
+    }
     if (camOcclHide554c && b->cen[2] > 0.30f) { // 554c2: nur kleine Blend-Geometrie VOR der Figur ausblenden
         float fp554 = (2.0f * b->hx) * (2.0f * b->hy); // Grundflaeche: Waende/Huellen nie ausblenden
         if (fp554 <= 2.0f && (2.0f * b->hz) <= 2.2f) {
@@ -41263,9 +41285,35 @@ struct Irreg505 {
         gpt(-b->hx,b->hy,z0,A);
         gpt( b->hx,b->hy,z0,B);
         float apexU553c=((int)b->glow-128)*b->hx/127.0f; // 553c: Giebelspitze an der Firstkreuzung (Generator kodiert Offset in glow)
-        gpt(apexU553c,b->hy,b->cen[2]+b->hz,C);
+        float apexZ715=b->cen[2]+b->hz; // 715 FIX3: Apex auf die Ebene der Vorgaenger-Dachplatten (609-Profil) klemmen - sonst Finne ueber dem First
+        if (b >= cpuBoxes+PAK_BOX_WIN_START) {
+            for (const CpuBox *q=b; q>cpuBoxes+PAK_BOX_WIN_START;) {
+                --q;
+                if (q->pattern==50 || q->pattern==51) continue;
+                if (q->pattern!=49) break;
+                if (q->hidden || q->hy<=gable609[1]) continue;
+                float ux=q->cen[0]-b->cen[0], uy=q->cen[1]-b->cen[1];
+                if (fabsf(q->ax0[0]*b->ax0[0]+q->ax0[1]*b->ax0[1])>gable609[0]) continue;
+                if (fabsf(fabsf(ux*q->ax0[0]+uy*q->ax0[1])-q->hx)>gable609[1]) continue;
+                float mid=ux*b->ax0[0]+uy*b->ax0[1];
+                float lo=mid-q->hy, hi=mid+q->hy;
+                if (lo>-b->hx+gable609[2] && hi<b->hx-gable609[2]) continue;
+                if (lo < -b->hx) lo=-b->hx;
+                if (hi > b->hx) hi=b->hx;
+                if (hi-lo<=gable609[3]) continue;
+                float slope=(float)(signed char)q->col.blue*gable609[4]/(2.0f*q->hy);
+                if (q->ax1[0]*b->ax0[0]+q->ax1[1]*b->ax0[1]<0) slope=-slope;
+                float zl=q->cen[2]+(lo-mid)*slope, zh=q->cen[2]+(hi-mid)*slope;
+                if (apexU553c>=lo && apexU553c<=hi) {
+                    float top715=zl+(zh-zl)*(apexU553c-lo)/(hi-lo);
+                    if (top715+k715[17] < apexZ715) apexZ715=top715;
+                }
+            }
+            if (apexZ715<z0) apexZ715=z0;
+        }
+        gpt(apexU553c,b->hy,apexZ715,C);
         float tile=texTileWorld[mat];
-        float uvA[2]={-b->hx/tile,-z0/tile},uvB[2]={b->hx/tile,-z0/tile},uvC[2]={apexU553c/tile,-(b->cen[2]+b->hz)/tile};
+        float uvA[2]={-b->hx/tile,-z0/tile},uvB[2]={b->hx/tile,-z0/tile},uvC[2]={apexU553c/tile,-apexZ715/tile};
         float p0[3],p1[3],p2[3];toView(A,p0);toView(B,p1);toView(C,p2);
         if((viewOutcode(p0)&viewOutcode(p1)&viewOutcode(p2)))return;
         float n[3]={-p0[0],-p0[1],-p0[2]};
@@ -50596,13 +50644,14 @@ static void drawHud(qword_t **q) {
                        bright ? 255 : 170, bright ? 255 : 150,
                        bright ? 255 : 140, sc2);
         } else {
-            float bw = kH512MsgW, bx = kH512MsgX, by = kH512MsgY; // 512: Zone links oben (endet x=388, Kapsel ab x=444)
+            float bw = k715[5], bx = kH512MsgX, by = kH512MsgY; // 715 FIX1: schlankere Karte 330 px (512-Zone links oben, Ende x=346)
+            float scBase715 = k715[1]; // 715 FIX1: Textscale 0,82 (Glyphenhoehe 13,1 px zu Pitch 14,2)
             float innerW = bw - k681[14];
             char disp512[6][44];
             int dispN = 0, want512 = 0;
             for (int i = 0; i < msgCount; i++) {
                 char w1[64], w2[64];
-                int nw = h512Wrap512(msgLines[i], innerW, k681[1], uiTextWidth, w1, w2);
+                int nw = h512Wrap512(msgLines[i], innerW, scBase715, uiTextWidth, w1, w2);
                 if (nw <= 0) continue;
                 want512 += nw;
                 if (dispN < 6) { strncpy(disp512[dispN], w1, 43); disp512[dispN][43] = 0; dispN++; }
@@ -50615,23 +50664,23 @@ static void drawHud(qword_t **q) {
             bool hintInLines659 = false; // 659: R3-Hinweis steht schon in den Zeilen? (Beschwerde l3/l4)
             for (int i659 = 0; i659 < dispN && !hintInLines659; i659++) { const char *s659 = disp512[i659]; while (*s659) { if (s659[0] == 'R' && s659[1] == '3') hintInLines659 = true; s659++; } } // 659: Scan ohne Stringliteral (GP-neutral)
             bool fuss659 = msgSticky && !hintInLines659; // 659: doppelte Tasten-Zeile nur ohne Hinweis in den Zeilen
-            float bh = k659[13] + (float)dispN * k659[12] + (fuss659 ? k659[14] : k659[0]); // 659: kompakte Karte (Pitch/Padding gestrafft)
+            float bh = k715[4] + (float)dispN * k715[2] + (fuss659 ? k715[6] : k659[0]); // 715 FIX1: Hoehe schlanker (659: 9+17N+19 -> 715: 5+14,2N+15)
             emitGlassPanel(q, bx, by, bw, bh,
                            (msgPulse && !bright) ? msgR * 35 / 100 : msgR,
                            (msgPulse && !bright) ? msgG * 35 / 100 : msgG,
                            (msgPulse && !bright) ? msgB * 35 / 100 : msgB);
             for (int i = 0; i < dispN; i++) {
-                float w = uiTextWidth(disp512[i], k681[1]);
-                float sc = w > innerW ? innerW / w : k681[1]; // 512: kein Mindestmass (0.55 lief frueher ueber)
-                drawUiText(q, bx + (bw - w * sc) * k681[2], by + k659[11] + (float)i * k659[12], // 659: kompakte Zeilenlage
+                float w = uiTextWidth(disp512[i], scBase715);
+                float sc = w > innerW ? innerW / w : scBase715; // 512: kein Mindestmass (0.55 lief frueher ueber)
+                drawUiText(q, bx + (bw - w * sc) * k681[2], by + k715[3] + (float)i * k715[2], // 715 FIX1: schlanke Zeilenlage
                            disp512[i], msgR, msgG, msgB, sc);
             }
             if (fuss659) { // 659: nur wenn kein Hinweis in den Zeilen steht (sonst doppelt)
                 const char *prompt = "R3=Antwort . Viereck=Zahlen . L1=Betreuer";
-                float w = uiTextWidth(prompt, k681[1]);
-                float sc = w > innerW ? innerW / w : k681[1];
+                float w = uiTextWidth(prompt, scBase715);
+                float sc = w > innerW ? innerW / w : scBase715;
                 drawUiText(q, bx + (bw - w * sc) * k681[2],
-                           by + k659[11] + (float)dispN * k659[12] + k659[15], prompt, // 659: kompakte Fusslage
+                           by + k715[3] + (float)dispN * k715[2] + k715[7], prompt, // 715 FIX1: schlanke Fusslage
                            bright ? 255 : 170, bright ? 255 : 150,
                            bright ? 255 : 140, sc);
             }
@@ -55924,6 +55973,34 @@ static void __attribute__((noinline)) blumen685Dress() {
     box610(cx685, cy685 + t685[66], t685[67], t685[62], t685[70], t685[69], holz685, t685[0]); // Lehnenplanke 1
     box610(cx685, cy685 + t685[66], t685[68], t685[62], t685[70], t685[69], holz685, t685[0]); // Lehnenplanke 2
 }
+// 715 FIX4: LAB-Vorhof-Fusswege + West-Rasen-Weg als flache opake box610-Platten
+// (Outdoor-Pass, strikt !playerInHall(), Basis z=0 wie 685/690-Dressing, keine
+// Kollision - box610 registriert keine CpuBox). Hauptweg entlang der LAB-
+// Lokalachse -v: Tuer (0,-8.2) -> Vorhofpad (0,-14) -> Kiesweg (v~-33); Pad und
+// Stufe liegen 2 cm hoeher, Bordsteine beidseitig 4 cm. Westweg verbindet
+// brett690 (-67,8) mit flagge690 (-66,17) entlang x=-66.5.
+static void __attribute__((noinline)) emit715Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    float px715, py715;
+    lab522World(0.0f, k715[30], px715, py715); // Vorhofpad-Mitte lokal (0,-14)
+    if (cull670(px715, py715)) return;
+    float yaw715 = k715[37] - atan2f(kLab522C, kLab522S); // LAB-Lokalachse -v in Weltkoordinaten (kein neg. const -> kein neues .lit4)
+    RGBA weg715 = makeColor(154, 144, 122);
+    RGBA pad715 = makeColor(138, 130, 112);
+    RGBA bord715 = makeColor(176, 174, 166);
+    float wx715, wy715;
+    lab522World(0.0f, k715[28], wx715, wy715); // Hauptweg-Mitte lokal (0,-20.6)
+    box610(wx715, wy715, k715[18] * k681[2], k715[22], k715[23], k715[18], weg715, yaw715); // Hauptweg Tuer->Vorhof->Kiesweg
+    float cx715, cy715;
+    lab522World(k715[24], k715[28], cx715, cy715);
+    box610(cx715, cy715, k715[20] * k681[2], k715[22], k715[25], k715[20], bord715, yaw715); // Bordstein Ostseite
+    lab522World(-k715[24], k715[28], cx715, cy715);
+    box610(cx715, cy715, k715[20] * k681[2], k715[22], k715[25], k715[20], bord715, yaw715); // Bordstein Westseite
+    box610(px715, py715, k715[19] * k681[2], k715[26], k715[27], k715[19], pad715, yaw715); // Vorhofpad
+    lab522World(0.0f, k715[29] - k715[38], cx715, cy715);
+    box610(cx715, cy715, k715[21] * k681[2], k715[39], k715[40], k715[21], pad715, yaw715); // Tuerstufe vor der SE-Luecke
+    box610(k715[34], k715[35], k715[33] * k681[2], k715[31], k715[32], k715[33], weg715, k715[36]); // West-Rasen-Weg brett690<->flagge690
+}
 // 685-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
 static void __attribute__((noinline)) emit685Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
@@ -57120,6 +57197,7 @@ s_figTex548 = 0; // 548
     emit689Dressing(); // 689 tt689/weg689/box689 opak (box610, Outdoor-Pass)
     emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
     emit690Dressing(); // 690 flagge690/brett690 opak (box610, Outdoor-Pass)
+    emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
