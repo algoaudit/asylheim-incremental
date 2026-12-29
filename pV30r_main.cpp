@@ -5179,6 +5179,69 @@ static volatile float k671[96] __attribute__((section(".data"))) = {
     0.08f,                        // 87 Korb-Arm Hoehe
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 88..95 Reserve
 };
+
+// ---- 717 V106 DORF-KOMFORT & RUF-INTERAKTION: notfall717/blumen717/wert717 ----
+// Alle neuen Floats in EINER .data-Tabelle k717 (GP-Schonung wie
+// 666/670/685/688), 0 neue .lit4-Werte, 0 neue GS-Texturen. Port von
+// 688 (Basis V102) auf V106 (ElevenLabs-Audio + Vollalphabet
+// glyphExtra703 + 715). notfall717: gruen-weisse Feuerwehr-
+// Erste-Hilfe-/Defibrillator-Saeule (z=0, gesamt 2,08 m) mit weissem
+// Kreuz auf gruenem Kopffeld (nachts hellgruen opak leuchtend, glow
+// im Weltpass) und "112"-Schrift (Stack-Array ueber text675Box,
+// Ziffern aus glyphExtra703, kein Punkt-Fallback) auf freiem
+// Suedvorplatz der Feuerwehr Hesepe (72/-309, Frame-Yaw -0,4454;
+// Abstand zu Gebaeuden/Feuerwehr/Hydrant/Strasse >= 2,5 m,
+// Validator). X <2,4 m: gratis +30 LP (Cap 100), sonst
+// "LP BEREITS VOLL", 45 s Cooldown. blumen717: kleiner
+// Holz-Blumenstand (z=0) mit rot-weiss gestreifter Markise (buendig
+// auf Vorder- UND Rueckpfosten, kein Luftspalt), "BLUMEN"-Schrift
+// (Stack-Array ueber text675Box, echtes M/U aus glyphExtra703) an
+// der Rueckwand und 4 Kuebeln mit natuerlichen Blueten-Clustern
+// (Blattplatte + 3 Blueten, alle sitzend ohne Schweben) auf freier
+// West-Wiese (-55/15; >= 3,5 m zu allen V105/V106-Props wie
+// bank694/brett690/flagge690/ort685 und den 715-Wegen, Validator).
+// X <2,4 m: -3 EUR (sonst "3 EUR NOETIG"), +2 Ruf (ruf/clampRufVal)
+// und +10 LP, 30 s Cooldown. wert717: 2 weiss-rote Wertstoff-/
+// Altkleider-Container (z=0, Bodenkontakt) mit rotem Mittelband,
+// gestuftem Schraegdach (Stufen buendig, kein Luftspalt) und
+// dunkler Einwurfklappe mit hellem Griff im Nord-Parkbereich
+// (-9/10; >= 3,0 m zu allen Dorfplatz-/Nord-Props, keine
+// Wand-Durchdringung, Validator). Alle Festprops opak box610 im
+// Outdoor-Pass nach emit667Dressing, strikt !playerInHall() +
+// !hallOccludes478. Cooldown-Statics .bss => Delta .sdata+.sbss = 0 B.
+static volatile float k717[92] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,           // 0 null, 1 eins, 2 halb, 3 zwei
+    0.25f,                            // 4 Nacht-Gate (nightAmt > 0,25)
+    3600.0f,                          // 5 Emit-Cullingradius^2 (60 m)
+    72.0f, -309.0f,                   // 6,7 notfall717 Mitte x/y (FW-Suedvorplatz)
+    5.76f, 30.0f, 100.0f, 45.0f, 3.5f,// 8 Zone^2 (2,4 m), 9 Heilung LP, 10 LP-Max, 11 Cooldown s, 12 Meldungsdauer s
+    -0.4454f,                         // 13 Feuerwehr-Frame-Yaw (631b)
+    1.50f, 0.56f,                     // 14,15 Korpus-H/-W/D (weiss, ab z=0)
+    0.58f, 0.66f,                     // 16,17 Kopffeld-H/-W/D (gruen, Kreuzfeld, gesamt 2,08 m)
+    0.13f, 0.32f, 0.035f,             // 18..20 Kreuz Balkenbreite/-Laenge/-Dicke (Front -v)
+    0.72f, 0.10f, 0.035f, 0.03f, 0.16f,// 21 notfall-Kollision, 22 Kreuz-z-Versatz, 23 "112"-Pixelmass, 24 Text-Dicke, 25 "112"-z unter Kopfmitte
+    0.0f, 0.0f, 0.0f, 0.0f,           // 26..29 Reserve
+    -55.0f, 15.0f,                    // 30,31 blumen717 Mitte x/y (Dorf-West-Wiese)
+    5.76f, 3.0f, 2.0f, 10.0f,         // 32 Zone^2 (2,4 m), 33 Preis EUR, 34 Ruf-Bonus, 35 Heilung LP
+    30.0f, 3.5f,                      // 36,37 Cooldown s, Meldungsdauer s
+    3.2f, 2.0f,                       // 38,39 Bodenplatte W/D (Pfosten-/Wandableitung)
+    0.09f,                            // 40 "BLUMEN"-Pixelmass (text675Box)
+    2.3f, 0.09f, -0.95f,              // 41..43 Vorderpfosten Hoehe/Breite/y-Versatz (Front -y)
+    1.35f, 3.0f, 0.08f,               // 44..46 Rueckwand Hoehe/Wandstaerke (Nord +y)
+    0.85f, 2.9f, 0.45f,               // 47..49 Thekenkoerper H/W/D
+    1.10f, -0.75f,                    // 50 "BLUMEN"-Mitten-z, 51 Theke-y-Versatz (Front -y)
+    3.3f, 2.1f, 0.07f, 2.335f, 0.55f, // 52..56 Markise W/D/H/Mitten-z/Segment-Schritt (6 Segmente rot/weiss, Unterkante buendig auf Pfostenoberkante)
+    0.52f, 0.26f, 0.17f, 0.13f, 1.0f, // 57..61 Kuebel W/D/H/Mitten-z, Cluster-Bluete, Cluster-Schritt, Kuebel-Schritt x
+    -0.85f, 3.0f, 1.9f,               // 62..64 Kuebel-y-Versatz (Front -y), blumen-Kollision W/D
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f,     // 65..69 Reserve
+    -9.0f, 10.0f,                     // 70,71 wert717 Mitte x/y (Nord-Parkbereich, suedlich vor Nordblock-Wand 15,5)
+    1.05f, 1.0f, 1.30f, 0.57f,        // 72..75 Container W/D/H (weiss), Mitten-Versatz x (+-)
+    0.20f, 0.95f, 0.10f, 1.15f,       // 76..79 Rotes Band H/Mitten-z, Dach-Platten-H, Dach-W (Ueberstand)
+    1.10f, 0.28f, 0.10f,              // 80..82 Dach-Tiefe gesamt, Stufen-Versatz y (+-), Stufenhoehe
+    0.60f, 0.40f, 1.00f, 0.035f,      // 83..86 Einwurfklappe W/H/Mitten-z/Dicke (Front -y, dunkel)
+    0.30f, 0.07f, 0.72f,              // 87..89 Klappengriff W/H/Mitten-z (hell)
+    1.07f, 1.0f,                      // 90,91 wert-Kollision je Container W/D
+};
 // ---- 679 V101 STRASSEN-ATMOSPHAERE + DORF-MINISPIEL: leit679 (12 paarweise
 // deutsche Leitpfosten entlang der Landstrasse LAB<->Dorf auf der echten
 // PAK-Ribbon-Asphaltkette (Ribbon-Polyline geo679chain2 wie 678-Z,
@@ -8527,6 +8590,70 @@ static void __attribute__((noinline)) job670Hint(int mode670) {
 static void pfand670HintOverride(void) { job670Hint(0); }
 static void post670HintOverride(void) { job670Hint(1); }
 static void hydrant670HintOverride(void) { job670Hint(2); }
+// 717-ERSTE-HILFE/BLUMEN: Interaktionen zu Fuss draussen (strikt
+// !playerInHall(), !drivingBulli wie 666/670, gemeinsame ok717-Guards).
+// notfall717 <2,4 m: X = gratis +30 LP (Cap 100) am Feuerwehr-Vorplatz,
+// bei vollem LP nur VOLL-Toast, 45 s Cooldown. blumen717 <2,4 m:
+// X = Blumenstrauss -3 EUR (nur bei geld >= 3, sonst NOETIG-Toast,
+// kein Cooldown), +2 Ruf (ruf 0..100 via clampRufVal) und +10 LP
+// (Cap 100), 30 s Cooldown. Zonen disjunkt zu allen V105/V106-Zonen
+// (Validator). Cooldown-Statics .bss (GP-neutral), Hint-Kette am
+// Ende der V106-Kette (nach 690), ohne Ueberschreibung.
+static float notfallCd717 __attribute__((section(".bss"))) = 0.0f;
+static float blumenCd717 __attribute__((section(".bss"))) = 0.0f;
+static int ok717(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int near717At(int bx717) { // Slot-Basis Pos x/y + Zone^2 bei Basis+2 (EE-Trim wie 688: ein Body statt zwei)
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx717 = playerX - k717[bx717], dy717 = playerY - k717[bx717 + 1];
+    return dx717 * dx717 + dy717 * dy717 <= k717[bx717 + 2];
+}
+static int notfall717Near(void) { return near717At(6); }
+static int blumen717Near(void) { return near717At(30); }
+static void __attribute__((noinline)) sale717Buy(float dt, unsigned int pressed, int mode717) { // ein Modus-Koerper statt zwei (wie sale688Buy in 688)
+    float *cd717 = mode717 ? &blumenCd717 : &notfallCd717;
+    if (*cd717 > 0) *cd717 -= dt;
+    if (!ok717() || !(mode717 ? blumen717Near() : notfall717Near())) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (*cd717 > 0) { audioTone(2); return; }
+    if (mode717) {
+        if (geld < (int)k717[33]) {
+            showMsg("BLUMENSTAND: 3 EUR NOETIG!", "BLUMENSTAND IM DORF-WESTEN", "", "", 255, 180, 90, k717[37], false);
+            audioTone(2);
+            return;
+        }
+        *cd717 = k717[36];
+        geld -= (int)k717[33];
+        ruf = clampRufVal(ruf + (int)k717[34]);
+        playerHp += k717[35];
+        if (playerHp > k717[10]) playerHp = k717[10];
+        showMsg("BLUMENSTRAUSS GEKAUFT: +2 RUF!", "BLUMENSTAND IM DORF-WESTEN", "", "", 140, 255, 160, k717[37], false);
+        audioTone(1);
+        return;
+    }
+    *cd717 = k717[11];
+    if (playerHp >= k717[10]) {
+        showMsg("ERSTE HILFE: LP BEREITS VOLL!", "FEUERWEHR-VORPLATZ HESEPE", "", "", 140, 255, 160, k717[12], false);
+        audioTone(2);
+        return;
+    }
+    playerHp += k717[9];
+    if (playerHp > k717[10]) playerHp = k717[10];
+    showMsg("FEUERWEHR ERSTE HILFE: +30 LP!", "FEUERWEHR-VORPLATZ HESEPE", "", "", 140, 255, 160, k717[12], false);
+    audioTone(1);
+}
+static void __attribute__((noinline)) notfall717FrameHook(float dt, unsigned int pressed) { sale717Buy(dt, pressed, 0); }
+static void __attribute__((noinline)) blumen717FrameHook(float dt, unsigned int pressed) { sale717Buy(dt, pressed, 1); }
+static void hint717Buy(int mode717) {
+    float cd717 = mode717 ? blumenCd717 : notfallCd717;
+    if (!ok717()) return;
+    if (cd717 <= 0 && (mode717 ? blumen717Near() : notfall717Near())) strcpy(hintText, mode717 ? "X: BLUMENSTRAUSS KAUFEN (3 EUR)" : "X: ERSTE HILFE (+30 LP)");
+}
+static void notfall717HintOverride(void) { hint717Buy(0); }
+static void blumen717HintOverride(void) { hint717Buy(1); }
 // 683-APOTHEKE: Verbandskasten am Notdienst-Automaten zu Fuss draussen
 // (strikt !playerInHall(), !drivingBulli wie 666/670). X <2,4 m: LP voll
 // -> LP-Meldung, Geld <4 -> NOETIG-Meldung, sonst -4 EUR und +35 LP
@@ -24595,6 +24722,14 @@ static void build683Collisions(void) {
     }
     addCollisionBox(k683[61], k683[62], k683[94], k683[95]);
 }
+// 717-KOLLISIONEN: notfall717-Saeule, blumen717-Standhuelle,
+// wert717-Container je 2x (einmalig in buildVillage).
+static void build717Collisions(void) {
+    addCollisionBox(k717[6], k717[7], k717[21], k717[21]);
+    addCollisionBox(k717[30], k717[31], k717[63], k717[64]);
+    addCollisionBox(k717[70] - k717[75], k717[71], k717[90], k717[91]);
+    addCollisionBox(k717[70] + k717[75], k717[71], k717[90], k717[91]);
+}
 static void build671Collisions(void) {
     float bc671 = cosf(k671[9]), bs671 = sinf(k671[9]);
     if (bc671 < k671[0]) bc671 = -bc671;
@@ -25374,6 +25509,8 @@ static void buildVillage() {
     build675Collisions(); // 675 Schild/Tafel-Kollisionen (einmalig)
     build670Collisions(); // 670 Pfandautomat-Kollision (einmalig)
     build671Collisions(); // 671 Bank/Korb/Tafel-Kollisionen (einmalig)
+    build717Collisions(); // 717 notfall/blumen/wert-Kollisionen (einmalig)
+
     build687Collisions(); // 687 Milch/Findling/Poller-Kollisionen (einmalig)
     build683Collisions(); // 683 apo/pavillon/elader-Kollisionen (einmalig)
     build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
@@ -35684,6 +35821,9 @@ static void updateGame(float dt, float elapsed) {
     box689FrameHook(dt, pressed); // 689 Nachbarschafts-Lieferbox (+6 EUR)
     paket685FrameHook(dt, pressed); // 685 Bahnhof-Kurier Express-Paket (+9 EUR)
     brett690FrameHook(dt, pressed); // 690 Fundbuero-Aushang (+8 EUR)
+    notfall717FrameHook(dt, pressed); // 717 Feuerwehr-Erste-Hilfe-Saeule (+30 LP gratis)
+    blumen717FrameHook(dt, pressed); // 717 Blumenstand (+2 Ruf/+10 LP, -3 EUR)
+
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
@@ -38072,6 +38212,9 @@ static void updateGame(float dt, float elapsed) {
     paket685HintOverride(); // 685 Bahnhof-Kurier Express-Paket
     brett690HintOverride(); // 690 Fundbuero-Aushang
     imbiss716HintOverride(); // 716 Imbisswagen-Kauf (Ende V106-Hint-Kette)
+    notfall717HintOverride(); // 717 Feuerwehr-Erste-Hilfe-Saeule
+    blumen717HintOverride(); // 717 Blumenstand
+
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -54915,6 +55058,125 @@ static void __attribute__((noinline)) text675Box(float cx, float cy, float cz, f
         }
     }
 }
+// 717-DRESSING: notfall717 (Feuerwehr-Erste-Hilfe-Saeule mit weissem
+// Kreuz auf gruenem Kopffeld, "112"-Schrift aus glyphExtra703,
+// nachts hellgruen glow opak), blumen717 (Holzstand mit rot-weiss
+// gestreifter Markise, buendig gestuetzten Pfosten vorn+hinten,
+// "BLUMEN"-Schrift mit echtem M/U und 4 Blueten-Clustern) und
+// wert717 (2 weiss-rote Container mit Mittelband, gestuftem
+// Schraegdach und Einwurfklappe+Griff) als opake box610 im
+// regulaeren Outdoor-Pass (normales Z-Test/Z-Write, Spieler/
+// Fahrzeuge verdecken immer sauber, 0 X-Ray, kein GEQUAL-/
+// Overlay-Pass). Aufruf im !hallOccludes478 && outdoor616()-Block
+// nach emit667Dressing (Block plus emit717Dressing-Guard strikt
+// !playerInHall + GS_PLAY, LAB innen 100 % sauber). EE-Budget:
+// Stack-Kopie t717 wie 688/685b, Direktzugriffe vermieden.
+static int cull717(float x717, float y717) {
+    float dx717 = x717 - viewEye[0], dy717 = y717 - viewEye[1];
+    return dx717 * dx717 + dy717 * dy717 > k717[5];
+}
+// notfall717Dress: weisser Korpus ab Boden (z=0), gruenes Kopffeld
+// mit weissem Kreuz (Front -v, Frame-Yaw Feuerwehr) und "112"-
+// Schrift darunter (Stack-Array, Ziffern 1/2 aus glyphExtra703,
+// kein Punkt-Fallback). Nachts leuchten Kopffeld (hellgruen) und
+// Kreuz opak hell im Weltpass ("112" bleibt weiss lesbar).
+static void __attribute__((noinline)) notfall717Dress() {
+    float t717[92]; memcpy(t717, (const void *)(const float *)k717, sizeof(t717)); // Stack-Kopie statt volatile .data-Zugriffe (wie 688b)
+    if (cull717(t717[6], t717[7])) return;
+    float cx717 = t717[6], cy717 = t717[7], yw717 = t717[13];
+    float ca717 = cosf(yw717), sa717 = sinf(yw717);
+    float vx717 = -sa717, vy717 = ca717; // Frame-v (+v zum Gebaeude), Front ist -v
+    int night717 = (nightAmt > t717[4]) ? 1 : 0;
+    RGBA weiss717 = makeColor(242, 242, 238);
+    float kz717 = t717[14] * t717[2]; // Korpus ab Boden (z=0)
+    box610(cx717, cy717, kz717, t717[15], t717[15], t717[14], weiss717, yw717); // Korpus weiss
+    float hz717 = t717[14] + t717[16] * t717[2]; // Kopffeld-Mitte
+    RGBA kopf717 = night717 ? makeColor(120, 255, 140) : makeColor(30, 160, 70);
+    box610(cx717, cy717, hz717, t717[17], t717[17], t717[16], kopf717, yw717, night717); // Kopffeld gruen (nachts hellgruen opak)
+    float foff717 = (t717[17] + t717[20]) * t717[2];
+    float fx717 = cx717 - vx717 * foff717, fy717 = cy717 - vy717 * foff717;
+    float cz717 = hz717 + t717[22]; // Kreuz leicht ueber Kopfmitte (Platz fuer "112")
+    box610(fx717, fy717, cz717, t717[18], t717[20], t717[19], weiss717, yw717, night717); // Kreuz vertikal weiss (Front -v)
+    box610(fx717, fy717, cz717, t717[19], t717[20], t717[18], weiss717, yw717, night717); // Kreuz horizontal weiss
+    char z112717[4]; // "112" als Stack-Array (0 B .sdata, Ziffern via glyphExtra703)
+    z112717[0] = '1'; z112717[1] = '1'; z112717[2] = '2'; z112717[3] = 0;
+    text675Box(cx717, cy717, hz717 - t717[25], yw717, -t717[1], z112717, t717[23], t717[17] * t717[2] + t717[24] * t717[2], t717[24], weiss717); // "112"-Schrift gruenem Kopf (Front -v)
+}
+// blumen717Dress: Rueckwand und Thekenkoerper (Holz, Front suedlich
+// -y), 2 Vorder- + 2 Rueckpfosten (Markise buendig gestuetzt, kein
+// Luftspalt), "BLUMEN"-Schrift an der Rueckwand (Stack-Array,
+// M/U aus glyphExtra703), rot-weiss gestreifte Markise (6 Segmente)
+// und 4 Holz-Kuebel mit Blueten-Clustern (Blattplatte + 3 sitzende
+// Blueten je Kuebel). Alles opak box610, Bodenkontakt z=0.
+static void __attribute__((noinline)) blumen717Dress() {
+    float t717[92]; memcpy(t717, (const void *)(const float *)k717, sizeof(t717)); // Stack-Kopie statt volatile .data-Zugriffe (wie 688b)
+    if (cull717(t717[30], t717[31])) return;
+    float cx717 = t717[30], cy717 = t717[31];
+    RGBA holz717 = makeColor(150, 104, 58);
+    RGBA holzD717 = makeColor(84, 62, 40);
+    RGBA gruen717 = makeColor(74, 140, 62);
+    RGBA rot717 = makeColor(205, 35, 40), weiss717 = makeColor(246, 246, 240);
+    float ry717 = cy717 + t717[39] * t717[2] - t717[46] * t717[2];
+    box610(cx717, ry717, t717[44] * t717[2], t717[45], t717[46], t717[44], holz717, t717[0]); // Rueckwand Holz (Nord +y)
+    box610(cx717, cy717 + t717[51], t717[47] * t717[2], t717[48], t717[49], t717[47], holz717, t717[0]); // Thekenkoerper Holz (Front -y)
+    for (int s717 = 0; s717 < 4; s717++) { // 2 Vorder- (Front -y) + 2 Rueckpfosten an der Wand (Markise buendig, z=0)
+        float px717 = cx717 + (float)((s717 & 1) ? 1 : -1) * (t717[38] * t717[2] - t717[42] * t717[2]);
+        float py717 = (s717 < 2) ? cy717 + t717[43] : ry717;
+        box610(px717, py717, t717[41] * t717[2], t717[42], t717[42], t717[41], holzD717, t717[0]); // Pfosten dunkel (Oberkante = Markisen-Unterkante)
+    }
+    char bluTxt717[7]; // "BLUMEN" als Stack-Array (0 B .sdata, M/U via glyphExtra703)
+    bluTxt717[0] = 'B'; bluTxt717[1] = 'L'; bluTxt717[2] = 'U'; bluTxt717[3] = 'M'; bluTxt717[4] = 'E'; bluTxt717[5] = 'N'; bluTxt717[6] = 0;
+    text675Box(cx717, ry717, t717[50], t717[0], -t717[1], bluTxt717, t717[40], t717[46] * t717[2] + t717[24] * t717[2], t717[24], weiss717); // "BLUMEN"-Schrift Rueckwand-Front (-y)
+    for (int i717 = 0; i717 < 6; i717++) { // Markise rot/weiss gestreift (6 Segmente, Unterkante buendig auf Pfosten)
+        float mx717 = cx717 - t717[52] * t717[2] + t717[56] * t717[2] + (float)i717 * t717[56];
+        box610(mx717, cy717, t717[55], t717[56], t717[53], t717[54], (i717 % 2) ? weiss717 : rot717, t717[0]); // Markisen-Segment rot/weiss
+    }
+    for (int i717 = 0; i717 < 4; i717++) { // 4 Blumenkuebel vor der Theke mit Blueten-Cluster
+        float kx717 = cx717 + ((float)i717 - t717[3] + t717[2]) * t717[61];
+        float ky717 = cy717 + t717[62];
+        box610(kx717, ky717, t717[58], t717[57], t717[57], t717[57], holzD717, t717[0]); // Blumenkuebel Holz (z=0)
+        box610(kx717, ky717, t717[57] + t717[24], t717[57] - t717[59], t717[57] - t717[59], t717[24] * t717[3], gruen717, t717[0]); // Blattplatte gruen (sitzt auf Kuebeloberkante)
+        int fc717 = i717 % 4;
+        RGBA bl717 = fc717 == 0 ? makeColor(215, 45, 40) : (fc717 == 1 ? makeColor(245, 200, 40) : (fc717 == 2 ? makeColor(245, 140, 180) : makeColor(150, 80, 200)));
+        for (int j717 = 0; j717 < 3; j717++) { // Blueten-Cluster: 3 sitzende Blueten (Mitte erhoeht, weiss akzentuiert)
+            float ox717 = (float)(j717 - 1) * t717[60];
+            float bz717 = t717[57] + t717[24] * t717[3] - t717[24] * t717[2] + t717[59] * t717[2] + ((j717 == 1) ? t717[59] * t717[2] : t717[0]);
+            box610(kx717 + ox717, ky717 - ox717 * t717[2], bz717, t717[59], t717[59], t717[59], (j717 == 1) ? weiss717 : bl717, t717[0]); // Kuebel-Bluete (auf Blattplatte sitzend, kein Schweben)
+        }
+    }
+}
+// wert717Dress: 2 Container nebeneinander (weiss, rotes Mittelband
+// leicht ueberstehend, gestuftes rotes Schraegdach Front tief /
+// Rueck hoch, Stufen buendig ohne Luftspalt, dunkle Einwurfklappe
+// suedlich -y mit hellem Griff darunter). Alles opak box610,
+// Bodenkontakt z=0, keine Wand-Durchdringung (Nord-Parkbereich).
+static void __attribute__((noinline)) wert717Dress() {
+    float t717[92]; memcpy(t717, (const void *)(const float *)k717, sizeof(t717)); // Stack-Kopie statt volatile .data-Zugriffe (wie 688b)
+    if (cull717(t717[70], t717[71])) return;
+    float cy717 = t717[71];
+    RGBA weiss717 = makeColor(242, 242, 238);
+    RGBA rot717 = makeColor(205, 35, 40), dach717 = makeColor(178, 30, 36);
+    RGBA dunkel717 = makeColor(28, 30, 34), hell717 = makeColor(190, 196, 202);
+    for (int s717 = 0; s717 < 2; s717++) {
+        float cx717 = t717[70] + (float)(s717 ? 1 : -1) * t717[75];
+        box610(cx717, cy717, t717[74] * t717[2], t717[72], t717[73], t717[74], weiss717, t717[0]); // Container-Korpus weiss (z=0)
+        box610(cx717, cy717, t717[77], t717[72] + t717[86], t717[73] + t717[86], t717[76], rot717, t717[0]); // Rotes Mittelband (leicht ueberstehend)
+        float dz717 = t717[74] + t717[82] * t717[2];
+        box610(cx717, cy717 - t717[81], dz717, t717[79], t717[80] * t717[2], t717[78], dach717, t717[0]); // Schraegdach Stufe1 Front tief (Sued -y, buendig auf Korpus)
+        box610(cx717, cy717 + t717[81], dz717 + t717[82], t717[79], t717[80] * t717[2], t717[78], dach717, t717[0]); // Schraegdach Stufe2 Rueck hoch (Nord +y, buendig auf Stufe1)
+        float ky717 = cy717 - t717[73] * t717[2] - t717[86] * t717[2];
+        box610(cx717, ky717, t717[85], t717[83], t717[86], t717[84], dunkel717, t717[0]); // Einwurfklappe dunkel (Front -y)
+        box610(cx717, cy717 - t717[73] * t717[2] - t717[86] * t717[2], t717[89], t717[87], t717[86], t717[88], hell717, t717[0]); // Klappengriff hell (auf Korpusfront unter Klappe)
+    }
+}
+// 717-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
+static void __attribute__((noinline)) emit717Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    notfall717Dress();
+    blumen717Dress();
+    wert717Dress();
+}
+
 // 694-DRESSING: post694 (gelb-dunkelgrauer Eilbriefkasten auf Sockel mit
 // Einwurfschlitz und POST-Schrift beidseitig, Front +v westlich zum
 // Dorfplatz) + bank694 (Holzparkbank mit Lehne, flankiert von 2
@@ -57272,6 +57534,8 @@ s_figTex548 = 0; // 548
     pfand670Dress(); hydrant670Dress(); // 670 pfand/hydrant-Wasserbogen opak (box610, Outdoor-Block guardet !playerInHall)
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
+    emit717Dressing(); // 717 notfall717/blumen717/wert717 opak (box610, Outdoor-Pass)
+
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
