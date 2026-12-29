@@ -2614,6 +2614,39 @@ static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WI
 // 609: Toleranzen fuer gemeinsame Dach-/Giebelkanten in Metern (Daten statt GP-Literale).
 static float gable609[7] = {0.03f,0.30f,0.20f,0.25f,0.025f,0.02f,0.4f};
 static int s_budget572=0; static unsigned int s_budgetTick572=0; // 572: Lazy-Suchbudget je Frame (cpu_ticks/9830 = 1/30s-Fenster)
+// ---- 694 V103 EISWAGEN-BALKEN-FIX + POST/EILBRIEF + WEST-PARKBANK: post694
+// (gelb-dunkelgrauer Dorf-Eilbriefkasten auf Sockel, +7 EUR je Einwurf) +
+// bank694 (Holzparkbank mit 2 dunkelgruenen Park-Muelleimern an der
+// West-Regerstrasse). Alle neuen Floats in EINER .data-Tabelle k694
+// (GP-Schonung wie 686/683), 0 neue .lit4-Werte, 0 neue GS-Texturen.
+// Festprops opak box610 im Outdoor-Pass nach emit686Dressing, strikt
+// !playerInHall() + hallOccludes478-Guard, z=0.0. POST-Schrift als
+// Stack-Char-Array ueber text675Box (kein Kurz-Literal in .sdata).
+static volatile float k694[96] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f,    // 0 null, 1 eins, 2 halb, 3 Emit-Cullingradius^2 (60 m)
+    5.76f, 7.0f, 45.0f, 3.5f,     // 4 Zone^2 (2,4 m), 5 Bonus EUR, 6 Cooldown s, 7 Meldungsdauer s
+    5.0f, -37.0f, 1.5708f,       // 8,9,10 post694 Mitte x/y/Yaw (Suedost-Dorfwiese; +v Front = West zum Dorfplatz)
+    0.06f, 0.45f, 0.35f, 0.06f,   // 11..14 Sockel Mitten-z/Halbe x/Halbe v/Halbe z (0..0,12 m, dunkelgrau)
+    0.55f, 0.40f, 0.28f, 0.43f,   // 15..18 Korpus Mitten-z/Halbe x/Halbe v/Halbe z (0,12..0,98 m, gelb)
+    1.02f, 0.44f, 0.32f, 0.04f,   // 19..22 Deckel Mitten-z/Halbe x/Halbe v/Halbe z (dunkelgrau)
+    0.84f, 0.26f, 0.29f, 0.02f, 0.05f, // 23..27 Einwurfschlitz Mitten-z/Halbe x/v-Versatz Front/Halbe v/Halbe z (dunkel)
+    0.05f, 0.30f, 0.02f,          // 28..30 POST-Pixelmass/v-Abstand/Dicke (text675Box, Stack-Text)
+    0.80f, 0.56f,                 // 31,32 post-Kollision Vollmasse W/D (wie Korpus-Deckel)
+    -18.0f, 4.0f, 0.5739f,        // 33,34,35 bank694 Mitte x/y/Yaw (West-Reger-Nordverge, Lehne +v abgewandt)
+    0.45f, 0.90f, 0.22f, 0.05f,   // 36..39 Sitz Mitten-z/Halbe x/Halbe v/Halbe z (Holzbank 1,8 m)
+    0.225f, 0.05f, 0.20f, 0.75f, 0.14f, // 40..44 Bein Mitten-z/Halbe x/Halbe v/u-Versatz/v-Versatz (4x dunkel)
+    0.70f, 0.95f, 0.09f, 0.03f, 0.27f,  // 45..49 Lehnenplanken Mitten-z unten/oben/Halbe z/Halbe v/v-Versatz (+v)
+    0.70f, 0.25f, 0.05f, 0.04f,   // 50..53 Lehnenpfosten Mitten-z/Halbe z/Halbe x/Halbe v (u wie Bein, v Lehne)
+    0.25f, 0.19f, 0.19f,          // 54..56 Muelleimer Mitten-z/Halbe x/Halbe v (0..0,5 m, dunkelgruen)
+    0.53f, 0.21f, 0.21f, 0.03f,   // 57..60 Eimerdeckel Mitten-z/Halbe x/Halbe v/Halbe z
+    1.25f, -0.05f,                // 61,62 Muelleimer u-Versatz (+-)/v-Versatz (leicht frontseitig -v)
+    0.90f, 0.38f,                 // 63,64 Bank-Kollisionsmass (wie 686) / Eimer-Kollision Vollmasse
+    -24.0f, 7.0f, -36.35f, -35.99f, 0.0f, 0.7f, // 65..70 Balken-Hide-AABB xmin/xmax/ymin/ymax/zmin/zmax (Diag-Dump i704/706/708)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 71..76 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 77..88 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 89..95 Reserve
+};
+static float postCd694 __attribute__((section(".bss"))) = 0.0f; // 694: Eilbrief-Cooldown s
 static void publish473() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -2623,6 +2656,10 @@ static void publish473() {
         6.3f,
     };
     for (int i=0;i<s_numPakHiddenSlabs357;++i) cpuBoxes[s_pakHiddenSlabs357[i]].hidden=1; /* 493 keep legacy slab hidden */
+    for (int i694 = 0; i694 < numCpuBoxes && i694 < PAK_BOX_WIN_START; i694++) { // 694: Geister-Glowbaender (Shopfront-Glas ohne PAK-Wand, Dorfplatz-Suedrand) ausblenden wie 656
+        const CpuBox &b694 = cpuBoxes[i694];
+        if (!b694.hidden && b694.glow && (int)(unsigned char)b694.col.red == 255 && b694.cen[0] >= k694[65] && b694.cen[0] <= k694[66] && b694.cen[1] >= k694[67] && b694.cen[1] <= k694[68] && b694.cen[2] >= k694[69] && b694.cen[2] <= k694[70]) cpuBoxes[i694].hidden = 1;
+    }
     s_numPakHiddenSlabs357=nHidden473;
     for (int i=0;i<nHidden473;++i) {
         s_pakHiddenSlabs357[i]=nextHidden473[i]; cpuBoxes[nextHidden473[i]].hidden=1;
@@ -8327,6 +8364,36 @@ static void apo683HintOverride(void) {
     if (!apo683Ok()) return;
     if (apoCd683 <= 0 && apo683Near()) strcpy(hintText, "X: VERBANDSKASTEN KAUFEN (4 EUR)");
 }
+// 694-POST post694: Eilbrief-Einwurf zu Fuss draussen (<2,4 m, strikt
+// !playerInHall(), !drivingBulli wie 686): X = Eilbrief abgeben, +7 EUR
+// via creditGeldNow, 45 s Cooldown. Zone disjunkt zu 636/640/666/670/671/
+// 676/682/683/686 (Validator >=3,5 m). Hint-Kette sauber hinter 686,
+// ueberschreibt nie Mission/Meldung (Guards wie 686). Cooldown .bss.
+static int post694Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int post694Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx694 = playerX - k694[8], dy694 = playerY - k694[9];
+    return dx694 * dx694 + dy694 * dy694 <= k694[4];
+}
+static void __attribute__((noinline)) post694FrameHook(float dt, unsigned int pressed) {
+    if (postCd694 > k694[0]) postCd694 -= dt;
+    if (!post694Ok() || !post694Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (postCd694 > k694[0]) { audioTone(2); return; }
+    postCd694 = k694[6];
+    creditGeldNow((int)k694[5]);
+    showMsg("POST-EILBRIEF ABGEGEBEN: +7 EUR!", "POSTKASTEN IN DER DORF-SUEDOSTWIESE", "", "", 255, 205, 80, k694[7], false);
+    audioTone(1);
+}
+static void post694HintOverride(void) {
+    if (!post694Ok()) return;
+    if (postCd694 <= k694[0] && post694Near()) strcpy(hintText, "X: EILBRIEF EINWERFEN (+7 EUR)");
+}
+
 // 686-FLOHMARKT flohmarkt686: Schnappchen-Verkauf zu Fuss draussen (<2,4 m,
 // strikt !playerInHall(), !drivingBulli wie 670): X = +7 EUR via
 // creditGeldNow, 45 s Cooldown. Zone disjunkt zu 636/640/666/670/671
@@ -24334,6 +24401,22 @@ static void build679Collisions(void) {
     addCollisionBox(k679[131], k679[132], k679[135], k679[135]);
 }
 
+static void build694Collisions(void) {
+    addCollisionBox(k694[8], k694[9], k694[31], k694[32]); // post694 Korpus
+    float hc694 = cosf(k694[35]), hs694 = sinf(k694[35]);
+    if (hc694 < k694[0]) hc694 = -hc694;
+    if (hs694 < k694[0]) hs694 = -hs694;
+    float hm694 = k694[63] * (hc694 + hs694);
+    addCollisionBox(k694[33], k694[34], hm694, hm694); // bank694 Sitz/Lehne (wie 686)
+    float fx694 = cosf(k694[35]), fy694 = sinf(k694[35]);
+    float ax694 = -fy694, ay694 = fx694;
+    for (int s694 = -1; s694 <= 1; s694 += 2) {
+        float ex694 = k694[33] + fx694 * (float)s694 * k694[61] + ax694 * k694[62];
+        float ey694 = k694[34] + fy694 * (float)s694 * k694[61] + ay694 * k694[62];
+        addCollisionBox(ex694, ey694, k694[64], k694[64]); // Muelleimer
+    }
+}
+
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -24980,6 +25063,7 @@ static void buildVillage() {
     build689Collisions(); // 689 tt689/weg689/box689-Kollisionen (einmalig)
     build685Collisions(); // 685 ort/paket/blumen-Kollisionen (einmalig)
     build690Collisions(); // 690 Mast/Pfosten-Kollisionen (einmalig)
+    build694Collisions(); // 694 Postkasten/Parkbank-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -35223,6 +35307,7 @@ static void updateGame(float dt, float elapsed) {
     flaschen682FrameHook(dt, pressed); // 682 Pfandflaschen-Sammelboxen (+4 EUR)
     apo683FrameHook(dt, pressed); // 683 Apotheken-Notdienst (-4 EUR, +35 LP)
     flohmarkt686FrameHook(dt, pressed); // 686 Flohmarkt-Schnappchen-Verkauf (+7 EUR)
+    post694FrameHook(dt, pressed); // 694 Post-Eilbrief-Einwurf (+7 EUR)
     milch687FrameHook(dt, pressed); // 687 Milch-Zapfen (+20 LP)
     fitness684FrameHook(dt, pressed); // 684 Trimm-Dich-Workout (+15 LP)
     box689FrameHook(dt, pressed); // 689 Nachbarschafts-Lieferbox (+6 EUR)
@@ -37609,6 +37694,7 @@ static void updateGame(float dt, float elapsed) {
     flaschen682HintOverride(); // 682 Pfandflaschen-Sammelboxen
     apo683HintOverride(); // 683 Apotheken-Notdienst
     flohmarkt686HintOverride(); // 686 Flohmarkt-Verkauf
+    post694HintOverride(); // 694 Post-Eilbrief
     milch687HintOverride(); // 687 Milch-Zapfen
     fitness684HintOverride(); // 684 Trimm-Dich-Workout
     box689HintOverride(); // 689 Nachbarschafts-Lieferbox
@@ -54369,6 +54455,76 @@ static void __attribute__((noinline)) text675Box(float cx, float cy, float cz, f
         }
     }
 }
+// 694-DRESSING: post694 (gelb-dunkelgrauer Eilbriefkasten auf Sockel mit
+// Einwurfschlitz und POST-Schrift beidseitig, Front +v westlich zum
+// Dorfplatz) + bank694 (Holzparkbank mit Lehne, flankiert von 2
+// dunkelgruenen Park-Muelleimern mit Deckel, Lehne +v von der Strasse
+// abgewandt) - ALLES als box610 im opaken Outdoor-Pass (normales
+// Z-Test/Z-Write, 0 X-Ray, kein Alpha-Quad). Strikt !playerInHall() im
+// emit694Dressing-Guard. EE-Budget: Direktzugriffe k694[] wie 686
+// (keine Lokalkopien, keine neuen Float-Literale ausserhalb der Tabelle;
+// POST als Stack-Array ueber text675Box, kein Kurz-Literal in .sdata).
+static int cull694(float x694, float y694) {
+    float dx694 = x694 - viewEye[0], dy694 = y694 - viewEye[1];
+    return dx694 * dx694 + dy694 * dy694 > k694[3];
+}
+static void __attribute__((noinline)) box694H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+static void __attribute__((noinline)) post694Dress() {
+    if (cull694(k694[8], k694[9])) return;
+    char post694Txt[5];
+    post694Txt[0] = 'P'; post694Txt[1] = 'O'; post694Txt[2] = 'S'; post694Txt[3] = 'T'; post694Txt[4] = 0;
+    float cx694 = k694[8], cy694 = k694[9], yaw694 = k694[10];
+    float fx694 = cosf(yaw694), fy694 = sinf(yaw694);
+    float ax694 = -fy694, ay694 = fx694; // +v = Front (West zum Dorfplatz)
+    box694H(cx694, cy694, k694[11], k694[12], k694[13], k694[14], 70, 72, 76, yaw694, 0); // Sockel dunkelgrau
+    box694H(cx694, cy694, k694[15], k694[16], k694[17], k694[18], 238, 192, 62, yaw694, 0); // Korpus gelb
+    box694H(cx694, cy694, k694[19], k694[20], k694[21], k694[22], 52, 54, 58, yaw694, 0); // Deckel dunkelgrau
+    for (int s694 = -1; s694 <= 1; s694 += 2) {
+        float fs694 = (float)s694;
+        box694H(cx694 + ax694 * fs694 * k694[25], cy694 + ay694 * fs694 * k694[25],
+                k694[23], k694[24], k694[26], k694[27], 30, 30, 34, yaw694, 0); // Einwurfschlitz dunkel
+        text675Box(cx694, cy694, k694[15], yaw694, fs694, post694Txt, k694[28], k694[29], k694[30], makeColor(44, 40, 28)); // POST-Schrift
+    }
+}
+static void __attribute__((noinline)) bank694Dress() {
+    if (cull694(k694[33], k694[34])) return;
+    float cx694 = k694[33], cy694 = k694[34], yaw694 = k694[35];
+    float fx694 = cosf(yaw694), fy694 = sinf(yaw694);
+    float ax694 = -fy694, ay694 = fx694; // +v = Lehne (von der Strasse abgewandt)
+    box694H(cx694, cy694, k694[36], k694[37], k694[38], k694[39], 150, 104, 58, yaw694, 0); // Sitz Holz
+    for (int ui694 = -1; ui694 <= 1; ui694 += 2) {
+        float fu694 = (float)ui694;
+        for (int vi694 = -1; vi694 <= 1; vi694 += 2) {
+            float fv694 = (float)vi694;
+            box694H(cx694 + fx694 * fu694 * k694[43] + ax694 * fv694 * k694[44],
+                    cy694 + fy694 * fu694 * k694[43] + ay694 * fv694 * k694[44],
+                    k694[40], k694[41], k694[42], k694[40], 110, 72, 36, yaw694, 0); // Bankbein dunkel (cz=hz, Boden z=0)
+        }
+        box694H(cx694 + fx694 * fu694 * k694[43] + ax694 * k694[49],
+                cy694 + fy694 * fu694 * k694[43] + ay694 * k694[49],
+                k694[50], k694[52], k694[53], k694[51], 110, 72, 36, yaw694, 0); // Lehnenpfosten dunkel
+    }
+    box694H(cx694 + ax694 * k694[49], cy694 + ay694 * k694[49], k694[45], k694[37], k694[48], k694[47], 150, 104, 58, yaw694, 0); // Lehnenplanke unten Holz
+    box694H(cx694 + ax694 * k694[49], cy694 + ay694 * k694[49], k694[46], k694[37], k694[48], k694[47], 150, 104, 58, yaw694, 0); // Lehnenplanke oben Holz
+    for (int wi694 = -1; wi694 <= 1; wi694 += 2) {
+        float fw694 = (float)wi694;
+        float ex694 = cx694 + fx694 * fw694 * k694[61] + ax694 * k694[62];
+        float ey694 = cy694 + fy694 * fw694 * k694[61] + ay694 * k694[62];
+        box694H(ex694, ey694, k694[54], k694[55], k694[56], k694[54], 28, 84, 44, yaw694, 0); // Muelleimer dunkelgruen (cz=hz, Boden z=0)
+        box694H(ex694, ey694, k694[57], k694[58], k694[59], k694[60], 20, 62, 32, yaw694, 0); // Eimerdeckel dunkelgruen
+    }
+}
+// 694-GESAMT Dressing: opaker Tri-Pool-Pass (Aufruf nach emit686Dressing
+// im regulaeren Outdoor-Emit, wie 686).
+static void __attribute__((noinline)) emit694Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    post694Dress();
+    bank694Dress();
+}
+
 static void __attribute__((noinline)) label675(int idx675, char *buf675) {
     int n675 = 0;
     if (idx675 == 0) { buf675[n675++] = 'R'; buf675[n675++] = 'E'; buf675[n675++] = 'G'; buf675[n675++] = 'E'; buf675[n675++] = 'R'; buf675[n675++] = 'S'; buf675[n675++] = 'T'; buf675[n675++] = 'R'; }
@@ -56365,6 +56521,7 @@ s_figTex548 = 0; // 548
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
+    emit694Dressing(); // 694 post694/bank694 opak (box610, Outdoor-Pass)
     emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
     emit684Dressing(); // 684 uhr/tor/fitness opak (box610, Outdoor-Pass)
     emit689Dressing(); // 689 tt689/weg689/box689 opak (box610, Outdoor-Pass)
