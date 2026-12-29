@@ -178,6 +178,27 @@ static volatile float k715[48] __attribute__((section(".data"))) = {
     -66.5f, 12.5f, 1.5708f, 0.0f, 0.8f, 1.6f, 3.4f, 0.89f,
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
 };
+// ---- 722 V107 VISUAL-POLISH H: 389-Fensterrahmen dorfaeuserweit (FIX1),
+// Tafelpfosten (FIX2), Nordblock-Leiste (FIX3 s. patch722b), LEX-Schild (FIX4).
+// Alle neuen Floats in EINER .data-Tabelle k722 (GP-neutral, 0 neue .lit4-Distinct).
+// [0] Rahmen-Auslage ab Fensterebene, [1] Rahmen-Streifenbreite, [2] Sohlbank-Tiefe,
+// [3] Sohlbank-Auslage, [4] Sockel-Mitten-z, [5] Sockel-Halbe (Band 0..0,66 m),
+// [6..10] haus77/haus27-Position+Toleranz (712-Deckel, s. FIX1-Gate),
+// [11] Tafelpfosten-Dicke-Faktor, [12] Tafelpfosten-Versatz-Faktor (FIX2),
+// [13] LEX-Panel Vor-Versatz -v (FIX4), [14] LEX-Panel Absenkung (FIX4), [15..47] Reserve.
+// MERGE-OPS 712: haus77 (-45,-69.5) + haus27 (-46,2.2) werden von 722 NICHT
+// gerahmt (712-FIX3v2 deckt sie ab). Vereinigung = Gate-Bedingung is712Haus722
+// in emitMeshProxyLodImpl streichen (1 Zeile) ODER 712-Block unveraendert lassen
+// (disjunkt, 0 Doppelrahmen). Geometrie/Farben identisch zu 712 (k712[7..10,27,29]).
+static volatile float k722[48] __attribute__((section(".data"))) = {
+    0.03f, 0.07f, 0.10f, 0.03f, 0.33f, 0.33f, -45.0f, 0.6f,
+    -69.5f, -46.0f, 2.2f, 0.6f, 1.1538f, 0.42f, 0.30f, -80.0f,
+    720.0f, -80.0f, 528.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+};
+
 // ---- 725 V107 VISUAL-POLISH J: Eingangsstufen Sparkasse/Markt (FIX3) ----
 // Alle Floats in EINER .data-Tabelle k725 (GP-Schonung wie 715), 0 neue .lit4-Werte.
 // Tueren echt aus kVillageBuildings (tuerNord=1, Front +y): bank (-19,-15,6) d=9 ->
@@ -16702,7 +16723,7 @@ struct Shop476 {
         part(0,shift,base,width,depth,k681[517],navy,TEX_METAL);
         part(0,edge,base+k681[272],width,k681[23],k681[266],led,-1,true);
         part(0,shift,base-k681[56],width-k681[336],depth-k681[324],k681[29],makeColor(203,210,207),TEX_METAL); // 508 A1: Baldachin/Band an Shop476-Pumpen
-        panel(SIGN_TANKSTELLE,0,edge-k681[318],base+k681[308],full?k681[349]:k681[483]);
+        panel(SIGN_TANKSTELLE,0,edge-k681[318]-(full?k681[0]:k722[13]),base+k681[308]-(full?k681[0]:k722[14]),full?k681[349]:k681[483]); // 722-FIX4: LEX-Panel 0,42 m vor + 0,30 m runter (nur !full): vor Tuerkisleiste, unter 24H
         for(int i=-1;i<=1;i+=2) {
             float u=i*(full?6.f:2.f);
             part(u,0,k681[310],k681[526],k681[305],k681[27],navy,TEX_METAL); // 508 A1 Sockel // 586: schmaler (Pumpenreihe frei von der Fahrbahn)
@@ -44337,6 +44358,31 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         emitGable389(m, eaveX * m->sx, hxW * m->sx, hyW * m->sy, wallTop * m->sz, ridgeZ * m->sz,
                      roofR, roofG, roofB, roofTex, 206, 196, 182, wallTex); // 389-ferne
         emitHouseOpenings389(m, hx, hy); // 389-ferne
+        { // 722-FIX1: Fensterrahmen/Sohlbaenke/Sockelband auf exakt den 389-Fensterkanten
+            // (Geometrie/Farben wie 712-FIX3v2, aber alle Haeuser dieses Zweigs;
+            // haus77/haus27 ausgenommen = 712-Deckel, s. k722-Kopf fuer merge-ops).
+            int is712Haus722 = (fabsf(m->x - k722[6]) < k722[7] && fabsf(m->y - k722[8]) < k722[7]) || (fabsf(m->x - k722[9]) < k722[7] && fabsf(m->y - k722[10]) < k722[7]);
+            if (!is712Haus722) {
+                float fw722 = k722[1];
+                for (int fc722 = 0; fc722 < 4; fc722++) {
+                    float off722 = (fc722 < 2 ? hy + 0.02f : hx + 0.02f) + k722[0];
+                    float cWin722[3][2], zWin722[2];
+                    int nWin722 = 0;
+                    if (fc722 == 0) { cWin722[0][0] = -0.40f * m->sx; cWin722[0][1] = 0.60f * m->sx; cWin722[1][0] = 1.35f * m->sx; cWin722[1][1] = 2.35f * m->sx; nWin722 = 2; zWin722[0] = 1.05f * m->sz; zWin722[1] = 2.05f * m->sz; }
+                    else if (fc722 == 1) { cWin722[0][0] = -2.35f * m->sx; cWin722[0][1] = -1.35f * m->sx; cWin722[1][0] = -0.50f * m->sx; cWin722[1][1] = 0.50f * m->sx; nWin722 = 3; zWin722[0] = 1.05f * m->sz; zWin722[1] = 2.05f * m->sz; }
+                    else { cWin722[0][0] = -0.45f * m->sy; cWin722[0][1] = 0.45f * m->sy; nWin722 = 1; zWin722[0] = 1.10f * m->sz; zWin722[1] = 2.00f * m->sz; }
+                    for (int wi722 = 0; wi722 < nWin722; wi722++) {
+                        float cwa722 = cWin722[wi722][0], cwb722 = cWin722[wi722][1];
+                        quadFace389(m, cy, sy, fc722, cwa722 - fw722, cwa722, zWin722[0], zWin722[1], off722, 215, 210, 200, tintR, tintG, tintB, 0, 0);
+                        quadFace389(m, cy, sy, fc722, cwb722, cwb722 + fw722, zWin722[0], zWin722[1], off722, 215, 210, 200, tintR, tintG, tintB, 0, 0);
+                        quadFace389(m, cy, sy, fc722, cwa722 - fw722, cwb722 + fw722, zWin722[1], zWin722[1] + fw722, off722, 215, 210, 200, tintR, tintG, tintB, 0, 0);
+                        quadFace389(m, cy, sy, fc722, cwa722 - fw722, cwb722 + fw722, zWin722[0] - fw722, zWin722[0], off722, 215, 210, 200, tintR, tintG, tintB, 0, 0);
+                        quadFace389(m, cy, sy, fc722, cwa722 - k722[3], cwb722 + k722[3], zWin722[0] - k722[2], zWin722[0], off722 + k722[3], 168, 162, 152, tintR, tintG, tintB, 0, 0);
+                    }
+                    quadFace389(m, cy, sy, fc722, (fc722 < 2 ? -hx : -hy), (fc722 < 2 ? hx : hy), k722[4] - k722[5], k722[4] + k722[5], off722, 112, 104, 96, tintR, tintG, tintB, 0, 0); // Sockelband buendig ueber volle Wandbreite
+                }
+            }
+        }
         if (id == MESH_HOUSE_B_HD && ((fabsf(m->x - k712[30]) < k712[31] && fabsf(m->y - k712[32]) < k712[31]) || (fabsf(m->x - k712[33]) < k712[31] && fabsf(m->y - k712[34]) < k712[31]))) { // 712-FIX3v2: Rahmen/Sockel exakt auf den 389-Fensterkanten der Fernform
             float fw712 = k712[8];
             for (int fc712 = 0; fc712 < 4; fc712++) {
@@ -54105,6 +54151,9 @@ static void __attribute__((noinline)) emitGully637(qword_t **pq) {
                 sz637[c637] = gsZFromInvZSt524f(NL590(0) / v637[2], NL590(42), 0);
             }
             if (!ok637) continue;
+            { float mnx637 = sx637[0], mxx637 = sx637[0], mny637 = sy637[0], mxy637 = sy637[0];
+              for (int cc637 = 1; cc637 < 4; cc637++) { if (sx637[cc637] < mnx637) mnx637 = sx637[cc637]; if (sx637[cc637] > mxx637) mxx637 = sx637[cc637]; if (sy637[cc637] < mny637) mny637 = sy637[cc637]; if (sy637[cc637] > mxy637) mxy637 = sy637[cc637]; }
+              if (mxx637 < k722[15] || mnx637 > k722[16] || mxy637 < k722[17] || mny637 > k722[18]) continue; } // 722-FIX3: voll off-screen -> nicht emitten (XYZ-Ueberlauf-Leiste)
             for (int kk637 = 0; kk637 < (int)k637[31]; kk637++) { // 2 Dreiecke aus den 4 Ecken
                 int ib637 = 1 + kk637, ic637 = 2 + kk637;
                 nightTri590(pq, sx637[0], sy637[0], sz637[0], ga637, sx637[ib637], sy637[ib637], sz637[ib637], ga637, sx637[ic637], sy637[ic637], sz637[ic637], ga637, qr637, qr637, qr637 + 4);
@@ -54868,7 +54917,7 @@ static void __attribute__((noinline)) emit634(qword_t **pq) {
     int spielIn634 = dxs634 * dxs634 + dys634 * dys634 <= k634[44] ? 1 : 0;
     int trinkIn634 = dxt634 * dxt634 + dyt634 * dyt634 <= k634[44] ? 1 : 0;
     if (!spielIn634 && !trinkIn634) return;
-    emitTest1(pq, 1, 2, 1); fx500SetAlpha500(pq, 0); // 634 GEQUAL, kein Z-Schreiben
+    emitTest1(pq, 1, 4, 1); fx500SetAlpha500(pq, 0); // 722-FIX2b: LEQUAL statt GEQUAL (Ketten hinter Tafel verdeckt, kein Durchmalen der Schrift), kein Z-Schreiben
     float vv634[31][3]; float va634[31];
     if (spielIn634) {
         static const int kettenCol634[6][3] = {{52, 54, 58}, {30, 30, 33}, {44, 46, 50}, {36, 38, 42}, {48, 50, 54}, {34, 36, 40}};
@@ -56830,13 +56879,13 @@ static void __attribute__((noinline)) tafel675Dress() {
     RGBA wood675 = makeColor(150, 104, 58), woodD675 = makeColor(92, 62, 38), cream675 = makeColor(250, 238, 198), ink675 = makeColor(30, 30, 34);
     char lb675[12];
     for (int s675 = -1; s675 <= 1; s675 += 2) {
-        float px675 = cx675 + fx675 * (float)s675 * k675[39], py675 = cy675 + fy675 * (float)s675 * k675[39];
-        box610(px675, py675, k675[38] * k675[1], k675[37], k675[37], k675[38], wood675, cyaw675); // Holzpfosten
+        float px675 = cx675 + fx675 * (float)s675 * k675[39] * k722[12], py675 = cy675 + fy675 * (float)s675 * k675[39] * k722[12]; // 722-FIX2: Pfosten ausserhalb der Schrift (+-0,75 statt +-0,65)
+        box610(px675, py675, k675[38] * k675[1], k675[37] * k722[11], k675[37] * k722[11], k675[38], wood675, cyaw675); // 722-FIX2: duenner (0,06) = hinter Tafelflaeche, kein Streifen ueber Creme/Schrift
         box610(px675, py675, k675[56] * k675[1], k675[55], k675[55], k675[56], woodD675, cyaw675); // Fuss
     }
     box610(cx675, cy675, k675[43], k675[40], k675[42], k675[41], woodD675, cyaw675); // Holzrahmen
     box610(cx675, cy675, k675[43], k675[44], k675[46], k675[45], cream675, cyaw675); // Creme-Einsatz
-    box610(cx675, cy675, k675[59], k675[57], k675[58], k675[60], wood675, cyaw675); // Abschlussleiste
+    box610(cx675, cy675, k675[60], k675[57], k675[58], k675[59], wood675, cyaw675); // 722-FIX2: Indexfalle k675[59]=H(0,09)/[60]=Mitten-z(2,02) -> Leiste oben (2,02), nicht Vertikalplatte
     for (int sd675 = -1; sd675 <= 1; sd675 += 2) {
         float fs675 = (float)sd675;
         label675(5, lb675);
