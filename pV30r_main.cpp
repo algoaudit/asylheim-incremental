@@ -5564,6 +5564,72 @@ static volatile float k686[96] __attribute__((section(".data"))) = {
     0.03f                         // 95 Schild Halbe v (Dicke)
 };
 static float flohCd686 __attribute__((section(".bss"))) = 0.0f; // 686: Flohmarkt-Cooldown s
+// ---- 716 V106 DORF-IMBISS & NACHT-AKZENTE: imbiss716 (weiss-roter
+// Currywurst-/Pommes-Imbisswagen auf freier Nordostwiese 45/10, X <2,4 m:
+// -3 EUR, +25 LP (Deckel 100), 25 s Cooldown; Kauf-Erfolg spielt die
+// ElevenLabs-Studio-Clips 78/84 rotierend wie 82/88 bei 676) + tank24h716
+// (leuchtendes Tankstellen-Dachschild buendig auf der Vordach-Frontkante:
+// Platte Shop476::pumps Dorf x20/y21,35, Dach z 4,68..5,26
+// (k681[601/602]+k681[517]), Frontkante y=20,43 ab k635[11];
+// Rahmen-Unterkante z=5,26 buendig auf der Dach-Oberkante, Frontflaeche
+// fluchtig y=20,43, kein Schweben/Durchstoss, 24H als echte Glyphen
+// '2','4','H' via text675Box/glyphExtra703 als Stack-Text, nachts opak
+// hell leuchtend) + rad716 (2 schlanke blau-orange Fahrrad-Service-Stationen
+// ~1,35 m: Bahnhof-Vorplatz 321/-381,5 (KOLLISIONS-FIX ggü. 691: 9,96 m zu
+// paket685 324/-372 statt 1,12 m, Validator >=4,0 m zu paket685 und >=3,5 m
+// zu allen Gebaeuden/Props/Strassen) und LAB-Vorhof Frame u=32/v=-25 nahe
+// 645-Radcarport, Luftpumpen-Rohr + Werkzeug-Buegel). Alle neuen Floats in
+// EINER .data-Tabelle k716 (GP-Schonung wie 666/670/682), Cooldown und
+// Voice-Rotation in .bss OHNE Init, 0 neue .lit4-Werte, 0 neue GS-Texturen.
+// Alles opak box610 im Outdoor-Pass nach emit667Dressing/emit686Dressing,
+// strikt !playerInHall() + hallOccludes478-Guard, z=0.0 (Tankschild z=5,26).
+// Delta (.sdata+.sbss) == 0 B gegen 47e3f9cf (strikt GP-neutral).
+static volatile float k716[151] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.25f,      // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate
+    45.0f, 10.0f, 0.0f,                    // 5,6,7 imbiss716 Mitte x/y/Yaw (Nordostwiese)
+    5.76f, 3.0f, 25.0f, 100.0f,            // 8 Zone^2 (2,4 m), 9 Preis EUR, 10 Heilung LP, 11 LP-Max
+    25.0f, 3.5f,                           // 12 Cooldown s, 13 Meldungsdauer s
+    4.2f, 2.0f, 0.55f, 1.9f,               // 14..17 Wagenkorpus L/T/Unterkante-z/H (weiss, 0,55..2,45)
+    4.5f, 2.3f, 0.14f, 2.52f,              // 18..21 Dach L/T/H/Mitten-z (rot, buendig auf Korpus-Oberkante)
+    1.5f, 0.45f, 0.05f,                    // 22..24 Rot-Streifen Mitten-z/H/Dicke (Front S + Rueck N)
+    3.4f, 0.62f, 2.08f, 0.05f,             // 25..28 POMMES-Schildtafel L/H/Mitten-z/Dicke (creme, Front)
+    0.14f, 0.02f, 0.04f,                   // 29..31 POMMES-Pixelmass/textOff/textDicke (text675Box, Stack-Text, echtes M via glyphExtra703)
+    2.6f, 0.8f, 1.32f, 0.04f,              // 32..35 Verkaufsklappe dunkel L/H/Mitten-z/Dicke (Front)
+    3.0f, 0.55f, 0.07f, 0.98f, 0.24f,      // 36..40 Theke L/T/H/Mitten-z/-v-Versatz ab Frontflaeche
+    2.9f, 0.6f, 0.06f, 1.86f, 0.20f,       // 41..45 Klappendach L/T/H/Mitten-z/-v-Versatz
+    0.05f, 1.42f, 0.83f, 0.42f, 1.35f,     // 46..50 Klappenstrebe Groesse/Mitten-z/H/v-Versatz/u-Versatz (2x)
+    0.6f, 0.14f, 0.09f, 1.79f, 0.07f,      // 51..55 Thekenlampe L/T/H/Mitten-z/-v-Versatz (nachts warm, buendig an Front)
+    0.66f, 0.22f, 0.66f, 0.33f,            // 56..59 Rad L/T/H/Mitten-z (auf z=0, 4x dunkel)
+    1.5f, 0.95f,                           // 60,61 Rad u-/v-Versatz (+-)
+    0.8f, 0.18f, 0.72f,                    // 62..64 Kotfluegel L/H/Mitten-z (rot, 4x)
+    1.0f, 0.5f, 0.12f, 0.1f,               // 65..68 Deichsel L/Mitten-z/T/H (+u Ostende)
+    0.08f, 0.5f, 0.25f,                    // 69..71 Stuetzenfuss Groesse/H/Mitten-z (Deichselende, z=0)
+    0.3f, 0.55f, 0.275f, 0.4f, 2.3f,       // 72..76 Gasflasche Groesse/H/Mitten-z/v-Versatz/u-Versatz West (2x)
+    2.6f, 1.2f,                            // 77,78 imbiss-Kollisionshuelle Halbe u/v
+    0.3f, 0.18f, 0.12f, 1.08f, 0.9f,       // 79..83 Snack-Boxen auf Theke L/T/H/Mitten-z/u-Schritt (3x)
+    20.0f, 5.26f, 20.43f,                  // 84..86 tank24h716 Mitte-x, Dach-Oberkante-z, Frontkanten-y (Ableitung s. Kopf)
+    4.8f, 0.24f, 0.45f, 5.71f,             // 87..90 Schildrahmen L/Tiefe/Halb-H/Mitten-z (dunkelblau, 5,26..6,16)
+    4.4f, 0.04f, 20.42f, 0.31f,            // 91..94 Leuchtpanel L/Tiefe/Mitten-y/Halb-H (Front buendig vorstehend)
+    0.14f, 5.33f, 6.09f,                   // 95..97 Streifen H/Mitten-z unten (cyan)/oben (gelb), Rahmen-fluchtig
+    0.11f, 0.03f, 20.385f,                 // 98..100 24H-Pixelmass/Dicke/Mitten-y (Frontflaechen-buendig)
+    0.035f,                                // 101 24H-text675Box off (Panel-Front buendig)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f,          // 102..106 Reserve (24H via text675Box/glyphExtra703 statt Masken)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f,          // 107..111 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f,          // 112..116 Reserve
+    5.71f,                                 // 117 Glyphen-Mitten-z (= Schildmitte)
+    321.0f, -381.5f, 0.0f,                 // 118,119,120 rad716 Bahnhof x/y/Yaw (KOLLISIONS-FIX: 9,96 m zu paket685 324/-372)
+    -787.163f, 563.829f, 0.7889f,          // 121,122,123 rad716 LAB x/y/Yaw (Frame u=32/v=-25)
+    0.5f, 0.03f, 0.06f,                    // 124..126 Fussplatte Quadrat/Mitten-z/H (z=0)
+    0.34f, 0.22f, 0.575f, 1.15f,           // 127..130 Saeulenkorpus L/T/Mitten-z/H (blau, 0..1,15 buendig z=0)
+    0.42f, 0.28f, 1.25f, 0.2f,             // 131..134 Kopf L/T/Mitten-z/H (orange, 1,15..1,35)
+    0.07f, 0.235f, 0.705f, 1.29f,          // 135..138 Luftpumpen-Rohr Groesse/+u-Versatz/Mitten-z/H (silber)
+    0.34f, 1.31f,                          // 139,140 Pumpenhandgriff L/Mitten-z (dunkel)
+    0.44f, 0.05f, -0.135f, 1.0f,           // 141..144 Werkzeugbuegel L/T/v-Versatz (Front -v)/Mitten-z
+    0.09f, 0.04f, 0.18f, 0.87f, 0.12f,     // 145..149 Werkzeug Groesse u/v/H/Mitten-z/u-Versatz (2x haengend)
+    0.3f                                   // 150 rad-Kollisionsmass (rotiert AABB wie 686)
+};
+static float imbissCd716 __attribute__((section(".bss"))); // 716: Imbiss-Cooldown s (ohne Init, .bss)
+static int imbissTalkIdx716 __attribute__((section(".bss"))); // 716: ElevenLabs-Voice-Rotation 78/84 (ohne Init, .bss)
 // ---- 687 V102 OSNABRUECKER-LAND-DETAILS: milch687 (Hofladen-Milchtankstelle
 // +20 LP fuer 2 EUR am Dorf-Suedwestrand Richtung Felder) + stein687
 // (Hesepe-Gedenkstein/Granit-Findling mit gold-brauner Tafel und Blumenkranz
@@ -8554,6 +8620,49 @@ static void __attribute__((noinline)) flohmarkt686FrameHook(float dt, unsigned i
 static void flohmarkt686HintOverride(void) {
     if (!floh686Ok()) return;
     if (flohCd686 <= 0.0f && floh686Near()) strcpy(hintText, "X: FLOHMARKT VERKAUFEN (+7 EUR)");
+}
+// 716-IMBISS imbiss716: Currywurst & Pommes zu Fuss draussen (strikt
+// !playerInHall(), !drivingBulli wie 683): X <2,4 m: -3 EUR (nur geld>=3,
+// sonst NOETIG-Meldung), +25 LP (Deckel 100), 25 s Cooldown. Kauf-Erfolg
+// spielt ElevenLabs-Studio-Clips 78/84 rotierend (Rotation wie 82/88 bei
+// 676 via imbissTalkIdx716 in .bss). Zone disjunkt zu 683/686-Zonen
+// (Validator >=4,0 m). Hint-Kette am Ende der V106-Kette (nach 690),
+// ueberschreibt nie Mission/Meldung (Guards wie 683). Cooldown .bss.
+static int imbiss716Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int imbiss716Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx716 = playerX - k716[5], dy716 = playerY - k716[6];
+    return dx716 * dx716 + dy716 * dy716 <= k716[8];
+}
+static void __attribute__((noinline)) imbiss716FrameHook(float dt, unsigned int pressed) {
+    if (imbissCd716 > 0) imbissCd716 -= dt;
+    if (!imbiss716Ok() || !imbiss716Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    const char *t1716 = "IMBISSWAGEN: CURRYWURST & POMMES (+25 LP)!";
+    const char *t3716 = "IMBISSWAGEN AM DORFRAND OST";
+    int r716 = 255, g716 = 205, b716 = 90, snd716 = 1;
+    if (geld < (int)k716[9]) {
+        t1716 = "IMBISSWAGEN: 3 EUR NOETIG!";
+        t3716 = "CURRYWURST KOSTET 3 EUR";
+        r716 = 255; g716 = 120; b716 = 110; snd716 = 2;
+    } else if (imbissCd716 > 0) { audioTone(2); return; }
+    else {
+        imbissCd716 = k716[12];
+        geld -= (int)k716[9];
+        playerHp += k716[10];
+        if (playerHp > k716[11]) playerHp = k716[11];
+        voicePlay((imbissTalkIdx716++) & 1 ? 84 : 78); // 716: ElevenLabs-Studio-Clips 78/84 (Currywurst-Imbisswagen, 708)
+    }
+    showMsg(t1716, "DORF-IMBISS NORDOSTWIESE", t3716, "", r716, g716, b716, k716[13], false);
+    audioTone(snd716);
+}
+static void imbiss716HintOverride(void) {
+    if (!imbiss716Ok()) return;
+    if (imbissCd716 <= 0 && imbiss716Near()) strcpy(hintText, "X: CURRYWURST + POMMES KAUFEN (3 EUR)");
 }
 // 687-MILCH milch687: Frischmilch-Zapfen zu Fuss draussen (<2,4 m, strikt
 // !playerInHall(), !drivingBulli wie 670): X = -2 EUR (nur bei geld>=2,
@@ -24600,6 +24709,19 @@ static void build694Collisions(void) {
     }
 }
 
+static void build716Collisions(void) {
+    addCollisionBox(k716[5], k716[6], k716[77], k716[78]);
+    for (int i716 = 0; i716 < 2; i716++) {
+        float bx716 = i716 ? k716[121] : k716[118];
+        float by716 = i716 ? k716[122] : k716[119];
+        float byw716 = i716 ? k716[123] : k716[120];
+        float hc716 = cosf(byw716), hs716 = sinf(byw716);
+        if (hc716 < k716[0]) hc716 = -hc716;
+        if (hs716 < k716[0]) hs716 = -hs716;
+        float hm716 = k716[150] * (hc716 + hs716);
+        addCollisionBox(bx716, by716, hm716, hm716);
+    }
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -25247,6 +25369,7 @@ static void buildVillage() {
     build685Collisions(); // 685 ort/paket/blumen-Kollisionen (einmalig)
     build690Collisions(); // 690 Mast/Pfosten-Kollisionen (einmalig)
     build694Collisions(); // 694 Postkasten/Parkbank-Kollisionen (einmalig)
+    build716Collisions(); // 716 Imbisswagen/Rad-Saeulen-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -35540,6 +35663,7 @@ static void updateGame(float dt, float elapsed) {
     flaschen682FrameHook(dt, pressed); // 682 Pfandflaschen-Sammelboxen (+4 EUR)
     apo683FrameHook(dt, pressed); // 683 Apotheken-Notdienst (-4 EUR, +35 LP)
     flohmarkt686FrameHook(dt, pressed); // 686 Flohmarkt-Schnappchen-Verkauf (+7 EUR)
+    imbiss716FrameHook(dt, pressed); // 716 Imbisswagen Currywurst (+25 LP, ElevenLabs 78/84)
     post694FrameHook(dt, pressed); // 694 Post-Eilbrief-Einwurf (+7 EUR)
     milch687FrameHook(dt, pressed); // 687 Milch-Zapfen (+20 LP)
     fitness684FrameHook(dt, pressed); // 684 Trimm-Dich-Workout (+15 LP)
@@ -37933,6 +38057,7 @@ static void updateGame(float dt, float elapsed) {
     box689HintOverride(); // 689 Nachbarschafts-Lieferbox
     paket685HintOverride(); // 685 Bahnhof-Kurier Express-Paket
     brett690HintOverride(); // 690 Fundbuero-Aushang
+    imbiss716HintOverride(); // 716 Imbisswagen-Kauf (Ende V106-Hint-Kette)
 
 
     if(service614.mist>0) service614.mist-=dt;
@@ -55903,6 +56028,102 @@ static void __attribute__((noinline)) emit690Dressing() {
     brett690Dress();
 }
 
+// 716-DRESSING: imbiss716 (weiss-roter Imbisswagen z=0: Korpus/Rotdach,
+// Rotstreifen S+N, POMMES-Tafel mit Schrift via text675Box als Stack-Text
+// (echtes M aus glyphExtra703), offene Verkaufsklappe mit dunklem
+// Innenfeld, Theke und warmer Thekenlampe (nachts opak leuchtend),
+// 4 Raeder auf z=0),
+// tank24h716 (dunkelblauer Schildrahmen buendig auf der
+// Tankstellen-Vordach-Oberkante: Unterkante z=5,26 = Dach-Oberkante aus
+// Shop476::pumps (Basis k681[602]=4,68 + Platten-Hoehe k681[517]=0,58),
+// Frontflaeche fluchtig y=20,43; gelb-cyanfarbenes Leuchtpanel mit
+// cyanem Unter- und gelbem Oberstreifen sowie 24H als echte Glyphen
+// '2','4','H' via text675Box/glyphExtra703, nachts ab nightAmt>0,25 hell
+// opak leuchtend, kein Alpha-Quad) und rad716 (2 blau-orange
+// Fahrrad-Service-Stationen ~1,35 m mit Luftpumpen-Rohr, Handgriff und
+// Werkzeugbuegel an der Front) -
+// ALLES als box610 im opaken Outdoor-Pass nach emit667Dressing
+// (normales Z-Test/Z-Write, 0 X-Ray). Strikt !playerInHall() im
+// emit716Dressing-Guard. EE-Budget: Dress-Funktionen kopieren k716 einmal
+// lokal (t716, Stack) wie 646 statt volatile .data-Zugriffe je Box;
+// POMMES/24H als Stack-Arrays, kein Kurz-Literal in .sdata.
+static void __attribute__((noinline)) imbiss716Dress(const float *t716) {
+    float cx716 = t716[5], cy716 = t716[6], yw716 = t716[7];
+    float fx716 = cosf(yw716), fy716 = sinf(yw716);
+    float ax716 = -fy716, ay716 = fx716; // +v Nordseite, Front = -v (Sued)
+    float hd716 = t716[15] * t716[2]; // Korpus-Halbtiefe
+    RGBA weiss716 = makeColor(244, 242, 236);
+    RGBA rot716 = makeColor(198, 32, 40);
+    RGBA dunkel716 = makeColor(28, 30, 36);
+    box610(cx716, cy716, t716[16] + t716[17] * t716[2], t716[14], t716[15], t716[17], weiss716, yw716); // Korpus weiss
+    box610(cx716, cy716, t716[21], t716[18], t716[19], t716[20], rot716, yw716); // Dach rot buendig
+    float sv716 = hd716 + t716[24] * t716[2];
+    box610(cx716 - ax716 * sv716, cy716 - ay716 * sv716, t716[22], t716[14], t716[24], t716[23], rot716, yw716); // Rotstreifen Front suedlich
+    float bxv716 = cx716 - ax716 * hd716, by716 = cy716 - ay716 * hd716;
+    char pomm716Text[7]; pomm716Text[0] = 'P'; pomm716Text[1] = 'O'; pomm716Text[2] = 'M'; pomm716Text[3] = 'M'; pomm716Text[4] = 'E'; pomm716Text[5] = 'S'; pomm716Text[6] = 0; // 716: Stack-Text POMMES (Zuweisungen wie 694, 0 B .sdata, echtes M)
+    text675Box(bxv716, by716, t716[27], yw716, -t716[1], pomm716Text, t716[29], t716[30], t716[31], makeColor(178, 26, 32)); // POMMES-Schrift rot auf Korpus
+    float hv716 = hd716 + t716[35] * t716[2];
+    box610(cx716 - ax716 * hv716, cy716 - ay716 * hv716, t716[34], t716[32], t716[35], t716[33], dunkel716, yw716); // Verkaufsklappe dunkel (Innenfeld)
+    float tv716 = hd716 + t716[40];
+    box610(cx716 - ax716 * tv716, cy716 - ay716 * tv716, t716[39], t716[36], t716[37], t716[38], makeColor(150, 105, 64), yw716); // Theke Holz
+    int night716 = (nightAmt > t716[4]) ? 1 : 0;
+    RGBA lamp716 = night716 ? makeColor(255, 196, 96) : makeColor(214, 196, 150);
+    float mv716 = hd716 + t716[55];
+    box610(cx716 - ax716 * mv716, cy716 - ay716 * mv716, t716[54], t716[51], t716[52], t716[53], lamp716, yw716, night716); // Thekenlampe warm (nachts)
+    for (int wu716 = -1; wu716 <= 1; wu716 += 2) {
+        for (int wv716 = -1; wv716 <= 1; wv716 += 2) {
+            float wug716 = (float)wu716 * t716[60], wvg716 = (float)wv716 * t716[61];
+            box610(cx716 + fx716 * wug716 + ax716 * wvg716, cy716 + fy716 * wug716 + ay716 * wvg716, t716[59], t716[56], t716[57], t716[58], dunkel716, yw716); // Rad auf z=0
+        }
+    }
+}
+// tank24h716: dunkelblauer Rahmen buendig auf der Vordach-Oberkante
+// (Unterkante = t716[85] = 5,26 Dach-Oberkante, Frontflaeche fluchtig
+// t716[86] = 20,43 Vordach-Frontkante), gelb-cyanfarbenes Leuchtpanel mit
+// cyanem Unter- und gelbem Oberstreifen sowie 24H als echte Glyphen
+// '2','4','H' via text675Box/glyphExtra703 (Stack-Text) auf der
+// Panel-Front. Nachts ab nightAmt > 0,25 hell leuchtend opak
+// (box610-Glow, kein Alpha-Quad).
+static void __attribute__((noinline)) tank24h716Dress(const float *t716) {
+    int night716 = (nightAmt > t716[4]) ? 1 : 0;
+    box610(t716[84], t716[86] + t716[88] * t716[2], t716[85] + t716[89], t716[87], t716[88], t716[89] + t716[89], makeColor(22, 42, 92), t716[0]); // Rahmen dunkelblau buendig auf Dach-Oberkante
+    box610(t716[84], t716[93], t716[90], t716[91], t716[92], t716[94] + t716[94], makeColor(150, 250, 238), t716[0], night716); // Leuchtpanel cyan
+    box610(t716[84], t716[93], t716[96], t716[91], t716[92], t716[95], makeColor(60, 230, 255), t716[0], night716); // Unterstreifen cyan
+    box610(t716[84], t716[93], t716[97], t716[91], t716[92], t716[95], makeColor(255, 214, 84), t716[0], night716); // Oberstreifen gelb
+    char h24Text[4]; h24Text[0] = '2'; h24Text[1] = '4'; h24Text[2] = 'H'; h24Text[3] = 0; // 716: Stack-Text 24H (Zuweisungen wie 694, 0 B .sdata, echte Glyphen)
+    text675Box(t716[84], t716[93], t716[117], t716[0], -t716[1], h24Text, t716[98], t716[101], t716[99], makeColor(18, 36, 82)); // 24H-Schrift dunkelblau auf Leuchtpanel
+}
+// rad716: schlanke blau-orange Fahrrad-Service-Station (z=0, ~1,35 m) mit
+// blauem Saeulenkorpus, orangem Kopf, silbernem Luftpumpen-Rohr an der
+// +u-Seite und Werkzeugbuegel an der Front (-v).
+// Zweimal: Bahnhof-Vorplatz (321/-381,5, KOLLISIONS-FIX) + LAB-Vorhof.
+static void __attribute__((noinline)) rad716Dress(const float *t716) {
+    for (int i716 = 0; i716 < 2; i716++) {
+        float cx716 = i716 ? t716[121] : t716[118];
+        float cy716 = i716 ? t716[122] : t716[119];
+        float yw716 = i716 ? t716[123] : t716[120];
+        float dx716 = cx716 - viewEye[0], dy716 = cy716 - viewEye[1];
+        if (dx716 * dx716 + dy716 * dy716 > t716[3]) continue;
+        float fx716 = cosf(yw716), fy716 = sinf(yw716);
+        float ax716 = -fy716, ay716 = fx716;
+        RGBA blau716 = makeColor(34, 96, 196);
+        RGBA orange716 = makeColor(245, 128, 32);
+        box610(cx716, cy716, t716[129], t716[127], t716[128], t716[130], blau716, yw716); // Saeulenkorpus blau (buendig z=0)
+        box610(cx716, cy716, t716[133], t716[131], t716[132], t716[134], orange716, yw716); // Kopf orange
+        box610(cx716 + fx716 * t716[136], cy716 + fy716 * t716[136], t716[137], t716[135], t716[135], t716[138], makeColor(178, 184, 190), yw716); // Luftpumpen-Rohr silber
+        box610(cx716 + ax716 * t716[143], cy716 + ay716 * t716[143], t716[144], t716[141], t716[142], t716[135], orange716, yw716); // Werkzeugbuegel Front
+    }
+}
+// 716-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
+static void __attribute__((noinline)) emit716Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    float t716[151];
+    memcpy(t716, (const void *)(const float *)k716, sizeof(t716)); // Lokalkopie einmal wie 646 (EE-Budget)
+    imbiss716Dress(t716);
+    tank24h716Dress(t716);
+    rad716Dress(t716);
+}
+
 // 646-DRESSING: stapler646/bogen646/pokal646 als opake box610/beam621 im
 // regulaeren Outdoor-Pass (normales Z-Test/Z-Write; Spieler/Fahrzeuge
 // verdecken immer sauber, 0 X-Ray, kein spaeter Overlay-Pass fuer Feste).
@@ -57001,6 +57222,7 @@ s_figTex548 = 0; // 548
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
+    emit716Dressing(); // 716 imbiss716/tank24h716/rad716 opak (box610, Outdoor-Pass)
     emit694Dressing(); // 694 post694/bank694 opak (box610, Outdoor-Pass)
     emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
     emit684Dressing(); // 684 uhr/tor/fitness opak (box610, Outdoor-Pass)
