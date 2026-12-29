@@ -43,8 +43,8 @@ static void hud480Objective(const char *, const char *, float);
 #include "p558_signs.h" // 558c DIN-Ortsschilder 310/311 Hesepe/Bramsche (gen_ortsschilder558.py, nach Vorlage aus der Parallel-Linie)
 #include "p573_signs.h" // 573 LAB-Behoerdenschild (TEX_LAB573, 512x128 PAL8, gen_lab573.py)
 #include "play469_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
-static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
-#include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
+static const unsigned kTelefonSamples=95637; // 708: Hannel-Ohre Studio (sfx_04, Bandpass)
+#include "voice_pcm.h" // Deutsche Sprachbank 0..89: 4-Bit-IMA-ADPCM 22050 Hz (Spur 708, tools/pack_audio_ps2.py)
 // 681-GP-POOL: Float-Werte kalter Funktionen bitgleich hier gebuendelt (.data) statt je Funktion im .lit4-Pool (Spur 681, Muster 644).
 static volatile float k681[677] __attribute__((section(".data"))) = {
     0.0f, 1.0f, 0.5f, 0.62f, 0.989f, 75.0f, 2.39996f, 6.2831853f,
@@ -7035,8 +7035,8 @@ static void funk674(int an674) {
     if (msgTtl > 0.0f || hintText[0]) return;
     if (hud480ObjText[0] && !funkOn674 && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil) return;
     funkOn674 = true;
-    if (an674) hud486Message("STREIFE IM ANFAHRT!", k674[0]);
-    else hud486Message("FAHNDUNG LAESST NACH", k674[1]);
+    if (an674) { hud486Message("STREIFE IM ANFAHRT!", k674[0]); voicePlay(74); }
+    else { hud486Message("FAHNDUNG LAESST NACH", k674[1]); voicePlay(75); }
 }
 static void funkClear674() {
     if (!funkOn674) return;
@@ -8199,8 +8199,10 @@ static void __attribute__((noinline)) blitzer667FrameHook(float dt) {
     if (geld >= (int)k667[11]) {
         geld -= (int)k667[11];
         showMsg("BLITZER! ZU SCHNELL (-10 EUR)", "REGERSTRASSE - 65 KM/H!", "", "", 255, 120, 110, k667[10], false);
+        voicePlay(76);
     } else {
         showMsg("BLITZER! VERWARNUNG", "REGERSTRASSE - 65 KM/H!", "", "", 255, 180, 90, k667[10], false);
+        voicePlay(77);
     }
 }
 
@@ -8290,6 +8292,7 @@ static void sale666Buy(float dt, unsigned int pressed, int mode666) {
     playerHp += k666[6 + mode666 * 8];
     if (playerHp > k666[7]) playerHp = k666[7];
     showMsg(mode666 ? "VANILLE-EIS +20 LP" : "FRISCHES OBST +15 LP", mode666 ? "EISWAGEN AM DORFPLATZ" : "WOCHENMARKT OBSTSTAND", "", "", 140, 255, 160, k666[9], false);
+    voicePlay(mode666 ? 81 : 87);
     audioTone(1);
 }
 static void obst666FrameHook(float dt, unsigned int pressed) { sale666Buy(dt, pressed, 0); }
@@ -8307,6 +8310,7 @@ static void eis666HintOverride(void) { sale666Hint(1); }
 // FRISCHE BREZEL +18 LP. Zone disjunkt zu 636/638/640/666/670 (Validator).
 // Cooldown-Static .bss (GP-neutral). Hook/Hint nach der 666-Kette.
 static float brezelCd676 __attribute__((section(".bss"))) = 0.0f;
+static int brezelTalkIdx676 __attribute__((section(".bss"))) = 0; // 708: Brezel-Voice-Rotation 82/88
 static int brezel676Ok(void) {
     if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
     if (nb499ShopOpen) return 0;
@@ -8328,6 +8332,7 @@ static void __attribute__((noinline)) brezel676Buy(float dt, unsigned int presse
     playerHp += k676[6];
     if (playerHp > k676[7]) playerHp = k676[7];
     showMsg("FRISCHE BREZEL +18 LP", "BIERGARTEN-TRESEN", "", "", 140, 255, 160, k676[9], false);
+    voicePlay((brezelTalkIdx676++) & 1 ? 88 : 82);
     audioTone(1);
 }
 static void __attribute__((noinline)) brezel676FrameHook(float dt, unsigned int pressed) { brezel676Buy(dt, pressed); }
@@ -8415,6 +8420,7 @@ static void __attribute__((noinline)) apo683FrameHook(float dt, unsigned int pre
     } else if (geld < (int)k683[9]) {
         t1683 = "APOTHEKE: 4 EUR NOETIG!";
         t3683 = "VERBANDSKASTEN KOSTET 4 EUR";
+        voicePlay(86);
         r683 = 255; g683 = 120; b683 = 110; snd683 = 2;
     } else if (apoCd683 > 0) { audioTone(2); return; }
     else {
@@ -8422,6 +8428,7 @@ static void __attribute__((noinline)) apo683FrameHook(float dt, unsigned int pre
         geld -= (int)k683[9];
         playerHp += k683[10];
         if (playerHp > k683[11]) playerHp = k683[11];
+        voicePlay(80);
     }
     showMsg(t1683, "NOTDIENST-AUTOMAT AM MARKT", t3683, "DORFAPOTHEKE HESEPE", r683, g683, b683, k683[13], false);
     audioTone(snd683);
@@ -8512,6 +8519,7 @@ static void __attribute__((noinline)) milch687FrameHook(float dt, unsigned int p
     if (milchCd687 > 0.0f) { audioTone(2); return; }
     if (geld < (int)k687[10]) {
         showMsg("MILCHTANKSTELLE: 2 EUR NOETIG!", "HOFMILCH-AUTOMAT AM FELDRAND", "", "", 255, 120, 110, k687[14], false);
+        voicePlay(85);
         audioTone(2);
         return;
     }
@@ -8520,6 +8528,7 @@ static void __attribute__((noinline)) milch687FrameHook(float dt, unsigned int p
     playerHp += k687[11];
     if (playerHp > k687[12]) playerHp = k687[12];
     showMsg("MILCHTANKSTELLE: FRISCHE MILCH (+20 LP)!", "HOFMILCH-AUTOMAT AM FELDRAND", "", "", 140, 255, 160, k687[14], false);
+    voicePlay(79);
     audioTone(1);
 }
 static void milch687HintOverride(void) {
@@ -8628,6 +8637,7 @@ static void paket685HintOverride(void) {
 // Serien-Toast. Zone disjunkt zu 636/640/666/670/671 (Validator).
 // Cooldown-Static .bss (GP-neutral), Hint-Kette hinter 670/671.
 static float brettCd690 __attribute__((section(".bss"))) = 0.0f;
+static int brettSeen690 __attribute__((section(".bss"))) = 0; // 708: Clip89-Zonenkante
 static int brett690Ok(void) {
     if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
     if (nb499ShopOpen) return 0;
@@ -8640,12 +8650,14 @@ static int brett690Near(void) {
 }
 static void __attribute__((noinline)) brett690FrameHook(float dt, unsigned int pressed) {
     if (brettCd690 > 0) brettCd690 -= dt;
-    if (!brett690Ok() || !brett690Near()) return;
+    if (!brett690Ok() || !brett690Near()) { brettSeen690 = 0; return; }
+    if (!brettSeen690) { brettSeen690 = 1; voicePlay(89); }
     if (!(pressed & (uint32)sk::PADCROSS)) return;
     if (brettCd690 > 0) { audioTone(2); return; }
     brettCd690 = k690[16];
     creditGeldNow((int)k690[15]);
     showMsg("FUNDBUERO-AUSHANG: +8 EUR FINDERLOHN!", "SCHWARZES BRETT IM DORF-WESTEN", "FUNDBUERO-AUSHANG GEPRUEFT - GUTE WACHE!", "DORF-FUNDBUERO HESEPE", 140, 255, 160, k690[17], false);
+    voicePlay(83);
     audioTone(1);
 }
 static void brett690HintOverride(void) {
@@ -8795,6 +8807,7 @@ static int __attribute__((noinline)) kiosk637Zone(void) {
     float dx637 = playerX - k637[32], dy637 = playerY - (k637[33] - k637[35]);
     return (dx637 * dx637 + dy637 * dy637 <= k637[34]) ? 1 : 0;
 }
+// 708: Voice-Clips 78/84 (Imbiss) erst mit imbiss691 verdrahten (nicht in V104).
 static void __attribute__((noinline)) kiosk637FrameHook(float dt, unsigned int pressed) {
     if (curryCd637 > 0.0f) curryCd637 -= dt;
     if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli || nb499ShopOpen) return;
@@ -27947,6 +27960,16 @@ static int audioFeedChunk(const short *buf, int bytes) {
     return off;
 }
 
+static const short kImaStep708[89] = {
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+    50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
+    253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
+    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
+    3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442,
+    11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
+    32767};
+static const signed char kImaIdxAdj708[16] = {
+    -1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
 static void audioWorkerMain(void *arg) {
     (void)arg;
     printf("audio init worker...\n");
@@ -28012,7 +28035,7 @@ static void audioWorkerMain(void *arg) {
     int engPos = 0;
     int bgGainCur = 165; // 350-audio: Ducking-Rampe statt Pegelsprung
     int engGainCur = 0; // 350-audio: Motor-Fade statt Hart-Gate (Klick)
-    struct Line485 {const unsigned char *src;int left,priority;};
+    struct Line485 {const unsigned char *src;int left,priority;int pred,idx;unsigned char half;}; // 708: IMA-Zustand je Linie
     Line485 lines[3] = {};
     int phoneLeft=0,phonePos=-1; Spatial485 phoneDecoder485={};
     short tail485[1024]; int fade485=0;
@@ -28065,9 +28088,10 @@ static void audioWorkerMain(void *arg) {
                 }
                 Line485 &v=lines[slot];
                 if(v.left && v.priority>pr)continue;
-                v.src=kVoicePcm+kVoiceClipOff[clip];v.left=kVoiceClipLen[clip];v.priority=pr;
+                v.src=kVoiceAdpcm+kVoiceClipOff[clip];v.left=(int)kVoiceClipSamples[clip];
+                v.pred=0;v.idx=0;v.half=0;v.priority=pr;
                 audioVoiceSent++;
-            } else if(kind<18 && p485data[kind] && kind!=11 && kind!=13){ // 593: Schuss kind13 via synth. EE-Mix-Cache (sfxCh unten), nicht Bank-ADPCM
+            } else if(kind<18 && p485data[kind] && kind!=11 ){ // 708: Schuss kind13 jetzt Studio-Bank (p485b13), synth nur noch Fallback
                 if(optVolSfx){
                     int gv495=optVolSfx*76/100;
                     if(kind==5||kind==14||kind==15){ if(play485(kind,gv495)<0)place485(kind,160,160); }
@@ -28427,8 +28451,17 @@ static void audioWorkerMain(void *arg) {
                 phoneLeft--;
             }
             for(int c=0;c<3;c++)if(lines[c].left){
-                acc+=((int)*lines[c].src++-128)*(phoneLeft?48:145);
-                lines[c].left--;
+                Line485 &ln=lines[c];
+                int nib=ln.half?(ln.src[0]>>4):(ln.src[0]&15);
+                if(ln.half){ln.src++;ln.half=0;}else ln.half=1;
+                int step=kImaStep708[ln.idx];
+                int diff=(step>>3)+((nib&4)?step:0)+((nib&2)?step>>1:0)+((nib&1)?step>>2:0);
+                ln.pred+=(nib&8)?-diff:diff;
+                if(ln.pred>32767)ln.pred=32767;else if(ln.pred<-32768)ln.pred=-32768;
+                int ni=ln.idx+kImaIdxAdj708[nib];
+                ln.idx=ni<0?0:(ni>88?88:ni);
+                acc+=(ln.pred*(phoneLeft?48:145))>>8;
+                ln.left--;
             }
             for (int c = 0; c < 6; c++) {
                 if (sfxCh[c].pcm && sfxCh[c].pos < sfxCh[c].len) {
@@ -28573,7 +28606,7 @@ static void voicePlay(int clip) {
         return;
     }
     // Three independent voices, priority on contention.
-    printf("voice clip enqueue clip=%d samples=%d\n", clip, (int)kVoiceClipLen[clip]);
+    printf("voice clip enqueue clip=%d samples=%d\n", clip, (int)kVoiceClipSamples[clip]);
     fflush(stdout);
     audioEnqueue(100 + clip);
 }
