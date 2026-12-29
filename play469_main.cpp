@@ -5730,6 +5730,47 @@ static volatile float k686[96] __attribute__((section(".data"))) = {
     0.04f,                        // 94 FLOHMARKT-Pixelgrosse (text640Box)
     0.03f                         // 95 Schild Halbe v (Dicke)
 };
+// ---- 726 V106 DORF-ATMOSPHAERE + STRASSEN-FEINSCHLIFF K: halt726
+// (Holz-Wartebank + Fahrplankasten je halt686-Mast, Loop ueber alle 3
+// Masten k686[6..14] exakt abgeleitet) + zaun726 (Ballfangzaun 2,6 m +
+// Spielerbank am Schulhof-Tor tor684 k684[14..17]/Korb korb671 k671[39/40])
+// + schau726 (warme Schaufenster-Scheiben Sparkasse typ0 + Markt/
+// Baeckerei typ2, nur nightAmt > 0,15). Alle neuen Floats in EINER
+// .data-Tabelle k726 (GP-Schonung wie 686/716), 0 neue .lit4-Werte,
+// 0 neue GS-Texturen, keine neuen Globals mit Init. Alles opak box610
+// im Outdoor-Pass nach emit686Dressing, strikt !playerInHall() +
+// hallOccludes478-Guard, bodengegruendet z=0. Geometrie-Beweise s.
+// arbeit\726\validate726.py (Wandebenen/Abstaende exakt nachgerechnet).
+static volatile float k726[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate (nightAmt > 0,15)
+    1.35f, -0.85f, 2.85f, -0.55f,     // 5..8 halt726 Bank-u/v + Kasten-u (Bankseite, jenseits Bankende: Mast | Bank | Kasten frei nebeneinander, >=1,2 m zu bench622) Versaetze ab Mast (u entlang Strasse, v abgewandt von Fahrbahn)
+    1.8f, 0.75f, 0.045f, 0.225f, 0.225f, // 9..13 Bank Laenge/Fuss-u-Halbe/Fuss-Halbe/Mitten-z/Halbe z (Fuss 0..0,45)
+    0.45f, 0.025f, 0.07f, 0.17f,      // 14..17 Sitz Mitten-z/Halbe Staerke z/Halbe Tiefe v/Schritt v (3 Latten)
+    0.055f, 0.22f, 0.30f, 0.70f,      // 18..21 Lehne Halbe Hoehe/Schritt z/v-Abstand/Mitten-z Slat1 (2 Latten)
+    0.65f, 0.35f, 0.05f,              // 22..24 Lehnenstuetze Mitten-z 0,30..1,00/Halbe z/Halbe (auf Fuss)
+    0.035f, 0.75f, 0.75f,             // 25..27 Kastenpfosten Halbe/Mitten-z/Halbe z (0..1,5)
+    0.56f, 0.04f, 1.15f, 0.34f,       // 28..31 Fahrplankasten Breite u/Halbe Tiefe v/Mitten-z/Halbe Hoehe
+    0.44f, 0.26f, 0.05f, 0.03f,       // 32..35 Fahrplanblatt Breite/Halbe Hoehe/v-Mittenversatz/Halbe Tiefe (Front = Kastenfront +0,04)
+    0.09f, 0.03f, 0.36f, 0.018f, 0.15f, // 36..40 Zeilenstriche v-Mitte/Halbe Tiefe/Breite/Halbe Hoehe/Schritt z (Front = Blattfront +0,04, 3x)
+    0.09f, 0.03f, 0.03f,              // 41..43 Kastenfuss Halbe/Mitten-z/Halbe z (z=0)
+    3.5f, 5.0f, 1.6667f,              // 44..46 Ballfangzaun Abstand ab Torlinie (+u hinter Netz, 2,28 m hinter Netzrueck)/Halbe Laenge/Innenpfosten v
+    0.045f, 1.30f, 1.30f,             // 47..49 Zaunpfosten Halbe/Mitten-z/Halbe z (0..2,6)
+    0.15f, 0.03f, 0.03f,              // 50..52 Zaunfussplatte Halbe/Mitten-z/Halbe z (z=0)
+    2.45f, 1.35f, 0.25f, 0.03f,       // 53..56 Querholme oben/mitte/unten Mitten-z/Halbe
+    -4.0f, 1.6f, 0.0225f, 1.30f, 1.22f, // 57..61 Zaunstreben Start v/Schritt (6x)/Halbe/Mitten-z/Halbe z (0,08..2,52)
+    -8.5f, -1.0f, 2.2f, 0.9f,         // 62..65 Spielerbank v/u Versatz ab tor684 (Schulframe)/Laenge/Fuss-u-Halbe
+    -10.610f, 0.025f, 0.025f, 0.02f,  // 66..69 Sparkasse Scheibe Mitten-y (Stegfront -10,675 +0,04)/Halbe Tiefe/Rahmen-v-Versatz/Halbe Tiefe
+    -22.375f, -15.35f, 1.80f,         // 70..72 Sparkasse Scheibe links/rechts x (Shop476-Bays)/Mitten-z (Band 1,15..2,45 im echten Fensterrahmen, frei ueber Sockel/Kisten)
+    3.9f, 3.2f, 1.3f, 0.09f,          // 73..76 Sparkasse Breite links/rechts/Hoehe/Rahmenbalken-Staerke
+    3.855f, 0.025f, 0.025f,           // 77..79 Markt/Baeckerei Scheibe Mitten-y (Glowfront 3,79 +0,04)/Halbe Tiefe/Rahmen-v-Versatz
+    4.4f, 11.6f, 1.51f, 0.92f, 1.06f,  // 80..84 Markt Scheibe links/rechts x (Bestandsfenster)/Mitten-z/Breite/Hoehe (Band 0,98..2,04 ueber Pflanzkaesten)
+    -0.125f, 0.225f,                  // 85,86 Bankfuss v-Mittenversatz (L-Fuss bis Lehne)/Halbe Tiefe v
+    -1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 87 West-Mast Bankseiten-Flip (haus16-Freiheit; Kasten folgt Bankseite [7]*Flip), 88 neutral // 89..96 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 97..106 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 107..116 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 117..126 Reserve
+    0.0f                              // 127 Reserve
+};
 // ---- 721 V106 DORF-CHARAKTER & ALLTAG: park721 (2 klassische deutsche
 // P-Parkplatzschilder an den Westecken der Sparkassen-/Markt-Buchten,
 // Stahlmast bis Schildunterkante 1,92 m (kein Durchstoss), blaues Schild weiss gerahmt, grosses weisses P
@@ -56093,6 +56134,135 @@ static void __attribute__((noinline)) emit686Dressing() {
     torampel686Dress();
     flohmarkt686Dress();
 }
+// 726-DRESSING: halt726 (bodengegruendete Holz-Wartebank: 2 Stahl-L-Fuesse
+// auf z=0 mit Lehnenstuetzen, 3 Sitzlatten + 2 Lehnenlatten warm Holz,
+// daneben kompakter Fahrplankasten an eigenem Pfosten: Blattfront exakt
+// +0,04 vor Kastenfront, 3 dunkle Zeilenstriche +0,04 davor, keine
+// Luftspalte/koplanaren Flaechen) je halt686-Mast exakt aus k686 abgeleitet
+// + zaun726 (Ballfangzaun am Schulhof: 4 Pfosten 2,6 m auf Fussplatten,
+// 3 Querholme, 6 Streben, 100 % verbunden; Holz-Spielerbank seitlich) +
+// schau726 (bernstein-warme Schaufenster-Scheiben Sparkasse + Markt/
+// Baeckerei-Erdgeschoss, Rueckflaeche exakt +0,04 vor der Bestands-
+// Glas-/Stegfront, dunkler Rahmen Front +0,02 davor, nur nachts) - ALLES
+// als box610 im opaken Outdoor-Pass (normales Z-Test/Z-Write, 0 X-Ray).
+// Strikt !playerInHall() im emit726Dressing-Guard. EE-Budget:
+// Direktzugriffe k726[] wie 686 (keine Lokalkopien, keine neuen
+// Float-Literale ausserhalb der Tabelle).
+static void __attribute__((noinline)) box726H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// bench726: gemeinsame Warte-/Spielerbank (Laenge entlang u, Lehne -v).
+static void __attribute__((noinline)) bench726Dress(float cx, float cy, float yaw, float len726, float footU726) {
+    float fx = cosf(yaw), fy = sinf(yaw);
+    float ax = -fy, ay = fx;
+    for (int s726 = -1; s726 <= 1; s726 += 2) {
+        float fs726 = (float)s726;
+        float ux726 = cx + fx * fs726 * footU726, uy726 = cy + fy * fs726 * footU726;
+        box726H(ux726 + ax * k726[85], uy726 + ay * k726[85], k726[12], k726[11], k726[86], k726[13], 52, 54, 58, yaw, 0); // L-Fuss Stahl (z=0)
+        box726H(ux726 - ax * k726[20], uy726 - ay * k726[20], k726[22], k726[24], k726[24], k726[23], 52, 54, 58, yaw, 0); // Lehnenstuetze auf Fuss
+    }
+    for (int i726 = -1; i726 <= 1; i726++) {
+        float fi726 = (float)i726;
+        box726H(cx + ax * fi726 * k726[17], cy + ay * fi726 * k726[17], k726[14], len726 * k726[2], k726[16], k726[15], 168, 124, 78, yaw, 0); // Sitzlatte Holz
+        if (i726 < 1) {
+            box726H(cx - ax * k726[20], cy - ay * k726[20], k726[21] + fi726 * k726[19], len726 * k726[2], k726[15], k726[18], 168, 124, 78, yaw, 0); // Lehnenlatte Holz
+        }
+    }
+}
+// halt726: Bank + Fahrplankasten je halt686-Mast (u = Strassenrichtung,
+// +v = zur Fahrbahn; Bank/Kasten abgewandt auf der -v-Seite).
+static void __attribute__((noinline)) halt726Dress() {
+    int night726 = (nightAmt > k726[4]) ? 1 : 0;
+    for (int hi726 = 0; hi726 < 3; hi726++) {
+        int b726 = 6 + hi726 * 3;
+        float hx726 = k686[b726], hy726 = k686[b726 + 1], yaw726 = k686[b726 + 2];
+        float dx726 = hx726 - viewEye[0], dy726 = hy726 - viewEye[1];
+        if (dx726 * dx726 + dy726 * dy726 > k726[3]) continue;
+        float fx726 = cosf(yaw726), fy726 = sinf(yaw726);
+        float ax726 = -fy726, ay726 = fx726;
+        float bs726 = hi726 == 0 ? k726[87] : k726[1]; // Bankseiten-Flip West (haus16 >=2,5 m); Kasten folgt Bankseite jenseits des Bankendes (frei neben Mast+Bank, >=1,2 m zu bench622)
+        bench726Dress(hx726 + fx726 * k726[5] * bs726 + ax726 * k726[6], hy726 + fy726 * k726[5] * bs726 + ay726 * k726[6], yaw726, k726[9], k726[10]);
+        float kx726 = hx726 + fx726 * k726[7] * bs726 + ax726 * k726[8], ky726 = hy726 + fy726 * k726[7] * bs726 + ay726 * k726[8];
+        box726H(kx726, ky726, k726[42], k726[41], k726[41], k726[43], 52, 54, 58, yaw726, 0); // Kastenfuss
+        box726H(kx726, ky726, k726[26], k726[25], k726[25], k726[27], 52, 54, 58, yaw726, 0); // Kastenpfosten
+        box726H(kx726, ky726, k726[30], k726[28] * k726[2], k726[29], k726[31], 44, 46, 50, yaw726, 0); // Fahrplankasten anthrazit
+        float px726 = kx726 + ax726 * k726[34], py726 = ky726 + ay726 * k726[34];
+        box726H(px726, py726, k726[30], k726[32] * k726[2], k726[35], k726[33], night726 ? 255 : 238, night726 ? 214 : 232, night726 ? 138 : 214, yaw726, night726); // Fahrplanblatt (hell, nachts warm)
+        for (int li726 = -1; li726 <= 1; li726++) {
+            float fl726 = (float)li726;
+            box726H(kx726 + ax726 * k726[36], ky726 + ay726 * k726[36], k726[30] + fl726 * k726[40], k726[38] * k726[2], k726[37], k726[39], 52, 48, 40, yaw726, 0); // Zeilenstrich dunkel
+        }
+    }
+}
+// zaun726: Ballfangzaun hinter tor684 (+u = hinter Tornetz, aus k684
+// abgeleitet) + Holz-Spielerbank seitlich am Spielfeldrand (Schulframe).
+static void __attribute__((noinline)) zaun726Dress() {
+    float tx726 = k684[14], ty726 = k684[15];
+    float dx726 = tx726 - viewEye[0], dy726 = ty726 - viewEye[1];
+    if (dx726 * dx726 + dy726 * dy726 > k726[3]) return;
+    float fu726 = cosf(k684[17]), fv726 = sinf(k684[17]);
+    float vu726 = -fv726, vv726 = fu726;
+    float cx726 = tx726 + fu726 * k726[44], cy726 = ty726 + fv726 * k726[44];
+    for (int s726 = -1; s726 <= 1; s726 += 2) {
+        float fs726 = (float)s726;
+        for (int o726 = 0; o726 < 2; o726++) {
+            float vo726 = fs726 * (o726 ? k726[45] : k726[46]);
+            float px726 = cx726 + vu726 * vo726, py726 = cy726 + vv726 * vo726;
+            box726H(px726, py726, k726[51], k726[50], k726[50], k726[52], 52, 54, 58, k684[16], 0); // Fussplatte (z=0)
+            box726H(px726, py726, k726[48], k726[47], k726[47], k726[49], 52, 54, 58, k684[16], 0); // Pfosten anthrazit 0..2,6
+        }
+    }
+    for (int r726 = 0; r726 < 3; r726++) {
+        float rz726 = r726 == 0 ? k726[53] : (r726 == 1 ? k726[54] : k726[55]);
+        box726H(cx726, cy726, rz726, k726[45], k726[56], k726[56], 52, 54, 58, k684[16], 0); // Querholm
+    }
+    for (int b726 = 0; b726 < 6; b726++) {
+        float vo726 = k726[57] + (float)b726 * k726[58];
+        box726H(cx726 + vu726 * vo726, cy726 + vv726 * vo726, k726[60], k726[59], k726[59], k726[61], 120, 124, 128, k684[16], 0); // Zaunstrebe
+    }
+    bench726Dress(tx726 + vu726 * k726[62] + fu726 * k726[63], ty726 + vv726 * k726[62] + fv726 * k726[63], k684[17], k726[64], k726[65]);
+}
+// schau726: warme Erdgeschoss-Scheiben Sparkasse (typ0, Shop476-Bays) +
+// Markt/Baeckerei (typ2, Bestandsfenster), nur nachts (nightAmt-Gate),
+// tagsueber exakt aus. Rahmen dunkel, Front +0,02 vor der Scheibe.
+static void __attribute__((noinline)) schau726Dress() {
+    if (!(nightAmt > k726[4])) return;
+    for (int g726 = 0; g726 < 2; g726++) {
+        float scx726 = g726 ? k726[71] : k726[70];
+        float scw726 = g726 ? k726[74] : k726[73];
+        float sdx726 = scx726 - viewEye[0], sdy726 = k726[66] - viewEye[1];
+        if (sdx726 * sdx726 + sdy726 * sdy726 > k726[3]) continue;
+        box726H(scx726, k726[66], k726[72], scw726 * k726[2], k726[67], k726[75] * k726[2], 228, 168, 94, k726[0], 1); // Sparkasse Scheibe warm weich
+        float fy726 = k726[66] + k726[68];
+        box726H(scx726, fy726, k726[72] + k726[75] * k726[2] + k726[76] * k726[2], scw726 * k726[2], k726[69], k726[76] * k726[2], 36, 38, 42, k726[0], 0); // Rahmen oben
+        box726H(scx726, fy726, k726[72] - k726[75] * k726[2] - k726[76] * k726[2], scw726 * k726[2], k726[69], k726[76] * k726[2], 36, 38, 42, k726[0], 0); // Rahmen unten
+        box726H(scx726 - scw726 * k726[2] - k726[76] * k726[2], fy726, k726[72], k726[76] * k726[2], k726[69], k726[75] * k726[2], 36, 38, 42, k726[0], 0); // Rahmen links
+        box726H(scx726 + scw726 * k726[2] + k726[76] * k726[2], fy726, k726[72], k726[76] * k726[2], k726[69], k726[75] * k726[2], 36, 38, 42, k726[0], 0); // Rahmen rechts
+        box726H(scx726, fy726, k726[72], k726[76] * k726[2], k726[69], k726[75] * k726[2], 36, 38, 42, k726[0], 0); // Sprosse vertikal (Fensterkreuz)
+        box726H(scx726, fy726, k726[72], scw726 * k726[2], k726[69], k726[76] * k726[2], 36, 38, 42, k726[0], 0); // Sprosse horizontal
+    }
+    for (int g726 = 0; g726 < 2; g726++) {
+        float mcx726 = g726 ? k726[81] : k726[80];
+        float mdx726 = mcx726 - viewEye[0], mdy726 = k726[77] - viewEye[1];
+        if (mdx726 * mdx726 + mdy726 * mdy726 > k726[3]) continue;
+        box726H(mcx726, k726[77], k726[82], k726[83] * k726[2], k726[78], k726[84] * k726[2], 228, 168, 94, k726[0], 1); // Markt/Baeckerei Scheibe warm weich
+        float fy726 = k726[77] + k726[79];
+        box726H(mcx726, fy726, k726[82] + k726[84] * k726[2] + k726[76] * k726[2], k726[83] * k726[2], k726[69], k726[76] * k726[2], 36, 38, 42, k726[0], 0); // Rahmen oben
+        box726H(mcx726, fy726, k726[82] - k726[84] * k726[2] - k726[76] * k726[2], k726[83] * k726[2], k726[69], k726[76] * k726[2], 36, 38, 42, k726[0], 0); // Rahmen unten
+        box726H(mcx726 - k726[83] * k726[2] - k726[76] * k726[2], fy726, k726[82], k726[76] * k726[2], k726[69], k726[84] * k726[2], 36, 38, 42, k726[0], 0); // Rahmen links
+        box726H(mcx726 + k726[83] * k726[2] + k726[76] * k726[2], fy726, k726[82], k726[76] * k726[2], k726[69], k726[84] * k726[2], 36, 38, 42, k726[0], 0); // Rahmen rechts
+        box726H(mcx726, fy726, k726[82], k726[76] * k726[2], k726[69], k726[84] * k726[2], 36, 38, 42, k726[0], 0); // Sprosse vertikal (Fensterkreuz)
+        box726H(mcx726, fy726, k726[82], k726[83] * k726[2], k726[69], k726[76] * k726[2], 36, 38, 42, k726[0], 0); // Sprosse horizontal
+    }
+}
+// 726-GESAMT Dressing: opaker Outdoor-Pass (Aufruf nach emit686Dressing).
+static void __attribute__((noinline)) emit726Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    halt726Dress();
+    zaun726Dress();
+    schau726Dress();
+}
 
 
 
@@ -59322,6 +59492,7 @@ s_figTex548 = 0; // 548
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
+    emit726Dressing(); // 726 halt726/zaun726/schau726 opak (box610, Outdoor-Pass)
     emit719Dressing(); // 719 ueberweg719/kaffee719/schranke719 opak (box610, Outdoor-Pass)
     emit721Dressing(); // 721 park721/insekt721/backbox721 opak (box610, Outdoor-Pass)
     emit728Dressing(); // 728 zebra728/leit728 opak (box610, Outdoor-Pass)
