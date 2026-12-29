@@ -2614,6 +2614,22 @@ static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WI
 // 609: Toleranzen fuer gemeinsame Dach-/Giebelkanten in Metern (Daten statt GP-Literale).
 static float gable609[7] = {0.03f,0.30f,0.20f,0.25f,0.025f,0.02f,0.4f};
 static int s_budget572=0; static unsigned int s_budgetTick572=0; // 572: Lazy-Suchbudget je Frame (cpu_ticks/9830 = 1/30s-Fenster)
+// ---- 703 P0-VISUAL-FIXES A (V104): Lampenkopf-Schrumpfung, Schild-Cluster-
+// Hide (8,-70), verwaiste Orange-Glow-Platten Dorfplatz + Strassenschild-Mesh.
+// Alle neuen Floats in EINER .data-Tabelle k703 (GP-Schonung wie 694),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen, 0 neue Statics (.sdata/.sbss-Delta 0).
+// 694-Balken-AABB (y=-36.17, z=0.33) bewusst NICHT enthalten (konfliktfrei).
+static volatile float k703[48] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f,                  // 0 null, 1 eins, 2 halb
+    0.11f, 0.09f, 2.49f, 2.5f, 2.85f,  // 3..7 Lampenkopf neu Halbe x/y, Halbe z, Mitten-z, alt-cen-z-Fenster
+    7.7f, 8.3f, -71.8f, -68.2f, 3.4f,  // 8..12 Schild-Cluster (8,-70) AABB xmin/xmax/ymin/ymax/zmax (zmin=k703[0])
+    14.7f, 15.3f, -34.4f, -33.8f, 2.3f, 2.9f, // 13..18 [|]-Platte (15,-34,2.6) AABB
+    -34.34f, -33.66f, -39.84f, -39.16f, 0.9f, 2.34f, // 19..24 Westhaus-Orphan i3376 AABB
+    -33.84f, -33.16f, -39.14f, -38.46f, 1.4f, 2.1f,  // 25..30 Westhaus-Orphan i3433 AABB
+    25.05f, 27.95f, -18.85f, -18.15f, 3.1f, 6.3f,    // 31..36 Ostmast-Platten i884-886 AABB (Mast glow=0 bleibt)
+    -8.4f, -27.9f, 1.0f,               // 37,38,39 Strassenschild-Mesh x/y, Toleranz^2 (1 m)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 40..47 Reserve
+};
 // ---- 694 V103 EISWAGEN-BALKEN-FIX + POST/EILBRIEF + WEST-PARKBANK: post694
 // (gelb-dunkelgrauer Dorf-Eilbriefkasten auf Sockel, +7 EUR je Einwurf) +
 // bank694 (Holzparkbank mit 2 dunkelgruenen Park-Muelleimern an der
@@ -2664,6 +2680,23 @@ static void publish473() {
     for (int i=0;i<nHidden473;++i) {
         s_pakHiddenSlabs357[i]=nextHidden473[i]; cpuBoxes[nextHidden473[i]].hidden=1;
     }
+    for (int i703 = 0; i703 < numCpuBoxes && i703 < PAK_BOX_WIN_START; i703++) { // 703: pfirsichfarbene Lampenkoepfe schrumpfen (0,68x0,40x0,56 m -> 0,22 m, buendig auf dem Mast 2,40 m) + verwaiste Glow-Platten/Schild-Cluster ausblenden (694-Band y=-36.17 unberuehrt)
+        CpuBox &b703 = cpuBoxes[i703];
+        if (b703.hidden) continue;
+        if (b703.glow && b703.texTop == -1 && b703.texSide == -1 && (int)(unsigned char)b703.col.red == 255 && (int)(unsigned char)b703.col.green == 202 && (int)(unsigned char)b703.col.blue == 122 && b703.cen[2] >= k703[6] && b703.cen[2] <= k703[7]) {
+            b703.hx = k703[3]; b703.hy = k703[3]; b703.hz = k703[4]; b703.cen[2] = k703[5];
+            continue;
+        }
+        if (b703.glow && ((b703.cen[0] >= k703[13] && b703.cen[0] <= k703[14] && b703.cen[1] >= k703[15] && b703.cen[1] <= k703[16] && b703.cen[2] >= k703[17] && b703.cen[2] <= k703[18]) || (b703.cen[0] >= k703[19] && b703.cen[0] <= k703[20] && b703.cen[1] >= k703[21] && b703.cen[1] <= k703[22] && b703.cen[2] >= k703[23] && b703.cen[2] <= k703[24]) || (b703.cen[0] >= k703[25] && b703.cen[0] <= k703[26] && b703.cen[1] >= k703[27] && b703.cen[1] <= k703[28] && b703.cen[2] >= k703[29] && b703.cen[2] <= k703[30]) || (b703.cen[0] >= k703[31] && b703.cen[0] <= k703[32] && b703.cen[1] >= k703[33] && b703.cen[1] <= k703[34] && b703.cen[2] >= k703[35] && b703.cen[2] <= k703[36]))) { b703.hidden = 1; continue; }
+        if (b703.cen[0] >= k703[8] && b703.cen[0] <= k703[9] && b703.cen[1] >= k703[10] && b703.cen[1] <= k703[11] && b703.cen[2] <= k703[12]) b703.hidden = 1; // Schild-Cluster (8,-70): 2 Pfosten + Brett + schwarze Kante
+    }
+    for (int m703 = 0; m703 < numCpuMeshes && m703 < PAK_MESH_WIN_START; m703++) { // 703: schwebendes Strassenschild-Mesh am Dorfplatz-Westrasen (gelbe Raute ohne sichtbaren Mast) ausblenden
+        CpuMeshInst &mm703 = cpuMeshes[m703];
+        if (mm703.hidden || (int)mm703.meshId != MESH_STREET_SIGN) continue;
+        float dx703 = mm703.x - k703[37], dy703 = mm703.y - k703[38];
+        if (dx703 * dx703 + dy703 * dy703 <= k703[39]) mm703.hidden = 1;
+    }
+
     memcpy(s_pakLive408,s_pakStage408,sizeof(s_pakLive408));
     copyWindow473(cpuBoxes+PAK_BOX_WIN_START,s_pakStageBox408,s_pakStageB408*sizeof(CpuBox));
     copyWindow473(cpuMeshes+PAK_MESH_WIN_START,s_pakStageMesh408,s_pakStageM408*sizeof(CpuMeshInst));
@@ -5535,10 +5568,10 @@ static volatile float k687[106] __attribute__((section(".data"))) = {
     1.11f,                        // 24 Rueckwand Halbe u
     1.15f, 1.05f,                 // 25,26 Wand Mitten-z/Halbe z (0,10..2,20)
     0.75f, 0.03f,                 // 27,28 Rueckwand v-Versatz (+v), Wand Halbe Dicke
-    2.28f, 2.52f,                 // 29,30 Dachplatten (Satteldach gestuft) Mitten-z front/back
+    2.28f, 2.38f,                 // 29,30 Dachplatten (Satteldach gestuft) Mitten-z front/back (703: buendig, s. u.)
     -0.45f, 0.30f,                // 31,32 Dachplatten v-Versatz front(-v)/back(+v)
     1.35f, 0.55f, 0.05f,          // 33..35 Dachplatte Halbe u/v/z
-    2.64f, 1.40f, 0.07f,          // 36..38 Firstbalken Mitten-z, Halbe u, Halbe v/z
+    2.50f, 1.40f, 0.07f,          // 36..38 Firstbalken Mitten-z, Halbe u, Halbe v/z (703: buendig auf Rueckplatte)
     2.02f, 0.18f, -0.78f,         // 39..41 Frontschildbrett Mitten-z, Halbe z, v-Versatz (Front -v)
     0.75f, 0.65f, 0.35f, 0.28f,   // 42..45 Milchautomat Korpus Mitten-z, Halbe z, Halbe u/v (weiss)
     0.38f,                        // 46 Automat v-Vers. zur Rueckwand (+v)
@@ -29965,11 +29998,20 @@ static int stunt627Air __attribute__((section(".bss"))), stunt627Launch __attrib
 static const char *k627SignStr[] = {"REGERSTR.", "BAHNHOFSTR.", "DORFPLATZ"};
 static const char glyph627[91] = "257556565634443655567464774644345535575544447577552555265644656553421672222555757124700002"; // 18 Glyphen x 5 Zeilen (3x5, Ziffer=Bitmaske Zeile)
 static const char glyphChars627[19] = "ABCDEFGHLNOPRSTWZ.";
+static const unsigned char glyphExtra703[95] = { // 703: fehlende Glyphen I,J,K,M,Q,U,V,X,Y,0-9 (je 5 Zeilen Bitmasken wie glyph627; I/K/U wie 675-Spezialmasken)
+    7,2,2,2,7, 7,1,1,5,2, 5,6,4,6,5, 5,7,7,5,5, 2,5,5,5,3, // I J K M Q
+    5,5,5,5,7, 5,5,5,5,2, 5,5,2,5,5, 5,5,2,2,2, 7,5,5,5,7, // U V X Y 0
+    2,6,2,2,7, 2,5,1,6,7, 2,5,1,5,2, 5,5,7,1,1, 7,4,6,1,6, // 1 2 3 4 5
+    2,4,6,5,2, 7,1,1,2,2, 2,5,2,5,2, 2,5,3,1,2             // 6 7 8 9
+};
 static int __attribute__((noinline)) glyphIdx627(char c) {
     for (int i627 = 0; i627 < 18; i627++) if (glyphChars627[i627] == c) return i627;
-    return 17;
+    if (c == 'I') return 18; if (c == 'J') return 19; if (c == 'K') return 20; if (c == 'M') return 21; if (c == 'Q') return 22;
+    if (c == 'U') return 23; if (c == 'V') return 24; if (c == 'X') return 25; if (c == 'Y') return 26;
+    if (c >= '0' && c <= '9') return 27 + (c - '0');
+    return 17; // nur noch '.' (Punkt-Glyphe) faellt durch
 }
-static int glyph627At(int idx627, int row627) { return glyph627[idx627 * 5 + row627] - '0'; }
+static int glyph627At(int idx627, int row627) { return idx627 < 18 ? glyph627[idx627 * 5 + row627] - '0' : glyphExtra703[(idx627 - 18) * 5 + row627]; } // 703: Extra-Glyphen (M/Q/V/X/Y/J/Ziffern) statt Punkt-Luecke
 static int __attribute__((noinline)) hall627() { return playerInHall(); } // 627: LAB-Guard ohne Inline-Vervielfachung (lit4-Schonung)
 static void __attribute__((noinline)) pill627(const char *a, const char *b) { showPill(a, b); } // 627: Pille ohne Inline-Vervielfachung
 static void __attribute__((noinline)) stuntWash627Tick(float dt, uint32 buttons, uint32 pressed) {
