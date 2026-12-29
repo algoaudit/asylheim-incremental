@@ -5781,6 +5781,44 @@ static volatile float k721[128] __attribute__((section(".data"))) = {
     1.00f, 0.44f,                           // 120,121 backbox721-Kollision W/D
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,      // 122..127 Reserve
 };
+// ---- 728 V107 VISUAL-POLISH M: FIX1 Saegezahn-Giebel (drawGable-Fuellung
+// bis zum P49-Streifenprofil, Ebene 4 cm vor dem Streifenende - die
+// Giebeldreiecke lagen unter dem gestuften Dachprofil, orange Streifenenden
+// brachen durch die Silhouette, z. B. Kirche HES-01 SSW-Giebel hinter der
+// Feuerwehr), FIX2 korb671-Politur (schule671Dress: rotes Zielrechteck mit
+// 0,04 m Rueckflaechen-Abstand + Abstandstiften an der Brettfront [Alt:
+// Rahmen buendig koplanar auf der Brettfront (0,00 m Abstand, Z-Fight)],
+// orange-roter Ring mit Haltewinkeln Brett->Ringruecken, geschlossenes
+// weisses Netz 8 Pfosten + 4 Ringe buendig am Ring), FIX3 zebra728
+// (6 deutsche Zebrastreifen am Ueberweg s=160 zwischen den ueberweg719-
+// Masten, 0,04 m ueber PAK-Fahrbahnoberflaeche z=-0,101) + leit728
+// (4 deutsche Leitpfosten an den Ortsausfahrts-Kurven West s=48/56 und
+// Ost s=201/210, Nordverge -4,2 m ab Mittellinie, weiss/schwarzes
+// Diagonal-Kopfband, oranger Reflektor opak). Alle neuen Floats in EINER
+// .data-Tabelle k728 (GP-Schonung wie 686/726/727), 0 neue .lit4-Werte,
+// 0 neue Globals mit Init. Dressing opak box610 im Outdoor-Pass nach
+// emit721Dressing, strikt !playerInHall() + hallOccludes478-Guard.
+static volatile float k728[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m)
+    0.055f, 0.015f,            // 4,5 Zielrechteck Balkenmitte ab Brettfront / Halbe u (Rueckflaeche +0,04 m)
+    0.045f, 0.05f, 0.015f,     // 6..8 Abstandstift Mitte-u ab Brettmitte / Halbe u / Halbe v+z (ins Brett + Balken eingetaucht)
+    0.14f, 0.06f, 0.61f, 0.015f, // 9..12 Haltewinkel Ring: v-Versatz / Halbe u / Mitte-u ab Pfosten / Halbe v+z
+    0.185f, 0.015f, 2.88f, 0.18f, // 13..16 Netzpfosten Versatz(Ring-Innenkante)/Halbe/Mitten-z/Halbe z (2,70..3,06)
+    0.40f, 0.185f, 0.0125f, 0.015f, // 17..20 Netzring Balken-Laenge/Mittenversatz/Halbe v+H-Halbe z
+    2.70f, 2.79f, 2.88f, 2.97f, // 21..24 Netzring Mitten-z Unterkante/2 Baender/Mitte
+    1.5f, 0.275f, 0.85f, -2.125f, -0.0485f, 0.0125f, // 25..30 Zebrastreifen Halbe u(Laenge)/Halbe v/Pitch/erster Versatz/Mitten-z(OK -0,101+0,04+0,0125)/Halbe z
+    48.0f, 56.0f, 201.0f, 210.0f, // 31..34 Leitpfosten s West1/West2/Ost1/Ost2 (Reger-596)
+    -4.2f,                      // 35 Verge-Versatz ab Mittellinie (Nord, wie 638)
+    0.08f, 0.06f, 0.025f, 0.025f, // 36..39 Fuss Halbe u/v/z + Mitten-z (z=0..0,05, 1cm Uebergriff Koerper)
+    0.06f, 0.04f, 0.34f, 0.38f, // 40..43 Koerper Halbe u/v/z + Mitten-z (0,04..0,72 weiss)
+    0.065f, 0.045f, 0.035f,     // 44..46 Kopf Halbe u/v/z je Scheibe (1cm Uebergriffe)
+    0.745f, 0.805f, 0.865f,     // 47..49 Kopf Scheiben Mitten-z (Band 0,71..0,78 / Diagonal 0,77..0,84 / Platte 0,83..0,90)
+    0.035f, 0.015f, 0.07f, 0.55f, -0.045f, // 50..54 Reflektor Halbe u/v/z + Mitten-z + v-Versatz (strassenseitig -v, ins Koerper eingetaucht)
+    0.001f, 0.04f, 0.02f,       // 55..57 FIX1 drawGable: Streifen-Gate hy / Fuell-Ebenen-Versatz vor Streifenende / Mindestbreite
+    0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 58 FIX1-Gate |d1|>=0,25 in Fuell-Ebene, 59..67 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 68..87 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 88..127 Reserve
+};
 // ---- 718 V106 DORF-CHARAKTER & RUF: spende718 (Kirchen-Spendenkasten,
 // Kirchplatz-Ost, X = -5 EUR / +3 Ruf / +10 LP) + plakat718 (2 deutsche
 // Litfasssaeulen Bahnhof & Schule-West, Leuchtring ab Nacht-Gate) +
@@ -42002,28 +42040,42 @@ struct Irreg505 {
         // der Traufe. Nur die tatsaechliche Schnittkante hinter dem Giebel
         // bis zum Wandkopf fuellen. 572P schreibt je Haus 49/51 vor 50.
         if (b >= cpuBoxes+PAK_BOX_WIN_START && !innen553c) {
+            // 728 FIX1: Fuellquad je Dachstreifen bis zu dessen Profilkante
+            // (zl/zh) in der Ebene 0,04 m vor Streifenende und Giebelebene
+            // (max) - das Giebeldreieck allein lag unter dem gestuften
+            // Streifenprofil (orange Saegezahn-Enden in der Silhouette,
+            // z. B. Kirche HES-01 SSW hinter der Feuerwehr, 718-Bild04).
+            // Alt: nur breite Randstreifen (hy>0,30) in der Giebelebene,
+            // duenne Streifen der Traufe blieben offen und brachen durch.
+            s_triSoftCap=numCpuTris+512; // 728 FIX1: Tri-Budget je Giebel fuer die Fuellquads
             for (const CpuBox *q=b; q>cpuBoxes+PAK_BOX_WIN_START;) {
                 --q;
                 if (q->pattern==50 || q->pattern==51) continue;
                 if (q->pattern!=49) break;
-                if (q->hidden || q->hy<=gable609[1]) continue;
+                if (q->hidden || q->hy<=k728[55]) continue;
                 float ux=q->cen[0]-b->cen[0], uy=q->cen[1]-b->cen[1];
-                if (fabsf(q->ax0[0]*b->ax0[0]+q->ax0[1]*b->ax0[1])>gable609[0]) continue;
-                if (fabsf(fabsf(ux*q->ax0[0]+uy*q->ax0[1])-q->hx)>gable609[1]) continue;
-                float mid=ux*b->ax0[0]+uy*b->ax0[1];
-                float lo=mid-q->hy, hi=mid+q->hy;
-                if (lo>-b->hx+gable609[2] && hi<b->hx-gable609[2]) continue;
-                if (lo < -b->hx) lo=-b->hx;
-                if (hi > b->hx) hi=b->hx;
-                if (hi-lo<=gable609[3]) continue;
-                float slope=(float)(signed char)q->col.blue*gable609[4]/(2.0f*q->hy);
-                if (q->ax1[0]*b->ax0[0]+q->ax1[1]*b->ax0[1]<0) slope=-slope;
-                float zl=q->cen[2]+(lo-mid)*slope, zh=q->cen[2]+(hi-mid)*slope;
-                if (!((lo<=-b->hx+gable609[2] && zl>z0+gable609[3] && apexU553c-lo>gable609[3]) ||
-                      (hi>= b->hx-gable609[2] && zh>z0+gable609[3] && hi-apexU553c>gable609[3]))) continue;
-                if (zl<z0 || zh<z0 || zl>C[2]+gable609[3] || zh>C[2]+gable609[3]) continue;
-                float p[4][3], off=b->hy-gable609[5];
-                gpt(lo,off,z0,p[0]); gpt(hi,off,z0,p[1]); gpt(hi,off,zh,p[2]); gpt(lo,off,zl,p[3]);
+                float du728=ux*q->ax0[0]+uy*q->ax0[1];
+                float sgn728=du728>=0.0f ? -1.0f : 1.0f; // Streifenende zum Giebel hin
+                float de728=(q->cen[0]+q->ax0[0]*sgn728*q->hx-b->cen[0])*b->ax1[0]+(q->cen[1]+q->ax0[1]*sgn728*q->hx-b->cen[1])*b->ax1[1];
+                float off728=de728+k728[56]; // 728 FIX1: Ebene 0,04 m vor Streifenende UND Giebelebene (max)
+                if (off728<b->hy+k728[56]) off728=b->hy+k728[56];
+                float d1=q->ax1[0]*b->ax0[0]+q->ax1[1]*b->ax0[1]; // dv(Streifen)/dt(Giebelachse) in der Fuell-Ebene
+                if (fabsf(d1)<k728[58]) continue;
+                float bv=(b->cen[0]-q->cen[0])*q->ax1[0]+(b->cen[1]-q->cen[1])*q->ax1[1]+off728*(b->ax1[0]*q->ax1[0]+b->ax1[1]*q->ax1[1]);
+                float etz=(float)(signed char)q->col.blue*gable609[4]*k728[2]; // halbe Streifen-Steigung an den Laengskanten
+                float t1=(-q->hy-bv)/d1, t2=(q->hy-bv)/d1; // Profilkanten-Schnittpunkte in der Fuell-Ebene
+                float lo=t1<t2?t1:t2, hi=t1<t2?t2:t1;
+                float zl=t1<t2?q->cen[2]-etz:q->cen[2]+etz, zh=t1<t2?q->cen[2]+etz:q->cen[2]-etz;
+                float lo0=lo, hi0=hi, zl0=zl, zh0=zh, sp0=hi-lo;
+                if (sp0<=k728[57]) continue;
+                if (lo<-b->hx) { zl+=(zh0-zl0)*((-b->hx-lo0)/sp0); lo=-b->hx; }
+                if (hi> b->hx) { zh+=(zl0-zh0)*((hi0-b->hx)/sp0); hi= b->hx; }
+                if (hi-lo<=k728[57]) continue;
+                if (zl<z0 && zh<z0) continue;
+                if (zl<z0) zl=z0;
+                if (zh<z0) zh=z0;
+                float p[4][3];
+                gpt(lo,off728,z0,p[0]); gpt(hi,off728,z0,p[1]); gpt(hi,off728,zh,p[2]); gpt(lo,off728,zl,p[3]);
                 float uv[4][2]={{lo/tile,-z0/tile},{hi/tile,-z0/tile},{hi/tile,-zh/tile},{lo/tile,-zl/tile}};
                 face4(p[0],p[1],p[2],p[3],uv,mat,r,g,bl);
             }
@@ -55335,25 +55387,48 @@ static void __attribute__((noinline)) schule671Dress() {
     float bfx671 = px671 + fx671 * k671[44], bfy671 = py671 + fy671 * k671[44];
     box610(px671 + fx671 * k671[44] * k671[2], py671 + fy671 * k671[44] * k671[2], k671[47] + k671[48] * k671[2], k671[43], k671[42], k671[87], stahl671, k671[36]); // Arm
     box610(bfx671, bfy671, k671[47], k671[46], k671[45], k671[48], weiss671, k671[36]); // Brett weiss
-    float ffx671 = bfx671 + fx671 * (k671[46] * k671[2] + k671[58] * k671[2]), ffy671 = bfy671 + fy671 * (k671[46] * k671[2] + k671[58] * k671[2]);
-    for (int s671 = -1; s671 <= 1; s671 += 2) { // Zielrechteck rot (Frontseite)
+    // 728 FIX2 (korb671-Politur): Zielrechteck an der Brettfront
+    // (Rueckflaeche 0,04 m vor dem Brett, 4 Abstandstifte ins Brett -
+    // Alt: Rahmen buendig koplanar auf der Brettfront (0,00 m, Z-Fight)),
+    // Ring-Haltewinkel Brett->Ringruecken
+    // und geschlossenes weisses Netz (8 Pfosten + 4 Ringe, buendig am
+    // Ring haengend, 0 schwebende Staebchen). Brett/Pfosten/Arm/Fuss
+    // unveraendert (Position/Ausrichtung aus k671 wie bisher).
+    float ffx671 = bfx671 + fx671 * (k671[46] * k671[2] + k728[4]), ffy671 = bfy671 + fy671 * (k671[46] * k671[2] + k728[4]);
+    for (int s671 = -1; s671 <= 1; s671 += 2) { // Zielrechteck rot (Frontseite, Rueckflaeche +0,04 m)
         float fs671 = (float)s671;
-        box610(ffx671, ffy671, k671[51] + fs671 * (k671[50] * k671[2] - k671[52] * k671[2]), k671[58], k671[49], k671[52], rot671, k671[36]);
-        box610(ffx671 + rx671 * fs671 * (k671[49] * k671[2] - k671[52] * k671[2]), ffy671 + ry671 * fs671 * (k671[49] * k671[2] - k671[52] * k671[2]), k671[51], k671[58], k671[52], k671[50], rot671, k671[36]);
+        box610(ffx671, ffy671, k671[51] + fs671 * (k671[50] * k671[2] - k671[52] * k671[2]), k728[5] + k728[5], k671[49], k671[52], rot671, k671[36]);
+        box610(ffx671 + rx671 * fs671 * (k671[49] * k671[2] - k671[52] * k671[2]), ffy671 + ry671 * fs671 * (k671[49] * k671[2] - k671[52] * k671[2]), k671[51], k728[5] + k728[5], k671[52], k671[50], rot671, k671[36]);
+        for (int t671 = -1; t671 <= 1; t671 += 2) { // Abstandstift Zielbalken-Ecke -> Brettfront (eingetaucht)
+            float ft671 = (float)t671;
+            box610(bfx671 + fx671 * k728[6] + rx671 * ft671 * (k671[49] * k671[2] - k671[52] * k671[2]), bfy671 + fy671 * k728[6] + ry671 * ft671 * (k671[49] * k671[2] - k671[52] * k671[2]), k671[51] + fs671 * (k671[50] * k671[2] - k671[52] * k671[2]), k728[7] + k728[7], k728[8] + k728[8], k728[8] + k728[8], rot671, k671[36]);
+        }
     }
     float rgx671 = px671 + fx671 * k671[56], rgy671 = py671 + fy671 * k671[56];
-    for (int s671 = -1; s671 <= 1; s671 += 2) { // Ring rot (Quadratrahmen 0,45 m, z=3,05)
+    for (int s671 = -1; s671 <= 1; s671 += 2) { // Ring rot (Quadratrahmen 0,45 m, z=3,05) + Haltewinkel zum Brett
         float fs671 = (float)s671;
         float ro671 = k671[54] * k671[2] - k671[55] * k671[2];
         box610(rgx671 + fx671 * fs671 * ro671, rgy671 + fy671 * fs671 * ro671, k671[53], k671[55], k671[54], k671[55], rot671, k671[36]);
         box610(rgx671 + rx671 * fs671 * ro671, rgy671 + ry671 * fs671 * ro671, k671[53], k671[54], k671[55], k671[55], rot671, k671[36]);
+        box610(px671 + fx671 * k728[11] + rx671 * fs671 * k728[9], py671 + fy671 * k728[11] + ry671 * fs671 * k728[9], k671[53], k728[10] + k728[10], k728[12] + k728[12], k728[12] + k728[12], rot671, k671[36]); // Haltewinkel Brettfront->Ringruecken (beidseitig eingetaucht)
     }
-    for (int a671 = -1; a671 <= 1; a671 += 2) for (int b671 = -1; b671 <= 1; b671 += 2) { // Netz-Streben weiss
+    for (int a671 = -1; a671 <= 1; a671 += 2) for (int b671 = -1; b671 <= 1; b671 += 2) { // Netz-Eckpfosten weiss (Ring-Unterkante -> Unterring)
         float fa671 = (float)a671, fb671 = (float)b671;
-        float eo671 = k671[54] * k671[2] - k671[58];
-        box610(rgx671 + fx671 * fa671 * eo671 + rx671 * fb671 * eo671, rgy671 + fy671 * fa671 * eo671 + ry671 * fb671 * eo671, k671[53] - k671[57] * k671[2], k671[58], k671[58], k671[57], weiss671, k671[36]);
+        box610(rgx671 + fx671 * fa671 * k728[13] + rx671 * fb671 * k728[13], rgy671 + fy671 * fa671 * k728[13] + ry671 * fb671 * k728[13], k728[15], k728[14] + k728[14], k728[14] + k728[14], k728[16] + k728[16], weiss671, k671[36]);
     }
-    // Netz nur als 4 Eck-Streben angedeutet (EE-Budget 671b).
+    for (int s671 = -1; s671 <= 1; s671 += 2) { // Netz-Mittenpfosten weiss (Stirn + Seite geschlossen)
+        float fs671 = (float)s671;
+        box610(rgx671 + fx671 * fs671 * k728[13], rgy671 + fy671 * fs671 * k728[13], k728[15], k728[14] + k728[14], k728[14] + k728[14], k728[16] + k728[16], weiss671, k671[36]);
+        box610(rgx671 + rx671 * fs671 * k728[13], rgy671 + ry671 * fs671 * k728[13], k728[15], k728[14] + k728[14], k728[14] + k728[14], k728[16] + k728[16], weiss671, k671[36]);
+    }
+    for (int ri671 = 0; ri671 < 4; ri671++) { // Netz-Ringe weiss (Unterkante + 3 Baender, durch alle Pfosten geschlossen)
+        float rz671 = ri671 == 0 ? k728[21] : (ri671 == 1 ? k728[22] : (ri671 == 2 ? k728[23] : k728[24]));
+        for (int s671 = -1; s671 <= 1; s671 += 2) {
+            float fs671 = (float)s671;
+            box610(rgx671 + fx671 * fs671 * k728[18], rgy671 + fy671 * fs671 * k728[18], rz671, k728[19] + k728[19], k728[17], k728[20] + k728[20], weiss671, k671[36]);
+            box610(rgx671 + rx671 * fs671 * k728[18], rgy671 + ry671 * fs671 * k728[18], rz671, k728[17], k728[19] + k728[19], k728[20] + k728[20], weiss671, k671[36]);
+        }
+    }
 }
 // bahnInfo671: holzgerahmte Willkommenstafel (Front West zu den
 // Ankunftswegen): HESEPE-Pixelheader gross + BAHNHOF klein via text640Box
@@ -56102,6 +56177,66 @@ static void __attribute__((noinline)) emit721Dressing() {
     park721Dress();
     insekt721Dress();
     backbox721Dress();
+}
+// 728-DRESSING: zebra728 (6 deutsche Zebrastreifen exakt zwischen den
+// beiden ueberweg719-Warnmasten an der Regerstrasse s=160, Mitten aus
+// k719-Masten, Streifenlaenge entlang der Fahrtrichtung, 0,04 m ueber
+// der PAK-Fahrbahnoberflaeche) + leit728 (4 deutsche Leitpfosten weiss
+// mit schwarzem Diagonal-Kopfband und opakem orangefarbenem Reflektor
+// an den Ortsausfahrts-Kurven West s=48/56 und Ost s=201/210 auf der
+// Nordverge) - ALLES als box610 im opaken Outdoor-Pass (normales
+// Z-Test/Z-Write, 0 X-Ray). Strikt !playerInHall() im
+// emit728Dressing-Guard. EE-Budget: Direktzugriffe k728[] wie 727.
+static void __attribute__((noinline)) box728H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// zebra728: 6 weisse Streifen (3,0 m lang in Fahrtrichtung, 0,55 m breit,
+// Pitch 0,85 m, Gesamtspanne 4,80 m innerhalb der Fahrbahnkanten
+// +-2,75 m), Unterkante 0,04 m ueber der PAK-Asphaltoberflaeche
+// (top=-0,101 bei s=160, PAK-Host-Dump) - flimmerfrei bei jeder
+// Sichtweite, keine Beruehrung mit dem Asphalt.
+static void __attribute__((noinline)) zebra728Dress() {
+    float cx728 = (k719[6] + k719[9]) * k728[2], cy728 = (k719[7] + k719[10]) * k728[2], yaw728 = k719[8];
+    float dx728 = cx728 - viewEye[0], dy728 = cy728 - viewEye[1];
+    if (dx728 * dx728 + dy728 * dy728 > k728[3]) return;
+    float fx728 = cosf(yaw728), fy728 = sinf(yaw728);
+    float rx728 = -fy728, ry728 = fx728; // lokale v-Achse (quer zur Fahrbahn)
+    for (int zi728 = 0; zi728 < 6; zi728++) {
+        float vo728 = k728[28] + (float)zi728 * k728[27];
+        box728H(cx728 + rx728 * vo728, cy728 + ry728 * vo728, k728[29], k728[25], k728[26], k728[30], 245, 245, 240, yaw728, 0); // Zebrastreifen weiss opak
+    }
+}
+// leit728: klassischer deutscher Leitpfosten (Fuss z=0, weisser Koerper
+// 0,04..0,72 m, schwarzes Kopfband mit Diagonalstufe 0,72..0,84 m,
+// schwarze Kopfplatte bis 0,90 m, kleiner oranger Reflektor
+// strassenseitig ins Koerper eingetaucht) ueber road596Pos596 wie 638
+// (Spurversatz k638[118], Verge k728[35] = Nordseite der Ausfahrtskurven).
+static void __attribute__((noinline)) leit728Dress() {
+    for (int pi728 = 0; pi728 < 4; pi728++) {
+        float lx728, ly728, yaw728;
+        road596Pos596(k728[31 + pi728], 1, lx728, ly728, yaw728);
+        float rx728 = sinf(yaw728), ry728 = -cosf(yaw728); // 638: r = Suedverge-Richtung ab Mittellinie
+        float bx728 = lx728 - rx728 * k638[118], by728 = ly728 - ry728 * k638[118]; // Fahrbahn-Mittellinie
+        float px728 = bx728 + rx728 * k728[35], py728 = by728 + ry728 * k728[35]; // Pfostenpunkt auf der Bankette
+        float dx728 = px728 - viewEye[0], dy728 = py728 - viewEye[1];
+        if (dx728 * dx728 + dy728 * dy728 > k728[3]) continue;
+        float fx728 = cosf(yaw728), fy728 = sinf(yaw728);
+        float vx728 = -fy728, vy728 = fx728; // lokale v-Achse (strassenabgewandt +v bei Nordpfosten)
+        box728H(px728, py728, k728[39], k728[36], k728[37], k728[38], 110, 112, 116, yaw728, 0); // Fussplatte grau (z=0)
+        box728H(px728, py728, k728[43], k728[40], k728[41], k728[42], 245, 245, 245, yaw728, 0); // Koerper weiss (auf Fuss)
+        box728H(px728, py728, k728[47], k728[44], k728[45], k728[46], 25, 25, 28, yaw728, 0); // Kopfband schwarz unten (buendig auf Koerper)
+        box728H(px728 - fx728 * k728[44] * k728[2], py728 - fy728 * k728[44] * k728[2], k728[48], k728[44] * k728[2], k728[45], k728[46], 25, 25, 28, yaw728, 0); // Kopfband Diagonal West schwarz
+        box728H(px728 + fx728 * k728[44] * k728[2], py728 + fy728 * k728[44] * k728[2], k728[48], k728[44] * k728[2], k728[45], k728[46], 245, 245, 245, yaw728, 0); // Kopfband Diagonal Ost weiss (steigende Diagonale)
+        box728H(px728, py728, k728[49], k728[44], k728[45], k728[46], 25, 25, 28, yaw728, 0); // Kopfplatte schwarz (buendig auf Diagonalstufe)
+        box728H(px728 + vx728 * k728[54], py728 + vy728 * k728[54], k728[53], k728[50], k728[51], k728[52], 255, 140, 30, yaw728, 0); // Reflektor orange strassenseitig (eingetaucht, opak)
+    }
+}
+// 728-GESAMT Dressing: opaker Outdoor-Pass (Aufruf nach emit721Dressing).
+static void __attribute__((noinline)) emit728Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    zebra728Dress();
+    leit728Dress();
 }
 
 static void __attribute__((noinline)) label675(int idx675, char *buf675) {
@@ -58802,6 +58937,7 @@ s_figTex548 = 0; // 548
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
     emit719Dressing(); // 719 ueberweg719/kaffee719/schranke719 opak (box610, Outdoor-Pass)
     emit721Dressing(); // 721 park721/insekt721/backbox721 opak (box610, Outdoor-Pass)
+    emit728Dressing(); // 728 zebra728/leit728 opak (box610, Outdoor-Pass)
     tempo720Dress(); // 720 tempo720 opak (box610, Outdoor-Pass nach emit686)
     altglas720Dress(); // 720 altglas720 opak (box610, Outdoor-Pass)
     eier720Dress(); // 720 eier720 opak (box610, Outdoor-Pass)
