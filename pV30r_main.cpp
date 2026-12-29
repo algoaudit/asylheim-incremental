@@ -5704,6 +5704,67 @@ static volatile float k721[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,      // 122..127 Reserve
 };
 static float flohCd686 __attribute__((section(".bss"))) = 0.0f; // 686: Flohmarkt-Cooldown s
+// ---- 720 V106 TEMPO/ALTGLAS/EIERAUTOMAT: tempo720/altglas720/eier720 ----
+// Alle neuen Floats in EINER .data-Tabelle k720 (GP-Schonung wie
+// 667/670/686), 0 neue .lit4-Werte, 0 neue GS-Texturen.
+// tempo720: Radar-Tempo-Tafel Reger-Ost s=170 (61,91/25,07), 6,55 m
+// ab Mittellinie (3,80 m ab Fahrbahnkante; Probe720 V106: Gebaeude
+// 20,07 m, Baum 28,28 m, PAK 6,56 m, PAK-Box 4,97 m, V106-benannt
+// >=27 m; 719-Ueberweg (50,03/27,6) 12,2 m Zentrum). Live-Feld
+// gruen <=55 km/h, rot blinkend 2 Hz darueber (<=55 m Erfassung);
+// Bonus <14 m bei 25..55 km/h: +5 EUR, 60 s Cooldown.
+// altglas720: 3 Iglus Weiss/Gruen/Braun (116,4; Probe720: Gebaeude
+// 25,0 m, OSM 29,9 m, benannt >=26,9 m, 717-Wertstoff (-5,16) ~121 m).
+// X <2,5 m: +5 EUR, 45 s Cooldown. eier720: 24h-Eierautomat
+// (111,27; KOLLISIONS-FIX weg vom 696-Stand (-65,19): flagge690
+// Zentrum 177 m, brett690 179 m, 715-Westweg-Segment 177 m,
+// 717-Blumenstand Zentrum 166 m; Probe720c: Gebaeude 29,9 m,
+// OSM 15,2 m, PAK 19,9 m, benannt >=19,8 m). X <2,4 m: -2 EUR/+18 LP, 25 s CD.
+// Alle Festprops opak box610 im Outdoor-Pass nach emit686Dressing,
+// strikt !playerInHall() + hallOccludes478. Schrift AUSSCHLIESSLICH
+// text675Box mit Stack-Char-Array (nach dessen Def im File; 'M'/'I'
+// via glyphExtra703/glyph627At in V106 vorhanden).
+static volatile float k720[97] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f,          // 0 null, 1 eins, 2 halb, 3 zwei
+    3600.0f,                         // 4 Reserve (Cull-Quadrat 60 m)
+    61.91f, 25.07f, 0.3939f,         // 5,6,7 tempo720 x/y, Yaw (Reger s=170 Sued)
+    3025.0f,                         // 8 Live-Erfassung^2 (55 m)
+    196.0f,                          // 9 Bonus-Zone^2 (14 m)
+    55.0f, 25.0f,                    // 10 Rot-Schwelle, 11 Bonus-Minimum km/h
+    5.0f, 60.0f, 3.5f,               // 12 Bonus EUR, 13 Bonus-CD s, 14 Meldungsdauer s
+    2.0f,                            // 15 Blinkrate (2 Hz, Tastgrad halb)
+    0.09f, 1.325f,                   // 16 Mast B/T, 17 Mast Mitten-z (0..2,65 m)
+    0.30f, 0.12f,                    // 18 Fuss B/T, 19 Fuss-Hoehe
+    1.50f, 0.18f, 1.00f, 2.15f,      // 20..23 Gehaeuse B/T/H/Mitten-z (dunkel)
+    1.62f, 1.12f, 0.05f, 0.10f,      // 24..27 Gelber Rahmen B/H/+v-Versatz/Tiefe
+    1.30f, 0.82f, 0.13f, 0.04f,      // 28..31 Frontpanel B/H/+v/Tiefe
+    1.10f, 0.30f, 0.11f, 1.92f,      // 32..35 Live-Feld B/H/+v/Mitten-z
+    0.03f,                           // 36 Live-Feld Tiefe
+    0.045f, 2.30f, 0.035f,           // 37..39 TEMPO-Text Pixelmass/Mitten-z/Versatz+Dicke
+    0.30f,                           // 40 tempo720-Kollision Halbmass
+    116.0f, 4.0f,                    // 41,42 altglas720 Mitte x/y (Dorf-Nordost-Feld)
+    6.25f, 5.0f, 45.0f,              // 43 Zone^2 (2,5 m), 44 Bonus EUR, 45 Cooldown s
+    1.55f,                           // 46 Iglu-Schritt x
+    0.18f, 5.00f, 1.50f,             // 47..49 Betonsockel Hoehe/Laenge/Tiefe
+    1.40f, 1.35f, 1.50f,             // 50..52 Iglu-Korpus B/T/H
+    1.10f, 1.00f, 0.45f,             // 53..55 Iglu-Aufsatz B/T/H (abgeschraegt)
+    0.62f, 0.50f, 0.70f, 1.25f,      // 56..59 Einwurf B/H/-y-Versatz/Mitten-z (dunkel)
+    0.28f, 0.16f,                    // 60,61 Kran-Oese B/T/H (silber, oben)
+    2.60f, 0.85f,                    // 62,63 altglas720-Kollision Halbmase x/y
+    111.0f, 27.0f,                   // 64,65 eier720 Mitte x/y (Ostfeld, Fix3: weg von Wellblech-Halle NW)
+    5.76f, 2.0f, 18.0f, 100.0f,      // 66 Zone^2 (2,4 m), 67 Preis EUR, 68 LP, 69 LP-Deckel
+    25.0f, 3.5f,                     // 70 Cooldown s, 71 Meldungsdauer s
+    0.12f, 2.40f, 1.60f,             // 72..74 Sockel Hoehe/Laenge/Tiefe
+    1.50f, 0.65f, 1.05f, 1.40f,      // 75..78 Wand-Hoehe, Rueckwand +y, Seiten |x|, Seiten-Tiefe
+    0.10f,                           // 79 Wandstaerke
+    0.42f, 0.64f,                    // 80,81 Theke Hoehe/-y-Versatz (Front suedlich)
+    0.78f, 1.90f, 0.55f,             // 82..84 Ablage Mitten-z/Laenge/Tiefe (hell)
+    0.44f, 0.15f, 0.58f, 0.08f,      // 85..88 Eierkarton B/H/Schritt, Ei-Mass
+    1.70f, 0.42f, 0.70f, 1.42f,      // 89..92 EIER-Schild B/H/-y/Mitten-z
+    0.05f,                           // 93 EIER-Text Pixelmass
+    1.25f, 0.90f,                    // 94,95 eier720-Kollision Halbmase x/y
+    0.12f                            // 96 Dachplatte Staerke (gestuftes Satteldach rot)
+};
 // ---- 719 V106 STRASSEN-AUTHENTIZITAET & BAHNHOF-KAFFEE: ueberweg719
 // (2 Fussgaenger-Ueberweg-Warnmasten mit Gelbblinkern beidseitig der
 // Regerstrasse s=160) + kaffee719 (Bahnhof-Kaffeeautomat, +22 LP) +
@@ -8969,6 +9030,67 @@ static void __attribute__((noinline)) backbox721FrameHook(float dt, unsigned int
 static void backbox721HintOverride(void) {
     if (!backbox721Ok()) return;
     if (backCd721 <= 0.0f && backbox721Near()) strcpy(hintText, "X: BROETCHEN KAUFEN (2 EUR)");
+}
+// 720-INTERAKTIONEN: tempo720 Bonus im Fahrzeug (25..55 km/h, <14 m,
+// +5 EUR, 60 s Cooldown), altglas720 Einwurf zu Fuss (<2,5 m, +5 EUR,
+// 45 s), eier720 Kauf zu Fuss (<2,4 m, -2 EUR/+18 LP, 25 s). Guards
+// strikt !playerInHall() (Fuss-Jobs in nah720) bzw. drivingBulli
+// (Tempo-Bonus), Hint-Kette am Ende hinter brett690 ohne
+// Ueberschreiben von Mission/Meldung. Cooldown-Statics .bss ohne
+// Init (GP-neutral).
+static float tempoCd720 __attribute__((section(".bss")));
+static float altCd720 __attribute__((section(".bss")));
+static float eierCd720 __attribute__((section(".bss")));
+static int __attribute__((noinline)) nah720(float cx720, float cy720, float zone720) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    if (playerInHall()) return 0;
+    float dx720 = playerX - cx720, dy720 = playerY - cy720;
+    return dx720 * dx720 + dy720 * dy720 <= zone720;
+}
+static void __attribute__((noinline)) tempo720FrameHook(float dt) {
+    if (tempoCd720 > k720[0]) tempoCd720 -= dt;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || !drivingBulli) return;
+    float dx720 = bulliX - k720[5], dy720 = bulliY - k720[6];
+    if (dx720 * dx720 + dy720 * dy720 > k720[9]) return;
+    float kmh720 = ahMpsToKmh(fabsf(bulliSpeed));
+    if (kmh720 < k720[11] || kmh720 > k720[10] || tempoCd720 > k720[0]) return;
+    tempoCd720 = k720[13];
+    creditGeldNow((int)k720[12]);
+    showMsg("BRAV GEFAHREN! +5 EUR", "TEMPO-TAFEL REGerSTRASSE-OST", "", "", 140, 255, 160, k720[14], false);
+    audioTone(1);
+}
+static void __attribute__((noinline)) obj720FrameHook(float dt, unsigned int pressed) {
+    if (altCd720 > k720[0]) altCd720 -= dt;
+    if (eierCd720 > k720[0]) eierCd720 -= dt;
+    int alt720 = nah720(k720[41], k720[42], k720[43]);
+    int eierNa720 = nah720(k720[64], k720[65], k720[66]);
+    if (!alt720 && !eierNa720) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (alt720) {
+        if (altCd720 > k720[0]) { audioTone(2); return; }
+        altCd720 = k720[45];
+        creditGeldNow((int)k720[44]);
+        showMsg("ALTGLAS ENTSORGT! +5 EUR", "RECYCLING-INSEL DORF-NORDOST", "", "", 140, 255, 160, k720[14], false);
+        audioTone(1);
+        return;
+    }
+    if (geld < (int)k720[67]) {
+        showMsg("EIERAUTOMAT: 2 EUR NOETIG!", "BAUERNHOF-EIERAUTOMAT 24H", "", "", 255, 120, 110, k720[71], false);
+        audioTone(2);
+        return;
+    }
+    if (eierCd720 > k720[0]) { audioTone(2); return; }
+    eierCd720 = k720[70];
+    geld -= (int)k720[67];
+    playerHp += k720[68];
+    if (playerHp > k720[69]) playerHp = k720[69];
+    showMsg("FRISCHE EIER! +18 LP", "BAUERNHOF-EIERAUTOMAT 24H", "", "", 255, 205, 80, k720[71], false);
+    audioTone(1);
+}
+static void __attribute__((noinline)) obj720HintOverride(void) {
+    if (altCd720 <= k720[0] && nah720(k720[41], k720[42], k720[43])) strcpy(hintText, "X: ALTGLAS EINWERFEN (+5 EUR)");
+    else if (eierCd720 <= k720[0] && nah720(k720[64], k720[65], k720[66])) strcpy(hintText, "X: FRISCHE EIER (2 EUR)");
 }
 
 // 716-IMBISS imbiss716: Currywurst & Pommes zu Fuss draussen (strikt
@@ -25092,6 +25214,13 @@ static void build694Collisions(void) {
         addCollisionBox(ex694, ey694, k694[64], k694[64]); // Muelleimer
     }
 }
+// 720-KOLLISIONEN: tempo720-Mast, altglas720-Sockelreihe,
+// eier720-Haeuschen (einmalig in buildVillage).
+static void __attribute__((noinline)) build720Collisions(void) {
+    addCollisionBox(k720[5], k720[6], k720[40], k720[40]);
+    addCollisionBox(k720[41], k720[42], k720[62], k720[63]);
+    addCollisionBox(k720[64], k720[65], k720[94], k720[95]);
+}
 
 static void build716Collisions(void) {
     addCollisionBox(k716[5], k716[6], k716[77], k716[78]);
@@ -25753,6 +25882,7 @@ static void buildVillage() {
     build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
     build719Collisions(); // 719 Ueberweg/Kaffee/Schranke-Kollisionen (einmalig)
     build721Collisions(); // 721 Park/Insektenhotel/Backbox-Kollisionen (einmalig)
+    build720Collisions(); // 720 tempo720/altglas720/eier720-Kollisionen (einmalig)
     build689Collisions(); // 689 tt689/weg689/box689-Kollisionen (einmalig)
     build685Collisions(); // 685 ort/paket/blumen-Kollisionen (einmalig)
     build690Collisions(); // 690 Mast/Pfosten-Kollisionen (einmalig)
@@ -36066,6 +36196,8 @@ static void updateGame(float dt, float elapsed) {
     backbox721FrameHook(dt, pressed); // 721 SB-Backbox (-2 EUR, +18 LP)
 
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
+    tempo720FrameHook(dt); // 720 Radar-Tempo-Tafel Bonus (+5 EUR bei 25..55 km/h)
+    obj720FrameHook(dt, pressed); // 720 Altglas-Einwurf (+5 EUR) / Eierautomat (-2 EUR, +18 LP)
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
@@ -38457,6 +38589,7 @@ static void updateGame(float dt, float elapsed) {
     blumen717HintOverride(); // 717 Blumenstand
     kaffee719HintOverride(); // 719 Bahnhof-Kaffeeautomat
     backbox721HintOverride(); // 721 SB-Backbox
+    obj720HintOverride(); // 720 Altglas-Einwurf / Eierautomat (Ende V106-Hint-Kette)
 
 
 
@@ -56852,6 +56985,84 @@ static void __attribute__((noinline)) emit719Dressing() {
     kaffee719Dress();
     schranke719Dress();
 }
+// 720-DRESSING: tempo720 (Stahlmast, dunkles Gehaeuse mit gelbem
+// Rahmen, TEMPO-Schrift via text675Box und Live-Feld gruen/blinkrot
+// nach bulliSpeed <=55 m), altglas720 (3 Iglus Weiss/Gruen/Braun mit
+// dunklen Einwurf-Oeffnungen, Kran-Oesen und Betonsockel) und
+// eier720 (ueberdachtes Holz-Regiomat-Haeuschen mit rotem
+// Stufen-Satteldach, heller Ablage mit Eierkartons und EIER-Schild
+// via text675Box) - ALLES als box610 im opaken Outdoor-Pass nach
+// emit686Dressing (normales Z-Test/Z-Write, 0 X-Ray). Guard strikt
+// !playerInHall() + hallOccludes478. Schrift NUR text675Box mit
+// Stack-Char-Arrays (keine Kurz-String-Literale => kein .sdata).
+static void __attribute__((noinline)) tempo720Dress() {
+    float t720[97];
+    for (int q720 = 0; q720 < 97; q720++) t720[q720] = k720[q720]; // 720-EE-Trim: Stack-Kopie wie 685
+    if (cull670(t720[5], t720[6])) return;
+    float cx720 = t720[5], cy720 = t720[6], yw720 = t720[7];
+    float ca720 = cosf(yw720), sa720 = sinf(yw720);
+    RGBA stahl720 = makeColor(150, 154, 158);
+    RGBA dunkel720 = makeColor(28, 32, 38);
+    RGBA gelb720 = makeColor(245, 200, 40);
+    box610(cx720, cy720, t720[17], t720[16], t720[16], t720[17] * t720[3], stahl720, yw720); // Verzinkter Stahlmast
+    box610(cx720 - sa720 * t720[26], cy720 + ca720 * t720[26], t720[23], t720[24], t720[27], t720[25], gelb720, yw720); // Gelber Rahmen
+    box610(cx720, cy720, t720[23], t720[20], t720[21], t720[22], dunkel720, yw720); // Gehaeuse dunkel
+    float kmh720 = t720[0]; // 720-Fix1: idle gruen (kein Bulli nah = 0 km/h)
+    if (drivingBulli) {
+        float dx720 = bulliX - cx720, dy720 = bulliY - cy720;
+        if (dx720 * dx720 + dy720 * dy720 <= t720[8]) kmh720 = ahMpsToKmh(fabsf(bulliSpeed));
+    }
+    RGBA feld720 = makeColor(44, 48, 54);
+    if (kmh720 <= t720[10]) feld720 = makeColor(40, 220, 90);
+    else if (kmh720 < t720[8]) {
+        float ph720 = gameClock * t720[15];
+        ph720 -= floorf(ph720);
+        feld720 = (ph720 < t720[2]) ? makeColor(255, 40, 30) : makeColor(110, 28, 24);
+    }
+    box610(cx720 - sa720 * t720[34], cy720 + ca720 * t720[34], t720[35], t720[32], t720[36], t720[33], feld720, yw720); // Live-Feld gruen/rot-blinkend
+    char tmp720[6];
+    tmp720[0] = 'T'; tmp720[1] = 'E'; tmp720[2] = 'M'; tmp720[3] = 'P'; tmp720[4] = 'O'; tmp720[5] = 0;
+    text675Box(cx720 - sa720 * t720[21] * t720[2], cy720 + ca720 * t720[21] * t720[2], t720[38], yw720, t720[1], tmp720, t720[37], t720[39], t720[39], dunkel720); // TEMPO-Schrift dunkel (720-Fix1: gelb-auf-gelb unsichtbar)
+}
+static void __attribute__((noinline)) altglas720Dress() {
+    float t720[97];
+    for (int q720 = 0; q720 < 97; q720++) t720[q720] = k720[q720]; // 720-EE-Trim: Stack-Kopie wie 685
+    if (cull670(t720[41], t720[42])) return;
+    float cx720 = t720[41], cy720 = t720[42];
+    box610(cx720, cy720, t720[47] * t720[2], t720[48], t720[49], t720[47], makeColor(148, 144, 136)); // Betonsockel
+    float kz720 = t720[47] + t720[52] * t720[2];
+    float tz720 = kz720 + t720[52] * t720[2] + t720[55] * t720[2];
+    for (int i720 = 0; i720 < 3; i720++) {
+        float ix720 = cx720 + ((float)i720 - t720[1]) * t720[46];
+        RGBA glas720 = (i720 == 0) ? makeColor(242, 244, 240) : (i720 == 1) ? makeColor(36, 128, 62) : makeColor(124, 76, 42);
+        box610(ix720, cy720, kz720, t720[50], t720[51], t720[52], glas720); // Iglu-Korpus Weiss/Gruen/Braun
+        box610(ix720, cy720, tz720, t720[53], t720[54], t720[55], glas720); // Iglu-Aufsatz abgeschraegt
+        box610(ix720, cy720 - t720[58], t720[59], t720[56], t720[51] * t720[2], t720[57], makeColor(24, 26, 30)); // Einwurf-Oeffnung dunkel
+        box610(ix720, cy720, tz720 + t720[55] * t720[2] + t720[61] * t720[2], t720[60], t720[60] * t720[2], t720[61], makeColor(170, 174, 178)); // Kran-Oese silber
+    }
+}
+static void __attribute__((noinline)) eier720Dress() {
+    float t720[97];
+    for (int q720 = 0; q720 < 97; q720++) t720[q720] = k720[q720]; // 720-EE-Trim: Stack-Kopie wie 685
+    if (cull670(t720[64], t720[65])) return;
+    float cx720 = t720[64], cy720 = t720[65];
+    RGBA holz720 = makeColor(150, 104, 58);
+    RGBA holzD720 = makeColor(96, 66, 38);
+    RGBA rot720 = makeColor(196, 42, 34);
+    box610(cx720, cy720 + t720[76], t720[75] * t720[2], t720[73], t720[79], t720[75], holz720); // Rueckwand
+    box610(cx720, cy720 - t720[76] * t720[2], t720[82], t720[83], t720[84], t720[79] * t720[2], makeColor(248, 240, 220)); // Helle Ablage
+    for (int i720 = 0; i720 < 3; i720++) {
+        float kx720 = cx720 + ((float)i720 - t720[1]) * t720[87];
+        box610(kx720, cy720 - t720[76] * t720[2], t720[82] + t720[79] * t720[2] * t720[2] + t720[86] * t720[2], t720[85], t720[85] * t720[2], t720[86], makeColor(232, 214, 170)); // Eierkarton
+    }
+    box610(cx720, cy720 - t720[91], t720[92], t720[89], t720[79] * t720[2], t720[90], makeColor(250, 238, 198)); // EIER-Schild creme
+    char ei720t[5];
+    ei720t[0] = 'E'; ei720t[1] = 'I'; ei720t[2] = 'E'; ei720t[3] = 'R'; ei720t[4] = 0;
+    text675Box(cx720, cy720 - t720[91], t720[92], t720[0], -t720[1], ei720t, t720[93], t720[39], t720[39], makeColor(150, 30, 24)); // EIER-Schrift rot
+    float dz720 = t720[75] + t720[96] * t720[2];
+    box610(cx720, cy720, dz720, t720[73] + t720[79] * t720[3], t720[74] + t720[79] * t720[3], t720[96], rot720); // Dach Stufe 1 rot
+    box610(cx720, cy720, dz720 + t720[96], t720[73] - t720[79] * t720[3], t720[74] - t720[79] * t720[3], t720[96], rot720); // Dachfirst gestuft
+}
 // 716-DRESSING: imbiss716 (weiss-roter Imbisswagen z=0: Korpus/Rotdach,
 // Rotstreifen S+N, POMMES-Tafel mit Schrift via text675Box als Stack-Text
 // (echtes M aus glyphExtra703), offene Verkaufsklappe mit dunklem
@@ -58050,6 +58261,9 @@ s_figTex548 = 0; // 548
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
     emit719Dressing(); // 719 ueberweg719/kaffee719/schranke719 opak (box610, Outdoor-Pass)
     emit721Dressing(); // 721 park721/insekt721/backbox721 opak (box610, Outdoor-Pass)
+    tempo720Dress(); // 720 tempo720 opak (box610, Outdoor-Pass nach emit686)
+    altglas720Dress(); // 720 altglas720 opak (box610, Outdoor-Pass)
+    eier720Dress(); // 720 eier720 opak (box610, Outdoor-Pass)
     emit716Dressing(); // 716 imbiss716/tank24h716/rad716 opak (box610, Outdoor-Pass)
     emit694Dressing(); // 694 post694/bank694 opak (box610, Outdoor-Pass)
     emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
