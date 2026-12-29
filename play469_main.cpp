@@ -4810,6 +4810,15 @@ static volatile float k680[] __attribute__((section(".data"))) = {
     0.3f,                 // 4 Grazing-Floor
     14.0f, 22.0f,         // 5/6 668-Pool-Fenster ab Spieler (m): voll bis 14, 0 ab 22 (war 35..45)
 };
+// ---- 707 P0-V104-AUDIT-FIXES D: Nacht-Pool-Grazing ohne Floor (590/626/668), Ladenlicht-Panel buendig an Shop476-Glas, LAB-Kamera-Pullback. .data (GP-neutral, 0 neue .lit4/.sdata).
+static volatile float k707[24] __attribute__((section(".data"))) = {
+    0.10f, 4.0f,              // 0,1 Grazing: sinElev-Nullschwelle, Steigung (grz=clamp((sinElev-0,10)*4,0,1)^2; ersetzt 680-Floor)
+    0.01f,                    // 2 Ladenlicht: Spalt vor der Glasfront (m)
+    0.25f, 0.30f, 0.35f, 0.30f, // 3..6 Kamera-Pullback: Schrittanteil, Mindestabstand zum Anker, Hoehenhub, OBB-Marge
+    0.5f,                     // 7 halb (generisch)
+    1.95f, 0.09f, 144.0f, 3.40f, 1.7320508f, 0.0f, 0.0f, 0.0f, // 8..15 Indicator: Mitten-z, Halbe, Hide-Distanz^2, Hub-Decke, sqrt(3); Rest Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 16..23 Reserve
+};
 // ---- 672: GTA-IV-Wetter & Daemmerung. puddle672 dezente Regen-Pfuetzen auf
 // der Regerstrasse nur bei Regen (weatherState==2, GEQUAL vor 578, 6-m-
 // Kamera-Guard wie 668b), duskSky672 warmes Abendrot-/Morgenrot-Band am
@@ -14288,6 +14297,51 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         } else {
             tgt[2] = k659[5] + playerJumpZ + sinPitch623 * k681[18]; // 659: Zielbasis innen fern (war 1,45)
         }
+    }
+    if (plInHall623 || insideEnterableBuilding(playerX, playerY, 0)) { // 707: Auge nie in einer Wand (554c erzwingt distE>=k659[6] und die 665-Klemmung kann ins Leere schieben: s5b 100% Wandtextur)
+        float ax707 = playerX + fy * kH518Shoulder, ay707 = playerY - fx * kH518Shoulder;
+        for (int it707 = 0; it707 < 32; it707++) {
+            bool blk707 = false;
+            for (int wi707 = 0; wi707 < numWallCols && !blk707; wi707++) {
+                const WallCol *wc707 = &wallCols[wi707];
+                if (wc707->secSt == 2) continue;
+                if (eye[0] > wc707->minX - k681[87] && eye[0] < wc707->maxX + k681[87] && eye[1] > wc707->minY - k681[87] && eye[1] < wc707->maxY + k681[87]) blk707 = true;
+            }
+            if (!blk707 && blocked482(eye[0], eye[1], k651[9])) blk707 = true;
+            for (int bi707 = 0; bi707 < numCpuBoxes && !blk707; bi707++) {
+                if (!labWall482[bi707]) continue;
+                const CpuBox &lb707 = cpuBoxes[bi707];
+                if (lb707.hidden) continue;
+                float rx707 = eye[0] - lb707.cen[0], ry707 = eye[1] - lb707.cen[1], rz707 = eye[2] - lb707.cen[2];
+                float lx707 = rx707 * lb707.ax0[0] + ry707 * lb707.ax0[1] + rz707 * lb707.ax0[2];
+                float ly707 = rx707 * lb707.ax1[0] + ry707 * lb707.ax1[1] + rz707 * lb707.ax1[2];
+                float lz707 = rx707 * lb707.ax2[0] + ry707 * lb707.ax2[1] + rz707 * lb707.ax2[2];
+                if (fabsf(lx707) < lb707.hx + k707[6] && fabsf(ly707) < lb707.hy + k707[6] && fabsf(lz707) < lb707.hz + k707[6]) blk707 = true;
+            }
+            if (!blk707) {
+                float mx707 = (eye[0] + ax707) * k707[7], my707 = (eye[1] + ay707) * k707[7];
+                for (int wi707 = 0; wi707 < numWallCols && !blk707; wi707++) {
+                    const WallCol *wc707 = &wallCols[wi707];
+                    if (wc707->secSt == 2) continue;
+                    if (mx707 > wc707->minX - k681[87] && mx707 < wc707->maxX + k681[87] && my707 > wc707->minY - k681[87] && my707 < wc707->maxY + k681[87]) blk707 = true;
+                }
+                for (int bi707 = 0; bi707 < numCpuBoxes && !blk707; bi707++) {
+                    if (!labWall482[bi707]) continue;
+                    const CpuBox &lb707 = cpuBoxes[bi707];
+                    if (lb707.hidden) continue;
+                    float rx707 = mx707 - lb707.cen[0], ry707 = my707 - lb707.cen[1], rz707 = eye[2] - lb707.cen[2];
+                    float lx707 = rx707 * lb707.ax0[0] + ry707 * lb707.ax0[1] + rz707 * lb707.ax0[2];
+                    float ly707 = rx707 * lb707.ax1[0] + ry707 * lb707.ax1[1] + rz707 * lb707.ax1[2];
+                    float lz707 = rx707 * lb707.ax2[0] + ry707 * lb707.ax2[1] + rz707 * lb707.ax2[2];
+                    if (fabsf(lx707) < lb707.hx + k707[6] && fabsf(ly707) < lb707.hy + k707[6] && fabsf(lz707) < lb707.hz + k707[6]) blk707 = true;
+                }
+            }
+            if (!blk707) break;
+            float dx707 = ax707 - eye[0], dy707 = ay707 - eye[1];
+            if (dx707 * dx707 + dy707 * dy707 < k707[4] * k707[4]) { if (eye[2] < k707[11]) eye[2] += k707[5]; else break; }
+            else { eye[0] += dx707 * k707[3]; eye[1] += dy707 * k707[3]; }
+        }
+        if (camOcclHide554c) { camOcclAx554c = eye[0]; camOcclAy554c = eye[1]; }
     }
     // In der hohen LAB-Halle (Binder-Unterkante 5,80 m) Kamera leicht
     // anheben, damit Binder und Deckenlichter im Bild bleiben.
@@ -38369,16 +38423,21 @@ static void updateGame(float dt, float elapsed) {
             }
             if (n->indicatorCpu >= 0 && n->indicatorCpu < numCpuBoxes) {
                 CpuBox *b = &cpuBoxes[n->indicatorCpu];
-                b->cen[0] = n->curX; b->cen[1] = n->curY; b->cen[2] = kLit594[297];
+                float idx707 = n->curX - playerX, idy707 = n->curY - playerY;
+                if (idx707 * idx707 + idy707 * idy707 > k707[10]) { hideCpuBox(n->indicatorCpu); } // 707: Indikator >12 m aus (LAB-Gruenwuerfel in der Luft = Orphan)
+                else {
+                b->hidden = 0;
+                b->cen[0] = n->curX; b->cen[1] = n->curY; b->cen[2] = k707[8]; // 707: Mitten-z 1,95 (alt 2,18: 0,32-m-Wuerfel mit Luft zur Kappe)
                 b->ax0[0] = fx; b->ax0[1] = fy; b->ax0[2] = kLit594[0];
                 b->ax1[0] = rx; b->ax1[1] = ry; b->ax1[2] = kLit594[0];
                 b->ax2[0] = kLit594[0]; b->ax2[1] = kLit594[0]; b->ax2[2] = kLit594[13];
-                b->hx = kLit594[30]; b->hy = kLit594[30]; b->hz = kLit594[30];
-                b->rad = kLit594[298]; // 0.16*sqrt(3), steht je Bild hier
+                b->hx = k707[9]; b->hy = k707[9]; b->hz = k707[9]; // 707: Halbe 0,09 (alt 0,16)
+                b->rad = k707[9] * k707[12]; // 707: 0,09*sqrt(3)
                 if (!n->armed) b->col = makeColor(90, 90, 90);
                 else if (n->alert > kLit594[94]) b->col = makeColor(240, 50, 40);
                 else if (n->alert > kLit594[26]) b->col = makeColor(245, 190, 40);
                 else b->col = makeColor(40, 200, 80);
+                }
             }
         }
         if (n->kind == NPC_PASS535) posePass535(n); // 535 W5.2 Box-Pose + Requisiten
@@ -53980,7 +54039,7 @@ static void __attribute__((noinline)) ladenlicht640Dress() {
         float z1p640 = k640[110] - k640[93];
         float czp640 = (z0p640 + z1p640) * k640[95];
         float hzp640 = (z1p640 - z0p640) * k640[95];
-        float vv640 = -k640[90];
+        float vv640 = -k681[324] + k681[271] * k640[95] + k640[91] + k707[2]; // 707: Panel buendig 1 cm vor Shop476-Glasfront (alt -k640[90]=-0,01: 0,29 m davor = Wand-Quad in der Luft)
         for (int sd640 = -1; sd640 <= 1; sd640 += 2) {
             float fs640 = (float)sd640;
             float m640 = fs640 * (half640 + k640[111]) * k640[95];
@@ -56051,8 +56110,9 @@ static void __attribute__((noinline)) emitNight590(qword_t **pq) {
             gz590=fmaxf(gz590,k610[134]);
         if (shadowOccluded578(m.x, m.y, gz590)) continue; // hinter Haus/Stamm keine Insel
         float fade590 = d590 > NL590(15) ? (NL590(13) - d590) / NL590(16) : NL590(0);
-        float grz590 = (viewEye[2] - gz590) / d590 * k680[3];
-        if (grz590 < k680[4]) grz590 = k680[4]; else if (grz590 > NL590(0)) grz590 = NL590(0); // 680 Grazing
+        float grz590 = ((viewEye[2] - gz590) / d590 - k707[0]) * k707[1];
+        if (grz590 < 0.0f) grz590 = 0.0f; else if (grz590 > NL590(0)) grz590 = NL590(0); // 707: Pool 0 bei flachem Streifwinkel (680-Floor 0,3 entfernt)
+        grz590 *= grz590; // 707: weiche Kurve, Nahpools unter Laternen bleiben voll
         int aCore590 = (int)(NL590(17) * nightF590 * fade590 * k680[1] * grz590); // 680
         if (aCore590 < 3) continue;
         float rPool590 = NL590(18) * m.sz;
@@ -56223,8 +56283,9 @@ static void __attribute__((noinline)) lampHalo626(qword_t **pq) {
         if (d2_626 > k626[3] || d2_626 < k626[18]) continue;
         float d626 = sqrtf(d2_626);
         float fade626 = d626 > k626[16] ? (k626[2] - d626) / k626[17] : 1.0f;
-        float grz626 = (viewEye[2] - (m.z + k626[15])) / d626 * k680[3];
-        if (grz626 < k680[4]) grz626 = k680[4]; else if (grz626 > NL590(0)) grz626 = NL590(0); // 680 Grazing
+        float grz626 = ((viewEye[2] - (m.z + k626[15])) / d626 - k707[0]) * k707[1];
+        if (grz626 < 0.0f) grz626 = 0.0f; else if (grz626 > NL590(0)) grz626 = NL590(0); // 707: Pool 0 bei flachem Streifwinkel (680-Floor 0,3 entfernt)
+        grz626 *= grz626; // 707: weiche Kurve, Nahpools unter Laternen bleiben voll
         int aPool626 = (int)(k626[7] * nf626 * fade626 * k680[2] * grz626); // 680
         int aCor626 = (int)(k626[13] * nf626 * fade626);
         if (aPool626 < 3 && aCor626 < 3) continue;
@@ -56326,8 +56387,9 @@ static void __attribute__((noinline)) emit668LampPools(qword_t **pq) {
         float d668 = sqrtf(d2_668);
         float fade668 = d668 > k680[5] ? (k680[6] - d668) / (k680[6] - k680[5]) : 1.0f; // 680 Fenster statt 35..45
         float dc668 = sqrtf(dxc668 * dxc668 + dyc668 * dyc668);
-        float grz668 = (viewEye[2] - (m.z + k668[7])) / dc668 * k680[3];
-        if (grz668 < k680[4]) grz668 = k680[4]; else if (grz668 > NL590(0)) grz668 = NL590(0); // 680 Grazing
+        float grz668 = ((viewEye[2] - (m.z + k668[7])) / dc668 - k707[0]) * k707[1];
+        if (grz668 < 0.0f) grz668 = 0.0f; else if (grz668 > NL590(0)) grz668 = NL590(0); // 707: Pool 0 bei flachem Streifwinkel (680-Floor 0,3 entfernt)
+        grz668 *= grz668; // 707: weiche Kurve, Nahpools unter Laternen bleiben voll
         int a668 = (int)(k668[2] * nf668 * fade668 * grz668); // 680
         if (a668 < 3) continue;
         n668++;
