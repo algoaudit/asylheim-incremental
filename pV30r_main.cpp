@@ -4494,6 +4494,8 @@ static volatile float k657[] __attribute__((section(".data"))) = {
     0.10f,   // 0 Warmlampe636 z0-Delta (2,02+0,10=2,12; Oberkante 2,30 = Dachunterkante k636[29])
     -0.04f,  // 1 Blueten635 z0-Delta (effektiv 0,26)
     300.0f,  // 2 tri632-Wache: min. Screenbreite px@640 (legit Blatt max ~147px; Q1-Q4 328..640px, V100-MID)
+    180.0f,  // 3 tri632-Wache 706: max. Screenbreite/-hoehe px@640 (echtes Blatt <=0,32 m; Band-Artefakt 705)
+    1.8f,    // 4 tri632-Wache 706: min. viewZ m (Near-Flieger/Near-Plane-Stretch verwerfen)
 };
 static bool menuOkUsed657 __attribute__((section(".bss"))); // 657: Menue-Kreuz-Latch (verbraucht bis Loslassen)
 static bool dlgArm657 __attribute__((section(".bss")));     // 657: Dialog-Latch (scharf erst nach Loslassen)
@@ -5575,11 +5577,12 @@ static float milchCd687 __attribute__((section(".bss"))) = 0.0f; // 687: Milch-C
 // 1-nightAmt, Temp je Wetter): gruen klar, blau Regen
 // (weatherState==2), amber nachts (nightAmt>0,25).
 // tor684: weisses Bolzplatztor (Pfosten +-3,66, Querlatte 7,44,
-// hintere Stangen + Netzbalken) auf Schulhof-Suedrasen (522d3-Frame
-// u=11,5 v=-36,1 -> 9,71/-299,22 (Fix: +9,0 m -v), Mund -u West zum 671-Korb;
-// Validator: Gebaeude 25,9 / Strasse osm 10,4 / flaschen682#2 9,1 /
-// Korb 27,5) + Ball 2,5 m davor (Ball wandert mit dem Tor mit)
-// (5,5-m-Punkt laege nur 1,6 m neben der OSM-Wegkante <4-m-Marke).
+// hintere Stangen + Netzbalken) auf freiem Schulhof-Suedrasen
+// (522d3-Frame u=-14,0 v=-29,0 -> -15,08/-308,49; 706-Fix: alte Mitte
+// lag IN der 13Zlh-Annex-Kulisse/Pak-Wand, s. V104-SPOT_REVIEW 705),
+// Mund -u West zum 671-Korb; Validator706: >=4,5 m zu allen
+// Schul-/Annex-/PAK-Waenden, flaschen682#2, Korb671 + Ball 2,5 m davor
+// (Ball wandert mit dem Tor mit).
 // fitness684: Klimmzugreck (Stahlpfosten + Holzstange) +
 // Parallelbarren + blaues Hinweisschild auf freier
 // LAB-Vorhof-Rasenflaeche (-837,5/549,0; Validator >=4 m zu
@@ -5592,7 +5595,7 @@ static volatile float k684[96] __attribute__((section(".data"))) = {
     -22.0f, -31.0f, 0.0f,                   // 5,6,7 uhr684 x/y, Front-Yaw (0: Front -y Sued zum Weg)
     5.76f, 15.0f, 100.0f, 35.0f, 3.5f,      // 8 Zone^2 (2,4 m), 9 LP-Gewinn, 10 LP-Max, 11 CD s, 12 Meldung s
     0.25f,                                 // 13 Nacht-Gate (nightAmt>)
-    9.71f, -299.22f, 2.1991f, 0.62832f,     // 14,15,16,17 tor684 x/y (Frame u=11,5 v=-36,1; +9,0 m -v, flaschen682-Freiheit s. Validator), Torlinien-Yaw, Schule-Yaw
+    -15.08f, -308.49f, 2.1991f, 0.62832f,     // 14,15,16,17 tor684 x/y (Frame u=-14,0 v=-29,0; 706: Annex 13Zlh/PAK geraeumt s. Validator706), Torlinien-Yaw, Schule-Yaw
     2.5f,                                  // 18 Ball-Abstand vor Torlinie (s. Header)
     3.66f, 0.12f, 2.44f, 7.44f,             // 19..22 Pfosten halbe Breite/Staerke/Hoehe, Querlatte Laenge
     1.1f, 2.0f, 0.03f,                     // 23..25 Hinterstangen Abstand/Hoehe, Netz-Stabstaerke
@@ -5610,11 +5613,11 @@ static volatile float k684[96] __attribute__((section(".data"))) = {
     0.7f, 0.38f, 2.62f, 0.04f,             // 57..60 LED-Feld W/H/Mitten-z/Dicke (Front)
     0.13f, 0.09f, 0.16f,                   // 61..63 Segment W/H/Schritt (2 Reihen x 4)
     2.72f, 2.52f,                          // 64,65 Segment-Reihen z (Zeit oben, Temp unten)
-    2.05f, 0.05f,                          // 66,67 UHR-Schrift Basis-z/Pixelmass (Stack-Text)
+    2.05f, 0.055f,                         // 66,67 UHR-Schrift Basis-z/Pixelmass (Stack-Text; 706: 0,055)
     0.35f, 0.3f, 0.45f,                    // 68..70 Kollision Reck-Pfosten/Tor-Pfosten/Ball
     4.0f, 3.0f, 2.0f, 1.0f,                // 71..74 Segmentzahl, Temp-Segmente klar/Regen/Nacht
     0.06f, 2.3597f, 0.03f,                 // 75..77 Barren-/Rail-Staerke, LAB-v-Yaw, Segment-Tiefe
-    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 78..86 Reserve
+    0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 78 UHR-Front-Extraoffset (706: +3 cm vor Saeulenfront), 79..86 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 87..95 Reserve
 };
 // ---- 689 V102 FREIZEIT/ORIENTIERUNG: tt689/weg689/box689 ----
@@ -5646,9 +5649,9 @@ static volatile float k689[80] __attribute__((section(".data"))) = {
     168.0f, -59.0f,                  // 37,38 weg689 Pfahl x/y (Bahnhofstr-Ost, z=0)
     3.0f, 0.09f,                     // 39,40 Pfahl Hoehe/Mass
     -1.1118f, -1.8326f, -2.2846f,    // 41..43 Schilder-Yaws Bahnhof/Kirche/Schule (echte Ziele)
-    0.85f, 0.22f, 0.04f,             // 44..46 Schild Laenge/Hoehe/Staerke (gelb-schwarz)
+    1.05f, 0.22f, 0.04f,             // 44..46 Schild Laenge/Hoehe/Staerke (gelb-schwarz; 706: 1,05)
     2.58f, 2.28f, 1.98f,             // 47..49 Schild-Mitten-z Bahnhof/Kirche/Schule (versetzt)
-    0.028f, 0.38f, 0.16f,            // 50..52 Schrift-Pixelmass, Schild-Mittenversatz, schwarze Spitze
+    0.021f, 0.42f, 0.16f,            // 50..52 Schrift-Pixelmass, Schild-Mittenversatz, schwarze Spitze (706: alles frei lesbar)
     26.0f, -2.0f,                    // 53,54 box689 Mitte x/y (Dorf-Nordost)
     5.76f, 6.0f, 45.0f, 3.5f,        // 55 Zone^2 (2,4 m), 56 Bonus EUR, 57 Cooldown s, 58 Meldungsdauer s
     1.1f, 0.7f, 1.15f,               // 59..61 Korpus Breite/Tiefe/Hoehe (blau)
@@ -5759,11 +5762,11 @@ static volatile float k690[128] __attribute__((section(".data"))) = {
     0.95f, 0.14f, 2.3f,               // 35..37 Brett Pfosten u-Versatz/Seite/Hoehe (0..2,3, z=0)
     2.2f, 1.1f, 1.45f, 0.08f,         // 38..41 Tafel Laenge/Hoehe/Mitten-z/Dicke (Holz)
     1.95f, 0.9f, 0.035f, 0.09f,       // 42..45 Creme Laenge/Hoehe/Dicke, Zettel-Frontversatz (-v)
-    0.30f, 0.40f, 1.18f, 2.5f,        // 46..49 Zettel W/H/Mitten-z, Satteldach Laenge
-    0.55f, 0.07f, 0.34f, 2.24f,       // 50..53 Dach Platten-Tiefe/-Staerke, Stufen-v, Stufe1-cz
-    2.42f, 0.16f, 2.50f, 0.13f,       // 54..57 Stufe2-cz, First-Breite/-cz, Lampe Mass
-    2.04f, 0.30f, 0.05f, 1.66f,       // 58..61 Lampe-cz, Pfosten-Kollision, SCHWARZES-Pixelmass/-cz
-    0.085f, 1.40f,                    // 62,63 Schrift-Frontversatz, BRETT-cz (text670Box)
+    0.30f, 0.34f, 1.10f, 2.5f,        // 46..49 Zettel W/H/Mitten-z, Satteldach Laenge (706: tiefer+kleiner, unter BRETT frei)
+    0.55f, 0.07f, 0.34f, 2.30f,       // 50..53 Dach Platten-Tiefe/-Staerke, Stufen-v, Stufe1-cz (706: buendig am First)
+    2.42f, 0.16f, 2.40f, 0.13f,       // 54..57 Stufe2-cz, First-Breite/-cz, Lampe Mass (706: First buendig abgesenkt)
+    2.04f, 0.30f, 0.045f, 1.72f,      // 58..61 Lampe-cz, Pfosten-Kollision, SCHWARZES-Pixelmass/-cz (706: hoeher+kleiner)
+    0.085f, 1.47f,                    // 62,63 Schrift-Frontversatz, BRETT-cz (text670Box; 706: 1,47 ueber den Zetteln frei)
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 64..71 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 72..79 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 80..87 Reserve
@@ -52699,7 +52702,8 @@ static void __attribute__((noinline)) tri632(qword_t **pq, float ax, float ay, f
     float w0[3] = {ax, ay, az}, w1[3] = {bx, by, bz}, w2[3] = {cx, cy, cz};
     float sx0, sy0, sx1, sy1, sx2, sy2; unsigned int gz0, gz1, gz2;
     if (!wetProj608(w0, &sx0, &sy0, &gz0) || !wetProj608(w1, &sx1, &sy1, &gz1) || !wetProj608(w2, &sx2, &sy2, &gz2)) return;
-    { float mnx632 = sx0 < sx1 ? sx0 : sx1; if (sx2 < mnx632) mnx632 = sx2; float mxx632 = sx0 > sx1 ? sx0 : sx1; if (sx2 > mxx632) mxx632 = sx2; if (mxx632 - mnx632 >= k657[2] && cg - cb >= 60) return; } // 657: Riesen-Flachquad (Q1-Q4 Blattpalette) verwerfen
+    { float mnx632 = sx0 < sx1 ? sx0 : sx1; if (sx2 < mnx632) mnx632 = sx2; float mxx632 = sx0 > sx1 ? sx0 : sx1; if (sx2 > mxx632) mxx632 = sx2; float mny632 = sy0 < sy1 ? sy0 : sy1; if (sy2 < mny632) mny632 = sy2; float mxy632 = sy0 > sy1 ? sy0 : sy1; if (sy2 > mxy632) mxy632 = sy2; if (mxx632 - mnx632 >= k657[3] || mxy632 - mny632 >= k657[3]) return; if (mxx632 - mnx632 >= k657[2] && cg - cb >= 60) return; } // 657/706: Riesen-Dreieck (Q1-Q4/Band-Artefakt) verwerfen
+    { float vz0[3], vz1[3], vz2[3]; toView(w0, vz0); toView(w1, vz1); toView(w2, vz2); if (vz0[2] < k657[4] || vz1[2] < k657[4] || vz2[2] < k657[4]) return; } // 706: Near-Flieger (viewZ<1,8 m) verwerfen
     prim_t prim;
     prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
     prim.mapping = DRAW_DISABLE; prim.fogging = DRAW_DISABLE;
@@ -55091,9 +55095,11 @@ static void __attribute__((noinline)) uhr684Dress() {
         box610(sx684, sy684, k684[64], k684[61], k684[77], k684[62], i684 < zeitLit684 ? segAn684 : segAus684, yaw684); // Zeit-Segmente
         box610(sx684, sy684, k684[65], k684[61], k684[77], k684[62], i684 < tempLit684 ? segAn684 : segAus684, yaw684); // Temperatur-Segmente
     }
-    float tOff684 = (k684[52] + k684[60]) * k684[2];
+    float tOff684 = (k684[52] + k684[60]) * k684[2] + k684[78]; // 706: +3 cm vor Saeulenfront (kein Z-Fighting/Kopffeld-Einbetten)
     char uh684[4]; uh684[0] = 'U'; uh684[1] = 'H'; uh684[2] = 'R'; uh684[3] = 0;
+    { int triCapSave706 = s_triSoftCap; s_triSoftCap = kTriBudget; // 706: UHR-Glyphen aus der 2048er-Reserve (wie 577-Schilder; sonst Soft-Cap-Drop im dichten Blick)
     text675Box(cx684, cy684, k684[66], yaw684, -k684[1], uh684, k684[67], tOff684, k684[60], makeColor(245, 245, 240)); // UHR-Schrift via text675Box (U-Glyphe, Stack-Text)
+    s_triSoftCap = triCapSave706; }
 }
 static void __attribute__((noinline)) tor684Dress() {
     float cx684 = k684[14], cy684 = k684[15];
