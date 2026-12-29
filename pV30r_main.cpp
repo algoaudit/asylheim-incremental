@@ -45,6 +45,32 @@ static void hud480Objective(const char *, const char *, float);
 #include "pV45_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=95637; // 708: Hannel-Ohre Studio (sfx_04, Bandpass)
 #include "voice_pcm.h" // Deutsche Sprachbank 0..89: 4-Bit-IMA-ADPCM 22050 Hz (Spur 708, tools/pack_audio_ps2.py)
+// 725-GP-POOL: Float-Werte kalter Funktionen bitgleich hier gebuendelt (.data) statt je Funktion im .lit4-Pool (Spur 725, Muster 681/644).
+static volatile float k725Pool[175] __attribute__((section(".data"))) = {
+    0.001f, 0.5f, .25f, 0.12f, 180.0f, 0.0008f, 1.8f, 10000.0f,
+    4.0f, 1.6f, 3.0f, 29.0f, 20.0f, 3.5f, 8.0f, 4.84f,
+    0.9999f, 0.16f, 900.0f, 0.5398f, 0.0001f, 70.0f, 344.0f, 104.0f,
+    428.0f, 2.0f, 6.0f, 0.00001f, 4.5f, 5.0f, 9.5f, 10.9f,
+    13.4f, 0.3f, 0.01f, 32768.0f, 16.0f, 1.5708f, 58.0f, 0.05f,
+    0.35f, 0.4f, 0.09f, 0.65f, 0.04f, 3.2f, 7.0f, 1.1f,
+    1.7f, 0.15f, 0.45f, 0.7f, 2.8f, 10.0f, 1.55f, 0.34f,
+    0.8f, 0.22f, 0.6f, 0.2f, 0.55f, 1.2f, 1.05f, 6.2831853f,
+    2.3f, 0.38f, 0.9f, 100.0f, 25.0f, 11.0f, 65.0f, 13.0f,
+    30.0f, 1.9f, 1.44f, 1.35f, 1.3f, 2.1f, 0.32f, 1.25f,
+    2.6f, 0.85f, 1.15f, 1.45f, 1.4f, 15.0f, 9.0f, 0.06f,
+    0.10f, 5.2f, 7.5f, 3.141593f, 6.283185f, 0.0003f, 1570.79633f, 1.5f,
+    90.0f, 10.8f, 0.23f, 12.6f, 15.5f, 0.14f, 0.08f, 0.07f,
+    0.11f, 0.18f, 1e9f, 10.24f, 1.5707963f, 4.9f, 1.85f, 0.058f,
+    0.28f, 0.73f, 0.088f, 0.63f, 0.065f, 0.184f, 0.46f, 120.0f,
+    45.0f, 75.0f, 60.0f, 2.2f, 2.4f, 2.5f, 1.0e18f, 0.03f,
+    0.02f, 1e-6f, 13.75f, 7.95f, 5.9f, 0.82f, 32.0f, 65535.0f,
+    13107.0f, 415.0f, 294912.0f, 147456.0f, 16.6833f, 17.0f, 14.0f, 0.66f,
+    0.33f, 0.004f, 320.0f, 224.0f, 648.0f, 456.0f, 2048.0f, 0.26f,
+    3.14159265f, 0.42f, 48.0f, 150.0f, 98.0f, 44.0f, 0.015f, 1.38f,
+    0.13f, 0.24f, 4.6f, 0.95f, 0.75f, 6.5f, 5.5f, 9.8f,
+    12.0f, 4.2f, 32400.0f, 625.0f, 148.0f, 2.05f, 0.72f,
+};
+
 // 681-GP-POOL: Float-Werte kalter Funktionen bitgleich hier gebuendelt (.data) statt je Funktion im .lit4-Pool (Spur 681, Muster 644).
 static volatile float k681[677] __attribute__((section(".data"))) = {
     0.0f, 1.0f, 0.5f, 0.62f, 0.989f, 75.0f, 2.39996f, 6.2831853f,
@@ -142,14 +168,31 @@ static volatile float k681[677] __attribute__((section(".data"))) = {
 // 25 Bordstein-Breite, 26 Pad-Laenge, 27 Pad-Breite, 28 Hauptweg-v-Mitte,
 // 29 Tuer-v (LAB lokal, SE-Luecke), 30 Pad-v-Mitte, 31 Westweg-Laenge,
 // 32 Westweg-Breite, 33 Westweg-Hoehe, 34 Westweg-x, 35 Westweg-y-Mitte,
-// 36 Westweg-Yaw, 37 Reserve, 38 Stufe-v-Versatz, 39 Stufe-Laenge, 40 Stufe-Breite.
+// 36 Westweg-Yaw, 37 Reserve, 38 Stufe-v-Versatz, 39 Stufe-Laenge, 40 Stufe-Breite,
+// 41 Westweg-Bordstein-Versatz (725: halbe Westweg-Breite 0,8 + halbe Bordstein-Breite 0,09).
 static volatile float k715[48] __attribute__((section(".data"))) = {
     14.0f, 0.82f, 14.2f, 3.5f, 5.0f, 330.0f, 15.0f, 2.0f,
     0.05f, 110.0f, 215.0f, -125.0f, -45.0f, -120.0f, -55.0f, -40.0f, 58.0f,
     0.05f, 0.07f, 0.09f, 0.11f, 0.10f, 24.8f, 2.2f, 1.19f, 0.18f,
     7.0f, 6.0f, -20.6f, -8.2f, -14.0f, 9.0f, 1.6f, 0.07f,
-    -66.5f, 12.5f, 1.5708f, 0.0f, 0.8f, 1.6f, 3.4f, 0.0f,
+    -66.5f, 12.5f, 1.5708f, 0.0f, 0.8f, 1.6f, 3.4f, 0.89f,
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+};
+// ---- 725 V107 VISUAL-POLISH J: Eingangsstufen Sparkasse/Markt (FIX3) ----
+// Alle Floats in EINER .data-Tabelle k725 (GP-Schonung wie 715), 0 neue .lit4-Werte.
+// Tueren echt aus kVillageBuildings (tuerNord=1, Front +y): bank (-19,-15,6) d=9 ->
+// Tuerwand y=-11,1; markt (8,-1) d=9 -> Tuerwand y=3,5; Tuerluecke 1,8 m mittig (x).
+// [0..3] null/eins/halb/Cull^2 (wie k715); [4,5] Sparkasse Tuer x/y (Wand);
+// [6,7] Markt Tuer x/y (Wand); [8..10] Stufe Breite/Tiefe/Hoehe;
+// [11] Stufe-Mittenversatz +y ab Wand (Tiefe/2); [12..14] Fussmatte Breite/Tiefe/Hoehe;
+// [15] Fussmatten-Mittenversatz +y ab Wand; [16..31] Reserve.
+static volatile float k725[32] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f,              // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m)
+    -19.0f, -11.1f, 8.0f, 3.5f,            // 4..7 Sparkasse-/Markt-Tuer x/y (echte Tuerwand)
+    2.4f, 0.9f, 0.10f, 0.45f,              // 8..11 Stufe Breite/Tiefe/Hoehe/Mittenversatz-y
+    1.6f, 0.5f, 0.03f, 0.62f,              // 12..15 Fussmatte Breite/Tiefe/Hoehe/Mittenversatz-y
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 16..23 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 24..31 Reserve
 };
 
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
@@ -1035,18 +1078,18 @@ static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
                        float dt, float run, bool ground, float gesture) {
     if (!a || dt <= 0) return;
     float dist = sqrtf(dx*dx + dy*dy);
-    if (dist > 0.85f) { dist = 0; a->amp = a->turn = 0; }
+    if (dist > k725Pool[81]) { dist = 0; a->amp = a->turn = 0; }
     float dyaw = yaw - oldYaw;
-    if (dyaw > 3.141593f) dyaw -= 6.283185f;
-    if (dyaw < -3.141593f) dyaw += 6.283185f;
-    float k = sat481(dt*13.0f);
-    a->turn += (sat481(0.5f + dyaw/(6.0f*dt))*2-1-a->turn)*k;
+    if (dyaw > k725Pool[91]) dyaw -= k725Pool[92];
+    if (dyaw < -k725Pool[91]) dyaw += k725Pool[92];
+    float k = sat481(dt*k725Pool[71]);
+    a->turn += (sat481(k725Pool[1] + dyaw/(k725Pool[26]*dt))*2-1-a->turn)*k;
     float speed = dist / dt;
-    float target = dist > 0.0003f ? 0.55f + 0.45f*sat481(speed/6.0f) : 0; // 527: Bezug Sprinttempo 6,0 statt Alt-Gehen 3,4
+    float target = dist > k725Pool[93] ? k725Pool[60] + k725Pool[50]*sat481(speed/k725Pool[26]) : 0; // 527: Bezug Sprinttempo 6,0 statt Alt-Gehen 3,4
     a->amp += (target-a->amp)*k;
-    a->run += ((run < 0 ? sat481((speed-2.1f)*0.65f) : run)-a->run)*sat481(dt*8);
+    a->run += ((run < 0 ? sat481((speed-k725Pool[77])*k725Pool[43]) : run)-a->run)*sat481(dt*8);
     a->gesture = gesture;
-    if (dist > 0.0003f) {
+    if (dist > k725Pool[93]) {
         float c = cosf(yaw), sn = sinf(yaw);
         a->localX = (dy*c-dx*sn)/dist;
         a->localY = (dx*c+dy*sn)/dist;
@@ -1054,11 +1097,11 @@ static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
     // Half-stride in mm. The support foot moves linearly against root travel.
     a->stride = kStride595[0] + kStride595[1]*speed; // 595e: an FIG550-Clip angepasst (vorher 260+90/s -> Walk-Step 0,92 m statt Clip 0,66 m = Skaten)
     if (a->stride > kStride595[2]) a->stride = kStride595[2]; // 595e: Deckel
-    a->stride *= sat481(a->amp*1.6f); // 527: im Stand (amp=0) Fuesse zusammen statt gespreizt
-    if (ground && dist > 0.0003f) {
-        float step = dist*1570.79633f/(a->stride < 200 ? 200 : a->stride);
-        a->phase += step > 1.5f ? 1.5f : step;
-        if (a->phase >= 6.2831853f) a->phase -= 6.2831853f;
+    a->stride *= sat481(a->amp*k725Pool[9]); // 527: im Stand (amp=0) Fuesse zusammen statt gespreizt
+    if (ground && dist > k725Pool[93]) {
+        float step = dist*k725Pool[94]/(a->stride < 200 ? 200 : a->stride);
+        a->phase += step > k725Pool[95] ? k725Pool[95] : step;
+        if (a->phase >= k725Pool[63]) a->phase -= k725Pool[63];
     }
 }
 static float gaitRun388  __attribute__((section(".bss")))= 0.0f; // 388-GANG: 0 = gehen, 1 = laufen (aus sprinting, nur Emit-Verformung)
@@ -1258,7 +1301,7 @@ static Geometry *makeBoxGeometry(float w, float d, float h, RGBA col, float czof
         geo->destroy(); boxAllocFail519Bump(); return nil; // 519c (N1): Teil-Allokation in Geometry::create
     }
     MorphTarget *mt = &geo->morphTargets[0];
-    float hx = w * 0.5f, hy = d * 0.5f, hz = h * 0.5f;
+    float hx = w * k725Pool[1], hy = d * k725Pool[1], hz = h * k725Pool[1];
     for (int f = 0; f < 6; f++) {
         for (int v = 0; v < 4; v++) {
             int i = f * 4 + v;
@@ -1411,8 +1454,8 @@ static int addWallCol(float x, float y, float w, float d) {
         slot383 = numWallCols++;
     }
     WallCol *c = &wallCols[slot383];
-    c->minX = x + gBuildOffX - w * 0.5f; c->maxX = x + gBuildOffX + w * 0.5f;
-    c->minY = y + gBuildOffY - d * 0.5f; c->maxY = y + gBuildOffY + d * 0.5f;
+    c->minX = x + gBuildOffX - w * k725Pool[1]; c->maxX = x + gBuildOffX + w * k725Pool[1];
+    c->minY = y + gBuildOffY - d * k725Pool[1]; c->maxY = y + gBuildOffY + d * k725Pool[1];
     c->secSt = 0;
     c->sec = secIndexOf(x + gBuildOffX, y + gBuildOffY);
     p504WallVer504++; // 504: Wandgitter beim naechsten Query neu
@@ -1586,9 +1629,9 @@ static void addPartCpuOnly(Figure *fig, Frame **slot, float w, float d, float h,
                            float czoff, RGBA col) {
     float cen[3] = {0, 0, 0};
     float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-    float minz = czoff - h * 0.5f, maxz = czoff + h * 0.5f;
-    int idx = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f,
-                           (maxz - minz) * 0.5f, (maxz + minz) * 0.5f, col);
+    float minz = czoff - h * k725Pool[1], maxz = czoff + h * k725Pool[1];
+    int idx = appendCpuBox(cen, ax0, ax1, ax2, w * k725Pool[1], d * k725Pool[1],
+                           (maxz - minz) * k725Pool[1], (maxz + minz) * k725Pool[1], col);
     if (fig->cpuCount < 7) fig->cpu[fig->cpuCount++] = idx;
     *slot = 0;
 }
@@ -1779,7 +1822,7 @@ static void LookAt(Frame *frame, V3d pos, V3d target) {
     Matrix m;
     V3d at = normalize(sub(target, pos));
     V3d right = cross(worldup, at);
-    if (length(right) < 0.001f) { right.x = 1.0f; right.y = right.z = 0.0f; }
+    if (length(right) < k725Pool[0]) { right.x = 1.0f; right.y = right.z = 0.0f; }
     right = normalize(right);
     V3d up = cross(at, right);
     m.setIdentity();
@@ -1979,7 +2022,7 @@ static void index482(int bank,int boxes,int meshes) {
         for(int i=first;i<(k?meshes:boxes);i++) {
             Shape482 w; int j=base+i;
             if(!shape482(j,w)) continue;
-            int h=w.hx+w.hy>29.0f?1024:hash482(cell482(w.x),cell482(w.y));
+            int h=w.hx+w.hy>k725Pool[11]?1024:hash482(cell482(w.x),cell482(w.y));
             next482[j]=head482[bank][h]; head482[bank][h]=(short)j;
         }
     }
@@ -6296,15 +6339,15 @@ static volatile float k713[128] __attribute__((section(".data"))) = {
     2.9f, 0.34f, 2.77f,                        // 45..47 Portal Sturz B/H/cz
     1.6f, 0.30f, 3.09f, 0.12f,                 // 48..51 Portalgiebel B/H/cz/Tiefe
     0.48f, 0.45f, 0.12f, 0.25f,                // 52..55 Flagge Segmentlaenge (0,03 Ueberlappung bei 0,45 Abstand), Phasenschritt/Segment, Yaw-Amp, Z-Bob-Faktor
-    0.40f, 0.38f,                               // 56,57 Ball Kubus B/C Mass (A = k684[26] 0,44)
+    0.40f, 0.38f,                               // 56,57 Ball Kubus B/C Mass (713, ab 725 ungenutzt: 5-Schicht-Kugel s. 77..96)
     0.20f, 0.72f, 1.25f,                       // 58..60 Ball Yaw-Versatz A/B/C ab Schul-Yaw k684[17]
     0.20f, 0.05f, 0.18f, 0.05f, 0.01f,          // 61..65 Ball Flecke oben B/H, Seite B/Tiefe, Einlass (0,01)
     -832.3f, 563.5f, 0.704626f, 0.709579f,     // 66..69 LAB-Mitte x/y, LAB-Frame cos/sin (LAB522-lit623)
     -28.0f, 32.0f, -20.0f, 24.0f, 2.0f,        // 70..74 LAB-Rechteck uMin/uMax/vMin/vMax (Halle -23..26,8/-15..18,9 plus Rand), UV-Faktor
     1.5707963f,                                // 75 pi/2 (Giebel-/Tuerfront-Yaw)
-    0.045f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 76 Fleck-Vorstand Seiten, 77..83 Reserve
-    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 84..91 Reserve
-    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 92..99 Reserve
+    0.045f, 0.08f, 0.09f, 0.10f, 0.09f, 0.08f, 0.30f, 0.41f, // 76 Fleck-Vorstand Seiten (713, ab 725 ungenutzt), 77..81 725-Ball Schicht-Hoehen L0..L4 (Summe 0,44), 82,83 725-Ball Fussabdruck L0/L1
+    0.44f, 0.41f, 0.30f, 0.19f, 0.26f, 0.28f, 0.26f, 0.19f, // 84..86 725-Ball Fussabdruck L2..L4, 87..91 725-Ball Schmalmass L0..L4 (Oktogon-Fuss)
+    0.16f, 0.11f, 0.05f, 0.0f, 0.235f, 0.0f, 0.0f, 0.0f, // 92..95 725-Ball Seitenfleck tangential/vertikal/Tiefe/Reserve, 96 725-Ball Seitenfleck-Mittenabstand, 97..99 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 100..107 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 108..115 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 116..123 Reserve
@@ -7246,7 +7289,7 @@ static float raubPctFuer(int wohlstand) {
 }
 static int raubAbwehrChanceFuer(float stam) {
     int c = cfgRaubAbwehrBasis
-          + (int)((float)cfgRaubAbwehrStamina * stam + 0.5f);
+          + (int)((float)cfgRaubAbwehrStamina * stam + k725Pool[1]);
     if (c < 0) c = 0;
     if (c > 95) c = 95;
     return c;
@@ -7583,17 +7626,17 @@ static void synTrigger() {
         s->state = SYN_ENTER;
         s->scare = 0.0f;
         s->spotX = spotX[i]; s->spotY = spotY[i];
-        s->tx = 9.5f; s->ty = -10.9f;
+        s->tx = k725Pool[30]; s->ty = -k725Pool[31];
         if (s->npcIdx >= 0 && s->npcIdx < numNpcs) {
             npcs[s->npcIdx].curX = spawnX[i];
-            npcs[s->npcIdx].curY = -13.4f;
+            npcs[s->npcIdx].curY = -k725Pool[32];
             npcs[s->npcIdx].startled = false;
         }
     }
     if (eisencodeActive) {
         showMsg("HERR EISENCODE KOMMT", "STAATSBESUCH IN DER SYNAGOGE",
                 "5 MINUTEN: OHNE GEWALT VERTREIBEN",
-                "BESEN + KNOBLAUCH BEREIT HALTEN", 190, 160, 255, 6.0f, false);
+                "BESEN + KNOBLAUCH BEREIT HALTEN", 190, 160, 255, k725Pool[26], false);
         printf("eisencode visit announced trigger=%d countdown=%.0f inside=%d\n",
                synTriggerCount, (double)eisencodeTimer, synInsideCount());
         fflush(stdout);
@@ -7603,7 +7646,7 @@ static void synTrigger() {
         showMsg("EINDRINGLINGE IN DER SYNAGOGE",
                 "BESEN WERKSTATT - KNOBLAUCH KUECHE",
                 "QUADRAT HALTEN: LICHT LAERM GERUCH",
-                "LINKS=SECURITY RUFEN (5 EUR)", 255, 190, 80, 6.0f, false);
+                "LINKS=SECURITY RUFEN (5 EUR)", 255, 190, 80, k725Pool[26], false);
         printf("synagogue intruders entered count=%d\n", synInsideCount());
     }
     luaEvent("synagogue_triggered", synInsideCount(), geld);
@@ -7805,7 +7848,7 @@ static void showPeelerInfo() {
              kPeelerName[peelerLv], peelerLv + 1);
     snprintf(l3, sizeof(l3), "KOSTET %d EUR", cfgPeelerCost[peelerLv]);
     showMsg(l1, kPeelerInfo[peelerLv], l3, "R3=KAUFEN AN KUECHE",
-            170, 230, 255, 3.0f, false);
+            170, 230, 255, k725Pool[10], false);
 }
 static void buyPeeler() {
     if (peelerLv >= 5) {
@@ -7861,7 +7904,7 @@ static void updateSynagogueEvent(float dt, float elapsed) {
         if (synNextIn <= 0.0f) {
             // Ruhige Verteilung: kein Alarm ueber einem offenen
             // Dialog oder einer ungelösten Beschwerde.
-            if (msgModal || complaintCount > 0) { synNextIn = 5.0f; return; }
+            if (msgModal || complaintCount > 0) { synNextIn = k725Pool[29]; return; }
             synTrigger();
         }
         return;
@@ -7875,7 +7918,7 @@ static void updateSynagogueEvent(float dt, float elapsed) {
             else { eisencodeActive = false; synResolve(); }
             return;
         }
-    } else if (synEventTimer >= 90.0f) { synTimeout(); return; }
+    } else if (synEventTimer >= k725Pool[96]) { synTimeout(); return; }
     bool anyLeft = false;
     for (int i = 0; i < 3; i++) {
         SynIntruder *s = &synIntruders[i];
@@ -7884,24 +7927,24 @@ static void updateSynagogueEvent(float dt, float elapsed) {
         float dx = n->curX - s->tx, dy = n->curY - s->ty;
         float dist = sqrtf(dx * dx + dy * dy);
         if (s->state == SYN_ENTER) {
-            if (dist < 0.6f) {
-                if (s->ty < -10.8f) { s->tx = s->spotX; s->ty = s->spotY; }
+            if (dist < k725Pool[58]) {
+                if (s->ty < -k725Pool[97]) { s->tx = s->spotX; s->ty = s->spotY; }
                 else { s->state = SYN_IN; }
             }
         } else if (s->state == SYN_IN) {
             anyLeft = true;
-            if (!repellingNow) s->scare -= dt * 1.5f;
+            if (!repellingNow) s->scare -= dt * k725Pool[95];
             if (s->scare < 0.0f) s->scare = 0.0f;
-            s->tx = s->spotX + sinf(elapsed * 0.3f + n->phase) * 0.5f;
-            s->ty = s->spotY + cosf(elapsed * 0.23f + n->phase) * 0.3f;
-            if (s->scare >= 100.0f) {
+            s->tx = s->spotX + sinf(elapsed * k725Pool[33] + n->phase) * k725Pool[1];
+            s->ty = s->spotY + cosf(elapsed * k725Pool[98] + n->phase) * k725Pool[33];
+            if (s->scare >= k725Pool[67]) {
                 s->state = SYN_FLEE;
-                s->tx = 9.5f; s->ty = -12.6f;
+                s->tx = k725Pool[30]; s->ty = -k725Pool[99];
                 printf("synagogue intruder flees idx=%d\n", i);
             }
         } else if (s->state == SYN_FLEE) {
-            if (dist < 0.7f) {
-                if (s->ty > -13.0f) { s->tx = n->curX; s->ty = -15.5f; }
+            if (dist < k725Pool[51]) {
+                if (s->ty > -k725Pool[71]) { s->tx = n->curX; s->ty = -k725Pool[100]; }
                 else {
                     s->state = SYN_OFF;
                     n->curX = n->homeX;
@@ -8013,22 +8056,22 @@ static void updateNeeds(float dt) {
     bool music = gameClock < musicUntilClock;
     for (int i = 0; i < 7; i++) needsNow[i] -= kNeedDecay[i] * dt;
     if (quiet) {
-        needBoost(NEED_RUHE, 0.06f * dt);
-        needBoost(NEED_SCHLAF, 0.03f * dt);
-        needBoost(NEED_PRIVAT, 0.03f * dt);
+        needBoost(NEED_RUHE, k725Pool[87] * dt);
+        needBoost(NEED_SCHLAF, k725Pool[127] * dt);
+        needBoost(NEED_PRIVAT, k725Pool[127] * dt);
     }
     if (tanzActive) {
-        needBoost(NEED_RUHE, -0.20f * dt);
-        needBoost(NEED_MUSIK, 0.12f * dt);
+        needBoost(NEED_RUHE, -k725Pool[59] * dt);
+        needBoost(NEED_MUSIK, k725Pool[3] * dt);
     }
     if (music) {
-        needBoost(NEED_MUSIK, 0.08f * dt);
-        needBoost(NEED_ANERK, 0.02f * dt);
-        needBoost(NEED_RUHE, -0.01f * dt);
+        needBoost(NEED_MUSIK, k725Pool[102] * dt);
+        needBoost(NEED_ANERK, k725Pool[128] * dt);
+        needBoost(NEED_RUHE, -k725Pool[34] * dt);
     }
     for (int i = 0; i < 7; i++) {
         if (needsNow[i] < 0.0f) needsNow[i] = 0.0f;
-        if (needsNow[i] > 100.0f) needsNow[i] = 100.0f;
+        if (needsNow[i] > k725Pool[67]) needsNow[i] = k725Pool[67];
     }
 }
 // ---- Tanz-Side-Event: Musik + Tanz in der Halle, gewaltfrei --------
@@ -8075,7 +8118,7 @@ static void tanzShowStepHint() {
     snprintf(l1, sizeof(l1), "TANZ %d/3 - SCHRITT %d", tanzStep + 1, tanzStep + 1);
     showMsg(l1, tanzStepText(tanzStep), "MITTELPUNKT DER HALLE",
             "NUR REDEN UND MARKIEREN - KEINE GEWALT",
-            255, 170, 220, 3.0f, false);
+            255, 170, 220, k725Pool[10], false);
 }
 static void tanzTrigger() {
     static const char *names[4] = {"SARA", "OMAR", "PRIYA", "ARJUN"};
@@ -8090,7 +8133,7 @@ static void tanzTrigger() {
     showMsg("MUSIK + TANZ IN DER HALLE",
             "SCHLANGENFLOETE + BOLLYWOOD-SOUND LAEUFT",
             "ZUM MITTELPUNKT: KREUZ/KREIS",
-            "1/3 REGELN ERKLAEREN", 255, 205, 90, 6.0f, false);
+            "1/3 REGELN ERKLAEREN", 255, 205, 90, k725Pool[26], false);
     printf("dance event triggered dancers=%d x=%.1f y=%.1f steps=3\n",
            tanzDancerCount, (double)kTanzX, (double)kTanzY);
     fflush(stdout);
@@ -8483,14 +8526,14 @@ static void creditGeldNow(int amt) {
     totalEarned += amt;
     incrEarned += amt;
     gainShown = amt;
-    gainTtl = 1.6f;
+    gainTtl = k725Pool[9];
     sfxPlay(6); // Kassen-Cha-Ching
     checkRankUp();
 }
 // Jede Einnahme bekommt den dauerhaften Meilenstein-Multiplikator.
 static void addGeld(int amt) {
     if (amt <= 0) return;
-    int credited = (int)((float)amt * milestoneMult() + 0.5f);
+    int credited = (int)((float)amt * milestoneMult() + k725Pool[1]);
     if (credited < 1) credited = 1;
     creditGeldNow(credited);
 }
@@ -10036,7 +10079,7 @@ static void storyCheck() {
             fflush(stdout);
             showMsg("STORY GESCHAFFT", "ALLE 6 KAPITEL FERTIG",
                     "FREIES SPIEL - RANGZIEL: HESEPE-LEGENDE", "",
-                    120, 255, 140, 5.0f, false);
+                    120, 255, 140, k725Pool[29], false);
         }
     }
 }
@@ -10472,7 +10515,7 @@ static void rouletteReportTable() {
     snprintf(l2, sizeof(l2), "STRAFE -%d EUR RUF %d", fine, cfgRouletteMeldeRuf);
     showMsg("TISCH VON BEHOERDE GERAUMT", l2,
             complaintMade ? "BEWOHNER: BESCHWERDE DROHT" : "KEINE BESCHWERDE",
-            "LANDKREIS: SOZIALER FRIEDEN GESTOERT", 255, 170, 80, 6.0f, false);
+            "LANDKREIS: SOZIALER FRIEDEN GESTOERT", 255, 170, 80, k725Pool[26], false);
     printf("roulette reported spot=%d fine=%d ruf_delta=%d complaint=%d geld=%d ruf=%d\n",
            spot, fine, cfgRouletteMeldeRuf, complaintMade, geld, ruf);
     fflush(stdout);
@@ -10718,7 +10761,7 @@ static void missionComplete(int idx) {
     char l1[44], l2[44];
     snprintf(l1, sizeof(l1), "MISSION %d/10: %s", missionCount, kMissionTitel[idx]);
     snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", kMissionGeld[idx], kMissionRuf[idx]);
-    showMsg(l1, l2, "WEITER SO", "", 255, 210, 90, 3.5f, false);
+    showMsg(l1, l2, "WEITER SO", "", 255, 210, 90, k725Pool[13], false);
     printf("mission done idx=%d count=%d geld_reward=%d geld=%d ruf=%d\n",
            idx, missionCount, kMissionGeld[idx], geld, ruf);
     luaEvent("mission_done", idx, missionCount);
@@ -10740,7 +10783,7 @@ static void checkRankUp() {
     char l1[44], l2[44];
     snprintf(l1, sizeof(l1), "RANG-AUFSTIEG: %s", kRankName[idx]);
     snprintf(l2, sizeof(l2), "PUNKTE %d - WEITER SO", rankScore());
-    showMsg(l1, l2, "", "", 255, 210, 90, 4.0f, false);
+    showMsg(l1, l2, "", "", 255, 210, 90, k725Pool[8], false);
     printf("rank up idx=%d name=%s score=%d earned=%d missions=%d ruf=%d\n",
            idx, kRankName[idx], rankScore(), totalEarned, missionCount, ruf);
     fflush(stdout);
@@ -10917,7 +10960,7 @@ static bool resolvePakWalls482(float *px,float *py,float r,float prevx,float pre
 }
 static bool blocked482(float x,float y,float r) {
     // Use a sub-millimetre margin for the rounding error at the edge of the map.
-    r-=0.0008f;
+    r-=k725Pool[5];
     if(resolvePakWalls482(&x,&y,r,x,y,true)) return true;
     for(int i=0;i<numWallCols;i++) {
         const WallCol &w=wallCols[i];
@@ -10932,7 +10975,7 @@ static void project482(float *x,float *y,float r,float ox,float oy) {
         float a=*x,b=*y;
         resolveWalls392(x,y,r,ox,oy,0);
         resolvePakWalls482(x,y,r,ox,oy);
-        if(fabsf(*x-a)+fabsf(*y-b)<0.0001f) break;
+        if(fabsf(*x-a)+fabsf(*y-b)<k725Pool[20]) break;
     }
 
 }
@@ -10992,21 +11035,21 @@ static void vehicleSlide482(float *x,float *y,float ox,float oy,float yaw) {
 // blockiert die Luecke.
 static void updateDoors(float dt) {
     doorHintIdx = -1;
-    float hintD2 = 1e9f;
+    float hintD2 = k725Pool[106];
     for (int i = 0; i < numDoors; i++) {
         PhysDoor *d = &doors[i];
-        float midx = d->hx + d->dx * d->w * 0.5f, midy = d->hy + d->dy * d->w * 0.5f;
+        float midx = d->hx + d->dx * d->w * k725Pool[1], midy = d->hy + d->dy * d->w * k725Pool[1];
         float relx = playerX - midx, rely = playerY - midy;
         float dist2 = relx * relx + rely * rely;
         bool locked = d->lockedKind == 2 || (d->lockedKind == 1 && privHausStufe < 1);
-        if (d->lockedKind != 2 && dist2 < 10.24f && dist2 < hintD2) { hintD2 = dist2; doorHintIdx = i; } // 593: HUD-Tuerhinweis ab 3,2 m (vorher 2,4 m: Anzeige kam erst beim Anstossen)
+        if (d->lockedKind != 2 && dist2 < k725Pool[107] && dist2 < hintD2) { hintD2 = dist2; doorHintIdx = i; } // 593: HUD-Tuerhinweis ab 3,2 m (vorher 2,4 m: Anzeige kam erst beim Anstossen)
         float sideF = relx * d->ix + rely * d->iy;
         int sideNow = sideF >= 0.0f ? 1 : -1;
         float along = (playerX - d->hx) * d->dx + (playerY - d->hy) * d->dy;
         if (d->side == 0) {
             d->side = sideNow;
         } else if (sideNow != d->side) {
-            if (fabsf(d->angle) > 1.0f && along > -0.3f && along < d->w + 0.3f) {
+            if (fabsf(d->angle) > 1.0f && along > -k725Pool[33] && along < d->w + k725Pool[33]) {
                 printf("%s building=%s x=%.2f y=%.2f\n",
                        sideNow > 0 ? "door enter" : "door exit",
                        d->id, playerX, playerY);
@@ -11017,9 +11060,9 @@ static void updateDoors(float dt) {
         }
         // Erst im Durchgang aufdruecken. Geoeffnet den Schwenkbereich
         // einschliesslich Blattspitze freihalten, auch bei einer Umkehr.
-        bool push = fabsf(sideF)<1.20f && along>-.08f && along<d->w+.08f;
-        bool hold = d->openSign!=0 && fabsf(sideF)<d->w+.55f &&
-                    along>-.55f && along<d->w+.55f;
+        bool push = fabsf(sideF)<k725Pool[61] && along>-k725Pool[102] && along<d->w+k725Pool[102];
+        bool hold = d->openSign!=0 && fabsf(sideF)<d->w+k725Pool[60] &&
+                    along>-k725Pool[60] && along<d->w+k725Pool[60];
         bool near = (push || hold) && !drivingBulli && !locked;
         float target = 0.0f;
         if (near) {
@@ -11032,16 +11075,16 @@ static void updateDoors(float dt) {
                 printf("door open building=%s x=%.2f y=%.2f\n", d->id, playerX, playerY);
                 fflush(stdout);
             }
-            target = d->openSign * 1.5707963f;
+            target = d->openSign * k725Pool[108];
         }
         if (target == d->angle) continue;
         float diff = target - d->angle;
-        float step = (near ? 4.9f : 1.85f) * dt;
+        float step = (near ? k725Pool[109] : k725Pool[110]) * dt;
         if (diff > step) diff = step;
         if (diff < -step) diff = -step;
         d->angle += diff;
-        d->wasOpen = fabsf(d->angle) > 0.05f;
-        if (fabsf(d->angle) < 0.01f) { d->angle = 0.0f; d->openSign = 0.0f; }
+        d->wasOpen = fabsf(d->angle) > k725Pool[39];
+        if (fabsf(d->angle) < k725Pool[34]) { d->angle = 0.0f; d->openSign = 0.0f; }
         poseDoor(i);
     }
 }
@@ -11055,7 +11098,7 @@ static void villageTalk(int typ) {
                        : typ == 2 ? "R3=ESSEN VIERECK=VERBAND"
                                   : "R3 AN ZAPFSAEULE: SPRIT KAUFEN";
     showMsg(((const char *[]){"BERATER", "VERKAEUFER", "KASSIERER",
-             "TANKWART"})[typ], line, hint, "", 180, 220, 255, 3.5f, false);
+             "TANKWART"})[typ], line, hint, "", 180, 220, 255, k725Pool[13], false);
     printf("village talk building=%s line=%d geld=%d\n",
            kVillageName[typ], villageTalkIdx[typ], geld);
     luaEvent("village_talk", typ, geld);
@@ -11481,9 +11524,9 @@ static void meleeSwing() {
         kindIdx = cbtKnifeKindForTiming(cbtGapT);
     }
     if (equippedSlot == CBT_TASER && cbtElektroCharge < kCbtTaserCost) {
-        weaponSwingCd = 0.30f; weaponSwingT = 0.32f; cbtGapT = 0.0f;
+        weaponSwingCd = k725Pool[33]; weaponSwingT = k725Pool[78]; cbtGapT = 0.0f;
         showMsg("SCHOCKER LEER", "LAEDT LANGSAM VON ALLEIN", "", "",
-                255, 200, 80, 1.6f, false);
+                255, 200, 80, k725Pool[9], false);
         printf("combat taser empty charge=%d\n", cbtElektroCharge);
         fflush(stdout);
         audioTone(2);
@@ -11494,19 +11537,19 @@ static void meleeSwing() {
     // Druckframe. Cooldown mindestens 0,20 s (543 W3.1d).
     {
         CbtStrike preview526 = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina, quality, 0.0f, 0, 0);
-        weaponSwingCd = preview526.cooldown < 0.20f ? 0.20f : preview526.cooldown; // 543 W3.1d: Untergrenze 0,20 s statt 0,26 s
-        weaponSwingT = 0.32f;
+        weaponSwingCd = preview526.cooldown < k725Pool[59] ? k725Pool[59] : preview526.cooldown; // 543 W3.1d: Untergrenze 0,20 s statt 0,26 s
+        weaponSwingT = k725Pool[78];
         cbtGapT = 0.0f;
         cbtStamina -= preview526.stamCost;
         if (cbtStamina < 0.0f) cbtStamina = 0.0f;
         if (equippedSlot == CBT_TASER)
             cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
-        float delay526 = 0.12f;
-        if (equippedSlot == CBT_KNIFE) delay526 = kindIdx == CBT_SLASH ? 0.14f : 0.08f;
-        else if (isBox) delay526 = kindIdx == CBT_JAB ? 0.05f : kindIdx == CBT_CROSS ? 0.07f : kindIdx == CBT_HOOK ? 0.09f : 0.11f; // 543 W3.1d: Faust-Schwung statt 0,10/0,12/0,15/0,18
-        else if (equippedSlot == CBT_BAT) delay526 = 0.16f;
-        else if (equippedSlot == CBT_CROWBAR) delay526 = 0.18f;
-        else if (equippedSlot == CBT_TASER) delay526 = 0.06f;
+        float delay526 = k725Pool[3];
+        if (equippedSlot == CBT_KNIFE) delay526 = kindIdx == CBT_SLASH ? k725Pool[101] : k725Pool[102];
+        else if (isBox) delay526 = kindIdx == CBT_JAB ? k725Pool[39] : kindIdx == CBT_CROSS ? k725Pool[103] : kindIdx == CBT_HOOK ? k725Pool[42] : k725Pool[104]; // 543 W3.1d: Faust-Schwung statt 0,10/0,12/0,15/0,18
+        else if (equippedSlot == CBT_BAT) delay526 = k725Pool[17];
+        else if (equippedSlot == CBT_CROWBAR) delay526 = k725Pool[105];
+        else if (equippedSlot == CBT_TASER) delay526 = k725Pool[87];
         meleePendT526 = delay526;
         meleePendSlot526 = equippedSlot; meleePendKind526 = kindIdx; meleePendQual526 = quality;
     }
@@ -12188,7 +12231,7 @@ static bool villageDeliverFahrzeug() {
     addGeld(cfgDeliverFahrzeug);
     ruf = clampRufVal(ruf + 1);
     showMsg("FAHRZEUG BETANKT", "HEIM-AUTO IST BEREIT", "VERSORGUNG KOMPLETT",
-            "", 120, 255, 140, 3.0f, false);
+            "", 120, 255, 140, k725Pool[10], false);
     printf("village deliver place=parkplatz item=sprit reward=%d geld=%d stock_s=%d\n",
            cfgDeliverFahrzeug, geld, stockSprit);
     luaEvent("village_deliver", 3, cfgDeliverFahrzeug);
@@ -12295,13 +12338,13 @@ static void showPrivAutoInfo() {
         snprintf(l2, sizeof(l2), "VIERECK: %s %d EUR",
                  kPrivAutoName[1], cfgAutoPreis[1]);
         showMsg("PRIVATAUTO", l1, l2, "GEPARKT NEBEN DEM HAUS",
-                255, 200, 80, 3.0f, false);
+                255, 200, 80, k725Pool[10], false);
     } else if (privAutoStufe >= 3) {
         snprintf(l1, sizeof(l1), "%s LV3", kPrivAutoName[privAutoStufe]);
         snprintf(l2, sizeof(l2), "WERT %d EUR - MAX",
                  privAutoWertFuer(privAutoStufe));
         showMsg("PRIVATAUTO", l1, l2, "LUXUS STEHT BEREIT",
-                120, 255, 140, 3.0f, false);
+                120, 255, 140, k725Pool[10], false);
     } else {
         snprintf(l1, sizeof(l1), "%s LV%d",
                  kPrivAutoName[privAutoStufe], privAutoStufe);
@@ -12309,7 +12352,7 @@ static void showPrivAutoInfo() {
                  privAutoWertFuer(privAutoStufe),
                  cfgAutoPreis[privAutoStufe + 1]);
         showMsg("PRIVATAUTO", l1, l2, "VIERECK = UPGRADE KAUFEN",
-                120, 255, 140, 3.0f, false);
+                120, 255, 140, k725Pool[10], false);
     }
     printf("priv car info stufe=%d wert=%d wohlstand=%d\n",
            privAutoStufe, privAutoWertFuer(privAutoStufe), privWohlstand());
@@ -12700,13 +12743,13 @@ static void updateSeminarChannel(float dt, int circlePressed) {
     }
 }
 static void updateWealthDay(float dt) {
-    if (dayClock < prevDayClock - 0.001f) {
+    if (dayClock < prevDayClock - k725Pool[0]) {
         dayNumber++;
         subNewDay(&subSt); // SUBSTANCE: Tageszaehler fuer Sucht-Folgen zurueck
         if (razorSt.bloodDirty) { // RAZOR: Blutspur am Morgen als Beschwerde
             razorSt.bloodDirty = 0;
             int bestIdx = -1;
-            float bestD2 = 1.0e9f;
+            float bestD2 = k725Pool[106];
             for (int i = 0; i < numNpcs; i++) {
                 if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined || npcs[i].dead) continue;
                 float ddx = npcs[i].curX - playerX, ddy = npcs[i].curY - playerY;
@@ -12743,7 +12786,7 @@ static void updateWealthDay(float dt) {
                                       : "ALKOHOL AN TANK KAUFEN",
                     "VIERECK AM LADEN = KAUFEN",
                     "SEMINAR: DREIECK BERATUNG",
-                    255, 160, 80, 4.0f, false);
+                    255, 160, 80, k725Pool[8], false);
             printf("withdrawal active status=%d name=%s\n",
                    stressStatus, stressNameFuer(stressStatus));
             fflush(stdout);
@@ -12752,10 +12795,10 @@ static void updateWealthDay(float dt) {
             entzugTimer = 0.0f;
             entzugToastT -= dt;
             if (entzugToastT <= 0.0f) {
-                entzugToastT = 20.0f;
+                entzugToastT = k725Pool[12];
                 showMsg("ENTZUG", "HAND ZITTERT - LANGSAMER",
                         "NACHSCHUB AM LADEN KAUFEN", "",
-                        255, 160, 80, 2.5f, false);
+                        255, 160, 80, k725Pool[125], false);
                 printf("withdrawal toast status=%d\n", stressStatus);
                 fflush(stdout);
             }
@@ -12763,7 +12806,7 @@ static void updateWealthDay(float dt) {
     }
     if (raubDoneDay < dayNumber && !raubPending) {
         float pct = raubPctFuer(privWohlstand());
-        int hit = (rand() % 10000) < (int)(pct * 100.0f + 0.5f) ? 1 : 0;
+        int hit = (rand() % 10000) < (int)(pct * k725Pool[67] + k725Pool[1]) ? 1 : 0;
         raubDoneDay = dayNumber;
         printf("robbery roll day=%d wohlstand=%d pct=%.1f hit=%d\n",
                dayNumber, privWohlstand(), (double)pct, hit);
@@ -13338,8 +13381,8 @@ static void updateTaxSystems(float dt) {
             r->paperProg += dt * paperWorkRate(false) * withdrawalFactor() * subCoughFactor(); // SUBSTANCE: Husten pausiert kurz
             static float paperTickT  __attribute__((section(".bss")))= 0.0f; // Papier-Tick, nur fuer den Spieler-Kanal
             paperTickT -= dt;
-            if (paperTickT <= 0.0f) { paperTickT = 0.28f; audioTone(0); }
-            if (r->paperProg >= 100.0f) {
+            if (paperTickT <= 0.0f) { paperTickT = k725Pool[112]; audioTone(0); }
+            if (r->paperProg >= k725Pool[67]) {
                 completePaper(paperChannelNpc, true);
                 paperChannelNpc = -1;
             }
@@ -13352,9 +13395,9 @@ static void updateTaxSystems(float dt) {
             Npc *r = &npcs[n->assignedTo];
             if (r->paperStatus != PAPER_DONE && !r->dead) {
                 float dx = n->curX - r->curX, dy = n->curY - r->curY;
-                if (sqrtf(dx * dx + dy * dy) < 1.7f) {
+                if (sqrtf(dx * dx + dy * dy) < k725Pool[48]) {
                     r->paperProg += dt * paperWorkRate(true);
-                    if (r->paperProg >= 100.0f) completePaper(n->assignedTo, false);
+                    if (r->paperProg >= k725Pool[67]) completePaper(n->assignedTo, false);
                 }
             }
         }
@@ -13362,7 +13405,7 @@ static void updateTaxSystems(float dt) {
             || n->paperStatus == PAPER_DONE) continue;
         bool hasCare = n->careGiverOf >= 0 || paperChannelNpc == i;
         if (hasCare) {
-            n->careWait -= dt * 2.0f;
+            n->careWait -= dt * k725Pool[25];
             if (n->careWait < 0.0f) n->careWait = 0.0f;
         } else {
             n->careWait += dt;
@@ -13374,8 +13417,8 @@ static void updateTaxSystems(float dt) {
             // Ruhige Verteilung: hoechstens eine neue Beschwerde je 45 s,
             // danach 75-120 s Ruhe je Bewohner (Qualitaet verlaengert).
             bool tooEarly = complaintCount == 0 && !firstPaperDone
-                         && gameClock < 120.0f;
-            bool tooClose = gameClock - lastComplaintAt < 45.0f;
+                         && gameClock < k725Pool[119];
+            bool tooClose = gameClock - lastComplaintAt < k725Pool[120];
             if (!hasCare && complaintCount < 6 && paperChannelNpc < 0
                 && tagesChannel < 0 && !tooEarly && !tooClose) {
                 bool anz = n->complaintsWeek > 0;
@@ -13384,22 +13427,22 @@ static void updateTaxSystems(float dt) {
                 complaintCount++;
                 n->complaintsWeek++;
                 lastComplaintAt = gameClock;
-                n->errIn = (75.0f + (float)(rand() % 45))
-                         * (1.0f + 0.5f * (float)upQualLv);
+                n->errIn = (k725Pool[121] + (float)(rand() % 45))
+                         * (1.0f + k725Pool[1] * (float)upQualLv);
                 printf("complaint resident=%s anzeige=%d open=%d care_wait=%.0f\n",
                        n->name, anz ? 1 : 0, complaintCount, n->careWait);
                 if (!msgModal && !msgSticky) openComplaintBanner();
             } else if (!hasCare && tooEarly) {
-                n->errIn = 120.0f - gameClock;
+                n->errIn = k725Pool[119] - gameClock;
             } else {
-                n->errIn = 5.0f; // zu nah an der letzten Beschwerde: kurz warten
+                n->errIn = k725Pool[29]; // zu nah an der letzten Beschwerde: kurz warten
             }
         }
     }
     // Auto-Helfer-Bot: alle 30 s einen Papierfehler beheben, sonst Bonus.
     if (upBotLv > 0) {
         botTimer += dt;
-        if (botTimer >= 30.0f) {
+        if (botTimer >= k725Pool[72]) {
             botTimer = 0.0f;
             int fixedIdx = -1;
             for (int i = 0; i < numNpcs; i++)
@@ -13588,7 +13631,7 @@ static void updateKotEvent(float dt) {
     if (!kotActive) {
         kotNextIn -= dt;
         if (kotNextIn <= 0.0f) {
-            if (msgModal) { kotNextIn = 5.0f; return; }
+            if (msgModal) { kotNextIn = k725Pool[29]; return; }
             kotTrigger();
         }
         return;
@@ -13597,7 +13640,7 @@ static void updateKotEvent(float dt) {
     for (int i = 0; i < kKotMax; i++) {
         if (!kotPileOn[i]) continue;
         kotAge[i] += dt;
-        if (kotAge[i] > 180.0f) kotPileOn[i] = false; // eingetrocknet
+        if (kotAge[i] > k725Pool[4]) kotPileOn[i] = false; // eingetrocknet
     }
     kotRecount();
     if (kotCount == 0) { kotEndEvent(); return; }
@@ -13605,13 +13648,13 @@ static void updateKotEvent(float dt) {
     if (kotSpawnT <= 0.0f) {
         if (kotCount < kKotMax) {
             kotSpawnPile();
-            kotSpawnT = kotRandRange(7.0f, 9.0f);
+            kotSpawnT = kotRandRange(k725Pool[46], k725Pool[86]);
             saveCheckpoint();
         } else {
-            kotSpawnT = 2.0f;
+            kotSpawnT = k725Pool[25];
         }
     }
-    if (kotEmergencyT >= 45.0f && !kotComplaintDone) {
+    if (kotEmergencyT >= k725Pool[120] && !kotComplaintDone) {
         kotComplaintDone = true;
         printf("kot stink complaint emergency=%.0f count=%d\n",
                (double)kotEmergencyT, kotCount);
@@ -13628,7 +13671,7 @@ static void updateKotEvent(float dt) {
             } else {
                 showMsg("DIE HALLE STINKT", "KOT IM FLUR - WC VERSTOPFT",
                         "QUADRAT: WEGWISCHEN", "",
-                        255, 120, 80, 3.5f, false);
+                        255, 120, 80, k725Pool[13], false);
             }
         }
         saveCheckpoint();
@@ -13661,7 +13704,7 @@ static void demenzPickWrongStation() {
         float hx = npcs[demenzIdx].homeX, hy = npcs[demenzIdx].homeY;
         for (int k = 0; k < 6; k++) {
             float dx = kDemenzX[pick] - hx, dy = kDemenzY[pick] - hy;
-            if (dx * dx + dy * dy > 4.0f) break;
+            if (dx * dx + dy * dy > k725Pool[8]) break;
             pick = (pick + 1) % 6;
         }
     }
@@ -13691,7 +13734,7 @@ static void demenzFail() {
     // Chunk 3 (P1-7): -4 Basis, je weiterem stehendem Fenster ohne Hilfe -2 extra.
     ruf = clampRufVal(ruf - (4 + 2 * (demenzFailStreak - 1)));
     showMsg("HERMANN STEHT IM FLUR UND SINGT", "BESCHWERDE: HERMANN VERLAUFEN",
-            "NACHBARZIMMER SINGEN MIT", "", 255, 120, 80, 4.0f, false);
+            "NACHBARZIMMER SINGEN MIT", "", 255, 120, 80, k725Pool[8], false);
     printf("demenz_fail resident=HERMANN ruf=%d streak=%d\n", ruf, demenzFailStreak);
     fflush(stdout);
     if (idx >= 0 && idx < numNpcs && complaintCount < 6) {
@@ -13717,20 +13760,20 @@ static void updateDemenz(float dt) {
         if (demenzLeft <= 0.0f) { demenzFail(); return; }
         if (h->demenzPhase == 1) {
             float dx = demenzTx - h->curX, dy = demenzTy - h->curY;
-            if (sqrtf(dx * dx + dy * dy) < 0.9f) {
+            if (sqrtf(dx * dx + dy * dy) < k725Pool[66]) {
                 h->demenzPhase = 2;
-                demenzStandT = 4.0f;
+                demenzStandT = k725Pool[8];
                 demenzShoutT = 0.0f;
                 showMsg("WO IST DIE KUECHE?", "BIN ICH HIER RICHTIG?",
-                        "HERMANN STEHT RATLOS", "", 255, 200, 80, 2.5f, false);
+                        "HERMANN STEHT RATLOS", "", 255, 200, 80, k725Pool[125], false);
             }
         } else {
             demenzStandT -= dt;
             demenzShoutT -= dt;
             if (demenzShoutT <= 0.0f) {
-                demenzShoutT = 2.0f;
+                demenzShoutT = k725Pool[25];
                 showMsg("WO IST DIE KUECHE?", "BIN ICH HIER RICHTIG?",
-                        "HERMANN RUFT IN DEN FLUR", "", 255, 200, 80, 2.0f, false);
+                        "HERMANN RUFT IN DEN FLUR", "", 255, 200, 80, k725Pool[25], false);
             }
             if (demenzStandT <= 0.0f) {
                 h->demenzPhase = 1;
@@ -13741,13 +13784,13 @@ static void updateDemenz(float dt) {
     }
     demenzNext -= dt;
     if (demenzNext > 0.0f) return;
-    if (residentCount() < 2 || !h->joined || h->dead) { demenzNext = 5.0f; return; }
-    if (synActive || westeActive || cbtBoutActive) { demenzNext = 5.0f; return; } // Einsatz/Weste/Bout hat Vorrang
+    if (residentCount() < 2 || !h->joined || h->dead) { demenzNext = k725Pool[29]; return; }
+    if (synActive || westeActive || cbtBoutActive) { demenzNext = k725Pool[29]; return; } // Einsatz/Weste/Bout hat Vorrang
     // Chunk 3: Kot im Flur + Demenz - Hermann zeigt erst auf den Haufen,
     // der Start verzoegert sich um 10 s, dann gilt der Haufen als Ziel.
     int kotPile = -1;
     if (kotActive && kotCount > 0) {
-        float bd = 1.0e18f;
+        float bd = k725Pool[126];
         for (int i = 0; i < kKotMax; i++) {
             if (!kotPileOn[i]) continue;
             float dx = kotX[i] - h->curX, dy = kotY[i] - h->curY;
@@ -13758,24 +13801,24 @@ static void updateDemenz(float dt) {
     if (kotPile >= 0 && !demenzKotDelayDone) {
         demenzKotDelayDone = 1;
         showMsg("WO IST DIE KUECHE?", "HERMANN ZEIGT AUF DEN HAUFEN",
-                "DEMENZ-START +10 SEKUNDEN", "", 255, 200, 80, 3.0f, false);
+                "DEMENZ-START +10 SEKUNDEN", "", 255, 200, 80, k725Pool[10], false);
         printf("demenz kot delay pile=%d x=%.1f y=%.1f\n", kotPile,
                (double)kotX[kotPile], (double)kotY[kotPile]);
         fflush(stdout);
-        demenzNext = 10.0f;
+        demenzNext = k725Pool[53];
         return;
     }
     h->demenz = true;
     h->demenzPhase = 1;
     demenzAktiv = true;
-    demenzLeft = 20.0f;
+    demenzLeft = k725Pool[12];
     demenzStandT = 0.0f;
     demenzShoutT = 0.0f;
     demenzKotDelayDone = 0;
     if (kotPile >= 0) { demenzTx = kotX[kotPile]; demenzTy = kotY[kotPile]; }
     else demenzPickWrongStation();
     showMsg("HERMANN HAT SICH VERLAUFT", "QUADRAT: ZURUECKBRINGEN",
-            "IN 2 M AN HERMANN VIERECK DRUECKEN", "", 255, 170, 80, 4.0f, false);
+            "IN 2 M AN HERMANN VIERECK DRUECKEN", "", 255, 170, 80, k725Pool[8], false);
     printf("demenz_start resident=HERMANN station=%.1f,%.1f\n",
            (double)demenzTx, (double)demenzTy);
     fflush(stdout);
@@ -13861,7 +13904,7 @@ static void westeTryDefuse() {
         char l2[44];
         snprintf(l2, sizeof(l2), "%s LEBT - RUF +2", nm);
         showMsg("WESTE ENTSCHAERFT", "+20 EUR FINDERLOHN", l2,
-                "50% WAR KNAPP - KAUM BLUT", 120, 255, 140, 5.0f, false);
+                "50% WAR KNAPP - KAUM BLUT", 120, 255, 140, k725Pool[29], false);
         printf("weste_entschaerft resident=%s geld=%d ruf=%d\n",
                nm, geld, ruf);
         fflush(stdout);
@@ -15636,8 +15679,8 @@ static void addSignTextRun(float cx, float cy, float cz, float pix,
                            const char *text, RGBA, int northFace) {
     static const char *labels[]={"ALFHAUSENER STRASSE","BRAMSCHER STRASSE","UEFFELNER STRASSE","OSTLANDSTRASSE","BAHNHOF HESEPE","IM REHHAGEN","SCHULE","WAFFEN-WILLI","SCHIESSBUDE"};
     for(int i=0;i<9;i++) if(strcmp(labels[i],text)==0) {
-        float w=pix*(4.0f*strlen(text)-1.0f);
-        addSignQuad(16+i,cx,cy,cz,w,pix*5.0f,northFace ? 1.5708f : -1.5708f);
+        float w=pix*(k725Pool[8]*strlen(text)-1.0f);
+        addSignQuad(16+i,cx,cy,cz,w,pix*k725Pool[29],northFace ? k725Pool[37] : -k725Pool[37]);
         return;
     }
 }
@@ -15936,7 +15979,7 @@ static void buildKircheInnen522d2(const VillageBuilding *b) {
         0.02f, 15.2f, 1.7f, 0.05f, 2.45f, 1.570796325f, 1.9f, 1.1f,
         0.65f, 2.9f, 0.24f, 2.1f, 0.07f, 0.21f, 7.05f, 0.16f,
     };
-    float hw = b->w * 0.5f;
+    float hw = b->w * k725Pool[1];
     RGBA wood = makeColor(118, 84, 52);
     RGBA gold = makeColor(214, 178, 92);
     static const float reihen522d2[5] = {-4.6f, -2.1f, 0.4f, 2.9f, 5.4f};
@@ -15959,17 +16002,17 @@ static void buildKircheInnen522d2(const VillageBuilding *b) {
         for (s = -1; s <= 1; s += 2) {
             float wx, wy;
             kircheWelt522d2(reihen522d2[r], s * lit623[20], &wx, &wy);
-            addMeshInst(MESH_BENCH, wx, wy, 0.0f, b->yaw + lit623[21], lit623[22], lit623[22], lit623[23], 137, 131, 122, 58.0f);
+            addMeshInst(MESH_BENCH, wx, wy, 0.0f, b->yaw + lit623[21], lit623[22], lit623[22], lit623[23], 137, 131, 122, k725Pool[38]);
             addTileColK522d2(reihen522d2[r], s * lit623[20], lit623[24], lit623[25]);
         }
     }
     // Bilder an den Langwaenden, Sockelleisten, drei Deckenleuchten.
     for (s = -1; s <= 1; s += 2) {
-        addBoxK522d2(0.0f, s * (b->d * 0.5f - lit623[26]), lit623[27], lit623[1], lit623[28], lit623[18], makeColor(196, 166, 112), 0, makeColor(196, 166, 112), -1, -1, 0);
-        addBoxK522d2(0.0f, s * (b->d * 0.5f - lit623[29]), 0.0f, b->w - lit623[15], lit623[5], lit623[14], makeColor(88, 82, 74), 0, makeColor(88, 82, 74), -1, -1, 0);
+        addBoxK522d2(0.0f, s * (b->d * k725Pool[1] - lit623[26]), lit623[27], lit623[1], lit623[28], lit623[18], makeColor(196, 166, 112), 0, makeColor(196, 166, 112), -1, -1, 0);
+        addBoxK522d2(0.0f, s * (b->d * k725Pool[1] - lit623[29]), 0.0f, b->w - lit623[15], lit623[5], lit623[14], makeColor(88, 82, 74), 0, makeColor(88, 82, 74), -1, -1, 0);
     }
     for (r = -1; r <= 1; r++) {
-        addBoxK522d2(r * 5.0f, 0.0f, lit623[30], lit623[8], lit623[8], lit623[31], makeColor(255, 214, 138), 0, makeColor(255, 214, 138), -1, -1, 1);
+        addBoxK522d2(r * k725Pool[29], 0.0f, lit623[30], lit623[8], lit623[8], lit623[31], makeColor(255, 214, 138), 0, makeColor(255, 214, 138), -1, -1, 1);
     }
 }
 static void buildKirche522d2(const VillageBuilding *b) {
@@ -16422,9 +16465,9 @@ struct Shop476 {
     Shop476(float X,float Y,float A):x(X),y(Y),a(A),c(cosf(A)),s(sinf(A)) {}
     void part(float u,float v,float z,float w,float d,float h,RGBA col,
               int tex=-1,bool light=false,bool solid=false) const {
-        float p[3]={x+c*u-s*v,y+s*u+c*v,z+h*.5f};
+        float p[3]={x+c*u-s*v,y+s*u+c*v,z+h*k725Pool[1]};
         float i[3]={c,s,0},j[3]={-s,c,0},k[3]={0,0,1};
-        int n=appendCpuBox(p,i,j,k,w*.5f,d*.5f,h*.5f,0,col);
+        int n=appendCpuBox(p,i,j,k,w*k725Pool[1],d*k725Pool[1],h*k725Pool[1],0,col);
         if(n<0) return;
         cpuBoxes[n].texSide=tex;
         cpuBoxes[n].glow=light;
@@ -16433,7 +16476,7 @@ struct Shop476 {
             int nx=1+(int)(w/6), ny=1+(int)(d/6);
             float dw=w/nx,dd=d/ny;
             for(int m=0;m<nx;m++) for(int l=0;l<ny;l++) {
-                float du=(m+.5f)*dw-.5f*w,dv=(l+.5f)*dd-.5f*d;
+                float du=(m+k725Pool[1])*dw-k725Pool[1]*w,dv=(l+k725Pool[1])*dd-k725Pool[1]*d;
                 addCollisionBox(p[0]+c*du-s*dv,p[1]+s*du+c*dv,
                     fabsf(c)*dw+fabsf(s)*dd,fabsf(s)*dw+fabsf(c)*dd);
             }
@@ -16581,9 +16624,9 @@ struct Frame522d3 {
     }
     int box(float u, float v, float z, float w, float d, float h, RGBA col,
             int texTop, int texSide, int pattern, int glow) const {
-        float p[3] = {x + c * u - s * v, y + s * u + c * v, z + h * .5f};
+        float p[3] = {x + c * u - s * v, y + s * u + c * v, z + h * k725Pool[1]};
         float i[3] = {c, s, 0}, j[3] = {-s, c, 0}, k[3] = {0, 0, 1};
-        int n = appendCpuBox(p, i, j, k, w * .5f, d * .5f, h * .5f, 0, col);
+        int n = appendCpuBox(p, i, j, k, w * k725Pool[1], d * k725Pool[1], h * k725Pool[1], 0, col);
         if (n >= 0) {
             cpuBoxes[n].texTop = texTop; cpuBoxes[n].texSide = texSide;
             cpuBoxes[n].pattern = pattern; cpuBoxes[n].glow = glow;
@@ -18058,7 +18101,7 @@ static void ccRenderTickHook(float dt) {
     inInterior = playerInHall() ? 1 : 0; // LAB522 (LAB-d W1): LAB-Frame statt Altort-Box
     if (!inInterior && insideEnterableBuilding(playerX, playerY, 0))
         inInterior = 1;
-    ccTick(&g_ccState, &g_ccHost, dt, CC_CROSS_X + 10000.0f, CC_CROSS_Y,
+    ccTick(&g_ccState, &g_ccHost, dt, CC_CROSS_X + k725Pool[7], CC_CROSS_Y,
            dayClock, inInterior); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK
 }
 
@@ -23257,8 +23300,8 @@ static void tree383PakFix(int sec, int ord, float *px, float *py) {
     if (SEC_COLS == 34 && SEC_ROWS == 25 && sec >= 0 && sec < 850 && ord >= 0) {
         idx = (int)kPakTreeSecStart383[sec] + ord;
         if (idx >= 0 && idx < 9390) {
-            *px += (float)kPakTreeFix383[idx].dxCm * 0.01f;
-            *py += (float)kPakTreeFix383[idx].dyCm * 0.01f;
+            *px += (float)kPakTreeFix383[idx].dxCm * k725Pool[34];
+            *py += (float)kPakTreeFix383[idx].dyCm * k725Pool[34];
         }
     }
     if (*px > k658[55] && *px < k658[56] && *py > k658[57] && *py < k658[58]) tree383Relocate658(px, py); // 658: Altort-Zonenfilter (Strassen/Platz/Wimpel/Gebaeude+1,2m/Haltestellen)
@@ -23272,8 +23315,8 @@ static void tree383PakColAppend(float x, float y) {
     if (gPakWallBase383 < 0) gPakWallBase383 = numWallCols;
     if (numWallCols >= MAX_WALL_COLS) return;
     c = &wallCols[numWallCols++];
-    c->minX = x - 0.3f; c->maxX = x + 0.3f;
-    c->minY = y - 0.3f; c->maxY = y + 0.3f;
+    c->minX = x - k725Pool[33]; c->maxX = x + k725Pool[33];
+    c->minY = y - k725Pool[33]; c->maxY = y + k725Pool[33];
     c->secSt = 0;
     c->sec = secIndexOf(x, y);
 }
@@ -27334,7 +27377,7 @@ static void passTalk535() { // 535 W5.2: kurzer Spruch beim Ansprechen (R3)
         "OHNE BIER KEIN ANTRAG. SO IST DAS GESETZ."};
     int li = passTalk535Idx % 3;
     passTalk535Idx++;
-    showMsg("PASSMANN", kPassLines535[li], "R3 = NOCHMAL ANSPRECHEN", "", 180, 220, 255, 3.5f, false);
+    showMsg("PASSMANN", kPassLines535[li], "R3 = NOCHMAL ANSPRECHEN", "", 180, 220, 255, k725Pool[13], false);
     printf("pass talk535 line=%d\n", li);
     fflush(stdout);
 }
@@ -27445,7 +27488,7 @@ static bool p504LosCacheGet504(int kind, float x0, float y0, float x1, float y1,
         if (!e.valid || e.kind != kind || e.ver != p504WallVer504) continue;
         if (p504Frame504 - e.frame > 3) continue;
         float dx0 = e.x0 - x0, dy0 = e.y0 - y0, dx1 = e.x1 - x1, dy1 = e.y1 - y1;
-        if (dx0 * dx0 + dy0 * dy0 <= 0.16f && dx1 * dx1 + dy1 * dy1 <= 0.16f) {
+        if (dx0 * dx0 + dy0 * dy0 <= k725Pool[17] && dx1 * dx1 + dy1 * dy1 <= k725Pool[17]) {
             ok = e.ok != 0;
             return true;
         }
@@ -27483,7 +27526,7 @@ static bool p504Clear488(float x, float y, float a, float b, int ignore) {
     if (ignore >= 0) {
         int p;
         p504StatLosExact504++;
-        return world488(x, y, a - x, b - y, 1.f, p, ignore) >= 0.9999f;
+        return world488(x, y, a - x, b - y, 1.f, p, ignore) >= k725Pool[16];
     }
     bool ok;
     if (p504LosCacheGet504(1, x, y, a, b, ok)) { p504StatLosHit504++; return ok; }
@@ -27491,7 +27534,7 @@ static bool p504Clear488(float x, float y, float a, float b, int ignore) {
     if (!p504LosBudget504()) { p504StatLosDefer504++; return false; }
     int p;
     p504StatLosExact504++;
-    ok = world488(x, y, a - x, b - y, 1.f, p, ignore) >= 0.9999f;
+    ok = world488(x, y, a - x, b - y, 1.f, p, ignore) >= k725Pool[16];
     p504LosCachePut504(1, x, y, a, b, ok);
     return ok;
 }
@@ -27524,7 +27567,7 @@ static bool losClear(float x0, float y0, float x1, float y1) {
 }
 // 488: horizontal game-space traces. All distances in map units.
 static bool slab488(float x,float v,float lo,float hi,float &nearT,float &farT) {
-    if (fabsf(v)<0.00001f) return x>=lo && x<=hi;
+    if (fabsf(v)<k725Pool[27]) return x>=lo && x<=hi;
     float a=(lo-x)/v,b=(hi-x)/v;
     if (b<a) { float c=a;a=b;b=c; }
     if (a>nearT) nearT=a;
@@ -27588,7 +27631,7 @@ static void blast488(int p) {
     for (int j=pumpFirst488[p];j<pumpEnd488[p];j++) cpuBoxes[j].col=makeColor(50,44,40);
     luaEvent("pump_blast",p,2);
     fx500Blast(x,y);
-    hitfx620Trigger(x, y, 180.0f); // 620 hitfx620 Explosion (Wert wie 561b-Formel; kTaxi620 erst ab Zeile ~25437 deklariert)
+    hitfx620Trigger(x, y, k725Pool[4]); // 620 hitfx620 Explosion (Wert wie 561b-Formel; kTaxi620 erst ab Zeile ~25437 deklariert)
     hud486Message("Zapfsaeule explodiert",2.f);
 #ifdef WANTED490
     wanted490Event(W490_BLAST,x,y);
@@ -27660,7 +27703,7 @@ static float assist488() {
         if (i<0 && (pumpWall488[i+2]<0 || burn488[i+2]>=0)) continue;
         float x=i<0?pumpX488[i+2]:npcs[i].curX,y=i<0?pumpY488[i+2]:npcs[i].curY;
         float dx=x-playerX,dy=y-playerY,d=sqrtf(dx*dx+dy*dy);
-        if (d<.25f || d>range) continue;
+        if (d<k725Pool[2] || d>range) continue;
         float dot=(dx*u+dy*v)/d;
         if (dot>best && clear488(playerX,playerY,x,y,i<0?pumpWall488[i+2]:-1)) {
             a=atan2f(dy,dx);best=dot;
@@ -27671,7 +27714,7 @@ static float assist488() {
         if(w==2 && (!hunt490.unit2 || hunt490.unit2Down)) continue;
         float x=(w==1?hunt490.unitX:hunt490.unit2X),y=(w==1?hunt490.unitY:hunt490.unit2Y);
         float dx=x-playerX,dy=y-playerY,d=sqrtf(dx*dx+dy*dy);
-        if(d<.25f || d>range) continue;
+        if(d<k725Pool[2] || d>range) continue;
         float dot=(dx*u+dy*v)/d;
         if(dot>best && clear488(playerX,playerY,x,y,-1)) { a=atan2f(dy,dx);best=dot; }
     }
@@ -29448,7 +29491,7 @@ static void missionVoiceFail(int idx) {
     if (idx < 0 || idx > 9 || missionDone[idx]) return;
     missionVoiceState[idx] = 0; // Neustart des Versuchs moeglich
     static float failLastAt[10] = {-99, -99, -99, -99, -99, -99, -99, -99, -99, -99};
-    if (audioNow - failLastAt[idx] < 8.0f) return; // keine Wiederholung im Takt
+    if (audioNow - failLastAt[idx] < k725Pool[14]) return; // keine Wiederholung im Takt
     failLastAt[idx] = audioNow;
     printf("mission voice fail idx=%d clip=%d\n", idx, 63 + idx);
     fflush(stdout);
@@ -29457,7 +29500,7 @@ static void missionVoiceFail(int idx) {
 }
 static void audioTone(int kind) {
     if (!audioReady) return;
-    if (audioNow - audioLastToneAt < 0.12f) return;
+    if (audioNow - audioLastToneAt < k725Pool[3]) return;
     audioLastToneAt = audioNow;
     audioEnqueue(kind); // nur eintragen, nie senden/warten
 }
@@ -29604,7 +29647,7 @@ static int luaSpielLog(lua_State *l) {
 static int luaSpielInfo(lua_State *l) {
     const char *s = luaL_optstring(l, 1, "");
     printf("lua: %s\n", s);
-    if (s[0]) showMsg("SKRIPT", s, "", "", 180, 220, 255, 3.0f, false);
+    if (s[0]) showMsg("SKRIPT", s, "", "", 180, 220, 255, k725Pool[10], false);
     return 0;
 }
 static void luaShowError(const char *where, const char *err) {
@@ -29613,7 +29656,7 @@ static void luaShowError(const char *where, const char *err) {
     char line[44];
     strncpy(line, err ? err : "?", 43);
     line[43] = 0;
-    showMsg("LUA FEHLER", line, "SPIEL LAEUFT WEITER", "", 255, 90, 90, 4.0f, false);
+    showMsg("LUA FEHLER", line, "SPIEL LAEUFT WEITER", "", 255, 90, 90, k725Pool[8], false);
 }
 static void luaEvent(const char *name, int a, int b) {
     if (!luaState || luaBroken) return;
@@ -29987,7 +30030,7 @@ static void showUpgradeInfo() {
              *upgLvPtr(upgSel));
     snprintf(l3, sizeof(l3), "KOSTET %d EUR", upgCost[upgSel]);
     showMsg(l1, kUpgInfo[upgSel], l3, "R3=KAUFEN DREIECK=WEITER",
-            170, 230, 255, 3.0f, false);
+            170, 230, 255, k725Pool[10], false);
 }
 static bool buyUpgrade(int idx) {
     if (idx < 0 || idx > 3) return false;
@@ -30071,7 +30114,7 @@ static int checkMilestones() {
         snprintf(l1, sizeof(l1), "MEILENSTEIN %d/10: %s", cnt, kMsName[i]);
         snprintf(l2, sizeof(l2), "DAUERHAFT +5%% EINKOMMEN x%.2f",
                  (double)milestoneMult());
-        showMsg(l1, l2, "", "", 255, 210, 90, 4.0f, false);
+        showMsg(l1, l2, "", "", 255, 210, 90, k725Pool[8], false);
         printf("milestone unlocked idx=%d name=%s count=%d mult=%.2f geld=%d ruf=%d\n",
                i, kMsName[i], cnt, (double)milestoneMult(), geld, ruf);
         fflush(stdout);
@@ -30091,7 +30134,7 @@ static void showStaffInfoFor(int idx) {
     if (staffLv[idx] >= 3) snprintf(l3, sizeof(l3), "MAX LV3");
     else snprintf(l3, sizeof(l3), "KOSTET %d EUR", staffCostFor(idx));
     showMsg(l1, kStaffInfo[idx], l3, "R3=EINSTELLEN DREIECK=WEITER",
-            170, 230, 255, 3.0f, false);
+            170, 230, 255, k725Pool[10], false);
 }
 // ---- Heim-Bulli-Umbau: Tankstelle (zu Fuss) + Werkbank-Kreis ------
 // Art 0 Kofferraum, 1 Grosser Tank, 2 Motor-Turbo (je Lv 0..3). Kauf
@@ -30510,7 +30553,7 @@ static bool sees490(float x,float y,float a,float b,float r) {
 }
 static bool officer490(int k) { return k==NPC_POLICE || k==NPC_SECURITY; }
 static bool witness490(float x,float y) {
-    if (lb494Zeugen(x, y, 20.0f) > 0) return true; // 494-A2: 494-Passanten zaehlen als Zeugen (490)
+    if (lb494Zeugen(x, y, k725Pool[12]) > 0) return true; // 494-A2: 494-Passanten zaehlen als Zeugen (490)
     for(int i=0;i<numNpcs;i++) {
         const Npc &n=npcs[i];
         if(n.dead || n.offStage || (n.kind==NPC_RESIDENT && !n.joined)
@@ -31919,7 +31962,7 @@ static void walkerTalk(int wi) {
     int talkLine = w->talkIdx % 3;
     const char *line = kWalkerTip[wi % 5][talkLine];
     w->talkIdx++;
-    showMsg(w->name, line, "DORFBEWOHNER - TIPP", "", 190, 220, 255, 3.5f, false);
+    showMsg(w->name, line, "DORFBEWOHNER - TIPP", "", 190, 220, 255, k725Pool[13], false);
     printf("walker talk name=%s line=%d\n", w->name, w->talkIdx);
     fflush(stdout);
     luaEvent("walker_talk", wi, w->talkIdx);
@@ -32215,7 +32258,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         if(i==entering489) continue;
         if (!c->stolen && !(i == 3 && (notorietyStars >= 1 || route607.active))) { // RONNIE58-558f Auto-Sektionssperre: KI-Verkehr >180 m pausiert (Pose laeuft weiter)
             float sdx58 = playerX - c->x, sdy58 = playerY - c->y;
-            if (sdx58 * sdx58 + sdy58 * sdy58 > 32400.0f) continue;
+            if (sdx58 * sdx58 + sdy58 * sdy58 > k725Pool[170]) continue;
         }
         if (c->honkCd > 0.0f) c->honkCd -= dt;
         if (i == 3 && c->stolen) resetRoute607();
@@ -32227,11 +32270,11 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             if (stolenCarIdx == i && drivingBulli) continue;
             c->abandonT += dt;
             float pdx = playerX - c->x, pdy = playerY - c->y;
-            if (c->abandonT > 20.0f && pdx * pdx + pdy * pdy > 625.0f) {
+            if (c->abandonT > k725Pool[12] && pdx * pdx + pdy * pdy > k725Pool[171]) {
                 c->stolen = 0; c->abandonT = 0.0f;
                 c->crashDmg = 0.0f; // 558g frisch respawned = intakt
                 c->pull561 = 0.0f; c->fuse561 = 0.0f; c->wreck561 = 0; if (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) { CpuMeshInst &cm561 = cpuMeshes[c->meshIdx]; cm561.tr = (uint8)c->tintR; cm561.tg = (uint8)c->tintG; cm561.tb = (uint8)c->tintB; } // 561b frisch = Originallack
-                c->dir = 1; c->s596 = 2.0f; c->useYaw596 = 1; road596Pos596(c->s596, c->dir, c->x, c->y, c->angle); c->speed = 3.0f; // 596
+                c->dir = 1; c->s596 = k725Pool[25]; c->useYaw596 = 1; road596Pos596(c->s596, c->dir, c->x, c->y, c->angle); c->speed = k725Pool[10]; // 596
                 printf("stolen car recovered respawn idx=%d\n", i);
                 fflush(stdout);
             } else {
@@ -32283,7 +32326,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         }
         if (policePursuit) {
             if (c->honkCd <= 0.0f) {
-                c->honkCd = 4.0f;
+                c->honkCd = k725Pool[8];
                 sfxPlay(SFX_SIREN);
                 printf("police car pursuit x=%.1f stars=%d\n", c->x, notorietyStars);
                 fflush(stdout);
@@ -32351,27 +32394,27 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             { float oldYaw598 = c->angle; road596Pos596(c->s596, c->dir, c->x, c->y, c->angle); float dYaw598 = lb494WrapAngle(c->angle - oldYaw598); if (dYaw598 > kLit598[62]) c->angle = oldYaw598 + kLit598[62]; else if (dYaw598 < kLit598[63]) c->angle = oldYaw598 + kLit598[63]; } // 598 Yaw-Guard: Kurs hoechstens 25 Grad je Bild zur Reger-Tangente (kein Quer-Snap)
         } else c->x += (float)c->dir * c->speed * dt;
         c->spinA -= c->speed * dt / kCar509Dim[c->kind].wheelR; // 509: Raeder drehen
-        if (!c->useYaw596) { if (c->x > 148.0f) c->x = -148.0f; if (c->x < -148.0f) c->x = 148.0f; } // 596
+        if (!c->useYaw596) { if (c->x > k725Pool[172]) c->x = -k725Pool[172]; if (c->x < -k725Pool[172]) c->x = k725Pool[172]; } // 596
         if (p504CarPose(i, c->x, c->y)) poseTrafficCar(i); // 504: ferne Wagenpose seltener
         // Sanfte Kollision: Spieler bleibt aus der Karosserie heraus.
         // Schnelles Auto im Weg = echter Schaden mit Rueckstoss.
         float dx = playerX - c->x, dy = playerY - c->y;
-        float ox = 2.05f + 0.38f - fabsf(dx);
-        float oy = 1.0f + 0.38f - fabsf(dy);
+        float ox = k725Pool[173] + k725Pool[65] - fabsf(dx);
+        float oy = 1.0f + k725Pool[65] - fabsf(dy);
         if (ox > 0.0f && oy > 0.0f) {
-            if (!drivingBulli && c->speed > 3.0f && playerJumpZ < 0.9f
-                && gameClock - playerLastHurtAt > 0.8f) {
-                hurtPlayer(6.0f + c->speed * 1.6f, c->x - (float)c->dir * 2.0f,
+            if (!drivingBulli && c->speed > k725Pool[10] && playerJumpZ < k725Pool[66]
+                && gameClock - playerLastHurtAt > k725Pool[56]) {
+                hurtPlayer(k725Pool[26] + c->speed * k725Pool[9], c->x - (float)c->dir * k725Pool[25],
                            c->y, "FAHRZEUG");
-                playerJumpVel = 3.2f; playerGrounded = false; // weggeschleudert
+                playerJumpVel = k725Pool[45]; playerGrounded = false; // weggeschleudert
             }
-            if (ox < oy) playerX = c->x + (dx >= 0.0f ? 1.0f : -1.0f) * (2.05f + 0.38f);
-            else playerY = c->y + (dy >= 0.0f ? 1.0f : -1.0f) * (1.0f + 0.38f);
+            if (ox < oy) playerX = c->x + (dx >= 0.0f ? 1.0f : -1.0f) * (k725Pool[173] + k725Pool[65]);
+            else playerY = c->y + (dy >= 0.0f ? 1.0f : -1.0f) * (1.0f + k725Pool[65]);
         }
         // 490: Nur tick490 entscheidet nach anhaltendem Kontakt.
     }
     nearWalkerIdx = -1;
-    float nearD = 2.3f;
+    float nearD = k725Pool[64];
     for (int i = 0; i < numWalkers; i++) {
         Walker *w = &walkers[i];
         if (!wkDodgeInit655) { wkDodgeInit655 = 1; for (int k655i = 0; k655i < 5; k655i++) wkDodgeY655[k655i] = (k655i < 3) ? k655[16] : k655[17]; } // 655 Seed aus pedDef-Spuren
@@ -32397,7 +32440,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             wkDodgeY655[i] = dodgeY655;
             { float dy655 = dodgeY655 - w->y; float st655 = k655[8] * dt; if (dy655 > st655) dy655 = st655; else if (dy655 < -st655) dy655 = -st655; w->y += dy655; } // 655: Seitenschritt 0,9 m/s
             float tE655 = (k655[18] - fabsf(w->x)) / k655[9]; if (tE655 < k655[15]) tE655 = k655[15]; else if (tE655 > k655[19]) tE655 = k655[19];
-            float fEnd655 = k655[10] + (k655[19] - k655[10]) * tE655 * tE655 * (3.0f - 2.0f * tE655); // 655: Smoothstep zur Endzone (3/2 = Bestandswerte)
+            float fEnd655 = k655[10] + (k655[19] - k655[10]) * tE655 * tE655 * (k725Pool[10] - k725Pool[25] * tE655); // 655: Smoothstep zur Endzone (3/2 = Bestandswerte)
             float fSpd655 = fEnd655; if (fabsf(dodgeY655 - w->y) > k655[22]) fSpd655 *= k655[12]; // 655: beim Ausweichen langsamer
             float oldX655 = w->x;
             w->x += (float)w->dir * w->speed * fSpd655 * dt;
@@ -32424,9 +32467,9 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         float dx = playerX - w->x, dy = playerY - w->y;
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearD) { nearD = d; nearWalkerIdx = i; }
-        if (d > 0.001f && d < 0.55f) {
-            playerX = w->x + dx / d * 0.55f;
-            playerY = w->y + dy / d * 0.55f;
+        if (d > k725Pool[0] && d < k725Pool[60]) {
+            playerX = w->x + dx / d * k725Pool[60];
+            playerY = w->y + dy / d * k725Pool[60];
         }
         } }
 }
@@ -33067,7 +33110,7 @@ static int lb494Zeugen(float x, float y, float r) {
     for (int i = 0; i < LB494_MAX_AGENTS; i++) {
         const Lb494Agent *a = &lb494St.ag[i];
         if (!a->active || a->kind != LB494_K_FUSS || !a->seenAlert ||
-            a->seenAge > 20.0f) continue;
+            a->seenAge > k725Pool[12]) continue;
         float dx = a->x - x, dy = a->y - y;
         if (dx * dx + dy * dy >= r * r) continue;
         if (!losClear(a->x, a->y, x, y)) continue;
@@ -33783,7 +33826,7 @@ static void carExitSpot588(float cx, float cy, float yaw, int selfIdx, float &ox
         float ty = cy + fy * cand588[i][0] + ry * cand588[i][1];
         if (carExitSpotOk588(tx, ty, selfIdx)) { ox = tx; oy = ty; return; }
     }
-    ox = cx - rx * 1.8f; oy = cy - ry * 1.8f; // Notnagel: bisherige linke Seite
+    ox = cx - rx * k725Pool[6]; oy = cy - ry * k725Pool[6]; // Notnagel: bisherige linke Seite
 }
 static const float kUmwelt611[54] = { // 611 .data-Tabelle: Rauch/Voegel/Skid-Konstanten + Schornstein-/Schwarm-Anker
     0.85f, 4.5f, 0.55f, 2.3f, 92.0f, 0.85f, 1.4f, 188.0f, // 0 RauchIntervall, 1 Leben, 2 Groesse0, 3 Groesse1, 4 Alpha, 5 Auftrieb, 6 WindX, 7 Grau
@@ -34477,7 +34520,7 @@ static void story479Guide() {
     tgtX=x; tgtY=y;
     strcpy(tgtName,label);
     float dx=x-playerX, dy=y-playerY;
-    tgtDist=(int)(sqrtf(dx*dx+dy*dy)+.5f);
+    tgtDist=(int)(sqrtf(dx*dx+dy*dy)+k725Pool[1]);
     tgtDir=fabsf(dy)>=fabsf(dx)?(dy>=0?0:2):(dx>=0?1:3);
 }
 static void story479Drive(float dt) {
@@ -34498,7 +34541,7 @@ static void story479Drive(float dt) {
     } else {
         float x,y; const char *label;
         if (!van || fabsf(bulliSpeed)>1.f || !story479Target(x,y,label) ||
-            !dorf394InZone(bulliX,bulliY,x,y,4.5f)) return;
+            !dorf394InZone(bulliX,bulliY,x,y,k725Pool[28])) return;
         if (route479 == 1) {
             route479=2;
             hud486Message("SUPPE GELADEN. AM HEIMHOF HALTEN!",4.f);
@@ -34669,14 +34712,14 @@ static void finishOutcome482() {
     if(done482==ABORT482) dorf394ResetVolatile();
     if(done482==ARREST482 || done482==ABORT482) saveCheckpoint(); // persist fine or explicit cancellation once
     showMsg(done482==ARREST482?"WACHE . 50 EUR STRAFE":done482==KO482?"KRANKENHAUS . LP VOLL":"AUFTRAG BEENDET",
-            "CHECKPOINT GELADEN","","",120,220,255,3.0f,false);
+            "CHECKPOINT GELADEN","","",120,220,255,k725Pool[10],false);
 }
 
 // ---- 499-NEBENAKTIVITAETEN: Regeln + Adapter (Definitionen) -------
 //[[499-PURE-BEGIN]]
 static float nb499DeliverTimeFor(float dist) { return dist * 1.4f + 35.0f; }
 static int nb499DeliverReward(float timeLeft, int streak, int kleidLv) {
-    int bonus = (int)(timeLeft * 0.5f);
+    int bonus = (int)(timeLeft * k725Pool[1]);
     if (bonus > 40) bonus = 40;
     if (bonus < 0) bonus = 0;
     int s = streak * 5;
@@ -34705,7 +34748,7 @@ static int nb499RaceCs(float sec) { return (int)(sec * 100.0f + 0.5f); }
 //[[499-PURE-END]]
 static int nb499Credit(int base) {
     if (base <= 0) return 0;
-    int credited = (int)((float)base * milestoneMult() + 0.5f);
+    int credited = (int)((float)base * milestoneMult() + k725Pool[1]);
     if (credited < 1) credited = 1;
     creditGeldNow(credited);
     nb499Earned += credited;
@@ -35214,7 +35257,7 @@ static int nb499NearBuyTyp499(void) {
         if (vb->typ > 3) continue;
         float dx = playerX - vb->buyX;
         float dy = playerY - vb->buyY;
-        if (dx * dx + dy * dy <= 4.84f) return vb->typ;
+        if (dx * dx + dy * dy <= k725Pool[15]) return vb->typ;
     }
     return -1;
 }
@@ -35825,7 +35868,7 @@ static void ghostPoseBoxes(int slot, float elapsed, float yaw) {
 static float ghostMoveToward(int slot, float tx, float ty, float dt, float speed) {
     float dx = tx - ghostX[slot], dy = ty - ghostY[slot];
     float d = sqrtf(dx * dx + dy * dy);
-    if (d > 0.001f) {
+    if (d > k725Pool[0]) {
         float step = speed * dt;
         if (step > d) step = d;
         ghostX[slot] += dx / d * step;
@@ -35943,7 +35986,7 @@ static void updateGhostTick(float dt, float elapsed) {
         if (!(mask & (1 << s))) continue;
         ghostHideBoxes(s);
         showMsg("GEIST WEG", "ER WAR NIE DA - NUR BLAU IM KOPF", "", "",
-                140, 230, 190, 2.6f, false);
+                140, 230, 190, k725Pool[80], false);
         printf("ghost gone slot=%d was_mode=%d inspect=%d\n", s, preMode[s],
                preMode[s] == GHOST_MODE_INSPECT ? 1 : 0);
         fflush(stdout);
@@ -35955,7 +35998,7 @@ static void updateGhostTick(float dt, float elapsed) {
         r->downT -= dt;
         if (r->downT <= 0.0f) {
             r->downT = 0.0f;
-            r->hp = 60.0f;
+            r->hp = k725Pool[122];
             printf("ghost down stand resident=%s hp=60\n", r->name);
             fflush(stdout);
         }
@@ -35991,12 +36034,12 @@ static void updateGhostTick(float dt, float elapsed) {
         if (u->mode == GHOST_MODE_ATTACK && tn != NULL) {
             float d = ghostMoveToward(s, tn->curX, tn->curY, dt, kGhostSpeed);
             yaw = atan2f(tn->curY - ghostY[s], tn->curX - ghostX[s]);
-            if (d < 1.3f && u->hitCd <= 0.0f) ghostHitResident(s, u->target);
+            if (d < k725Pool[76] && u->hitCd <= 0.0f) ghostHitResident(s, u->target);
         } else if (u->mode == GHOST_MODE_CIRCLE && tn != NULL) {
-            float ang = elapsed * 1.5f + (float)s * 2.1f;
-            float tx = tn->curX + cosf(ang) * 1.8f;
-            float ty = tn->curY + sinf(ang) * 1.8f;
-            ghostMoveToward(s, tx, ty, dt, kGhostSpeed + 0.6f);
+            float ang = elapsed * k725Pool[95] + (float)s * k725Pool[77];
+            float tx = tn->curX + cosf(ang) * k725Pool[6];
+            float ty = tn->curY + sinf(ang) * k725Pool[6];
+            ghostMoveToward(s, tx, ty, dt, kGhostSpeed + k725Pool[58]);
             yaw = atan2f(tn->curY - ghostY[s], tn->curX - ghostX[s]);
         } else if (u->mode == GHOST_MODE_SWING && tn != NULL) {
             float d = ghostMoveToward(s, tn->curX, tn->curY, dt, kGhostSpeed);
@@ -36010,14 +36053,14 @@ static void updateGhostTick(float dt, float elapsed) {
             }
         } else if (u->mode == GHOST_MODE_WAIT) {
             // Ringrand: 2,2 m neben dem Ringmittelpunkt, zum Ring zeigend.
-            float tx = kCbtRingX + 2.2f, ty = kCbtRingY;
+            float tx = kCbtRingX + k725Pool[123], ty = kCbtRingY;
             ghostMoveToward(s, tx, ty, dt, kGhostSpeed);
             yaw = atan2f(kCbtRingY - ghostY[s], kCbtRingX - ghostX[s]);
         } else { // INSPECT: langsam um den Spieler kreisen (Szene ansehen)
-            float ang = elapsed * 0.7f + (float)s * 2.4f;
-            float tx = playerX + cosf(ang) * 1.5f;
-            float ty = playerY + sinf(ang) * 1.5f;
-            ghostMoveToward(s, tx, ty, dt, kGhostSpeed * 0.6f);
+            float ang = elapsed * k725Pool[51] + (float)s * k725Pool[124];
+            float tx = playerX + cosf(ang) * k725Pool[95];
+            float ty = playerY + sinf(ang) * k725Pool[95];
+            ghostMoveToward(s, tx, ty, dt, kGhostSpeed * k725Pool[58]);
             yaw = atan2f(playerY - ghostY[s], playerX - ghostX[s]);
         }
         ghostPoseBoxes(s, elapsed, yaw);
@@ -36067,13 +36110,13 @@ static void updateRazorTick(float dt, uint32 pressed, uint32 buttons) {
     }
     if (fl.tremorWarn)
         showMsg("HAND ZITTERT - ZIEL GENAUER HINSEHEN", "ZIELRUNDE UND KANAL LAAHMER",
-                "", "", 255, 200, 120, 2.2f, false);
+                "", "", 255, 200, 120, k725Pool[123], false);
     if (fl.doctorNote)
         showMsg("ARZT NOTIERT: VIELE KLEINE SCHNITTE", "VERBAND HILFT GEGEN BLUTUNG",
-                "", "", 255, 200, 120, 2.2f, false);
+                "", "", 255, 200, 120, k725Pool[123], false);
     {   // Dusche (Tagesstation) waescht die Blutspur wie bei Roulette
         float dx = playerX - kTagesX[3], dy = playerY - kTagesY[3];
-        if (dx * dx + dy * dy < 4.0f && razorWash(&razorSt)) {
+        if (dx * dx + dy * dy < k725Pool[8] && razorWash(&razorSt)) {
             printf("razor wash shower blood cleared\n");
             fflush(stdout);
         }
@@ -36093,23 +36136,23 @@ static void updateRazorTick(float dt, uint32 pressed, uint32 buttons) {
         } else {
             if (subCoughFactor() > 0.0f)
                 razorChanProg += dt * razorChannelFactor(&razorSt) / kRazorChanSek;
-            actionAnimT = 0.2f;
+            actionAnimT = k725Pool[59];
             float tt = razorChanProg * kRazorChanSek;
-            if (razorSfxStage < 1 && tt >= 0.3f) {
+            if (razorSfxStage < 1 && tt >= k725Pool[33]) {
                 razorSfxStage = 1; sfxPlay(SFX_STEP);
             }
-            if (razorSfxStage < 2 && tt >= 0.65f) {
+            if (razorSfxStage < 2 && tt >= k725Pool[43]) {
                 razorSfxStage = 2; sfxPlay(SFX_STEP_IN);
             }
-            if (!razorDropDone && razorChanProg >= 0.72f) {
+            if (!razorDropDone && razorChanProg >= k725Pool[174]) {
                 razorDropDone = 1;
                 V3d right, up, at;
                 yawBasis(playerYaw, &right, &up, &at);
-                spawnBlood(playerX + at.x * 0.45f, playerY + at.y * 0.45f, 0.06f);
-                spawnBlood(playerX + at.x * 0.30f + right.x * 0.20f,
-                           playerY + at.y * 0.30f + right.y * 0.20f, 0.05f);
-                spawnBlood(playerX + at.x * 0.30f - right.x * 0.20f,
-                           playerY + at.y * 0.30f - right.y * 0.20f, 0.05f);
+                spawnBlood(playerX + at.x * k725Pool[50], playerY + at.y * k725Pool[50], k725Pool[87]);
+                spawnBlood(playerX + at.x * k725Pool[33] + right.x * k725Pool[59],
+                           playerY + at.y * k725Pool[33] + right.y * k725Pool[59], k725Pool[39]);
+                spawnBlood(playerX + at.x * k725Pool[33] - right.x * k725Pool[59],
+                           playerY + at.y * k725Pool[33] - right.y * k725Pool[59], k725Pool[39]);
             }
             if (razorChanProg >= 1.0f) razorFinishCut();
         }
@@ -39979,7 +40022,7 @@ static float planeDist(int plane, const float p[3]) {
         case 3: return p[2] * 0.5398f - p[1];
         case 4: return p[2] * 0.5398f + p[1];
         case 5: return kFarZ - p[2];
-        default: return p[2] * 0.5398f + p[1];
+        default: return p[2] * k725Pool[19] + p[1];
     }
 }
 
@@ -42708,8 +42751,8 @@ static void meshSecGrow398(float lo[3], float hi[3], int *nPtr,
 static int meshSecEntry398(int sx, int sy, int psx, int psy, float cx, float cy) { // 398-MESHGRID: -1 ausserhalb 5x5
     int ex = sx - psx + MESH_SEC_R398, ey = sy - psy + MESH_SEC_R398;
     if (ex < 0 || ex > 2 * MESH_SEC_R398 || ey < 0 || ey > 2 * MESH_SEC_R398) return -1;
-    float ccx = kWorldMinX + ((float)sx + 0.5f) * SEC_SIZE; // 398-MESHGRID: Zellmitte
-    float ccy = kWorldMinY + ((float)sy + 0.5f) * SEC_SIZE;
+    float ccx = kWorldMinX + ((float)sx + k725Pool[1]) * SEC_SIZE; // 398-MESHGRID: Zellmitte
+    float ccy = kWorldMinY + ((float)sy + k725Pool[1]) * SEC_SIZE;
     int q = (cx >= ccx ? 1 : 0) | (cy >= ccy ? 2 : 0);
     return (ey * (2 * MESH_SEC_R398 + 1) + ex) * 4 + q;
 }
@@ -42845,8 +42888,8 @@ static void pakSecCullGrow381(float lo[3], float hi[3], int *nPtr,
 static int pakSecEntry381(int sx, int sy, int psx, int psy, float cx, float cy) { // 381-SEKCULL: -1 ausserhalb 3x3
     int ex = sx - psx + 1, ey = sy - psy + 1;
     if (ex < 0 || ex > 2 || ey < 0 || ey > 2) return -1;
-    float ccx = kWorldMinX + ((float)sx + 0.5f) * SEC_SIZE; // 381-SEKCULL: Zellmitte
-    float ccy = kWorldMinY + ((float)sy + 0.5f) * SEC_SIZE;
+    float ccx = kWorldMinX + ((float)sx + k725Pool[1]) * SEC_SIZE; // 381-SEKCULL: Zellmitte
+    float ccy = kWorldMinY + ((float)sy + k725Pool[1]) * SEC_SIZE;
     int q = (cx >= ccx ? 1 : 0) | (cy >= ccy ? 2 : 0);
     return (ey * 3 + ex) * 4 + q;
 }
@@ -43403,9 +43446,9 @@ static const float kDisc8_464[8][2] = {
 
 static void local464(const CpuMeshInst *m, float cy, float sy,
                      float lxmm, float lymm, float lzmm, float out[3]) {
-    float lx = lxmm * 0.001f * m->sx;
-    float ly = lymm * 0.001f * m->sy;
-    float lz = lzmm * 0.001f * m->sz;
+    float lx = lxmm * k725Pool[0] * m->sx;
+    float ly = lymm * k725Pool[0] * m->sy;
+    float lz = lzmm * k725Pool[0] * m->sz;
     out[0] = m->x - sy * lx + cy * ly;
     out[1] = m->y + cy * lx + sy * ly;
     out[2] = m->z + lz;
@@ -44454,7 +44497,7 @@ static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vc
             ct->cv[k][0] = (uint8)vr; ct->cv[k][1] = (uint8)vg; ct->cv[k][2] = (uint8)vb;
         } else {
             float omh = 1.0f - hz;
-            int hzr580, hzg580, hzb580; fogSkyRow569r(((float)ct->py[k] - 32768.0f) * (1.0f / 16.0f), &hzr580, &hzg580, &hzb580); // 580b: Fernziel = Himmelszeile
+            int hzr580, hzg580, hzb580; fogSkyRow569r(((float)ct->py[k] - k725Pool[35]) * (1.0f / k725Pool[36]), &hzr580, &hzg580, &hzb580); // 580b: Fernziel = Himmelszeile
             ct->cv[k][0] = (uint8)(int)(vr * omh + hzr580 * hz);
             ct->cv[k][1] = (uint8)(int)(vg * omh + hzg580 * hz);
             ct->cv[k][2] = (uint8)(int)(vb * omh + hzb580 * hz);
@@ -44583,7 +44626,7 @@ static void fig560Sample(const short *clip, int frames, float t, int bone,
     if (ln > k681[292]) { float iv = k681[1] / ln; quat[0] *= iv; quat[1] *= iv; quat[2] *= iv; quat[3] *= iv; }
 }
 static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
-    float s = sinf(ang * 0.5f), c = cosf(ang * 0.5f);
+    float s = sinf(ang * k725Pool[1]), c = cosf(ang * k725Pool[1]);
     float x = q[0], y = q[1], z = q[2], w = q[3];
     q[0] = x * c + y * s;
     q[1] = -x * s + y * c;
@@ -44591,7 +44634,7 @@ static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
     q[3] = w * c - z * s;
 }
 static void fig560PostMulY(float q[4], float ang) { // q = q * AxisY(ang) (597: Hueft-/Schulter-Gegendrehung)
-    float s = sinf(ang * 0.5f), c = cosf(ang * 0.5f);
+    float s = sinf(ang * k725Pool[1]), c = cosf(ang * k725Pool[1]);
     float x = q[0], y = q[1], z = q[2], w = q[3];
     q[0] = x * c - z * s;
     q[1] = w * s + y * c;
@@ -45974,81 +46017,81 @@ static void fx500FirePuff(float x, float y, float z, float vx, float vy, float v
 static void fx500Spark(float x, float y, float z, float vx, float vy, float vz, float life) {
     Fx500P *p = fx500New(FX500_SPARK);
     p->x = x; p->y = y; p->z = z; p->vx = vx; p->vy = vy; p->vz = vz;
-    p->life = life; p->size0 = 0.10f; p->size1 = 0.05f;
-    p->cellA = 6; p->aspect = 2.8f;
+    p->life = life; p->size0 = k725Pool[88]; p->size1 = k725Pool[39];
+    p->cellA = 6; p->aspect = k725Pool[52];
     p->r = 255; p->g = 196; p->b = 96; p->alpha = 255; p->blend = 1;
-    p->grav = 5.5f; p->drag = 0.25f; p->bounce = 0.35f;
-    p->rot = fx500RndR(0.0f, 3.14159265f); p->rotV = fx500RndR(-9.0f, 9.0f);
+    p->grav = k725Pool[166]; p->drag = k725Pool[2]; p->bounce = k725Pool[40];
+    p->rot = fx500RndR(0.0f, k725Pool[152]); p->rotV = fx500RndR(-k725Pool[86], k725Pool[86]);
 }
 static void fx500Blast(float x, float y) {
     fx500StatBlast++;
-    fx500FlashAdd(x, y, 1.1f, 13.0f, 1.0f, 0.22f);
+    fx500FlashAdd(x, y, k725Pool[47], k725Pool[71], 1.0f, k725Pool[57]);
     float pd = sqrtf((playerX - x) * (playerX - x) + (playerY - y) * (playerY - y));
     fx500ShakeT = kTaxi620[2]; // 620 hitfx620 Deckel 0,20 s
-    fx500ShakeAmp = fx500Clamp01(2.2f / (pd + 1.5f)) * 0.14f + 0.015f;
+    fx500ShakeAmp = fx500Clamp01(k725Pool[123] / (pd + k725Pool[95])) * k725Pool[101] + k725Pool[158];
     // Kern: Blitzstern + Glutnebel + Bodenlicht (echte ebene Scheibe).
     Fx500P *p = fx500New(FX500_MUZZLE);
-    p->x = x; p->y = y; p->z = 1.38f; p->life = 0.13f; p->size0 = 1.6f; p->size1 = 2.5f;
+    p->x = x; p->y = y; p->z = k725Pool[159]; p->life = k725Pool[160]; p->size0 = k725Pool[9]; p->size1 = k725Pool[125];
     p->cellA = 13; p->cellB = 5; p->r = 255; p->g = 226; p->b = 170;
     p->alpha = 230; p->blend = 1;
     p = fx500New(FX500_PUFF);
-    p->x = x; p->y = y; p->z = 1.38f; p->life = 0.24f; p->size0 = 0.8f; p->size1 = 2.0f;
+    p->x = x; p->y = y; p->z = k725Pool[159]; p->life = k725Pool[161]; p->size0 = k725Pool[56]; p->size1 = k725Pool[25];
     p->cellA = 10; p->r = 255; p->g = 186; p->b = 104; p->alpha = 255; p->blend = 1;
     p = fx500New(FX500_GROUND);
-    p->x = x; p->y = y; p->z = 0.07f; p->life = 0.55f; p->size0 = 1.4f; p->size1 = 4.6f;
+    p->x = x; p->y = y; p->z = k725Pool[103]; p->life = k725Pool[60]; p->size0 = k725Pool[84]; p->size1 = k725Pool[162];
     p->cellA = 10; p->r = 255; p->g = 150; p->b = 66; p->alpha = 175; p->blend = 1;
     for (int i = 0; i < 12; i++) { // Feuerball
-        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(0.4f, 2.2f);
-        fx500FirePuff(x, y, fx500RndR(0.95f, 1.55f), cosf(a) * sp, sinf(a) * sp,
-                      fx500RndR(0.8f, 2.6f), fx500RndR(0.35f, 0.75f), 0.40f, 1.05f, 255);
+        float a = fx500RndR(0.0f, k725Pool[63]), sp = fx500RndR(k725Pool[41], k725Pool[123]);
+        fx500FirePuff(x, y, fx500RndR(k725Pool[163], k725Pool[54]), cosf(a) * sp, sinf(a) * sp,
+                      fx500RndR(k725Pool[56], k725Pool[80]), fx500RndR(k725Pool[40], k725Pool[164]), k725Pool[41], k725Pool[62], 255);
     }
     for (int i = 0; i < 6; i++) { // heisser Kern
-        float a = fx500RndR(0.0f, 6.2831853f);
-        fx500FirePuff(x, y, 1.30f, cosf(a) * 0.5f, sinf(a) * 0.5f, fx500RndR(0.5f, 1.3f),
-                      fx500RndR(0.18f, 0.3f), 0.30f, 0.85f, 255);
+        float a = fx500RndR(0.0f, k725Pool[63]);
+        fx500FirePuff(x, y, k725Pool[76], cosf(a) * k725Pool[1], sinf(a) * k725Pool[1], fx500RndR(k725Pool[1], k725Pool[76]),
+                      fx500RndR(k725Pool[105], k725Pool[33]), k725Pool[33], k725Pool[81], 255);
     }
     for (int i = 0; i < 20; i++) { // Funkenregen
-        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(2.5f, 6.5f);
-        fx500Spark(x, y, fx500RndR(0.5f, 1.2f), cosf(a) * sp, sinf(a) * sp,
-                   fx500RndR(1.5f, 5.0f), fx500RndR(0.3f, 0.7f));
+        float a = fx500RndR(0.0f, k725Pool[63]), sp = fx500RndR(k725Pool[125], k725Pool[165]);
+        fx500Spark(x, y, fx500RndR(k725Pool[1], k725Pool[61]), cosf(a) * sp, sinf(a) * sp,
+                   fx500RndR(k725Pool[95], k725Pool[29]), fx500RndR(k725Pool[33], k725Pool[51]));
     }
     for (int i = 0; i < 12; i++) { // Truemmer/Splitter
-        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.5f, 4.5f);
+        float a = fx500RndR(0.0f, k725Pool[63]), sp = fx500RndR(k725Pool[95], k725Pool[28]);
         Fx500P *d = fx500New(FX500_DEBRIS);
-        d->x = x; d->y = y; d->z = fx500RndR(0.4f, 1.0f);
-        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(2.0f, 5.5f);
-        d->life = fx500RndR(0.7f, 1.3f); d->size0 = fx500RndR(0.07f, 0.16f); d->size1 = d->size0;
+        d->x = x; d->y = y; d->z = fx500RndR(k725Pool[41], 1.0f);
+        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(k725Pool[25], k725Pool[166]);
+        d->life = fx500RndR(k725Pool[51], k725Pool[76]); d->size0 = fx500RndR(k725Pool[103], k725Pool[17]); d->size1 = d->size0;
         d->cellA = 9; d->r = 150; d->g = 122; d->b = 96; d->alpha = 255; d->blend = 1;
-        d->grav = 9.8f; d->drag = 0.15f; d->bounce = 0.3f;
-        d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-12.0f, 12.0f);
+        d->grav = k725Pool[167]; d->drag = k725Pool[49]; d->bounce = k725Pool[33];
+        d->rot = fx500RndR(0.0f, k725Pool[63]); d->rotV = fx500RndR(-k725Pool[168], k725Pool[168]);
     }
     for (int i = 0; i < 6; i++) { // Druckstaub am Boden
-        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(2.0f, 3.5f);
+        float a = fx500RndR(0.0f, k725Pool[63]), sp = fx500RndR(k725Pool[25], k725Pool[13]);
         Fx500P *d2 = fx500New(FX500_PUFF);
-        d2->x = x; d2->y = y; d2->z = 0.3f;
-        d2->vx = cosf(a) * sp; d2->vy = sinf(a) * sp; d2->vz = fx500RndR(0.1f, 0.5f);
-        d2->life = fx500RndR(0.5f, 0.9f); d2->size0 = 0.45f; d2->size1 = 1.3f;
+        d2->x = x; d2->y = y; d2->z = k725Pool[33];
+        d2->vx = cosf(a) * sp; d2->vy = sinf(a) * sp; d2->vz = fx500RndR(k725Pool[88], k725Pool[1]);
+        d2->life = fx500RndR(k725Pool[1], k725Pool[66]); d2->size0 = k725Pool[50]; d2->size1 = k725Pool[76];
         d2->cellA = 1; d2->cellB = 1; d2->r = 196; d2->g = 172; d2->b = 138;
-        d2->alpha = 115; d2->blend = 1; d2->drag = 1.6f; d2->rise = 0.1f;
-        d2->rot = fx500RndR(0.0f, 6.2831853f); d2->rotV = fx500RndR(-0.8f, 0.8f);
+        d2->alpha = 115; d2->blend = 1; d2->drag = k725Pool[9]; d2->rise = k725Pool[88];
+        d2->rot = fx500RndR(0.0f, k725Pool[63]); d2->rotV = fx500RndR(-k725Pool[56], k725Pool[56]);
     }
     for (int i = 0; i < 6; i++) // Startwolke der Rauchsaule (Tick fuellt nach)
-        fx500SmokePuff(x + fx500RndR(-0.3f, 0.3f), y + fx500RndR(-0.3f, 0.3f), fx500RndR(1.0f, 1.6f),
-                       fx500RndR(-0.2f, 0.5f), fx500RndR(-0.2f, 0.2f), fx500RndR(0.8f, 1.6f),
-                       fx500RndR(2.8f, 4.2f), 0.75f, 2.6f, 102, 118);
+        fx500SmokePuff(x + fx500RndR(-k725Pool[33], k725Pool[33]), y + fx500RndR(-k725Pool[33], k725Pool[33]), fx500RndR(1.0f, k725Pool[9]),
+                       fx500RndR(-k725Pool[59], k725Pool[1]), fx500RndR(-k725Pool[59], k725Pool[59]), fx500RndR(k725Pool[56], k725Pool[9]),
+                       fx500RndR(k725Pool[52], k725Pool[169]), k725Pool[164], k725Pool[80], 102, 118);
 }
 static void fx500Muzzle(float x, float y, float z) {
     fx500StatMuzzle++;
     float fx = cosf(playerYaw), fy = sinf(playerYaw);
     Fx500P *p = fx500New(FX500_MUZZLE);
-    p->x = x; p->y = y; p->z = z; p->life = 0.07f; p->size0 = 0.26f; p->size1 = 0.40f;
+    p->x = x; p->y = y; p->z = z; p->life = k725Pool[103]; p->size0 = k725Pool[151]; p->size1 = k725Pool[41];
     p->cellA = 13; p->cellB = 5; p->r = 255; p->g = 214; p->b = 132;
-    p->alpha = 240; p->blend = 1; p->rot = fx500RndR(0.0f, 3.14159265f);
+    p->alpha = 240; p->blend = 1; p->rot = fx500RndR(0.0f, k725Pool[152]);
     for (int i = 0; i < 3; i++) {
-        float a = playerYaw + fx500RndR(-0.3f, 0.3f), sp = fx500RndR(2.0f, 4.0f);
-        fx500Spark(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(-0.3f, 0.8f), fx500RndR(0.12f, 0.25f));
+        float a = playerYaw + fx500RndR(-k725Pool[33], k725Pool[33]), sp = fx500RndR(k725Pool[25], k725Pool[8]);
+        fx500Spark(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(-k725Pool[33], k725Pool[56]), fx500RndR(k725Pool[3], k725Pool[2]));
     }
-    fx500SmokePuff(x, y, z + 0.05f, fx * 0.6f, fy * 0.6f, 0.45f, 0.7f, 0.14f, 0.42f, 150, 85);
+    fx500SmokePuff(x, y, z + k725Pool[39], fx * k725Pool[58], fy * k725Pool[58], k725Pool[50], k725Pool[51], k725Pool[101], k725Pool[153], 150, 85);
     // 594b: kein Licht-Flash je Schuss mehr (Helligkeits-Strobo ueber die ganze Szene); Blitzsprite zeigt den Schuss
 }
 static void fx500Impact(float x, float y, bool figure) {
@@ -46172,7 +46215,7 @@ static void fx500CrashBurst(float x, float y, float dvKmh) { // 561b Funken/Glas
 // ---- Tick: Integration, Nachbrand, Bulli-Staub/Abgas, Regen ----
 static void fx500Tick(float dt) {
     if (dt <= 0.0f) return;
-    if (dt > 0.05f) dt = 0.05f;
+    if (dt > k725Pool[39]) dt = k725Pool[39];
     for (int f = 0; f < 2; f++) if (fx500Flashes[f].t > 0.0f) fx500Flashes[f].t -= dt;
     if (fx500ShakeT > 0.0f) fx500ShakeT -= dt;
     for (int i = 0; i < fx500Alive; i++) {
@@ -46188,31 +46231,31 @@ static void fx500Tick(float dt) {
         p.vx *= dr; p.vy *= dr; p.vz *= dr;
         p.vz -= p.grav * dt;
         p.vz += p.rise * dt;
-        if (p.kind == FX500_PUFF) p.vx += 0.35f * dt * 0.4f; // leichter Wind +x
+        if (p.kind == FX500_PUFF) p.vx += k725Pool[40] * dt * k725Pool[41]; // leichter Wind +x
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         p.rot += p.rotV * dt;
-        if (p.bounce > 0.0f && p.z < 0.09f && p.vz < 0.0f) {
-            p.z = 0.09f; p.vz = -p.vz * p.bounce; p.vx *= 0.65f; p.vy *= 0.65f; p.bounce *= 0.5f;
+        if (p.bounce > 0.0f && p.z < k725Pool[42] && p.vz < 0.0f) {
+            p.z = k725Pool[42]; p.vz = -p.vz * p.bounce; p.vx *= k725Pool[43]; p.vy *= k725Pool[43]; p.bounce *= k725Pool[1];
         }
-        if (p.z < 0.04f) p.z = 0.04f;
+        if (p.z < k725Pool[44]) p.z = k725Pool[44];
     }
     // Nachbrand an brennenden Saeulen: Rauchsaule + kurze Flammen.
     for (int pi = 0; pi < 2; pi++) {
-        if (burn488[pi] < 0.0f || burn488[pi] >= 3.2f) continue;
-        fx500SmokeAcc += dt * 7.0f;
+        if (burn488[pi] < 0.0f || burn488[pi] >= k725Pool[45]) continue;
+        fx500SmokeAcc += dt * k725Pool[46];
         while (fx500SmokeAcc >= 1.0f) {
             fx500SmokeAcc -= 1.0f;
-            fx500SmokePuff(pumpX488[pi] + fx500RndR(-0.3f, 0.3f), pumpY488[pi] + fx500RndR(-0.3f, 0.3f),
-                           fx500RndR(1.1f, 1.7f), fx500RndR(-0.15f, 0.45f), fx500RndR(-0.15f, 0.15f),
-                           fx500RndR(1.1f, 1.8f), fx500RndR(3.0f, 4.5f), 0.7f, 2.8f, 98, 112);
+            fx500SmokePuff(pumpX488[pi] + fx500RndR(-k725Pool[33], k725Pool[33]), pumpY488[pi] + fx500RndR(-k725Pool[33], k725Pool[33]),
+                           fx500RndR(k725Pool[47], k725Pool[48]), fx500RndR(-k725Pool[49], k725Pool[50]), fx500RndR(-k725Pool[49], k725Pool[49]),
+                           fx500RndR(k725Pool[47], k725Pool[6]), fx500RndR(k725Pool[10], k725Pool[28]), k725Pool[51], k725Pool[52], 98, 112);
         }
-        if (burn488[pi] < 1.1f) {
-            fx500FlameAcc += dt * 10.0f;
+        if (burn488[pi] < k725Pool[47]) {
+            fx500FlameAcc += dt * k725Pool[53];
             while (fx500FlameAcc >= 1.0f) {
                 fx500FlameAcc -= 1.0f;
-                fx500FirePuff(pumpX488[pi], pumpY488[pi], fx500RndR(1.0f, 1.55f),
-                              fx500RndR(-0.3f, 0.3f), fx500RndR(-0.3f, 0.3f), fx500RndR(1.0f, 2.0f),
-                              fx500RndR(0.25f, 0.45f), 0.34f, 1.0f, 200);
+                fx500FirePuff(pumpX488[pi], pumpY488[pi], fx500RndR(1.0f, k725Pool[54]),
+                              fx500RndR(-k725Pool[33], k725Pool[33]), fx500RndR(-k725Pool[33], k725Pool[33]), fx500RndR(1.0f, k725Pool[25]),
+                              fx500RndR(k725Pool[2], k725Pool[50]), k725Pool[55], 1.0f, 200);
             }
         }
     }
@@ -46245,88 +46288,88 @@ static void fx500Tick(float dt) {
         fx500DustAcc += 0.0f; // 595b: keine Staub-Bloecke mehr
         while (fx500DustAcc >= 1.0f) {
             fx500DustAcc -= 1.0f;
-            float side = fx500Rnd() < 0.5f ? -0.8f : 0.8f;
+            float side = fx500Rnd() < k725Pool[1] ? -k725Pool[56] : k725Pool[56];
             Fx500P *p = fx500New(FX500_PUFF);
-            p->x = bulliX - fwdx * 2.0f + rgtx * side; p->y = bulliY - fwdy * 2.0f + rgty * side;
-            p->z = 0.22f;
-            p->vx = -fwdx * 0.6f + fx500RndR(-0.3f, 0.3f); p->vy = -fwdy * 0.6f + fx500RndR(-0.3f, 0.3f);
-            p->vz = fx500RndR(0.2f, 0.55f);
-            p->life = fx500RndR(0.7f, 1.2f); p->size0 = 0.40f; p->size1 = 1.05f;
+            p->x = bulliX - fwdx * k725Pool[25] + rgtx * side; p->y = bulliY - fwdy * k725Pool[25] + rgty * side;
+            p->z = k725Pool[57];
+            p->vx = -fwdx * k725Pool[58] + fx500RndR(-k725Pool[33], k725Pool[33]); p->vy = -fwdy * k725Pool[58] + fx500RndR(-k725Pool[33], k725Pool[33]);
+            p->vz = fx500RndR(k725Pool[59], k725Pool[60]);
+            p->life = fx500RndR(k725Pool[51], k725Pool[61]); p->size0 = k725Pool[41]; p->size1 = k725Pool[62];
             p->cellA = 1; p->cellB = 1; p->r = 205; p->g = 185; p->b = 150;
-            p->alpha = 138; p->blend = 1; p->drag = 1.1f; p->rise = 0.15f;
-            p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-0.7f, 0.7f);
+            p->alpha = 138; p->blend = 1; p->drag = k725Pool[47]; p->rise = k725Pool[49];
+            p->rot = fx500RndR(0.0f, k725Pool[63]); p->rotV = fx500RndR(-k725Pool[51], k725Pool[51]);
         }
         fx500ExhAcc += 0.0f; // 595b: kein Auspuff-Blockquad mehr
         while (fx500ExhAcc >= 1.0f) {
             fx500ExhAcc -= 1.0f;
             Fx500P *p = fx500New(FX500_PUFF);
-            p->x = bulliX - fwdx * 2.3f + rgtx * 0.55f; p->y = bulliY - fwdy * 2.3f + rgty * 0.55f;
-            p->z = 0.38f;
-            p->vx = -fwdx * 1.1f + fx500RndR(-0.2f, 0.2f); p->vy = -fwdy * 1.1f + fx500RndR(-0.2f, 0.2f);
-            p->vz = fx500RndR(0.5f, 0.9f);
-            p->life = fx500RndR(0.5f, 0.9f); p->size0 = 0.15f; p->size1 = 0.55f;
+            p->x = bulliX - fwdx * k725Pool[64] + rgtx * k725Pool[60]; p->y = bulliY - fwdy * k725Pool[64] + rgty * k725Pool[60];
+            p->z = k725Pool[65];
+            p->vx = -fwdx * k725Pool[47] + fx500RndR(-k725Pool[59], k725Pool[59]); p->vy = -fwdy * k725Pool[47] + fx500RndR(-k725Pool[59], k725Pool[59]);
+            p->vz = fx500RndR(k725Pool[1], k725Pool[66]);
+            p->life = fx500RndR(k725Pool[1], k725Pool[66]); p->size0 = k725Pool[49]; p->size1 = k725Pool[60];
             p->cellA = 0; p->cellB = 1; p->r = 125; p->g = 125; p->b = 130;
-            p->alpha = 100; p->blend = 1; p->drag = 0.9f; p->rise = 0.3f;
-            p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-0.6f, 0.6f);
+            p->alpha = 100; p->blend = 1; p->drag = k725Pool[66]; p->rise = k725Pool[33];
+            p->rot = fx500RndR(0.0f, k725Pool[63]); p->rotV = fx500RndR(-k725Pool[58], k725Pool[58]);
         }
     }
     // 561b: Zuendzeit Totalschaden, Rauch (weiss->dunkel)/Flammen am Wagen, Wrack-Nachbrand, KI-Rauch
-    if (bulliCrashFuse561 > 0.0f) { bulliCrashFuse561 -= dt; if (bulliCrashFuse561 <= 0.0f && bulliCrashDmg >= 100.0f) crash561Explode(bulliX, bulliY); }
+    if (bulliCrashFuse561 > 0.0f) { bulliCrashFuse561 -= dt; if (bulliCrashFuse561 <= 0.0f && bulliCrashDmg >= k725Pool[67]) crash561Explode(bulliX, bulliY); }
     if (bulliCrashWreckT561 > 0) { static float wreckAcc561 = 0.0f; wreckAcc561 += dt; while (wreckAcc561 >= 1.0f) { wreckAcc561 -= 1.0f; if (bulliCrashWreckT561 > 0) bulliCrashWreckT561--; } }
-    if (bulliCrashDmg >= 25.0f || bulliCrashWreck561) {
+    if (bulliCrashDmg >= k725Pool[68] || bulliCrashWreck561) {
         float cfx561 = cosf(bulliYaw), cfy561 = sinf(bulliYaw), crx561 = -cfy561, cry561 = cfx561;
         static float crashSmokeAcc561  __attribute__((section(".bss")))= 0.0f, crashFireAcc561  __attribute__((section(".bss")))= 0.0f;
-        float srate561 = bulliCrashWreck561 ? 5.0f : (bulliCrashDmg >= 100.0f ? 11.0f : (bulliCrashDmg >= 65.0f ? 13.0f : 7.0f));
+        float srate561 = bulliCrashWreck561 ? k725Pool[29] : (bulliCrashDmg >= k725Pool[67] ? k725Pool[69] : (bulliCrashDmg >= k725Pool[70] ? k725Pool[71] : k725Pool[46]));
         crashSmokeAcc561 += dt * srate561;
         while (crashSmokeAcc561 >= 1.0f) {
             crashSmokeAcc561 -= 1.0f;
-            float seit561 = fx500Rnd() < 0.5f ? -0.55f : 0.55f;
-            int grey561 = (bulliCrashWreck561 || bulliCrashDmg >= 65.0f) ? 55 + (int)fx500RndR(0.0f, 30.0f) : 190 + (int)fx500RndR(0.0f, 25.0f); // 561b weiss -> dunkel
-            float sx561c = bulliX + cfx561 * 1.9f + crx561 * seit561 + fx500RndR(-0.2f, 0.2f);
-            float sy561c = bulliY + cfy561 * 1.9f + cry561 * seit561 + fx500RndR(-0.2f, 0.2f);
+            float seit561 = fx500Rnd() < k725Pool[1] ? -k725Pool[60] : k725Pool[60];
+            int grey561 = (bulliCrashWreck561 || bulliCrashDmg >= k725Pool[70]) ? 55 + (int)fx500RndR(0.0f, k725Pool[72]) : 190 + (int)fx500RndR(0.0f, k725Pool[68]); // 561b weiss -> dunkel
+            float sx561c = bulliX + cfx561 * k725Pool[73] + crx561 * seit561 + fx500RndR(-k725Pool[59], k725Pool[59]);
+            float sy561c = bulliY + cfy561 * k725Pool[73] + cry561 * seit561 + fx500RndR(-k725Pool[59], k725Pool[59]);
             float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
-            if (!drivingBulli && pdx561c * pdx561c + pdy561c * pdy561c < 1.44f) continue; // 561c kein Rauch-Quad durch die Figur
-            fx500SmokePuff(sx561c, sy561c, fx500RndR(1.35f, 1.9f),
-                           fx500RndR(-0.2f, 0.3f) - cfx561 * 1.1f, fx500RndR(-0.2f, 0.2f) - cfy561 * 1.1f, fx500RndR(1.3f, 2.1f),
-                           fx500RndR(1.8f, 3.0f), 0.32f, 1.6f, grey561, (bulliCrashDmg >= 65.0f || bulliCrashWreck561) ? 150 : 100); // 561c hoeher + ueber das Dach (von hinten sichtbar)
+            if (!drivingBulli && pdx561c * pdx561c + pdy561c * pdy561c < k725Pool[74]) continue; // 561c kein Rauch-Quad durch die Figur
+            fx500SmokePuff(sx561c, sy561c, fx500RndR(k725Pool[75], k725Pool[73]),
+                           fx500RndR(-k725Pool[59], k725Pool[33]) - cfx561 * k725Pool[47], fx500RndR(-k725Pool[59], k725Pool[59]) - cfy561 * k725Pool[47], fx500RndR(k725Pool[76], k725Pool[77]),
+                           fx500RndR(k725Pool[6], k725Pool[10]), k725Pool[78], k725Pool[9], grey561, (bulliCrashDmg >= k725Pool[70] || bulliCrashWreck561) ? 150 : 100); // 561c hoeher + ueber das Dach (von hinten sichtbar)
         }
-        bool brennt561 = (bulliCrashDmg >= 100.0f && !bulliCrashWreck561) || (bulliCrashWreck561 && bulliCrashWreckT561 > 0);
+        bool brennt561 = (bulliCrashDmg >= k725Pool[67] && !bulliCrashWreck561) || (bulliCrashWreck561 && bulliCrashWreckT561 > 0);
         if (brennt561) {
-            crashFireAcc561 += dt * (bulliCrashWreck561 ? 5.0f : 11.0f); // 561c dichter
+            crashFireAcc561 += dt * (bulliCrashWreck561 ? k725Pool[29] : k725Pool[69]); // 561c dichter
             while (crashFireAcc561 >= 1.0f) {
                 crashFireAcc561 -= 1.0f;
-                float seit561 = fx500Rnd() < 0.5f ? -0.55f : 0.55f;
-                float sx561c = bulliX + cfx561 * 1.9f + crx561 * seit561;
-                float sy561c = bulliY + cfy561 * 1.9f + cry561 * seit561;
+                float seit561 = fx500Rnd() < k725Pool[1] ? -k725Pool[60] : k725Pool[60];
+                float sx561c = bulliX + cfx561 * k725Pool[73] + crx561 * seit561;
+                float sy561c = bulliY + cfy561 * k725Pool[73] + cry561 * seit561;
                 float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
-                if (!drivingBulli && pdx561c * pdx561c + pdy561c * pdy561c < 1.44f) continue; // 561c
-                fx500FirePuff(sx561c, sy561c, fx500RndR(1.25f, 1.7f),
-                              fx500RndR(-0.2f, 0.2f), fx500RndR(-0.2f, 0.2f), fx500RndR(1.6f, 2.6f),
-                              fx500RndR(0.45f, 0.85f), 0.38f, 1.15f, 255); // 561c hoeher/groesser/langer
+                if (!drivingBulli && pdx561c * pdx561c + pdy561c * pdy561c < k725Pool[74]) continue; // 561c
+                fx500FirePuff(sx561c, sy561c, fx500RndR(k725Pool[79], k725Pool[48]),
+                              fx500RndR(-k725Pool[59], k725Pool[59]), fx500RndR(-k725Pool[59], k725Pool[59]), fx500RndR(k725Pool[9], k725Pool[80]),
+                              fx500RndR(k725Pool[50], k725Pool[81]), k725Pool[65], k725Pool[82], 255); // 561c hoeher/groesser/langer
                 Fx500P *gl561c = fx500New(FX500_PUFF); // 561c Glutkern an der Haube
-                gl561c->x = sx561c; gl561c->y = sy561c; gl561c->z = fx500RndR(1.15f, 1.45f);
-                gl561c->vx = 0.0f; gl561c->vy = 0.0f; gl561c->vz = fx500RndR(0.6f, 1.2f);
-                gl561c->life = fx500RndR(0.25f, 0.4f); gl561c->size0 = 0.55f; gl561c->size1 = 1.35f;
+                gl561c->x = sx561c; gl561c->y = sy561c; gl561c->z = fx500RndR(k725Pool[82], k725Pool[83]);
+                gl561c->vx = 0.0f; gl561c->vy = 0.0f; gl561c->vz = fx500RndR(k725Pool[58], k725Pool[61]);
+                gl561c->life = fx500RndR(k725Pool[2], k725Pool[41]); gl561c->size0 = k725Pool[60]; gl561c->size1 = k725Pool[75];
                 gl561c->cellA = 10; gl561c->r = 255; gl561c->g = 165; gl561c->b = 70; gl561c->alpha = 220; gl561c->blend = 1;
-                gl561c->drag = 1.2f; gl561c->rise = 0.5f;
-                gl561c->rot = fx500RndR(0.0f, 6.2831853f); gl561c->rotV = fx500RndR(-2.0f, 2.0f);
+                gl561c->drag = k725Pool[61]; gl561c->rise = k725Pool[1];
+                gl561c->rot = fx500RndR(0.0f, k725Pool[63]); gl561c->rotV = fx500RndR(-k725Pool[25], k725Pool[25]);
             }
         }
     }
     { static float kiSmokeAcc561 = 0.0f; static int kiRot561 = 0; // 561b KI-Wagen dunkler Rauch ab schwer (rotierend)
-      kiSmokeAcc561 += dt * 6.0f;
+      kiSmokeAcc561 += dt * k725Pool[26];
       if (kiSmokeAcc561 >= 1.0f && numTrafficCars > 0) {
           kiSmokeAcc561 = 0.0f;
           for (int k561 = 0; k561 < numTrafficCars; k561++) {
               int ci561 = (kiRot561 + k561) % numTrafficCars; kiRot561 = ci561 + 1;
               TrafficCar &cc561 = trafficCars[ci561];
-              if (cc561.crashDmg < 65.0f || ci561 == stolenCarIdx) continue;
+              if (cc561.crashDmg < k725Pool[70] || ci561 == stolenCarIdx) continue;
               float ddx561 = cc561.x - playerX, ddy561 = cc561.y - playerY;
-              if (ddx561 * ddx561 + ddy561 * ddy561 > 900.0f) continue;
+              if (ddx561 * ddx561 + ddy561 * ddy561 > k725Pool[18]) continue;
               float fx561 = cosf(cc561.angle), fy561 = sinf(cc561.angle);
-              fx500SmokePuff(cc561.x + fx561 * 1.9f, cc561.y + fy561 * 1.9f, fx500RndR(1.0f, 1.4f),
-                             fx500RndR(-0.2f, 0.3f), fx500RndR(-0.2f, 0.2f), fx500RndR(0.7f, 1.2f),
-                             fx500RndR(1.6f, 2.6f), 0.25f, 1.05f, 55 + (int)fx500RndR(0.0f, 30.0f), 135);
+              fx500SmokePuff(cc561.x + fx561 * k725Pool[73], cc561.y + fy561 * k725Pool[73], fx500RndR(1.0f, k725Pool[84]),
+                             fx500RndR(-k725Pool[59], k725Pool[33]), fx500RndR(-k725Pool[59], k725Pool[59]), fx500RndR(k725Pool[51], k725Pool[61]),
+                             fx500RndR(k725Pool[9], k725Pool[80]), k725Pool[2], k725Pool[62], 55 + (int)fx500RndR(0.0f, k725Pool[72]), 135);
               break;
           }
       }
@@ -46334,25 +46377,25 @@ static void fx500Tick(float dt) {
     // Regen (Wetterzustand 2): Spritzringe am Boden + fallende Striche.
     if (weatherState == 2 && weatherBlend608 <= kRegen608[41] && !playerInHall() && !insideEnterableBuilding(playerX, playerY, 0)) { // 608b: FX500-Regen aus, sobald emitRain608 aktiv (Blend-Gate wie dort); 608: LAB-Halle innen trocken
         float cx = drivingBulli ? bulliX : playerX, cy = drivingBulli ? bulliY : playerY;
-        fx500RainAcc += dt * 15.0f;
+        fx500RainAcc += dt * k725Pool[85];
         while (fx500RainAcc >= 1.0f) {
             fx500RainAcc -= 1.0f;
-            float a = fx500RndR(0.0f, 6.2831853f), rad = sqrtf(fx500Rnd()) * 9.0f;
+            float a = fx500RndR(0.0f, k725Pool[63]), rad = sqrtf(fx500Rnd()) * k725Pool[86];
             Fx500P *p = fx500New(FX500_GROUND); // r2: flache Scheibe am Boden, kein senkrechtes Billboard (blauer Fleck)
-            p->x = cx + cosf(a) * rad; p->y = cy + sinf(a) * rad; p->z = 0.06f;
-            p->life = 0.35f; p->size0 = 0.10f; p->size1 = 0.40f;
+            p->x = cx + cosf(a) * rad; p->y = cy + sinf(a) * rad; p->z = k725Pool[87];
+            p->life = k725Pool[40]; p->size0 = k725Pool[88]; p->size1 = k725Pool[41];
             p->cellA = 8; p->r = 175; p->g = 200; p->b = 225; p->alpha = 125; p->blend = 1;
         }
-        fx500StreakAcc += dt * 11.0f;
+        fx500StreakAcc += dt * k725Pool[69];
         while (fx500StreakAcc >= 1.0f) {
             fx500StreakAcc -= 1.0f;
-            float a = fx500RndR(0.0f, 6.2831853f), rad = 2.0f + sqrtf(fx500Rnd()) * 5.0f; // r2: Striche erst ab 2 m um den Spieler
+            float a = fx500RndR(0.0f, k725Pool[63]), rad = k725Pool[25] + sqrtf(fx500Rnd()) * k725Pool[29]; // r2: Striche erst ab 2 m um den Spieler
             Fx500P *p = fx500New(FX500_PUFF);
-            p->x = cx + cosf(a) * rad; p->y = cy + sinf(a) * rad; p->z = fx500RndR(3.2f, 5.2f);
-            p->vx = -1.1f; p->vy = 0.0f; p->vz = -7.5f;
-            p->life = 0.55f; p->size0 = 0.16f; p->size1 = 0.16f; p->aspect = 3.0f;
+            p->x = cx + cosf(a) * rad; p->y = cy + sinf(a) * rad; p->z = fx500RndR(k725Pool[45], k725Pool[89]);
+            p->vx = -k725Pool[47]; p->vy = 0.0f; p->vz = -k725Pool[90];
+            p->life = k725Pool[60]; p->size0 = k725Pool[17]; p->size1 = k725Pool[17]; p->aspect = k725Pool[10];
             p->cellA = 11; p->r = 168; p->g = 198; p->b = 232; p->alpha = 85; p->blend = 1;
-            p->rot = 0.16f;
+            p->rot = k725Pool[17];
         }
     }
 }
@@ -46375,17 +46418,17 @@ static void fx500ApplyFlashes500() {
     for (int f = 0; f < 2; f++) {
         if (fx500Flashes[f].t <= 0.0f || fx500Flashes[f].dur <= 0.0f) continue;
         // Unter 30% Restintensitaet ist der Blitz unsichtbar; Schleife sparen.
-        if (fx500Flashes[f].inten * (fx500Flashes[f].t / fx500Flashes[f].dur) < 0.3f) continue;
+        if (fx500Flashes[f].inten * (fx500Flashes[f].t / fx500Flashes[f].dur) < k725Pool[33]) continue;
         float pos[3] = {fx500Flashes[f].x, fx500Flashes[f].y, fx500Flashes[f].z};
         toView(pos, fv[f]);
-        if (fv[f][2] > 0.16f) on[f] = true;
+        if (fv[f][2] > k725Pool[17]) on[f] = true;
     }
     if (!on[0] && !on[1]) return;
     const float invFocal = 1.0f / kFocal;
     for (int i = 0; i < numCpuTris; i++) {
         CpuTri &tr = cpuTris[i];
         float dep = tr.depth;
-        if (dep < 0.16f) continue;
+        if (dep < k725Pool[17]) continue;
         // Tiefen-Vor reject zuerst (nur dep noetig): die meisten fernen
         // Dreiecke fallen hier raus, Centroid wird gar nicht gerechnet.
         bool nearAny = false;
@@ -46396,10 +46439,10 @@ static void fx500ApplyFlashes500() {
         }
         if (!nearAny) continue;
         // 497-PKTINT (ab V27): px/py int = sx*16+32768 statt sx/sy float.
-        float msx = ((tr.px[0] - 32768) + (tr.px[1] - 32768) + (tr.px[2] - 32768)) * (1.0f / 48.0f);
-        float msy = ((tr.py[0] - 32768) + (tr.py[1] - 32768) + (tr.py[2] - 32768)) * (1.0f / 48.0f);
-        float cx = (msx - 320.0f) * dep * invFocal;
-        float cy = (224.0f - msy) * dep * invFocal;
+        float msx = ((tr.px[0] - 32768) + (tr.px[1] - 32768) + (tr.px[2] - 32768)) * (1.0f / k725Pool[154]);
+        float msy = ((tr.py[0] - 32768) + (tr.py[1] - 32768) + (tr.py[2] - 32768)) * (1.0f / k725Pool[154]);
+        float cx = (msx - k725Pool[146]) * dep * invFocal;
+        float cy = (k725Pool[147] - msy) * dep * invFocal;
         float addR = 0.0f, addG = 0.0f, addB = 0.0f;
         for (int f = 0; f < 2; f++) {
             if (!on[f]) continue;
@@ -46411,12 +46454,12 @@ static void fx500ApplyFlashes500() {
             if (d2 >= rad * rad) continue;
             float k = fx500Flashes[f].inten * (fx500Flashes[f].t / fx500Flashes[f].dur)
                     * (1.0f - sqrtf(d2) / rad);
-            addR += 150.0f * k; addG += 98.0f * k; addB += 44.0f * k;
+            addR += k725Pool[155] * k; addG += k725Pool[156] * k; addB += k725Pool[157] * k;
         }
-        if (addR <= 0.5f) continue;
+        if (addR <= k725Pool[1]) continue;
         for (int k2 = 0; k2 < 3; k2++) { // 561c: Falloff je Vertex statt Centroid (keine harten Dreieckskanten, z. B. blaue Dreiecke auf dem Hemd)
-            float vsx = (float)(tr.px[k2] - 32768) * (1.0f / 16.0f), vsy = (float)(tr.py[k2] - 32768) * (1.0f / 16.0f);
-            float vcx = (vsx - 320.0f) * dep * invFocal, vcy = (224.0f - vsy) * dep * invFocal;
+            float vsx = (float)(tr.px[k2] - 32768) * (1.0f / k725Pool[36]), vsy = (float)(tr.py[k2] - 32768) * (1.0f / k725Pool[36]);
+            float vcx = (vsx - k725Pool[146]) * dep * invFocal, vcy = (k725Pool[147] - vsy) * dep * invFocal;
             float vR = 0.0f, vG = 0.0f, vB = 0.0f;
             for (int f = 0; f < 2; f++) {
                 if (!on[f]) continue;
@@ -46427,9 +46470,9 @@ static void fx500ApplyFlashes500() {
                 float d2 = dx * dx + dy * dy + dz * dz;
                 if (d2 >= rad * rad) continue;
                 float k = fx500Flashes[f].inten * (fx500Flashes[f].t / fx500Flashes[f].dur) * (1.0f - sqrtf(d2) / rad);
-                vR += 150.0f * k; vG += 98.0f * k; vB += 44.0f * k;
+                vR += k725Pool[155] * k; vG += k725Pool[156] * k; vB += k725Pool[157] * k;
             }
-            if (tr.tex >= 0) { vR *= 0.55f; vG *= 0.55f; vB *= 0.55f; } // Modulation skaliert
+            if (tr.tex >= 0) { vR *= k725Pool[60]; vG *= k725Pool[60]; vB *= k725Pool[60]; } // Modulation skaliert
             int v;
             v = tr.cv[k2][0] + (int)vR; tr.cv[k2][0] = (uint8)(v > 255 ? 255 : v);
             v = tr.cv[k2][1] + (int)vG; tr.cv[k2][1] = (uint8)(v > 255 ? 255 : v);
@@ -46505,20 +46548,20 @@ static void fx500Emit500(qword_t **pq) {
             if (af < 0.0f) af = 0.0f; else if (af > 1.0f) af = 1.0f;
             float ease = 1.0f - (1.0f - af) * (1.0f - af);
             float size = p.size0 + (p.size1 - p.size0) * ease;
-            if (p.kind == FX500_FIRE && af > 0.35f) size *= 1.0f - (af - 0.35f) * 0.55f;
-            float fadeInT = p.kind == FX500_PUFF ? 0.22f : 0.07f;
+            if (p.kind == FX500_FIRE && af > k725Pool[40]) size *= 1.0f - (af - k725Pool[40]) * k725Pool[60];
+            float fadeInT = p.kind == FX500_PUFF ? k725Pool[57] : k725Pool[103];
             float fi = fminf(1.0f, p.age / fadeInT);
-            float fo = af > 0.6f ? (1.0f - af) / 0.4f : 1.0f;
-            int alpha = (int)(p.alpha * fi * fo * fo * 0.5f + p.alpha * fi * fo * 0.5f);
+            float fo = af > k725Pool[58] ? (1.0f - af) / k725Pool[41] : 1.0f;
+            int alpha = (int)(p.alpha * fi * fo * fo * k725Pool[1] + p.alpha * fi * fo * k725Pool[1]);
             if (alpha < 2) continue;
             int aGs = alpha * 128 / 255;
             if (aGs > 128) aGs = 128;
             int cell = p.cellA;
-            if (p.cellC >= 0 && af > 0.66f) cell = p.cellC;
-            else if (p.cellB >= 0 && af > 0.33f) cell = p.cellB;
+            if (p.cellC >= 0 && af > k725Pool[143]) cell = p.cellC;
+            else if (p.cellB >= 0 && af > k725Pool[144]) cell = p.cellB;
             int col = cell & 3, row = cell >> 2;
-            float u0 = col * 0.25f + 0.004f, u1 = (col + 1) * 0.25f - 0.004f;
-            float v0 = row * 0.25f + 0.004f, v1 = (row + 1) * 0.25f - 0.004f;
+            float u0 = col * k725Pool[2] + k725Pool[145], u1 = (col + 1) * k725Pool[2] - k725Pool[145];
+            float v0 = row * k725Pool[2] + k725Pool[145], v1 = (row + 1) * k725Pool[2] - k725Pool[145];
             int rGs = p.r >> 1, gGs = p.g >> 1, bGs = p.b >> 1;
             float cornersV[4][3];
             float cuv[4][2];
@@ -46530,13 +46573,13 @@ static void fx500Emit500(qword_t **pq) {
                 for (int k2 = 0; k2 < 4; k2++) {
                     float wp[3] = {wx[k2], wy[k2], p.z};
                     toView(wp, cornersV[k2]);
-                    if (cornersV[k2][2] < 0.22f) ok = false;
+                    if (cornersV[k2][2] < k725Pool[57]) ok = false;
                     cuv[k2][0] = u0 + (u1 - u0) * su[k2];
                     cuv[k2][1] = v0 + (v1 - v0) * sv[k2];
                 }
             } else {
                 float cz = fx500View500[i][2];
-                if (cz < 0.25f) continue;
+                if (cz < k725Pool[2]) continue;
                 float cr = cosf(p.rot), sr = sinf(p.rot);
                 float w = size, h = size * p.aspect;
                 const float ox4[4] = {-w, w, w, -w}, oy4[4] = {h, h, -h, -h}; // TL TR BR BL
@@ -46555,15 +46598,15 @@ static void fx500Emit500(qword_t **pq) {
             float ssx[4], ssy[4], sq[4];
             for (int k2 = 0; k2 < 4; k2++) {
                 float inv = 1.0f / cornersV[k2][2];
-                ssx[k2] = 320.0f + kFocal * cornersV[k2][0] * inv;
-                ssy[k2] = 224.0f - kFocal * cornersV[k2][1] * inv;
+                ssx[k2] = k725Pool[146] + kFocal * cornersV[k2][0] * inv;
+                ssy[k2] = k725Pool[147] - kFocal * cornersV[k2][1] * inv;
                 sq[k2] = inv;
             }
             float mnx = fminf(fminf(ssx[0], ssx[1]), fminf(ssx[2], ssx[3]));
             float mxx = fmaxf(fmaxf(ssx[0], ssx[1]), fmaxf(ssx[2], ssx[3]));
             float mny = fminf(fminf(ssy[0], ssy[1]), fminf(ssy[2], ssy[3]));
             float mxy = fmaxf(fmaxf(ssy[0], ssy[1]), fmaxf(ssy[2], ssy[3]));
-            if (mxx < -8.0f || mnx > 648.0f || mxy < -8.0f || mny > 456.0f) continue;
+            if (mxx < -k725Pool[14] || mnx > k725Pool[148] || mxy < -k725Pool[14] || mny > k725Pool[149]) continue;
             if (pktFull) break;
             // Reserve je Quad: 22 Qwords (18 Daten + Puffer fuer Start/Ende).
             qword_t *cur = primOpen ? (qword_t *)(pktStart + (int)(((const char *)dw - (const char *)pktStart) >> 4)) : *pq;
@@ -46587,8 +46630,8 @@ static void fx500Emit500(qword_t **pq) {
                 float q = sq[c];
                 *dw++ = GIF_SET_RGBAQ(rGs, gGs, bGs, aGs, floatBits(q));
                 *dw++ = GIF_SET_ST(floatBits(cuv[c][0] * q), floatBits(cuv[c][1] * q));
-                *dw++ = GIF_SET_XYZ((int)((ssx[c] + 2048.0f) * 16.0f),
-                                     (int)((ssy[c] + 2048.0f) * 16.0f),
+                *dw++ = GIF_SET_XYZ((int)((ssx[c] + k725Pool[150]) * k725Pool[36]),
+                                     (int)((ssy[c] + k725Pool[150]) * k725Pool[36]),
                                      (int)gsZFromInvZ(q));
             }
         }
@@ -46741,7 +46784,7 @@ static int p504NpcStep(int i, Npc *n) {
 static int p504WalkerStep(int i, Walker *w) {
     (void)i;
     float dx = playerX - w->x, dy = playerY - w->y;
-    if (dx * dx + dy * dy < 900.0f) return 1;
+    if (dx * dx + dy * dy < k725Pool[18]) return 1;
     return 2;
 }
 static bool p504DorfPose(int i, float x, float y) {
@@ -48818,19 +48861,19 @@ static int radarOsmRoads444(qword_t **pq) {
     float syaw444 = radarSin474; // 598 (592c): Kamera-Gier wie Punkte/Route (vorher playerYaw: Strassen liefen beim Umschauen schief)
     float cyaw444 = radarCos474;
     int drawn444 = 0;
-    float rad2_598 = 70.0f * 70.0f;
+    float rad2_598 = k725Pool[21] * k725Pool[21];
     { // 598 (592c): Sichtradius aus Kandidatenzahl - naechste Strassen bleiben immer, ferne blenden ruhig aus (statt 40er-Kappe in Tabellenreihenfolge = Flackern)
         int cnt598 = 0;
-        StreetIter477 itC598(playerX - 70.0f, playerY - 70.0f, playerX + 70.0f, playerY + 70.0f);
+        StreetIter477 itC598(playerX - k725Pool[21], playerY - k725Pool[21], playerX + k725Pool[21], playerY + k725Pool[21]);
         const OsmRoadSeg *sgC598;
         while ((sgC598 = itC598.next()) != 0) {
             if (sgC598->klasse < 0 || sgC598->klasse > 3) continue;
-            if ((sgC598->x1 < playerX - 70.0f && sgC598->x2 < playerX - 70.0f) ||
-                (sgC598->x1 > playerX + 70.0f && sgC598->x2 > playerX + 70.0f) ||
-                (sgC598->y1 < playerY - 70.0f && sgC598->y2 < playerY - 70.0f) ||
-                (sgC598->y1 > playerY + 70.0f && sgC598->y2 > playerY + 70.0f))
+            if ((sgC598->x1 < playerX - k725Pool[21] && sgC598->x2 < playerX - k725Pool[21]) ||
+                (sgC598->x1 > playerX + k725Pool[21] && sgC598->x2 > playerX + k725Pool[21]) ||
+                (sgC598->y1 < playerY - k725Pool[21] && sgC598->y2 < playerY - k725Pool[21]) ||
+                (sgC598->y1 > playerY + k725Pool[21] && sgC598->y2 > playerY + k725Pool[21]))
                 continue;
-            float mx598 = (sgC598->x1 + sgC598->x2) * 0.5f - playerX, my598 = (sgC598->y1 + sgC598->y2) * 0.5f - playerY;
+            float mx598 = (sgC598->x1 + sgC598->x2) * k725Pool[1] - playerX, my598 = (sgC598->y1 + sgC598->y2) * k725Pool[1] - playerY;
             if (mx598 * mx598 + my598 * my598 < rad2_598) cnt598++;
         }
         if (cnt598 > 48) rad2_598 = rad2_598 * ((float)48 / (float)cnt598);
@@ -48839,12 +48882,12 @@ static int radarOsmRoads444(qword_t **pq) {
     while (drawn444<64) { // 598 Budget 64 innerhalb des ruhigen Sichtradius (nur echte OSM-Strassen aus 596, kein Handnetz/ClipCore)
         const OsmRoadSeg *sg=it477.next(); if (!sg) break;
         if (sg->klasse < 0 || sg->klasse > 3) continue;
-        if ((sg->x1 < playerX - 70.0f && sg->x2 < playerX - 70.0f) ||
-            (sg->x1 > playerX + 70.0f && sg->x2 > playerX + 70.0f) ||
-            (sg->y1 < playerY - 70.0f && sg->y2 < playerY - 70.0f) ||
-            (sg->y1 > playerY + 70.0f && sg->y2 > playerY + 70.0f))
+        if ((sg->x1 < playerX - k725Pool[21] && sg->x2 < playerX - k725Pool[21]) ||
+            (sg->x1 > playerX + k725Pool[21] && sg->x2 > playerX + k725Pool[21]) ||
+            (sg->y1 < playerY - k725Pool[21] && sg->y2 < playerY - k725Pool[21]) ||
+            (sg->y1 > playerY + k725Pool[21] && sg->y2 > playerY + k725Pool[21]))
             continue;
-        { float mx598 = (sg->x1 + sg->x2) * 0.5f - playerX, my598 = (sg->y1 + sg->y2) * 0.5f - playerY;
+        { float mx598 = (sg->x1 + sg->x2) * k725Pool[1] - playerX, my598 = (sg->y1 + sg->y2) * k725Pool[1] - playerY;
           if (mx598 * mx598 + my598 * my598 > rad2_598) continue; } // 598 ruhiger Radius
         float dxa = sg->x1 - playerX;
         float dya = sg->y1 - playerY;
@@ -48854,11 +48897,11 @@ static int radarOsmRoads444(qword_t **pq) {
         float ay = kRadarCY - (dxa * cyaw444 + dya * syaw444) * kRadarScale;
         float bx = kRadarCX + (dxb * syaw444 - dyb * cyaw444) * kRadarScale;
         float by = kRadarCY - (dxb * cyaw444 + dyb * syaw444) * kRadarScale;
-        float hw444 = roadW444[sg->klasse] * 0.5f * kRadarScale;
-        float rx0 = 20.0f + hw444; // 480-HUD
-        float ry0 = 344.0f + hw444; // 480-HUD
-        float rx1 = 104.0f - hw444; // 480-HUD
-        float ry1 = 428.0f - hw444; // 480-HUD
+        float hw444 = roadW444[sg->klasse] * k725Pool[1] * kRadarScale;
+        float rx0 = k725Pool[12] + hw444; // 480-HUD
+        float ry0 = k725Pool[22] + hw444; // 480-HUD
+        float rx1 = k725Pool[23] - hw444; // 480-HUD
+        float ry1 = k725Pool[24] - hw444; // 480-HUD
         float ddx = bx - ax;
         float ddy = by - ay;
         float p444[4];
@@ -48892,7 +48935,7 @@ static int radarOsmRoads444(qword_t **pq) {
         float exx = cx1 - cx0;
         float eyy = cy1 - cy0;
         float len444 = sqrtf(exx * exx + eyy * eyy);
-        if (len444 < 2.0f) continue;
+        if (len444 < k725Pool[25]) continue;
         float px444 = -eyy / len444 * hw444;
         float py444 = exx / len444 * hw444;
         int r444 = 142;
@@ -49322,19 +49365,19 @@ static void mapLine458(qword_t **pq, float ax, float ay, float bx, float by,
     if (!mapClip458(&ax, &ay, &bx, &by, x0, y0, x1, y1)) return;
     float dx = bx - ax, dy = by - ay;
     float len = sqrtf(dx * dx + dy * dy);
-    if (len < 0.5f) return;
-    float px = -dy / len * w * 0.5f, py = dx / len * w * 0.5f;
+    if (len < k725Pool[1]) return;
+    float px = -dy / len * w * k725Pool[1], py = dx / len * w * k725Pool[1];
     emitPacketTri(pq, ax + px, ay + py, bx + px, by + py, ax - px, ay - py, r, g, b);
     emitPacketTri(pq, bx + px, by + py, bx - px, by - py, ax - px, ay - py, r, g, b);
 }
 static void mapProj458(float wx, float wy, float cx, float cy, float scale,
                        float x0, float y0, float *sx, float *sy) {
-    *sx = x0 + kPauseMapPlotW458 * 0.5f + (wx - cx) * scale;
-    *sy = y0 + kPauseMapPlotH458 * 0.5f - (wy - cy) * scale;
+    *sx = x0 + kPauseMapPlotW458 * k725Pool[1] + (wx - cx) * scale;
+    *sy = y0 + kPauseMapPlotH458 * k725Pool[1] - (wy - cy) * scale;
 }
 static void mapDot458(qword_t **pq, float sx, float sy, float size,
                       int r, int g, int b) {
-    emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
+    emitScreenQuad(pq, sx - size * k725Pool[1], sy - size * k725Pool[1], size, size, r, g, b);
 }
 static const char *mapWind458(float yaw) {
     static const char *kWind458[8] = {"OST", "NORDOST", "NORD", "NORDWEST",
@@ -50248,7 +50291,7 @@ static void part490(float x,float y,float z,float w,float d,float h,RGBA col,flo
     CpuBox b={};
     b.cen[0]=x; b.cen[1]=y; b.cen[2]=z;
     b.ax0[0]=b.ax1[1]=cosf(yaw); b.ax0[1]=sinf(yaw); b.ax1[0]=-b.ax0[1]; b.ax2[2]=1;
-    b.hx=w*.5f; b.hy=d*.5f; b.hz=h*.5f; b.rad=sqrtf(w*w+d*d+h*h)*.5f;
+    b.hx=w*k725Pool[1]; b.hy=d*k725Pool[1]; b.hz=h*k725Pool[1]; b.rad=sqrtf(w*w+d*d+h*h)*k725Pool[1];
     b.texTop=b.texSide=-1; b.col=b.colB=col; b.glow=glow;
     if(cpuBoxVisible(&b)) emitCpuBox(&b);
 }
@@ -56602,16 +56645,20 @@ static void __attribute__((noinline)) tor684Dress() {
     float blx684 = cx684 - fu684 * k684[18], bly684 = cy684 - fv684 * k684[18]; // 713: Ballmitte unveraendert aus k684 (706-Versatz wandert mit)
     if (!(torCol684 & 4)) { addCollisionBox(blx684, bly684, k684[70], k684[70]); torCol684 |= 4; }
     RGBA schwarz684 = makeColor(24, 24, 28);
-    float bywA684 = k684[17] + k713[58], bywB684 = k684[17] + k713[59], bywC684 = k684[17] + k713[60]; // 713: drei Ueberlagerte Kuben, je um Yaw-Schritt gedreht
-    box610(blx684, bly684, k684[26] * k684[2], k684[26], k684[26], k684[26], weiss684, bywA684); // 713: Ball-Kubus A weiss (0,44)
-    box610(blx684, bly684, k713[56] * k684[2], k713[56], k713[56], k713[56], weiss684, bywB684); // 713: Ball-Kubus B gedreht
-    box610(blx684, bly684, k713[57] * k684[2], k713[57], k713[57], k713[57], weiss684, bywC684); // 713: Ball-Kubus C gedreht
-    box610(blx684, bly684, k684[26] + k713[62] * k684[2] - k713[65], k713[61], k713[61], k713[62], schwarz684, bywA684); // 713: Fleck oben, eingelassen und vorragend
-    float bpd684 = k684[26] * k684[2] + k713[76]; // 713: Seitenfleck-Abstand ab Ballmitte
-    box610(blx684 - fu684 * bpd684, bly684 - fv684 * bpd684, k684[26] * k684[2], k713[64], k713[63], k713[63], schwarz684, k684[17]); // 713: Fleck Mundseite
-    box610(blx684 + fu684 * bpd684, bly684 + fv684 * bpd684, k684[26] * k684[2], k713[64], k713[63], k713[63], schwarz684, k684[17]); // 713: Fleck Rueckseite
-    box610(blx684 - vu684 * bpd684, bly684 - vv684 * bpd684, k684[26] * k684[2], k713[63], k713[64], k713[63], schwarz684, k684[17]); // 713: Fleck Seite minus-v
-    box610(blx684 + vu684 * bpd684, bly684 + vv684 * bpd684, k684[26] * k684[2], k713[63], k713[64], k713[63], schwarz684, k684[17]); // 713: Fleck Seite plus-v
+    float blz684 = k684[0]; // 725: Ball-Schicht-Unterkante ab z=0 (Bodenkontakt, Mitte aus k684 intakt)
+    for (int li725 = 0; li725 < 5; li725++) { // 725: 5 abgestufte Schichten, Hoehensumme = k684[26] (0,44) wie 713-Kuben
+        float lh725 = k713[77 + li725];
+        float lz725 = blz684 + lh725 * k684[2];
+        box610(blx684, bly684, lz725, k713[82 + li725], k713[87 + li725], lh725, weiss684, k684[17]); // 725: Ball-Schicht Querbalken weiss (Oktogon-Fuss)
+        box610(blx684, bly684, lz725, k713[87 + li725], k713[82 + li725], lh725, weiss684, k684[17]); // 725: Ball-Schicht Laengsbalken weiss (Oktogon-Fuss)
+        blz684 += lh725;
+    }
+    box610(blx684, bly684, k684[26] + k713[62] * k684[2] - k713[65], k713[61], k713[61], k713[62], schwarz684, k684[17]); // 725: Fleck oben auf oberster Schicht (713-Mass)
+    float bpd684 = k713[96]; // 725: Seitenfleck-Mittenabstand ab Ballmitte (Aequator-Schicht buendig eingelassen)
+    box610(blx684 - fu684 * bpd684, bly684 - fv684 * bpd684, k684[26] * k684[2], k713[94], k713[92], k713[93], schwarz684, k684[17]); // 725: Fleck Mundseite
+    box610(blx684 + fu684 * bpd684, bly684 + fv684 * bpd684, k684[26] * k684[2], k713[94], k713[92], k713[93], schwarz684, k684[17]); // 725: Fleck Rueckseite
+    box610(blx684 - vu684 * bpd684, bly684 - vv684 * bpd684, k684[26] * k684[2], k713[92], k713[94], k713[93], schwarz684, k684[17]); // 725: Fleck Seite minus-v
+    box610(blx684 + vu684 * bpd684, bly684 + vv684 * bpd684, k684[26] * k684[2], k713[92], k713[94], k713[93], schwarz684, k684[17]); // 725: Fleck Seite plus-v
 }
 static void __attribute__((noinline)) fitness684Dress() {
     float cx684 = k684[28], cy684 = k684[29], yaw684 = k684[30];
@@ -56916,6 +56963,10 @@ static void __attribute__((noinline)) blumen685Dress() {
     box610(cx685, cy685 + t685[66], t685[67], t685[62], t685[70], t685[69], holz685, t685[0]); // Lehnenplanke 1
     box610(cx685, cy685 + t685[66], t685[68], t685[62], t685[70], t685[69], holz685, t685[0]); // Lehnenplanke 2
 }
+// 725 FIX1: Westweg-Block vom LAB-Pad-Cull entkoppelt (eigener cull670 am Westweg);
+// Bordsteine beidseitig wie LAB-Hauptweg (k715[20]/[25]/[41]). Ursache unsichtbar:
+// der alte Early-Return am LAB-Vorhofpad (60-m-Cull, ~900 m vom Westweg) liess
+// die Westweg-Box von Westdorf aus nie rendern (V106-Audit Bild 06).
 static int cull723(float x723, float y723) {
     float dx723 = x723 - viewEye[0], dy723 = y723 - viewEye[1];
     return dx723 * dx723 + dy723 * dy723 > k723[3];
@@ -57033,25 +57084,49 @@ static void __attribute__((noinline)) emit723Dressing() {
 // brett690 (-67,8) mit flagge690 (-66,17) entlang x=-66.5.
 static void __attribute__((noinline)) emit715Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
-    float px715, py715;
-    lab522World(0.0f, k715[30], px715, py715); // Vorhofpad-Mitte lokal (0,-14)
-    if (cull670(px715, py715)) return;
-    float yaw715 = k715[37] - atan2f(kLab522C, kLab522S); // LAB-Lokalachse -v in Weltkoordinaten (kein neg. const -> kein neues .lit4)
     RGBA weg715 = makeColor(154, 144, 122);
     RGBA pad715 = makeColor(138, 130, 112);
     RGBA bord715 = makeColor(176, 174, 166);
-    float wx715, wy715;
-    lab522World(0.0f, k715[28], wx715, wy715); // Hauptweg-Mitte lokal (0,-20.6)
-    box610(wx715, wy715, k715[18] * k681[2], k715[22], k715[23], k715[18], weg715, yaw715); // Hauptweg Tuer->Vorhof->Kiesweg
-    float cx715, cy715;
-    lab522World(k715[24], k715[28], cx715, cy715);
-    box610(cx715, cy715, k715[20] * k681[2], k715[22], k715[25], k715[20], bord715, yaw715); // Bordstein Ostseite
-    lab522World(-k715[24], k715[28], cx715, cy715);
-    box610(cx715, cy715, k715[20] * k681[2], k715[22], k715[25], k715[20], bord715, yaw715); // Bordstein Westseite
-    box610(px715, py715, k715[19] * k681[2], k715[26], k715[27], k715[19], pad715, yaw715); // Vorhofpad
-    lab522World(0.0f, k715[29] - k715[38], cx715, cy715);
-    box610(cx715, cy715, k715[21] * k681[2], k715[39], k715[40], k715[21], pad715, yaw715); // Tuerstufe vor der SE-Luecke
-    box610(k715[34], k715[35], k715[33] * k681[2], k715[31], k715[32], k715[33], weg715, k715[36]); // West-Rasen-Weg brett690<->flagge690
+    float px715, py715;
+    lab522World(0.0f, k715[30], px715, py715); // Vorhofpad-Mitte lokal (0,-14)
+    if (!cull670(px715, py715)) { // 725: LAB-Block (eigener Cull, kein Early-Return mehr)
+        float yaw715 = k715[37] - atan2f(kLab522C, kLab522S); // LAB-Lokalachse -v in Weltkoordinaten (kein neg. const -> kein neues .lit4)
+        float wx715, wy715;
+        lab522World(0.0f, k715[28], wx715, wy715); // Hauptweg-Mitte lokal (0,-20.6)
+        box610(wx715, wy715, k715[18] * k681[2], k715[22], k715[23], k715[18], weg715, yaw715); // Hauptweg Tuer->Vorhof->Kiesweg
+        float cx715, cy715;
+        lab522World(k715[24], k715[28], cx715, cy715);
+        box610(cx715, cy715, k715[20] * k681[2], k715[22], k715[25], k715[20], bord715, yaw715); // Bordstein Ostseite
+        lab522World(-k715[24], k715[28], cx715, cy715);
+        box610(cx715, cy715, k715[20] * k681[2], k715[22], k715[25], k715[20], bord715, yaw715); // Bordstein Westseite
+        box610(px715, py715, k715[19] * k681[2], k715[26], k715[27], k715[19], pad715, yaw715); // Vorhofpad
+        lab522World(0.0f, k715[29] - k715[38], cx715, cy715);
+        box610(cx715, cy715, k715[21] * k681[2], k715[39], k715[40], k715[21], pad715, yaw715); // Tuerstufe vor der SE-Luecke
+    }
+    if (!cull670(k715[34], k715[35])) { // 725 FIX1: Westweg mit eigenem Cull (frueher LAB-Pad-Cull ~900 m entfernt -> nie gerendert)
+        box610(k715[34], k715[35], k715[33] * k681[2], k715[31], k715[32], k715[33], weg715, k715[36]); // West-Rasen-Weg brett690<->flagge690 (buendig z=0, Hoehe wie LAB-Weg)
+        box610(k715[34] - k715[41], k715[35], k715[20] * k681[2], k715[31], k715[25], k715[20], bord715, k715[36]); // 725: Bordstein Westseite wie LAB-Hauptweg
+        box610(k715[34] + k715[41], k715[35], k715[20] * k681[2], k715[31], k715[25], k715[20], bord715, k715[36]); // 725: Bordstein Ostseite wie LAB-Hauptweg
+    }
+}
+// 725 FIX3: Eingangsstufen + Fussmatten an Sparkasse/Markt als flache opake
+// box610-Platten (Outdoor-Pass, strikt !playerInHall(), Stufe buendig z=0,
+// Fussmatte auf der Stufe, keine Kollision - box610 registriert keine CpuBox).
+// Tueren echt: Sparkasse (-19,-11,1) und Markt (8,3,5), Front +y (tuerNord=1);
+// die 586-Mesh-Stufen der Sparkasse liegen im verdrehten Shop476-Frame im
+// Gebaeudeinneren und sind aussen unsichtbar - hier buendig aussen vor der Tuer.
+static void __attribute__((noinline)) emit725Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    RGBA stufe725 = makeColor(176, 174, 166);
+    RGBA matte725 = makeColor(52, 54, 58);
+    if (!cull670(k725[4], k725[5])) { // Sparkasse-Tuer (-19,-11,1), Front +y
+        box610(k725[4], k725[5] + k725[11], k725[10] * k725[2], k725[8], k725[9], k725[10], stufe725, k725[0]); // Eingangsstufe Sparkasse (z=0)
+        box610(k725[4], k725[5] + k725[15], k725[10] + k725[14] * k725[2], k725[12], k725[13], k725[14], matte725, k725[0]); // Fussmatte Sparkasse auf der Stufe
+    }
+    if (!cull670(k725[6], k725[7])) { // Markt-Tuer (8,3,5), Front +y
+        box610(k725[6], k725[7] + k725[11], k725[10] * k725[2], k725[8], k725[9], k725[10], stufe725, k725[0]); // Eingangsstufe Markt (z=0)
+        box610(k725[6], k725[7] + k725[15], k725[10] + k725[14] * k725[2], k725[12], k725[13], k725[14], matte725, k725[0]); // Fussmatte Markt auf der Stufe
+    }
 }
 // 685-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
 static void __attribute__((noinline)) emit685Dressing() {
@@ -58415,27 +58490,27 @@ static void emitLand478(int i) {
         CpuBox part=b;
         bool alongX=b.hx>b.hy;
         float half=alongX?b.hx:b.hy;
-        part.hz=0.058f;
-        part.cen[2]=0.28f; emitCpuBox(&part);
-        part.cen[2]=0.73f; emitCpuBox(&part);
-        int n=(int)(half*0.50f)+1;
-        part.hx=part.hy=0.088f; part.hz=0.63f; part.rad=0.65f;
-        part.cen[2]=0.38f;
+        part.hz=k725Pool[111];
+        part.cen[2]=k725Pool[112]; emitCpuBox(&part);
+        part.cen[2]=k725Pool[113]; emitCpuBox(&part);
+        int n=(int)(half*k725Pool[1])+1;
+        part.hx=part.hy=k725Pool[114]; part.hz=k725Pool[115]; part.rad=k725Pool[43];
+        part.cen[2]=k725Pool[65];
         int axis=alongX?0:1;
         for(int j=0;j<=n;j++) {
             // End posts of the short side coincide with the two long rails.
             if(!alongX && (j==0 || j==n)) continue;
-            part.cen[axis]=b.cen[axis]+half*(2.0f*j/n-1.0f);
+            part.cen[axis]=b.cen[axis]+half*(k725Pool[25]*j/n-1.0f);
             if(cpuBoxVisible(&part)) emitCpuBox(&part);
         }
     } else if (plots478[i].use==Ditch478) {
         emitCpuBox(&b);
         CpuBox bank=b;
-        bank.hy=0.18f; bank.hz=0.065f; bank.cen[2]=-0.184f;
+        bank.hy=k725Pool[105]; bank.hz=k725Pool[116]; bank.cen[2]=-k725Pool[117];
         bank.texTop=TEX_HEDGE; bank.col=bank.colB=makeColor(66,83,44);
         for(int side=-1;side<=1;side+=2) {
-            bank.cen[0]=b.cen[0]+b.ax1[0]*side*0.46f;
-            bank.cen[1]=b.cen[1]+b.ax1[1]*side*0.46f;
+            bank.cen[0]=b.cen[0]+b.ax1[0]*side*k725Pool[118];
+            bank.cen[1]=b.cen[1]+b.ax1[1]*side*k725Pool[118];
             emitCpuBox(&bank);
         }
     } else emitCpuBox(&b);
@@ -58556,12 +58631,12 @@ static void renderFrame() {
     float fx = camTgt[0] - camEye[0], fy = camTgt[1] - camEye[1],
           fz = camTgt[2] - camEye[2];
     float fl = sqrtf(fx * fx + fy * fy + fz * fz);
-    if (fl < 1e-6f) { fx = 1; fy = 0; fz = 0; fl = 1; }
+    if (fl < k725Pool[129]) { fx = 1; fy = 0; fz = 0; fl = 1; }
     viewFwd[0] = fx / fl; viewFwd[1] = fy / fl; viewFwd[2] = fz / fl;
     // right = fwd x worldUp(0,0,1) = (fy, -fx, 0), normalized
     float rx = viewFwd[1], ry = -viewFwd[0], rz = 0.0f;
     float rl = sqrtf(rx * rx + ry * ry);
-    if (rl < 1e-6f) { rx = 1; ry = 0; rl = 1; }
+    if (rl < k725Pool[129]) { rx = 1; ry = 0; rl = 1; }
     viewRight[0] = rx / rl; viewRight[1] = ry / rl; viewRight[2] = rz;
     // up = right x fwd
     viewUp[0] = viewRight[1] * viewFwd[2] - viewRight[2] * viewFwd[1];
@@ -58578,8 +58653,8 @@ static void renderFrame() {
     pktDropped = 0;
     unsigned int profBox0 = cpu_ticks();
     { float heo522, hev522; lab522Local(viewEye[0], viewEye[1], heo522, hev522);
-      hallOccludes478=fabsf(heo522)<13.75f && fabsf(hev522)<7.95f &&
-                      viewEye[2]>0.0f && viewEye[2]<5.9f && lab522FwdV(viewFwd[0], viewFwd[1])>0.82f; } // LAB522
+      hallOccludes478=fabsf(heo522)<k725Pool[130] && fabsf(hev522)<k725Pool[131] &&
+                      viewEye[2]>0.0f && viewEye[2]<k725Pool[132] && lab522FwdV(viewFwd[0], viewFwd[1])>k725Pool[133]; } // LAB522
     // Figuren zuerst in den 8192er-Puffer: bei Ueberlauf fallen
     // zuerst spaete Szenenflaechen weg, nicht die NPCs. Der
     // Spieler-Block bleibt in 1st-Person unsichtbar, in der
@@ -58742,6 +58817,7 @@ s_figTex548 = 0; // 548
     emit714Dressing(); // 714 Paketstation-Details opak (box610, Outdoor-Pass)
     emit713Dressing(); // 713 Kirchenfenster/Portal opak (box610, Outdoor-Pass)
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
+    emit725Dressing(); // 725 Eingangsstufen/Fussmatten Sparkasse+Markt opak (box610, Outdoor-Pass)
     emit723Dressing(); // 723 weg723/stand723 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
@@ -58772,7 +58848,7 @@ s_figTex548 = 0; // 548
             if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
             if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 128) {
                 charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
-            } else if (mvz < 32.0f && nNear < 1024) {
+            } else if (mvz < k725Pool[134] && nNear < 1024) {
                 nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
             } else if (nFar < 2048) {
                 farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
@@ -58798,14 +58874,14 @@ s_figTex548 = 0; // 548
                 int i517c, sum517c = 0;
                 memset(nearCnt517c, 0, sizeof(nearCnt517c));
                 for (i517c = 0; i517c < nNear; i517c++) {
-                    float kf517c = (pass517c == 0 ? nearVz[i517c] : nearTmpVz517c[i517c]) * 16.0f;
-                    int key517c = kf517c <= 0.0f ? 0 : (kf517c >= 65535.0f ? 65535 : (int)kf517c);
+                    float kf517c = (pass517c == 0 ? nearVz[i517c] : nearTmpVz517c[i517c]) * k725Pool[36];
+                    int key517c = kf517c <= 0.0f ? 0 : (kf517c >= k725Pool[135] ? 65535 : (int)kf517c);
                     nearCnt517c[(key517c >> (pass517c * 8)) & 255]++;
                 }
                 for (i517c = 0; i517c < 256; i517c++) { int c517c = nearCnt517c[i517c]; nearCnt517c[i517c] = sum517c; sum517c += c517c; }
                 for (i517c = 0; i517c < nNear; i517c++) {
-                    float kf517c = (pass517c == 0 ? nearVz[i517c] : nearTmpVz517c[i517c]) * 16.0f;
-                    int key517c = kf517c <= 0.0f ? 0 : (kf517c >= 65535.0f ? 65535 : (int)kf517c);
+                    float kf517c = (pass517c == 0 ? nearVz[i517c] : nearTmpVz517c[i517c]) * k725Pool[36];
+                    int key517c = kf517c <= 0.0f ? 0 : (kf517c >= k725Pool[135] ? 65535 : (int)kf517c);
                     int dst517c = nearCnt517c[(key517c >> (pass517c * 8)) & 255]++;
                     if (pass517c == 0) { nearTmpIdx517c[dst517c] = nearIdx[i517c]; nearTmpVz517c[dst517c] = nearVz[i517c]; }
                     else { nearIdx[dst517c] = nearTmpIdx517c[i517c]; nearVz[dst517c] = nearTmpVz517c[i517c]; }
@@ -58827,14 +58903,14 @@ s_figTex548 = 0; // 548
                 int i517, sum517 = 0;
                 memset(farCnt517, 0, sizeof(farCnt517));
                 for (i517 = 0; i517 < nFar; i517++) {
-                    float kf517 = (pass517 == 0 ? farVz[i517] : farTmpVz517[i517]) * 16.0f;
-                    int key517 = kf517 <= 0.0f ? 0 : (kf517 >= 65535.0f ? 65535 : (int)kf517);
+                    float kf517 = (pass517 == 0 ? farVz[i517] : farTmpVz517[i517]) * k725Pool[36];
+                    int key517 = kf517 <= 0.0f ? 0 : (kf517 >= k725Pool[135] ? 65535 : (int)kf517);
                     farCnt517[(key517 >> (pass517 * 8)) & 255]++;
                 }
                 for (i517 = 0; i517 < 256; i517++) { int c517 = farCnt517[i517]; farCnt517[i517] = sum517; sum517 += c517; }
                 for (i517 = 0; i517 < nFar; i517++) {
-                    float kf517 = (pass517 == 0 ? farVz[i517] : farTmpVz517[i517]) * 16.0f;
-                    int key517 = kf517 <= 0.0f ? 0 : (kf517 >= 65535.0f ? 65535 : (int)kf517);
+                    float kf517 = (pass517 == 0 ? farVz[i517] : farTmpVz517[i517]) * k725Pool[36];
+                    int key517 = kf517 <= 0.0f ? 0 : (kf517 >= k725Pool[135] ? 65535 : (int)kf517);
                     int dst517 = farCnt517[(key517 >> (pass517 * 8)) & 255]++;
                     if (pass517 == 0) { farTmpIdx517[dst517] = farIdx[i517]; farTmpVz517[dst517] = farVz[i517]; }
                     else { farIdx[dst517] = farTmpIdx517[i517]; farVz[dst517] = farTmpVz517[i517]; }
@@ -58883,7 +58959,7 @@ s_figTex548 = 0; // 548
     { float fhx = viewFwd[0], fhy = viewFwd[1];
       float vyH = fhx * viewUp[0] + fhy * viewUp[1];
       float vzH = fhx * viewFwd[0] + fhy * viewFwd[1];
-      if (vzH > 0.0f) horizonY657 = 224 - (int)(415.0f * vyH / vzH); }
+      if (vzH > 0.0f) horizonY657 = 224 - (int)(k725Pool[137] * vyH / vzH); }
     int bandTopPx657 = (horizonY657 + 60 + 2048) * 16;
     int bandTopPx45_657 = (horizonY657 - 45 + 2048) * 16;
     {
@@ -59100,12 +59176,12 @@ s_figTex548 = 0; // 548
     FlushCache(0);
     unsigned int profKick528d = cpu_ticks(); // 528d: Kick-Zeitpunkt (nach FlushCache)
     unsigned int kickBit528d = didWait528d ? 1u : gsVsint528d(); // nach Warten: Kick an V1 = nach V1
-    float kickMs528d = (float)(profKick528d - phAnchor528d) * (1.0f / 294912.0f);
+    float kickMs528d = (float)(profKick528d - phAnchor528d) * (1.0f / k725Pool[138]);
     { int bucket528d = kickBit528d ? 1 : 0;
       if (bucket528d) phAfter528d++; else phBefore528d++;
       if (phPrevBucket528d >= 0 && bucket528d != phPrevBucket528d) phSwitch528d++;
       phPrevBucket528d = bucket528d;
-      int hb528d = (int)(kickMs528d * 2.0f);
+      int hb528d = (int)(kickMs528d * k725Pool[25]);
       if (hb528d < 0) hb528d = 0; if (hb528d > 67) hb528d = 67;
       phHist528d[hb528d]++; }
     gsClearFinish528e(); // 528e: FINISH frisch ab diesem Kick (VSINT unangetastet)
@@ -59184,7 +59260,7 @@ s_figTex548 = 0; // 548
         if (!histDone528e) {
             if (finLate528e) gsLate528e++; // (b) FINISH erst nach dem Vblank
             int rel528e = (finAt528e >= boundDiff528e) ? (int)(finAt528e - boundDiff528e) : -(int)(boundDiff528e - finAt528e);
-            int hb528e = 10 + (int)((float)rel528e * (1.0f / 147456.0f));
+            int hb528e = 10 + (int)((float)rel528e * (1.0f / k725Pool[139]));
             if (hb528e < 0) hb528e = 0; if (hb528e > 20) hb528e = 20;
             gsHist528e[hb528e]++;
         }
@@ -59192,8 +59268,8 @@ s_figTex548 = 0; // 548
     unsigned int profEnd = cpu_ticks();
     { unsigned int doneBit528d = gsVsint528d(); // 528d: Zeichnen ueber Vblank?
       if (!kickBit528d && doneBit528d) phCross528d++;
-      float doneMs528d = (float)(profDmaEnd528e - phAnchor528d) * (1.0f / 294912.0f);
-      if ((int)(kickMs528d / 16.6833f) != (int)(doneMs528d / 16.6833f)) phCrossTick528d++; } // 528d: ms-Einheit
+      float doneMs528d = (float)(profDmaEnd528e - phAnchor528d) * (1.0f / k725Pool[138]);
+      if ((int)(kickMs528d / k725Pool[140]) != (int)(doneMs528d / k725Pool[140])) phCrossTick528d++; } // 528d: ms-Einheit
     profAccBox += profBox1 - profBox0;
     profAccMesh += profMesh1 - profBox1;
     profAccPkt += profPkt1 - profMesh1;
@@ -59204,12 +59280,12 @@ s_figTex548 = 0; // 548
     // >17,5 ms bei 45 Bildern in Folge = eine Stufe runter,
     // <14,5 ms bei 300 Bildern in Folge = eine Stufe hoch.
     {
-        float msTot = (float)(profEnd - profT0 - waitTicks528d - finWaitTicks528e) / 294912.0f; // 528d/528e: reine EE-Arbeit
+        float msTot = (float)(profEnd - profT0 - waitTicks528d - finWaitTicks528e) / k725Pool[138]; // 528d/528e: reine EE-Arbeit
         recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
         if ((profCnt & 63) == 0) { if ((s_568near + s_568mid + s_568far) > 0) { printf("[568lod] q=%d near=%d mid=%d far=%d ms=%.2f\n", s_qualityLevel, s_568near, s_568mid, s_568far, msTot); fflush(stdout); } s_568near = s_568mid = s_568far = 0; } // 568 Fenster-Summen
         if ((profCnt & 63) == 0) { if ((s_566near + s_566mid) > 0) { printf("[566lod] q=%d near=%d mid=%d ms=%.2f\n", s_qualityLevel, s_566near, s_566mid, msTot); fflush(stdout); } s_566near = s_566mid = 0; } // 566 Fenster-Summen
             if ((profCnt & 63) == 0 && (s_575n+s_575m+s_575f+s_575pn+s_575pm+s_575pf)>0) { printf("[575haus] kit=%d/%d/%d pak=%d/%d/%d kitTri=%d/%d/%d pakTri=%d/%d/%d\n", s_575n,s_575m,s_575f,s_575pn,s_575pm,s_575pf,s_575tn,s_575tm,s_575tf,s_575ptn,s_575ptm,s_575ptf); fflush(stdout); } s_575n=s_575m=s_575f=s_575tn=s_575tm=s_575tf=s_575pn=s_575pm=s_575pf=s_575ptn=s_575ptm=s_575ptf=0; // 575 Fenster-Summen
-        if (msTot > 17.0f) {
+        if (msTot > k725Pool[141]) {
             s_qualityUnderFrames = 0;
             if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {
                 s_qualityLevel++;
@@ -59217,7 +59293,7 @@ s_figTex548 = 0; // 548
                 printf("quality level=%d ms=%.2f (down)\n", s_qualityLevel, msTot);
                 fflush(stdout);
             }
-        } else if (msTot < 14.0f) {
+        } else if (msTot < k725Pool[142]) {
             s_qualityOverFrames = 0;
             if (++s_qualityUnderFrames >= 300 && s_qualityLevel > 0) {
                 s_qualityLevel--;
