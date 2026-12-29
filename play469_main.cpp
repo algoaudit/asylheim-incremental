@@ -5990,6 +5990,68 @@ static volatile float k728[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 68..87 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 88..127 Reserve
 };
+// ---- 734 V108/V109 DORF-DETAILS & STRASSENLEBEN S: steh734 (2
+// Bistro-Stehtische + Imbiss-Muelleimer am Imbisswagen imbiss716 (45/10,
+// SE-Flanke (51,5/7,0)+(54,0/7,5), Muelleimer (52,75/5,0); Kantenabstand
+// >=3,7 m zum Wagen (Hull 2,6x1,2), >=3,0 m zu stand723 #1 (57,5/18) /
+// weg723 #1 (48/17,5) / stunt627-Rampe (52/14) / Strassen; Validator s.
+// arbeit\734\validate734.py): anthrazit Standfuss z=0, Mittelsaeule
+// buendig Holzplatte (1,06..1,14), rote Ketchup- + gelbe Senfspender
+// buendig auf der Platte. apo734 (Holz-Ruhebank (18/-7,5) oestlich
+// apo683 (12/-5,72) am Markt-Suedrand: dunkle Fuesse z=0, Lehnenpfosten
+// buendig auf den Fuessen, 3 Sitz- + 2 Lehnenlatten; 2 anthrazit
+// Kraeuterkuebel mit weich-dunkelgruenem Laub flankierend (+-1,45 m),
+// >=3,9 m Kantenabstand zu apo683, >=3,3 m zu allen Dorf-Props (flasche682/obst666/koffer2), frei von Markt-Suedwand/Gebaeuden/
+// Fahrbahn/namentlichen Props). uhr734 (klassische DB-Bahnhofsuhr am
+// freien Sued-Bahnsteig HES-04, Frame522d4 u=+26, v=-1,25 -> Welt
+// (340,5627/-426,2903): dunkelblauer Stahlmast endet buendig an der
+// Gehaeuse-Unterkante (2,85, kein Durchstoss), dunkelblaues Gehaeuse,
+// beidseitig weisse Zifferblaetter (Rueckflaeche JEWEILS 0,04 m vor der
+// Gehaeusefront gestaffelt), je 4 dunkle Stundenmarken + schwarzer
+// Stunden-/Minutenzeiger + roter Sekundenzeiger (Rueckflaeche 0,04 m
+// vor der Zifferblattfront), Mastfuss auf der Bahnsteig-Oberkante
+// (0,25) wie 729; >=45 m zu bhf729 (u=-25) / plakat718A / kaffee719 /
+// rad716 / paket685 / briefkasten732, Gleis-Lichtraum per PAK >=3 m.
+// Alle neuen Floats in EINER .data-Tabelle k734 (GP-Schonung wie
+// 686/726/732), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit723Dressing, strikt !playerInHall() + hallOccludes478-Guard.
+static volatile float k734[112] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m)
+    51.5f, 7.0f,               // 4,5 steh734 Tisch1 Mitte x/y (SE imbiss716)
+    54.0f, 7.5f,               // 6,7 steh734 Tisch2 Mitte x/y
+    52.75f, 5.0f,              // 8,9 steh734 Muelleimer Mitte x/y
+    0.0f,                      // 10 steh734 Yaw (= imbiss716-Yaw)
+    0.6f, 0.03f, 0.06f,        // 11..13 Standfuss W/Mitten-z/H (z=0)
+    0.10f, 0.56f, 1.0f,        // 14..16 Mittelsaeule W/Mitten-z/H (0,06..1,06 buendig Platten-Unterkante)
+    0.8f, 1.10f, 0.08f,        // 17..19 Holzplatte W/Mitten-z/H (1,06..1,14)
+    0.07f, 0.18f, 1.23f, 0.18f, // 20..23 Spender W/H/Mitten-z (buendig Platten-Oberkante 1,14)/u-Versatz +- (Ketchup +x, Senf -x)
+    0.56f, 0.35f, 0.70f,       // 24..26 Muelleimer W/Mitten-z/H (z=0)
+    0.6f, 0.73f, 0.06f,        // 27..29 Muelleimer-Deckel W/Mitten-z/H (buendig Korpus-Oberkante 0,70)
+    18.0f, -7.5f, 0.0f,        // 30,31,32 apo734 Bank Mitte x/y, Yaw (Markt-Suedostrand O apo683 (12/-5,72), Laenge x, Lehne +y)
+    1.9f,                      // 33 Bank-Laenge (u=x)
+    0.75f, 0.08f, 0.55f, 0.225f, 0.45f, // 34..38 Bankfuss u-Versatz/W(u)/D(v)/Mitten-z/H (z=0..0,45)
+    0.45f, 0.05f, 0.14f, 0.14f, // 39..42 Sitzlatten Mitten-z/H/D(v)/v-Schritt (3x, 0,425..0,475)
+    0.22f, 0.70f, 0.50f, 0.10f, // 43..46 Lehnenpfosten v-Versatz/Mitten-z (0,45..0,95 buendig Fuss)/H/D(v)
+    0.72f, 0.18f, 0.12f, 0.07f, // 47..50 Lehnenlatten Mitten-z 1/Schritt z (2x)/H/D(v)
+    1.45f,                     // 51 Kraeuterkuebel u-Versatz ab Bankmitte (+-)
+    0.55f, 0.45f, 0.20f, 0.40f, // 52..55 Kuebel W(u)/D(v)/Mitten-z/H (z=0..0,40)
+    0.41f, 0.02f,              // 56,57 Erdschicht Mitten-z/H (buendig auf Kuebel-Oberkante 0,40)
+    0.52f, 0.52f, 0.14f, 0.32f, 0.30f, 0.24f, // 58..63 Laub Mitten-z Mitte/Seite/u-Schritt/W/D/H (3 je Kuebel, Unterkanten buendig Topf-Oberkante 0,40)
+    340.5627f, -426.2903f, -1.578f, // 64,65,66 uhr734 Mitte x/y, Yaw (Frame522d4 u=+26, v=-1,25)
+    0.5f, 0.28f, 0.06f,        // 67..69 Mastfuss W/Mitten-z/H (Bahnsteig-Oberkante 0,25..0,31)
+    0.09f, 1.58f, 2.54f,       // 70..72 Mast W/Mitten-z/H (0,31..2,85 buendig Gehaeuse-Unterkante)
+    0.9f, 0.18f, 3.30f, 0.9f,  // 73..76 Gehaeuse W(u)/D(v)/Mitten-z/H (2,85..3,75)
+    0.8f, 0.04f, 0.15f,        // 77..79 Zifferblatt W(u)=H(z)/D(v)/v-Mittenversatz (Rueckflaeche 0,04 vor Gehaeusefront 0,09)
+    0.23f,                     // 80 Zeiger v-Mittenversatz (Rueckflaeche 0,04 vor Zifferblattfront 0,17)
+    0.48f, 0.12f, 0.07f, 0.04f, // 81..84 Stundenzeiger Laenge(u)/u-Versatz/H(z)/D(v)
+    0.07f, 0.48f, 0.11f,       // 85..87 Minutenzeiger W(u)/Laenge(z)/z-Versatz (12-Uhr-Zeiger)
+    0.036f, 0.56f, -0.10f, 0.08f, // 88..91 Sekundenzeiger W(u)/Laenge(z)/u-Versatz/z-Versatz (rot, 12-Uhr-Lage)
+    0.30f, 0.06f, 0.11f, 0.11f, 0.06f, // 92..96 Stundenmarken Versatz/Mass klein/gross (u-Marken klein x gross, z-Marken gross x klein)
+    0.19f, 0.27f, 0.31f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 97 Marken-v (Rueckflaeche buendig Blattfront 0,17), 98 Stundenzeiger-v (buendig Minutenfront), 99 Sekundenzeiger-v (buendig Stundenfront), 100..104 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 105..111 Reserve
+};
+
 // ---- 735 V108/V109 FEUERWEHR-Z-FIX & DORF-INFRASTRUKTUR T: FIX1
 // (Feuerwehr-Querbalken-Endkappen in buildFeuerwehr522d4 gestaffelt:
 // weisse Endkappen lagen mit Front 0,005 m / Aussenflaeche exakt koplanar
@@ -58134,6 +58196,90 @@ static int cull723(float x723, float y723) {
     float dx723 = x723 - viewEye[0], dy723 = y723 - viewEye[1];
     return dx723 * dx723 + dy723 * dy723 > k723[3];
 }
+// 734-DRESSING: steh734 (2 Bistro-Stehtische + Muelleimer am Imbiss716:
+// anthrazit Standfuss z=0, Saeule buendig unter der Holzplatte, Ketchup-
+// und Senfspender buendig auf der Platte, Muelleimer-Korpus z=0 mit
+// buendigem Deckel) + apo734 (Holz-Ruhebank: dunkle Fuesse z=0, Pfosten
+// buendig auf den Fuessen, 3 Sitz- + 2 Lehnenlatten; 2 Kraeuterkuebel
+// anthrazit z=0, Erde buendig auf der Topf-Oberkante, Laub-Klumpen
+// eingewurzelt) + uhr734 (DB-Bahnhofsuhr: Mastfuss auf Bahnsteig-
+// Oberkante, Mast-Oberkante buendig an der Gehaeuse-Unterkante,
+// Zifferblaetter beidseitig mit 0,04-Staffel vor der Gehaeusefront,
+// Stundenmarken buendig auf dem Blatt, Zeiger mit 0,04-Staffel vor der
+// Blattfront). ALLES opak box610 in EINER Funktion dress734 mit EINER
+// Stack-Kopie t734 aus k734 (EE-Budget wie 732). Aufruf aus
+// emit734Dressing im Outdoor-Pass nach emit723Dressing (Guard strikt
+// !playerInHall + hallOccludes478 + GS_PLAY, LAB innen sauber).
+static void __attribute__((noinline)) dress734() {
+    float t734[112]; memcpy(t734, (const void *)(const float *)k734, sizeof(t734));
+    RGBA anth734 = makeColor(52, 54, 58), dunkel734 = makeColor(44, 46, 50), holz734 = makeColor(168, 124, 78);
+    RGBA rot734 = makeColor(196, 36, 28), gelb734 = makeColor(232, 184, 32), grau734 = makeColor(64, 66, 70);
+    RGBA bank734 = makeColor(156, 112, 68), erde734 = makeColor(62, 48, 36), laub734 = makeColor(72, 110, 66);
+    RGBA mast734 = makeColor(30, 44, 92), ge734 = makeColor(36, 52, 104), weiss734 = makeColor(244, 244, 238);
+    RGBA schwarz734 = makeColor(24, 24, 28), sek734 = makeColor(210, 32, 24);
+    if (!cull670(t734[4], t734[5])) { // steh734: Bistro-Stehtische + Muelleimer (Imbiss716-SE)
+        for (int i734 = 0; i734 < 2; i734++) {
+            float cx734 = i734 ? t734[6] : t734[4], cy734 = i734 ? t734[7] : t734[5];
+            box610(cx734, cy734, t734[12], t734[11], t734[11], t734[13], anth734, t734[10]);
+            box610(cx734, cy734, t734[15], t734[14], t734[14], t734[16], anth734, t734[10]);
+            box610(cx734, cy734, t734[18], t734[17], t734[17], t734[19], holz734, t734[10]);
+            box610(cx734 + t734[23], cy734, t734[22], t734[20], t734[20], t734[21], rot734, t734[10]);
+            box610(cx734 - t734[23], cy734, t734[22], t734[20], t734[20], t734[21], gelb734, t734[10]);
+        }
+        box610(t734[8], t734[9], t734[25], t734[24], t734[24], t734[26], grau734, t734[10]);
+        box610(t734[8], t734[9], t734[28], t734[27], t734[27], t734[29], dunkel734, t734[10]);
+    }
+    if (!cull670(t734[30], t734[31])) { // apo734: Ruhebank + 2 Kraeuterkuebel (apo683-Suedrand)
+        for (int s734 = -1; s734 <= 1; s734 += 2) {
+            float fs734 = (float)s734;
+            float ux734 = t734[30] + fs734 * t734[34];
+            box610(ux734, t734[31], t734[37], t734[35], t734[36], t734[38], dunkel734, t734[32]);
+            box610(ux734, t734[31] + t734[43], t734[44], t734[35], t734[46], t734[45], dunkel734, t734[32]);
+            float px734 = t734[30] + fs734 * t734[51];
+            box610(px734, t734[31], t734[54], t734[52], t734[53], t734[55], anth734, t734[32]);
+            box610(px734, t734[31], t734[56], t734[52], t734[53], t734[57], erde734, t734[32]);
+            for (int j734 = -1; j734 <= 1; j734++) {
+                box610(px734 + (float)j734 * t734[60], t734[31], j734 == 0 ? t734[58] : t734[59], t734[61], t734[62], t734[63], laub734, t734[32]);
+            }
+        }
+        for (int i734 = -1; i734 <= 1; i734++) {
+            box610(t734[30], t734[31] + (float)i734 * t734[42], t734[39], t734[33], t734[41], t734[40], bank734, t734[32]);
+        }
+        for (int i734 = 0; i734 < 2; i734++) {
+            box610(t734[30], t734[31] + t734[43] - t734[46] * t734[2] - t734[50] * t734[2], t734[47] + (float)i734 * t734[48], t734[33], t734[50], t734[49], bank734, t734[32]);
+        }
+    }
+    if (!cull670(t734[64], t734[65])) { // uhr734: DB-Bahnhofsuhr Sued-Bahnsteig (Frame522d4)
+        float fx734 = cosf(t734[66]), fy734 = sinf(t734[66]);
+        float ax734 = -fy734, ay734 = fx734;
+        box610(t734[64], t734[65], t734[68], t734[67], t734[67], t734[69], mast734, t734[66]);
+        box610(t734[64], t734[65], t734[71], t734[70], t734[70], t734[72], mast734, t734[66]);
+        box610(t734[64], t734[65], t734[75], t734[73], t734[74], t734[76], ge734, t734[66]);
+        for (int s734 = -1; s734 <= 1; s734 += 2) {
+            float fs734 = (float)s734;
+            float dx734 = t734[64] + ax734 * fs734 * t734[79], dy734 = t734[65] + ay734 * fs734 * t734[79];
+            box610(dx734, dy734, t734[75], t734[77], t734[78], t734[77], weiss734, t734[66]);
+            float hx734 = t734[64] + ax734 * fs734 * t734[80], hy734 = t734[65] + ay734 * fs734 * t734[80];
+            float ox734 = t734[64] + ax734 * fs734 * t734[98], oy734 = t734[65] + ay734 * fs734 * t734[98];
+            float sx734 = t734[64] + ax734 * fs734 * t734[99], sy734 = t734[65] + ay734 * fs734 * t734[99];
+            float mx734 = t734[64] + ax734 * fs734 * t734[97], my734 = t734[65] + ay734 * fs734 * t734[97];
+            for (int m734 = -1; m734 <= 1; m734 += 2) {
+                float fm734 = (float)m734;
+                box610(mx734 + fx734 * fm734 * t734[92], my734 + fy734 * fm734 * t734[92], t734[75], t734[93], t734[84], t734[94], schwarz734, t734[66]);
+            }
+            box610(mx734, my734, t734[75] + t734[92], t734[95], t734[84], t734[96], schwarz734, t734[66]);
+            box610(mx734, my734, t734[75] - t734[92], t734[95], t734[84], t734[96], schwarz734, t734[66]);
+            box610(ox734 + fx734 * t734[82], oy734 + fy734 * t734[82], t734[75], t734[81], t734[84], t734[83], schwarz734, t734[66]);
+            box610(hx734, hy734, t734[75] + t734[87], t734[85], t734[84], t734[86], schwarz734, t734[66]);
+            box610(sx734 + fx734 * t734[90], sy734 + fy734 * t734[90], t734[75] + t734[91], t734[88], t734[84], t734[89], sek734, t734[66]);
+        }
+    }
+}
+static void __attribute__((noinline)) emit734Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress734();
+}
+
 // 735-DRESSING: wand735 (Holz-Wanderkarte: 2 dunkle Pfosten z=0, Board
 // bündig an den Pfostenfronten, Papier bündig auf der Boardfront, Wald-/
 // Bach-Bloecke bündig auf der Papierfront, rote Route in 3 Stufen je
@@ -60325,6 +60471,7 @@ s_figTex548 = 0; // 548
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit725Dressing(); // 725 Eingangsstufen/Fussmatten Sparkasse+Markt opak (box610, Outdoor-Pass)
     emit723Dressing(); // 723 weg723/stand723 opak (box610, Outdoor-Pass)
+    emit734Dressing(); // 734 steh734/apo734/uhr734 opak (box610, Outdoor-Pass)
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
