@@ -5935,6 +5935,72 @@ static volatile float k728[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 68..87 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 88..127 Reserve
 };
+// ---- 735 V108/V109 FEUERWEHR-Z-FIX & DORF-INFRASTRUKTUR T: FIX1
+// (Feuerwehr-Querbalken-Endkappen in buildFeuerwehr522d4 gestaffelt:
+// weisse Endkappen lagen mit Front 0,005 m / Aussenflaeche exakt koplanar
+// im roten Schildband -> Z-Fighting-Streifen; neu Front +0,10 m, aussen
+// +0,06 m ueberstehend, Z je 0,05 m eingezogen, alle Flaechen >=5 cm
+// Abstand, Tore/Dach unberuehrt) + wand735 (rustikale Holz-Wanderkarte
+// (-635/363, Yaw 0,7854 Front SO zum Feldweg LAB-Hesepe): 2 dunkle
+// Holzpfosten z=0, Karte bündig an den Pfostenfronten, helle Karte mit
+// gruenem Wald- + blauem Bach-Block (Rueckflaeche buendig Papierfront),
+// rote Wanderroute in 3 Stufen je buendig auf Block-/Papierfront,
+// rotes WEG-Kopfband mit ungespiegelter WEG-Schrift (text675Box
+// yaw+Pi/side=+1 wie 723, Stack-Text), gestuftes Satteldach bündig auf
+// Pfosten-/Board-Oberkanten (kein Luftspalt); Wanderbank daneben
+// (-u-Seite, dunkle Fuesse z=0, 3 Sitz- + 2 Lehnenlatten bündig).
+// Kantenabstaende: Arm-Huelle schranke719 5,34 m, Post 11,56 m,
+// PAK-Segmente (Feldweg) 10,08 m, Baeume 93 m (Validator s.
+// arbeit\735\validate735.py). ticket735 (rot-grauer DB-
+// Fahrkartenautomat (302/-389) freie Bahnhof-Vorplatzflaeche West,
+// Yaw -1,5708 Front West): dunkler Sockel z=0, graues Gehaeuse, rote
+// Kopfleiste mit weissem DB (text675Box yaw+Pi/side=+1, Stack-Text),
+// hellblauer Touchscreen (nachts dezent blau leuchtend ab
+// nightAmt>0,15, glow), dunkler Muenzinwurf mit Schlitz,
+// Karten-Ausgabefach mit Karte; alle Fronttafeln Rueckflaeche bündig
+// Gehaeusefront, Staffelung >=4 cm. >=4,5 m Kantenabstand zu
+// paket685/plakat718A/kaffee719/rad716/Kiosk/bhf729(u=-25)/
+// HES-03+Bahnsteig-Huellen/Gleis (Validator gegen alle Bahnhof-Props).
+// Alle neuen Floats in EINER .data-Tabelle k735 (GP-Schonung wie
+// 686/726/732), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit723Dressing, strikt !playerInHall() + hallOccludes478-Guard.
+static volatile float k735[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.15f,              // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate
+    0.10f, 0.06f, 0.05f, 0.75f, 3.14159f,          // 5..9 FIX1 du/dv/dz/hWeiss/PI (Endkappen-Staffel)
+    -635.354f, 362.646f, 0.7854f,                   // 10,11,12 wand735 Mitte x/y, Yaw (Front SO; -u0,50 fuer >=4,5 m Posten-Abstand)
+    0.62f, 0.14f, 0.95f, 1.90f,                    // 13..16 Karte-Pfosten u-Versatz/W=Mitten-z/H (z=0..1,90)
+    -0.12f, 1.70f, 0.10f, 1.225f, 1.35f,           // 17..21 Karte-Board v-Mitte/W/D/Mitten-z/H (0,55..1,90, Rueckflaeche buendig Pfostenfront)
+    -0.195f, 1.50f, 0.05f, 1.125f, 0.75f,          // 22..26 Kartenpapier v-Mitte/W/D/Mitten-z/H (buendig Boardfront)
+    -0.30f, 0.70f, 1.125f, 0.35f,                  // 27..30 Wald-Block u-Mitte/W/Mitten-z/H (buendig Papierfront)
+    0.375f, 0.55f, 1.00f, 0.40f,                   // 31..34 Bach-Block u-Mitte/W/Mitten-z/H (buendig Papierfront)
+    0.04f, 0.08f,                                  // 35,36 Route D/H
+    -0.275f, 0.65f, 1.30f,                         // 37..39 Route1 (auf Wald, -0,60..0,05) u-Mitte/W/Mitten-z
+    0.075f, 0.05f, 1.22f,                          // 40..42 Route2 (auf Papier, Bruecke 0,05..0,10) u-Mitte/W/Mitten-z
+    0.35f, 0.50f, 1.14f,                           // 43..45 Route3 (auf Bach, 0,10..0,60) u-Mitte/W/Mitten-z
+    -0.19f, 1.50f, 0.04f, 1.66f, 0.24f,            // 46..50 WEG-Kopfband v-Mitte/W/D/Mitten-z/H (buendig Boardfront)
+    0.045f, 0.04f, 0.04f,                          // 51..53 WEG-Pixelmass/off/Dicke (text675Box, Stack-Text)
+    1.95f, 0.10f, 1.90f, 0.50f, -0.03f,            // 54..58 Satteldach untere Stufe Mitten-z/H/W/D/v-Mitte (1,90 buendig Pfosten/Board-Oberkante)
+    2.04f, 0.08f, 1.50f, 0.34f,                    // 59..62 Satteldach obere Stufe Mitten-z/H/W/D (2,00 buendig Unterstufe)
+    -1.80f, 1.90f,                                 // 63,64 Wanderbank u-Versatz ab Karte/W-Laenge (u)
+    0.75f, 0.08f, 0.62f, 0.21f, 0.42f,             // 65..69 Bankfuss u-Versatz/W(u)/D(v)/Mitten-z/H (z=0..0,42)
+    0.445f, 0.05f, 0.12f, 0.13f,                   // 70..73 Sitzlatten Mitten-z/H/D/Schritt (3x, buendig auf Fuessen 0,42)
+    0.24f, 0.67f, 0.50f, 0.10f,                    // 74..77 Lehnenpfosten v-Versatz/Mitten-z/H/D (0,42..0,92 buendig Fuss)
+    0.68f, 0.18f, 0.12f, 0.07f,                    // 78..81 Lehnenlatten Mitten-z 1/Schritt/H/D (2x buendig vor Pfostenfront)
+    302.0f, -389.0f, -1.5708f,                     // 82,83,84 ticket735 Mitte x/y, Yaw (Front West)
+    1.10f, 0.60f, 0.18f,                           // 85..87 Sockel W/D/H (dunkel, z=0)
+    1.00f, 0.50f, 0.98f, 1.60f,                    // 88..91 Gehaeuse W/D/Mitten-z/H (0,18..1,78 buendig Sockel)
+    0.92f, 0.04f, -0.27f, 1.57f, 0.30f,            // 92..96 Kopfleiste rot W/Front-D/v-Mitte/Mitten-z/H (buendig Gehaeusefront)
+    0.055f, 0.04f, 0.04f,                          // 97..99 DB-Pixelmass/off/Dicke (text675Box, Stack-Text)
+    0.62f, 1.15f, 0.40f,                           // 100..102 Touchscreen W/Mitten-z/H (hellblau, nachts glow)
+    0.18f, 0.41f, 1.25f, 0.20f,                    // 103..106 Muenzinwurf W/u-Versatz/Mitten-z/H (dunkel)
+    0.10f, 1.30f, 0.03f, -0.31f,                   // 107..110 Schlitz W/Mitten-z/H/v-Mitte (buendig Muenzfront)
+    0.55f, 0.60f, 0.30f,                           // 111..113 Ausgabefach W/Mitten-z/H (dunkel)
+    0.40f, 0.57f, 0.10f, -0.31f,                   // 114..117 Karte im Fach W/Mitten-z/H/v-Mitte (buendig Fachfront)
+    0.04f, -0.28f, -0.24f,                         // 118..120 Block-D/Route-v auf Bloecken/Route-v auf Papier
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,       // 121..127 Reserve
+};
+
 // ---- 718 V106 DORF-CHARAKTER & RUF: spende718 (Kirchen-Spendenkasten,
 // Kirchplatz-Ost, X = -5 EUR / +3 Ruf / +10 LP) + plakat718 (2 deutsche
 // Litfasssaeulen Bahnhof & Schule-West, Leuchtring ab Nacht-Gate) +
@@ -17089,8 +17155,8 @@ static void buildFeuerwehr522d4(const VillageBuilding *b) {
     }
     f.box(tu + lit623[18], k681[95], lit623[4], lit623[19], lit623[20], lit623[21], band, -1, -1, 0, 0); // Sturz/Balance
     f.box(tu + lit623[22], k681[95], lit623[23], lit623[12], lit623[24], lit623[25], tor, -1, -1, 0, 0); // Schildband FEUERWEHR (rot, kein Text-Slot)
-    f.box(tu + lit623[22], k681[95] - k681[96], lit623[23], lit623[26], lit623[27], lit623[25], band, -1, -1, 0, 0);
-    f.box(tu + lit623[22], k681[95] + k681[96], lit623[23], lit623[26], lit623[27], lit623[25], band, -1, -1, 0, 0);
+    f.box(tu + lit623[22] + k735[5], k681[95] - k681[96] - k735[6], lit623[23] + k735[7], lit623[26], lit623[27], k735[8], band, -1, -1, 0, 0); // 735 FIX1: Endkappe Front +0,10 / aussen +0,06 / Z-Einzug 0,05 (rotes Schildband koplanar -> Z-Fight behoben, Tore/Dach unberuehrt)
+    f.box(tu + lit623[22] + k735[5], k681[95] + k681[96] + k735[6], lit623[23] + k735[7], lit623[26], lit623[27], k735[8], band, -1, -1, 0, 0); // 735 FIX1: Endkappe Front +0,10 / aussen +0,06 / Z-Einzug 0,05 (s.o.)
 }
 static void buildBahnhof522d4(const VillageBuilding *b) {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
@@ -57627,6 +57693,109 @@ static int cull723(float x723, float y723) {
     float dx723 = x723 - viewEye[0], dy723 = y723 - viewEye[1];
     return dx723 * dx723 + dy723 * dy723 > k723[3];
 }
+// 735-DRESSING: wand735 (Holz-Wanderkarte: 2 dunkle Pfosten z=0, Board
+// bündig an den Pfostenfronten, Papier bündig auf der Boardfront, Wald-/
+// Bach-Bloecke bündig auf der Papierfront, rote Route in 3 Stufen je
+// bündig auf Block-/Papierfront, WEG-Kopfband bündig auf der
+// Boardfront mit ungespiegelter WEG-Schrift via text675Box (yaw+Pi/
+// side=+1 wie 723, Stack-Text elementweise), gestuftes Satteldach
+// bündig auf Pfosten-/Board-Oberkanten) + Wanderbank daneben (dunkle
+// Fuesse z=0, Sitzlatten bündig auf den Fuessen, Lehnenpfosten
+// bündig auf den Fuessen, Lehnenlatten bündig vor den Pfostenfronten)
+// + ticket735 (dunkler Sockel z=0, graues Gehaeuse bündig auf dem
+// Sockel, rote Kopfleiste mit weissem DB via text675Box (yaw+Pi/
+// side=+1, Stack-Text), hellblauer Touchscreen (nachts dezent blau
+// beleuchtet ab nightAmt>0,15), dunkler Muenzinwurf mit Schlitz und
+// Karten-Ausgabefach mit Karte; alle Fronttafeln Rueckflaeche
+// bündig Gehaeusefront). ALLES opak box610 in EINER Funktion
+// dress735 mit EINER Stack-Kopie t735 aus k735 (EE-Budget wie
+// 733/734). Aufruf aus emit735Dressing im Outdoor-Pass nach
+// emit723Dressing (Guard strikt !playerInHall + hallOccludes478
+// + GS_PLAY, LAB innen sauber).
+static void __attribute__((noinline)) dress735() {
+    float t735[128]; memcpy(t735, (const void *)(const float *)k735, sizeof(t735));
+    RGBA holz735 = makeColor(96, 70, 44), dunkel735 = makeColor(58, 44, 30);
+    RGBA papier735 = makeColor(242, 238, 222), wald735 = makeColor(74, 128, 64);
+    RGBA bach735 = makeColor(92, 156, 214), route735 = makeColor(196, 36, 28);
+    RGBA band735 = makeColor(178, 40, 32), weiss735 = makeColor(245, 245, 240);
+    RGBA dach735 = makeColor(70, 52, 36), bank735 = makeColor(150, 108, 66);
+    RGBA sock735 = makeColor(44, 46, 50), geh735 = makeColor(128, 132, 138);
+    RGBA kopf735 = makeColor(190, 32, 26), dunk735 = makeColor(34, 36, 40);
+    RGBA kart735 = makeColor(240, 234, 214);
+    if (!cull670(t735[10], t735[11])) { // wand735: Wanderkarte + Wanderbank (Feldweg, schranke719-SW-Wiese)
+        float fx735 = cosf(t735[12]), fy735 = sinf(t735[12]);
+        float ax735 = -fy735, ay735 = fx735; // +v rueckwaerts (NW), Front -v (SO)
+        float cx735 = t735[10], cy735 = t735[11];
+        for (int s735 = -1; s735 <= 1; s735 += 2) { // 2 Holzpfosten (z=0, Oberkante = Dach-Unterkante)
+            float fs735 = (float)s735;
+            box610(cx735 + fx735 * fs735 * t735[13], cy735 + fy735 * fs735 * t735[13], t735[15], t735[14], t735[14], t735[16], holz735, t735[12]);
+        }
+        float bdx735 = cx735 + ax735 * t735[17], bdy735 = cy735 + ay735 * t735[17]; // Board-Mitte (Rueckflaeche buendig Pfostenfront)
+        box610(bdx735, bdy735, t735[20], t735[18], t735[19], t735[21], holz735, t735[12]);
+        float ppx735 = cx735 + ax735 * t735[22], ppy735 = cy735 + ay735 * t735[22]; // Papier-Mitte (buendig Boardfront)
+        box610(ppx735, ppy735, t735[25], t735[23], t735[24], t735[26], papier735, t735[12]);
+        float blx735 = cx735 + ax735 * (t735[22] - t735[24] * t735[2] - t735[118] * t735[2]); // Bloecke-Mitte v (buendig Papierfront)
+        float bly735 = cy735 + ay735 * (t735[22] - t735[24] * t735[2] - t735[118] * t735[2]);
+        box610(blx735 + fx735 * t735[27], bly735 + fy735 * t735[27], t735[29], t735[28], t735[118], t735[30], wald735, t735[12]); // Wald-Block gruen
+        box610(blx735 + fx735 * t735[31], bly735 + fy735 * t735[31], t735[33], t735[32], t735[118], t735[34], bach735, t735[12]); // Bach-Block blau
+        float r1x735 = cx735 + ax735 * t735[119]; // Route auf Bloecken (buendig Blockfront -0,26)
+        float r1y735 = cy735 + ay735 * t735[119];
+        float r2x735 = cx735 + ax735 * t735[120]; // Route auf Papier (buendig Papierfront -0,22)
+        float r2y735 = cy735 + ay735 * t735[120];
+        box610(r1x735 + fx735 * t735[37], r1y735 + fy735 * t735[37], t735[39], t735[38], t735[35], t735[36], route735, t735[12]); // Route1 rot
+        box610(r2x735 + fx735 * t735[40], r2y735 + fy735 * t735[40], t735[42], t735[41], t735[35], t735[36], route735, t735[12]); // Route2 rot
+        box610(r1x735 + fx735 * t735[43], r1y735 + fy735 * t735[43], t735[45], t735[44], t735[35], t735[36], route735, t735[12]); // Route3 rot
+        float wdx735 = cx735 + ax735 * t735[46], wdy735 = cy735 + ay735 * t735[46]; // WEG-Band-Mitte (buendig Boardfront)
+        box610(wdx735, wdy735, t735[49], t735[47], t735[48], t735[50], band735, t735[12]);
+        char weg735Text[4]; // WEG als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        weg735Text[0] = 'W'; weg735Text[1] = 'E'; weg735Text[2] = 'G'; weg735Text[3] = 0;
+        text675Box(wdx735, wdy735, t735[49], t735[12] + t735[9], t735[1], weg735Text, t735[51], t735[52], t735[53], weiss735); // WEG-Schrift ungespiegelt (yaw+Pi/side=+1 wie 723)
+        float drx735 = cx735 + ax735 * t735[58], dry735 = cy735 + ay735 * t735[58]; // Dach-Mitte (buendig auf Pfosten/Board-Oberkanten)
+        box610(drx735, dry735, t735[54], t735[56], t735[57], t735[55], dach735, t735[12]); // Satteldach untere Stufe
+        box610(drx735, dry735, t735[59], t735[61], t735[62], t735[60], dach735, t735[12]); // Satteldach obere Stufe (buendig Unterstufe)
+        float kbx735 = cx735 + fx735 * t735[63], kby735 = cy735 + fy735 * t735[63]; // Wanderbank-Mitte (-u-Seite der Karte)
+        for (int s735 = -1; s735 <= 1; s735 += 2) {
+            float fs735 = (float)s735;
+            float ux735 = kbx735 + fx735 * fs735 * t735[65], uy735 = kby735 + fy735 * fs735 * t735[65];
+            box610(ux735, uy735, t735[68], t735[66], t735[67], t735[69], dunkel735, t735[12]); // Bankfuss dunkel (z=0)
+            box610(ux735 + ax735 * t735[74], uy735 + ay735 * t735[74], t735[75], t735[66], t735[77], t735[76], dunkel735, t735[12]); // Lehnenpfosten (buendig Fuss)
+        }
+        for (int i735 = -1; i735 <= 1; i735++) {
+            box610(kbx735 + ax735 * (float)i735 * t735[73], kby735 + ay735 * (float)i735 * t735[73], t735[70], t735[64], t735[72], t735[71], bank735, t735[12]); // Sitzlatten (buendig auf Fuessen)
+        }
+        float bsv735 = t735[74] - t735[77] * t735[2] - t735[81] * t735[2]; // Lehnenlatten v (buendig vor Pfostenfront)
+        for (int i735 = 0; i735 < 2; i735++) {
+            box610(kbx735 + ax735 * bsv735, kby735 + ay735 * bsv735, t735[78] + (float)i735 * t735[79], t735[64], t735[81], t735[80], bank735, t735[12]); // Lehnenlatten
+        }
+    }
+    if (!cull670(t735[82], t735[83])) { // ticket735: DB-Fahrkartenautomat (Bahnhof-Vorplatz West)
+        float fx735 = cosf(t735[84]), fy735 = sinf(t735[84]);
+        float ax735 = -fy735, ay735 = fx735; // +v rueckwaerts (Ost), Front -v (West)
+        float cx735 = t735[82], cy735 = t735[83];
+        box610(cx735, cy735, t735[87] * t735[2], t735[85], t735[86], t735[87], sock735, t735[84]); // Sockel dunkel (z=0)
+        box610(cx735, cy735, t735[90], t735[88], t735[89], t735[91], geh735, t735[84]); // Gehaeuse grau (buendig Sockel)
+        float hdx735 = cx735 + ax735 * t735[94], hdy735 = cy735 + ay735 * t735[94]; // Fronttafeln-Mitte (buendig Gehaeusefront -0,25)
+        box610(hdx735, hdy735, t735[95], t735[92], t735[93], t735[96], kopf735, t735[84]); // Kopfleiste rot
+        char db735Text[3]; // DB als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        db735Text[0] = 'D'; db735Text[1] = 'B'; db735Text[2] = 0;
+        text675Box(hdx735, hdy735, t735[95], t735[84] + t735[9], t735[1], db735Text, t735[97], t735[98], t735[99], weiss735); // DB-Schrift ungespiegelt (yaw+Pi/side=+1)
+        int night735 = (nightAmt > t735[4]) ? 1 : 0;
+        RGBA scr735 = night735 ? makeColor(150, 205, 255) : makeColor(175, 215, 240);
+        box610(hdx735, hdy735, t735[101], t735[100], t735[93], t735[102], scr735, t735[84], night735); // Touchscreen hellblau (nachts dezent leuchtend)
+        float mzx735 = hdx735 + fx735 * t735[104], mzy735 = hdy735 + fy735 * t735[104];
+        box610(mzx735, mzy735, t735[105], t735[103], t735[93], t735[106], dunk735, t735[84]); // Muenzinwurf dunkel
+        float slx735 = cx735 + ax735 * t735[110] + fx735 * t735[104], sly735 = cy735 + ay735 * t735[110] + fy735 * t735[104];
+        box610(slx735, sly735, t735[108], t735[107], t735[93], t735[109], makeColor(16, 16, 18), t735[84]); // Schlitz (buendig Muenzfront)
+        box610(hdx735, hdy735, t735[112], t735[111], t735[93], t735[113], dunk735, t735[84]); // Ausgabefach dunkel
+        float ktx735 = cx735 + ax735 * t735[117], kty735 = cy735 + ay735 * t735[117];
+        box610(ktx735, kty735, t735[115], t735[114], t735[93], t735[116], kart735, t735[84]); // Karte im Fach (buendig Fachfront)
+    }
+}
+static void __attribute__((noinline)) emit735Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress735();
+}
+
 // 723-DRESSING: weg723 + stand723 als opake box610/beam621 im regulaeren
 // Outdoor-Pass (normales Z-Test/Z-Write, 0 X-Ray). Aufruf im !hallOccludes478-
 // Block nach emit715Dressing (Guard strikt !playerInHall + GS_PLAY, LAB innen
@@ -59603,6 +59772,7 @@ s_figTex548 = 0; // 548
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit725Dressing(); // 725 Eingangsstufen/Fussmatten Sparkasse+Markt opak (box610, Outdoor-Pass)
     emit723Dressing(); // 723 weg723/stand723 opak (box610, Outdoor-Pass)
+    emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
