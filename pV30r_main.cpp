@@ -4132,11 +4132,11 @@ static float dayClock  __attribute__((section(".data")))= 10.5f;            // S
 // 624-KOFFER/DRIFT/RAST: alle neuen Floats in einer .data-Tabelle (GP-Fenster-Schonung wie 617).
 static float k624[64] = {
     -816.33f, 554.37f,   // 0,1 Koffer 0 LAB-Vorhof-Ecke (lab522World u=2.0 v=-11.5, vor der SE-Fassade)
-    -26.6f, -14.0f,        // 2,3 Koffer 1 Sparkassen-Seite (westlich der Bank)
-    13.0f, -15.25f,        // 4,5 Koffer 2 Baumarkt-Ostseite (V100: 653-Stand 4.2/-14.5 lag 0,88 m an 640-Buecherzelle, s. Validator-Abschnitt 27)
+    -32.0f, -18.0f,        // 2,3 Koffer 1 Sparkassen-Seite (711: offen westlich haus5, nicht mehr durch dessen Oeffnungen sichtbar)
+    16.5f, -25.0f,        // 4,5 Koffer 2 Baumarkt-Ostseite (711: offener Suedrand, nicht mehr in haus20-Fensterlinie)
     10.6f, 17.8f,          // 6,7 Koffer 3 Tankstelle-Rand (SW-Ecke)
     324.5f, -411.0f,       // 8,9 Koffer 4 Bahnhof-Vorplatz (westlich HES-03)
-    -0.8f, -17.9f,         // 10,11 Koffer 5 Dorfplatz-Ecke (NO des Platzes)
+    8.0f, -20.0f,         // 10,11 Koffer 5 Dorfplatz-Ostseite (711: offen am Brunnen-Ostrand, nicht mehr in haus20-Tuerlinie)
     -70.0f, -20.5f,        // 12,13 Koffer 6 Ortsausgang West (NW am Ortseingang)
     17.2f, -1.0f,          // 14,15 Koffer 7 Markt-Seite (Ostseite Nahversorger)
     34.5f, -68.5f,         // 16,17 Koffer 8 Suedring-Weggabelung (westlich Verbindungsweg x=38)
@@ -6210,6 +6210,32 @@ static volatile float k690[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 112..119 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 120..127 Reserve
 };
+// ---- 711 P1 POLITUR: Schul-Fenster + Schultuer-Rahmen + brett690-Ruecklatten ----
+// Alle neuen Floats in EINER .data-Tabelle k711 (GP-Schonung wie 690),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen. Schul-Kulissen-Werte (cx/cy/
+// Winkel/L/B/H) bitgenau aus buildSchule522d3-lit88 kopiert (s. Bericht).
+static volatile float k711[96] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f,             // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m)
+    1.30f, 1.50f, 0.19f,                   // 4..6 Fenster Rahmen B/H/Tiefe (hell, Streifen 19cm tief)
+    1.14f, 1.34f, 0.07f,                   // 7..9 Fenster Glas B/H/Tiefe (dunkelblau, 7cm in Oeffnung)
+    0.105f, 0.165f,                         // 10,11 Rahmen-/Glas-Mittenversatz ab Fassadenplan (Streifen Rueck 1cm/Front 20cm, Glasrueck 13cm/Front 20cm: 20cm vor Wand)
+    3.4f, 1.9f,                            // 12,13 Fenster-Abstand, Randabstand zu den Fassadenenden
+    0.55f, 0.34f, 0.70f, 6.0f,             // 14..17 Reihen-cz/H (1-reihig), 2-reihig klein/gross, 2-reihig ab Hoehe
+    1.44f, 0.14f, 0.08f, 0.135f,           // 18..21 Fensterbank B/T/H, Mittenversatz ab Fassade (Rueck 6,5cm/Front 20,5cm, Oberkante buendig unter Rahmen)
+    0.015f, 0.0f,                          // 22,23 Ablage: 22=Spalt Tuerrahmen (1,5cm), 23 Reserve
+    24.6f, -295.0f, 1.11197f, 34.1f, 8.8f, 1.0f, 7.68f, 0.0f,    // 24..31 F0h-Ostbau (+v-Fassade zum Hof), winMax 0=auto
+    6.2f, -279.7f, 2.69477f, 19.0f, 4.8f, 1.0f, 3.71f, 0.0f,    // 32..39 EBH (+v-Fassade zum Hof), auto
+    -4.6f, -273.6f, 0.62832f, 11.0f, 7.0f, -1.0f, 5.0f, 1.0f, // 40..47 Ostfluegel (-v-Fassade), winMax 1 (nur Westfenster frei, Ost in EBH)
+    11.2f, -297.7f, 1.11197f, 17.2f, 2.8f, 1.0f, 2.58f, 0.0f,   // 48..55 Annex 13Zlh (+v-Fassade zum Hof), auto
+    -32.1f, -275.7f, 0.62832f, 7.0f, 8.0f, -1.0f, 5.0f, 0.0f, // 56..63 NW-Pavillon (-v-Fassade zum Hof), auto
+    0.02f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 64..71 Reserve (64=Glas-Spalt gesamt, 1cm je Seite)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 72..79 Reserve
+    -20.8f, -276.8f, 0.62832f, -4.675f,    // 80..83 Hauptblock Mitte/Winkel, Tuerwand-Fassadenplan v (Aussenflaeche -4,5-0,175)
+    0.20f, 0.08f, 2.5f, 0.28f, 1.0f, 2.4f, // 84..89 Schultuer-Rahmen Pilaster B/T, Tuerhoehe, Sturz H/B, Pilaster-u
+    2.0f, 0.14f, 0.03f, 0.06f,             // 90..93 brett690 Ruecklatten Laenge/Hoehe/Tiefe/Rueckversatz (+v, Rueckseite 5mm hinter Tafelrueckflaeche)
+    1.15f, 1.45f,                          // 94,95 Latten-cz unten/mitte (oben = mitte+(mitte-unten) im Code abgeleitet)
+};
+
 
 // ---- 713 P1 POLITUR: Kirchenfenster/Portal + Flaggen-Glaettung + Ball-Rundung + LAB-UV ----
 // Alle neuen Floats in EINER .data-Tabelle k713 (GP-Schonung wie 690/711),
@@ -56906,6 +56932,7 @@ static void __attribute__((noinline)) brett690Dress() {
         box610(cx690 + ca690 * sg690 + rx690 * vo690, cy690 + sa690 * sg690 + ry690 * vo690, k690[37] * k690[2], k690[36], k690[36], k690[37], holzD690, yw690); // Pfosten Holz dunkel (z=0)
     }
     box610(cx690, cy690, k690[40], k690[38], k690[41], k690[39], holz690, yw690); // Holztafel
+    for (int l711 = 0; l711 < 3; l711++) { float lcz711 = k711[94] + (float)l711 * (k711[95] - k711[94]); box610(cx690 + rx690 * k711[93], cy690 + ry690 * k711[93], lcz711, k711[90], k711[92], k711[91], holzD690, yw690); } // 711: Rueck-Querlatten buendig an der Tafelrueckseite (+v, Front-Zettel/Schrift unveraendert)
     float ev690 = k690[41] * k690[2] + k690[44] * k690[2];
     box610(cx690 - rx690 * ev690, cy690 - ry690 * ev690, k690[40], k690[42], k690[44], k690[43], makeColor(250, 244, 224), yw690); // Creme-Einsatz Front -v
     char sw690[10]; sw690[0] = 'S'; sw690[1] = 'C'; sw690[2] = 'H'; sw690[3] = 'W'; sw690[4] = 'A'; sw690[5] = 'R'; sw690[6] = 'Z'; sw690[7] = 'E'; sw690[8] = 'S'; sw690[9] = 0;
@@ -56922,6 +56949,76 @@ static void __attribute__((noinline)) brett690Dress() {
     box610(cx690, cy690, k690[56], k690[49], k690[55], k690[51] + k690[51], holz690, yw690); // Firstbalken Holz
     int lamp690 = (nightAmt > k690[5]) ? 1 : 0;
     box610(cx690 - rx690 * k690[52], cy690 - ry690 * k690[52], k690[58], k690[57], k690[57], k690[57], makeColor(255, 214, 120), yw690, lamp690); // Abendlampe warm (glow nachts)
+}
+// 711-SCHULE: gerahmte Fensterreihen (heller Rahmen + dunkelblaues Glas +
+// Fensterbank) als tiefer 4-Streifen-Rahmen um das Glas (Front 20cm vor Wand wie 713, kein Z-Flimmern)
+// vor den echten Schul-Kulissen-Fassaden (block522d3-Solidboxen, lit88)
+// plus Schultuer-Rahmen (Pilaster+Sturz) an der Hauptblock-Tuerwand.
+// Alles opak box610 im Outdoor-Pass (Aufruf nach emit690, Guard strikt
+// !playerInHall() + GS_PLAY + !hallOccludes478, LAB innen sauber).
+// Fenster nur auf Hof-seitigen Fassaden; winMax begrenzt Ostfluegel auf
+// das freie Westfenster (Rest laege in der EBH-Kulisse, Probe711e).
+static void __attribute__((noinline)) schule711Dress() {
+    RGBA rahmen711 = makeColor(238, 240, 236);
+    RGBA glas711 = makeColor(36, 54, 82);
+    RGBA stein711 = makeColor(196, 192, 178);
+    for (int b711 = 0; b711 < 5; b711++) {
+        float bx711 = k711[24 + b711 * 8], by711 = k711[25 + b711 * 8];
+        float dx711 = bx711 - viewEye[0], dy711 = by711 - viewEye[1];
+        if (dx711 * dx711 + dy711 * dy711 > k711[3]) continue;
+        float ang711 = k711[26 + b711 * 8], len711 = k711[27 + b711 * 8];
+        float bre711 = k711[28 + b711 * 8], fs711 = k711[29 + b711 * 8];
+        float hoe711 = k711[30 + b711 * 8], wmax711 = k711[31 + b711 * 8];
+        float ux711 = cosf(ang711), uy711 = sinf(ang711);
+        float vx711 = -uy711, vy711 = ux711;
+        float fx711 = bx711 + vx711 * fs711 * bre711 * k711[2];
+        float fy711 = by711 + vy711 * fs711 * bre711 * k711[2];
+        float nx711 = vx711 * fs711, ny711 = vy711 * fs711;
+        int nWin711 = (int)((len711 - k711[13] - k711[13]) / k711[12]) + 1;
+        if (wmax711 > k711[2] && nWin711 > (int)wmax711) nWin711 = (int)wmax711;
+        float u0711 = -(float)(nWin711 - 1) * k711[12] * k711[2];
+        if (wmax711 > k711[2]) u0711 = -(len711 * k711[2] - k711[13] - k711[4] * k711[2]); // winMax: Fenster vom Westende her zaehlen (Ostfluegel)
+        int nRow711 = hoe711 > k711[17] ? 2 : 1;
+        for (int r711 = 0; r711 < nRow711; r711++) {
+            float cz711 = nRow711 == 2 ? hoe711 * (r711 ? k711[16] : k711[15]) : hoe711 * k711[14];
+            for (int i711 = 0; i711 < nWin711; i711++) {
+                float uu711 = u0711 + (float)i711 * k711[12];
+                float wx711 = fx711 + ux711 * uu711;
+                float wy711 = fy711 + uy711 * uu711;
+                float bw711 = (k711[4] - k711[7]) * k711[2]; // Rahmenbreite u: 4 Streifen um die Oeffnung (kein Weiss-Quad hinter Glas)
+                float bh711 = (k711[5] - k711[8]) * k711[2]; // Rahmenbreite z
+                float gw711 = k711[7] - k711[64]; // Glas B (Spalt 1cm je Seite zur Oeffnung, keine koinzidenten Seitenflaechen)
+                float gh711 = k711[8] - k711[64]; // Glas H
+                box610(wx711 + nx711 * k711[10], wy711 + ny711 * k711[10], cz711 + (k711[8] + bh711) * k711[2], k711[4], k711[6], bh711, rahmen711, ang711); // Rahmen oben, volle Breite
+                box610(wx711 + nx711 * k711[10], wy711 + ny711 * k711[10], cz711 - (k711[8] + bh711) * k711[2], k711[4], k711[6], bh711, rahmen711, ang711); // Rahmen unten, volle Breite
+                for (int s711 = -1; s711 <= 1; s711 += 2) {
+                    float uo711 = (float)s711 * (k711[7] + bw711) * k711[2];
+                    box610(wx711 + ux711 * uo711 + nx711 * k711[10], wy711 + uy711 * uo711 + ny711 * k711[10], cz711, bw711, k711[6], k711[8], rahmen711, ang711); // Rahmen seitlich, Hoehe = Oeffnung
+                }
+                box610(wx711 + nx711 * k711[11], wy711 + ny711 * k711[11], cz711, gw711, k711[9], gh711, glas711, ang711); // Glas dunkelblau in der Oeffnung, Front buendig mit Rahmenfronten (20cm vor Wand, gegen Wand-Flimmern)
+                box610(wx711 + nx711 * k711[21], wy711 + ny711 * k711[21], cz711 - (k711[5] + k711[20]) * k711[2], k711[18], k711[19], k711[20], rahmen711, ang711); // Fensterbank unter dem Rahmen (Oberkante buendig an Rahmenunterkante)
+            }
+        }
+    }
+    { // Schultuer-Rahmen an der Hauptblock-Tuerwand (Fassadenplan k711[83])
+        float dx711 = k711[80] - viewEye[0], dy711 = k711[81] - viewEye[1];
+        if (dx711 * dx711 + dy711 * dy711 <= k711[3]) {
+            float ux711 = cosf(k711[82]), uy711 = sinf(k711[82]);
+            float vx711 = -uy711, vy711 = ux711;
+            float fv711 = k711[83] - k711[85] * k711[2] - k711[22];
+            for (int s711 = -1; s711 <= 1; s711 += 2) {
+                float px711 = k711[80] + ux711 * (float)s711 * k711[88] + vx711 * fv711;
+                float py711 = k711[81] + uy711 * (float)s711 * k711[88] + vy711 * fv711;
+                box610(px711, py711, k711[86] * k711[2], k711[84], k711[85], k711[86], stein711, k711[82]); // Tuerpilaster Stein
+            }
+            float lx711 = k711[80] + vx711 * fv711, ly711 = k711[81] + vy711 * fv711;
+            box610(lx711, ly711, k711[86] + k711[87] * k711[2], k711[89], k711[85], k711[87], stein711, k711[82]); // Tuersturz Stein ueber der Oeffnung (Blatt bleibt frei)
+        }
+    }
+}
+static void __attribute__((noinline)) emit711Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    schule711Dress();
 }
 // 713-KIRCHE: hohe Schmalfenster mit Bogenstufen (heller Steinrahmen,
 // dunkelblaues Glas, Mittel-/Querstab, Steinsims) buendig auf den
@@ -58451,6 +58548,7 @@ s_figTex548 = 0; // 548
     emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
     emit690Dressing(); // 690 flagge690/brett690 opak (box610, Outdoor-Pass)
     emit718Dressing(); // 718 spende718/plakat718/sirene718 opak (box610, Outdoor-Pass)
+    emit711Dressing(); // 711 Schulfenster/Tuerrahmen opak (box610, Outdoor-Pass)
     emit714Dressing(); // 714 Paketstation-Details opak (box610, Outdoor-Pass)
     emit713Dressing(); // 713 Kirchenfenster/Portal opak (box610, Outdoor-Pass)
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
