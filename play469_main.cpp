@@ -5652,6 +5652,58 @@ static volatile float k686[96] __attribute__((section(".data"))) = {
     0.04f,                        // 94 FLOHMARKT-Pixelgrosse (text640Box)
     0.03f                         // 95 Schild Halbe v (Dicke)
 };
+// ---- 721 V106 DORF-CHARAKTER & ALLTAG: park721 (2 klassische deutsche
+// P-Parkplatzschilder an den Westecken der Sparkassen-/Markt-Buchten,
+// Stahlmast bis Schildunterkante 1,92 m (kein Durchstoss), blaues Schild weiss gerahmt, grosses weisses P
+// via text675Box-Stack-Text) + insekt721 (rustikales Holz-Insektenhotel
+// z=0 mit buendig gestuftem Satteldach ohne Luftspalt und sichtbaren
+// Loch-Faechern an der Westfront, Ost-Gruenflaeche) +
+// backbox721 (braun-cremefarbene 24h-SB-Backbox z=0 am Dorfplatz beim
+// Baecker, BACKBOX-Schrift via text675Box/glyphExtra703 als Stack-Text,
+// warme Ausgabebeleuchtung ab Nacht-Gate, X = -2 EUR / +18 LP).
+// Alle neuen Floats in EINER .data-Tabelle k721 (GP-Schonung wie
+// 667/670/682/694/716), 0 neue .lit4-Werte, 0 neue GS-Texturen, Cooldown-
+// Static .bss ohne Init. Festprops opak box610 im Outdoor-Pass nach
+// emit694Dressing, strikt !playerInHall() + hallOccludes478-Guard.
+static volatile float k721[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f, 0.25f, 3600.0f, // 0 null, 1 eins, 2 halb, 3 zwei, 4 Nacht-Gate, 5 Cull^2 (60 m)
+    -27.7815f, 0.4284f, 0.5125f,            // 6,7,8 park721 A x/y/yaw (Sparkassen-Bucht Westecke)
+    -7.1173f, 12.5134f, 0.3939f,            // 9,10,11 park721 B x/y/yaw (Markt-Bucht Westecke)
+    0.14f, 0.025f, 0.025f,                  // 12,13,14 Mastfuss Halbe/Mitten-z/Halbe z (z=0)
+    0.045f, 0.96f, 0.96f,                   // 15,16,17 Mast Halbe/Mitten-z/Halbe z (0..1,92 m, buendig an Schildunterkante)
+    0.32f, 0.023f, 2.24f, 0.32f,            // 18..21 Schild weiss Halbe x/Halbe v/Mitten-z/Halbe z (0,64 m)
+    0.28f, 0.011f, 0.034f, 0.085f,          // 22..25 Schild blau Halbe x(u=z)/Halbe v/v-Versatz, P-Pixelmass
+    0.047f, 0.012f, 0.30f,                  // 26,27,28 P-Text Versatz/Dicke, Park-Kollisionsmass (Mast)
+    106.0f, 12.0f, -1.5708f,                // 29,30,31 insekt721 Hotel Mitte x/y, Yaw (Front -v west)
+    0.0f, 0.0f,                             // 32,33 Reserve
+    0.04f, 0.125f, 0.125f,                  // 34,35,36 Bein Halbe/Mitten-z/Halbe z (0..0,25 m)
+    0.48f, 0.15f,                           // 37,38 Bein u-/v-Versatz
+    0.60f, 0.24f, 0.29f, 0.04f,             // 39..42 Bodenplatte Halbe u/v/Mitten-z/Halbe z
+    0.60f, 0.24f, 0.96f, 0.71f,             // 43..46 Korpus Halbe u/v/Mitten-z/Halbe z (0,25..1,67 m, auf Beinen)
+    0.17f, 0.30f, 0.02f,                    // 47,48,49 Fachpanel Halbe u/Halbe z/Halbe v
+    0.26f, 0.38f, 0.68f, 0.64f,             // 50..53 Fachpanel v-Versatz (Front), Spalten-u-Schritt, Zeile1-z, Zeilenschritt
+    0.19f, 1.00f,                           // 54,55 Fach-Teiler u-Versatz, Fach-Regal Mitten-z (Querleiste)
+    0.72f, 0.34f, 1.715f, 0.045f,           // 56..59 Dach Stufe1 Halbe u/Halbe v/Mitten-z/Halbe z (buendig auf Korpus)
+    0.23f, 1.805f, 0.12f, 1.895f,           // 60..63 Dach Stufe2/3 Halbe v/Mitten-z (buendig gestuft, First)
+    0.028f, 0.286f, 0.011f, 0.11f,          // 64..67 Loch-Box Halbe u(z)/Front-v-Mitte/Halbe v, Loch-u-Schritt (3 je Fach)
+    0.57f, 0.03f, 1.00f,                    // 68..70 Regalbrett Halbe u/Halbe z/Mitten-z (zwischen den Zeilen)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,      // 71..76 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,      // 77..82 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f,             // 83..87 Reserve
+    0.0f, 0.0f,                             // 88,89 Reserve
+    15.0f, -33.0f,                          // 90,91 backbox721 Mitte x/y (Dorfplatz-Suedost, Front suedlich)
+    5.76f, 2.0f, 18.0f, 100.0f, 25.0f, 3.5f, // 92 Zone^2 (2,4 m), 93 Preis EUR, 94 Heilung LP, 95 LP-Max, 96 Cooldown s, 97 Meldungsdauer s
+    0.14f, 1.00f, 0.44f,                    // 98,99,100 Sockel H/W/D (anthrazit, z=0; Deckel nutzt W/D mit)
+    0.92f, 0.36f, 1.35f,                    // 101..103 Korpus W/D/H (creme)
+    0.10f,                                  // 104 Deckel H (braun)
+    0.30f, 1.28f, 0.04f,                    // 105..107 Frontband H/Mitten-z/-Dicke (braun, Suedfront)
+    0.030f, 0.0f, 0.025f,                   // 108..110 BACKBOX-Pixelmass, Reserve, Text-Versatz ab Bandmitte
+    0.56f, 0.44f, 0.72f,                    // 111..113 Ausgabefenster W/H/Mitten-z (dunkel)
+    0.50f, 0.88f, 0.08f,                    // 114..116 Ausgabebeleuchtung W/Mitten-z/H (warm abends)
+    0.16f, 0.18f, 0.58f,                    // 117..119 Broetchen Groesse (W=H/2)/u-Schritt/Mitten-z (hellbraun, im Fenster)
+    1.00f, 0.44f,                           // 120,121 backbox721-Kollision W/D
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,      // 122..127 Reserve
+};
 static float flohCd686 __attribute__((section(".bss"))) = 0.0f; // 686: Flohmarkt-Cooldown s
 // ---- 719 V106 STRASSEN-AUTHENTIZITAET & BAHNHOF-KAFFEE: ueberweg719
 // (2 Fussgaenger-Ueberweg-Warnmasten mit Gelbblinkern beidseitig der
@@ -8880,6 +8932,54 @@ static void kaffee719HintOverride(void) {
     if (!kaffee719Ok()) return;
     if (kaffeeCd719 <= 0 && kaffee719Near()) strcpy(hintText, "X: KAFFEE KAUFEN (2 EUR)");
 }
+// 721-BACKBOX backbox721: Broetchenkauf zu Fuss draussen (<2,4 m, strikt
+// !playerInHall(), !drivingBulli wie 683/686/716): X = -2 EUR (nur bei
+// geld >= 2, sonst NOETIG-Meldung), +18 LP (Deckel 100), 25 s
+// Cooldown. Zone disjunkt zu allen V105/V106-Hinweisen (Validator).
+// Hint+FrameHook am Ende der V106-Hint-Kette hinter brett690,
+// ueberschreibt nie Mission/Meldung (Guards wie 683/716).
+// Cooldown-Static .bss ohne Init (GP-neutral wie 716).
+static float backCd721 __attribute__((section(".bss")));
+static int __attribute__((noinline)) backbox721Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int __attribute__((noinline)) backbox721Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx721 = playerX - k721[90], dy721 = playerY - k721[91];
+    return dx721 * dx721 + dy721 * dy721 <= k721[92];
+}
+static void __attribute__((noinline)) backbox721FrameHook(float dt, unsigned int pressed) {
+    if (backCd721 > 0.0f) backCd721 -= dt;
+    if (!backbox721Ok() || !backbox721Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    const char *t1721 = "BACKBOX: FRISCHE BROETCHEN (+18 LP)!";
+    const char *t3721 = "FRISCHE BROETCHEN AUS DER BACKBOX";
+    int r721 = 140, g721 = 255, b721 = 160, snd721 = 1;
+    if (playerHp >= k721[95]) {
+        t1721 = "BACKBOX: LP BEREITS VOLL!";
+        t3721 = "BROETCHEN ERST AB WENIGER LP";
+        r721 = 255; g721 = 190; b721 = 120; snd721 = 2;
+    } else if (geld < (int)k721[93]) {
+        t1721 = "BACKBOX: 2 EUR NOETIG!";
+        t3721 = "FRISCHE BROETCHEN KOSTEN 2 EUR";
+        r721 = 255; g721 = 120; b721 = 110; snd721 = 2;
+    } else if (backCd721 > 0.0f) { audioTone(2); return; }
+    else {
+        backCd721 = k721[96];
+        geld -= (int)k721[93];
+        playerHp += k721[94];
+        if (playerHp > k721[95]) playerHp = k721[95];
+    }
+    showMsg(t1721, "SB-BACKBOX AM DORFPLATZ", t3721, "24H FRISCHE BROETCHEN", r721, g721, b721, k721[97], false);
+    audioTone(snd721);
+}
+static void backbox721HintOverride(void) {
+    if (!backbox721Ok()) return;
+    if (backCd721 <= 0.0f && backbox721Near()) strcpy(hintText, "X: BROETCHEN KAUFEN (2 EUR)");
+}
+
 // 716-IMBISS imbiss716: Currywurst & Pommes zu Fuss draussen (strikt
 // !playerInHall(), !drivingBulli wie 683): X <2,4 m: -3 EUR (nur geld>=3,
 // sonst NOETIG-Meldung), +25 LP (Deckel 100), 25 s Cooldown. Kauf-Erfolg
@@ -24971,6 +25071,17 @@ static void build686Collisions(void) {
     addCollisionBox(k686[39], k686[40], tm686, tm686);
     addCollisionBox(k686[60], k686[61], k686[68], k686[69]);
 }
+// 721-KOLLISIONEN: 2 Park-Masten + Insektenhotel +
+// Backbox (AABB, einmalig in buildVillage).
+static void build721Collisions(void) {
+    for (int i721 = 0; i721 < 2; i721++) {
+        int b721 = 6 + i721 * 3;
+        addCollisionBox(k721[b721], k721[b721 + 1], k721[28], k721[28]);
+    }
+    addCollisionBox(k721[29], k721[30], k721[44], k721[43]); // insekt721-Hotelhuelle (Yaw 90 Grad: u/v vertauscht)
+    addCollisionBox(k721[90], k721[91], k721[120], k721[121]); // backbox721 Huelle
+}
+
 // 689-KOLLISIONEN: tt689-Betonfuss + Bank, weg689-Pfahl,
 // box689-Korpus (einmalig in buildVillage).
 static void build689Collisions(void) {
@@ -25731,6 +25842,7 @@ static void buildVillage() {
     build683Collisions(); // 683 apo/pavillon/elader-Kollisionen (einmalig)
     build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
     build719Collisions(); // 719 Ueberweg/Kaffee/Schranke-Kollisionen (einmalig)
+    build721Collisions(); // 721 Park/Insektenhotel/Backbox-Kollisionen (einmalig)
     build689Collisions(); // 689 tt689/weg689/box689-Kollisionen (einmalig)
     build685Collisions(); // 685 ort/paket/blumen-Kollisionen (einmalig)
     build690Collisions(); // 690 Mast/Pfosten-Kollisionen (einmalig)
@@ -36187,6 +36299,7 @@ static void updateGame(float dt, float elapsed) {
     notfall717FrameHook(dt, pressed); // 717 Feuerwehr-Erste-Hilfe-Saeule (+30 LP gratis)
     blumen717FrameHook(dt, pressed); // 717 Blumenstand (+2 Ruf/+10 LP, -3 EUR)
     kaffee719FrameHook(dt, pressed); // 719 Bahnhof-Kaffeeautomat (-2 EUR, +22 LP)
+    backbox721FrameHook(dt, pressed); // 721 SB-Backbox (-2 EUR, +18 LP)
 
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
@@ -38575,6 +38688,7 @@ static void updateGame(float dt, float elapsed) {
     notfall717HintOverride(); // 717 Feuerwehr-Erste-Hilfe-Saeule
     blumen717HintOverride(); // 717 Blumenstand
     kaffee719HintOverride(); // 719 Bahnhof-Kaffeeautomat
+    backbox721HintOverride(); // 721 SB-Backbox
 
 
 
@@ -55791,6 +55905,130 @@ static void __attribute__((noinline)) emit694Dressing() {
     bank694Dress();
 }
 
+// 721-DRESSING: park721 (2 schlanke Stahlmasten z=0 bis Schildunterkante 1,92 m, mit
+// weissem Schildbrett, blauem Feld beidseitig und grossem weissem P
+// via text675Box-Stack-Text), insekt721 (Holz-Insektenhotel z=0:
+// Beine, Holzkorpus, 6 bunte Natur-Faecher mit sichtbaren Loch-
+// Bohrungen und Regalbrett an der Westfront, Satteldach in 3
+// buendig gestuften Stufen ohne Luftspalt) und backbox721 (creme-
+// braune 24h-SB-Backbox z=0: creme Korpus ab Boden, braunes
+// Frontband mit BACKBOX-Schrift suedlich (Stack-Text via
+// text675Box/glyphExtra703, echtes X), dunkles Ausgabefenster
+// mit 3 Broetchen und warmweisser Ausgabebeleuchtung abends) -
+// ALLES als box610 im opaken Outdoor-Pass (normales Z-Test/Z-Write,
+// 0 X-Ray, kein Alpha-Quad). Aufruf im !hallOccludes478-Outdoor-Block
+// nach emit686Dressing (Guard strikt !playerInHall + GS_PLAY, LAB
+// innen sauber). EE-Budget: Direktzugriffe k721[] wie 694/695 (keine
+// Lokalkopien, keine neuen Float-Literale ausserhalb der Tabelle).
+static int cull721(float x721, float y721) {
+    float dx721 = x721 - viewEye[0], dy721 = y721 - viewEye[1];
+    return dx721 * dx721 + dy721 * dy721 > k721[5];
+}
+static void __attribute__((noinline)) box721H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// park721: schlanker Stahlmast (0..1,92 m, buendig unter Schildbrett, kein Durchstoss)
+// (0,64 m), blaues Feld beidseitig (0,56 m, weisser Rahmen bleibt
+// sichtbar) und grosses weisses P (Stack-Text via text675Box,
+// beidseitig lesbar wie 675-Schilder).
+static void park721Dress() {
+    for (int i721 = 0; i721 < 2; i721++) {
+        int b721 = 6 + i721 * 3;
+        float mx721 = k721[b721], my721 = k721[b721 + 1], yaw721 = k721[b721 + 2];
+        float dx721 = mx721 - viewEye[0], dy721 = my721 - viewEye[1];
+        if (dx721 * dx721 + dy721 * dy721 > k721[5]) continue;
+        float fx721 = cosf(yaw721), fy721 = sinf(yaw721);
+        float ax721 = -fy721, ay721 = fx721; // +v quer zur Strasse
+        box721H(mx721, my721, k721[16], k721[15], k721[15], k721[17], 110, 116, 122, yaw721, 0); // Mast Stahl (z=0)
+        box721H(mx721, my721, k721[20], k721[18], k721[19], k721[21], 245, 245, 245, yaw721, 0); // Schildbrett weiss
+        char p721Text[2]; p721Text[0] = 'P'; p721Text[1] = 0; // 721: Stack-Text P (0 B .sdata; P-Glyphe via text675Box)
+        for (int sd721 = -1; sd721 <= 1; sd721 += 2) {
+            float fs721 = (float)sd721;
+            float bx721 = mx721 + ax721 * fs721 * k721[24], by721 = my721 + ay721 * fs721 * k721[24];
+            box721H(bx721, by721, k721[20], k721[22], k721[23], k721[22], 0, 102, 179, yaw721, 0); // Schildfeld blau beidseitig
+            text675Box(mx721, my721, k721[20], yaw721, fs721, p721Text, k721[25], k721[26], k721[27], makeColor(245, 245, 245)); // grosses P weiss (beidseitig)
+        }
+    }
+}
+// insekt721: Insektenhotel auf 4 Holzbeinen (z=0): Holzkorpus mit
+// 6 bunten Natur-Faechern (Honig/Terracotta/Salbei je Spalte) an der
+// Front (-v), je Fach 3 dunkle Loch-Bohrungen (Schilf-/Bohrfront) und
+// Regalbrett zwischen den Zeilen. Satteldach in 3 buendig gestuften
+// Stufen (jede Stufe sitzt fugenlos auf der vorherigen, gleiche Yaw
+// fuer alle Stufen, kein verdrehter First und kein Luftspalt).
+static void __attribute__((noinline)) insekt721Dress() {
+    float hx721 = k721[29], hy721 = k721[30], yaw721 = k721[31];
+    if (cull721(hx721, hy721)) return;
+    float fx721 = cosf(yaw721), fy721 = sinf(yaw721);
+    float ax721 = -fy721, ay721 = fx721; // +v (Front ist -v)
+    for (int su721 = -1; su721 <= 1; su721 += 2) {
+        for (int sv721 = -1; sv721 <= 1; sv721 += 2) {
+            float suF721 = (float)su721, svF721 = (float)sv721;
+            box721H(hx721 + fx721 * suF721 * k721[37] + ax721 * svF721 * k721[38],
+                    hy721 + fy721 * suF721 * k721[37] + ay721 * svF721 * k721[38],
+                    k721[35], k721[34], k721[34], k721[36], 96, 68, 42, yaw721, 0); // Bein Holz dunkel (z=0)
+        }
+    }
+    box721H(hx721, hy721, k721[45], k721[43], k721[44], k721[46], 138, 98, 58, yaw721, 0); // Korpus Holz (auf Beinen)
+    box610(hx721 - ax721 * k721[50], hy721 - ay721 * k721[50], k721[70], k721[68] + k721[68], k721[69] + k721[69], k721[69] + k721[69], makeColor(96, 68, 42), yaw721, 0); // Regalbrett dunkles Holz (Front, zwischen Zeilen)
+    for (int ri721 = 0; ri721 < 2; ri721++) {
+        for (int ci721 = 0; ci721 < 3; ci721++) {
+            float pu721 = ((float)ci721 - k721[1]) * k721[51];
+            float pz721 = k721[52] + (float)ri721 * k721[53];
+            RGBA f721 = (ci721 == 0) ? makeColor(232, 170, 60) : (ci721 == 1) ? makeColor(196, 96, 58) : makeColor(140, 168, 110);
+            float px721 = hx721 + fx721 * pu721 - ax721 * k721[50];
+            float py721 = hy721 + fy721 * pu721 - ay721 * k721[50];
+            box610(px721, py721, pz721, k721[47] + k721[47], k721[49] + k721[49], k721[48] + k721[48], f721, yaw721, 0); // Natur-Fach bunt (Front)
+            for (int hi721 = 0; hi721 < 3; hi721++) {
+                float hu721 = ((float)hi721 - k721[1]) * k721[67];
+                float qx721 = hx721 + fx721 * (pu721 + hu721) - ax721 * k721[65];
+                float qy721 = hy721 + fy721 * (pu721 + hu721) - ay721 * k721[65];
+                box610(qx721, qy721, pz721, k721[64] + k721[64], k721[66] + k721[66], k721[64] + k721[64], makeColor(40, 30, 20), yaw721, 0); // Loch-Bohrung dunkel (Front, im Fach)
+            }
+        }
+    }
+    for (int di721 = 0; di721 < 3; di721++) {
+        float dv721 = (di721 == 0) ? k721[57] : (di721 == 1) ? k721[60] : k721[62];
+        float dz721 = (di721 == 0) ? k721[58] : (di721 == 1) ? k721[61] : k721[63];
+        box721H(hx721, hy721, dz721, k721[56], dv721, k721[59], 96, 68, 42, yaw721, 0); // Dach Stufen 1..3 buendig dunkles Holz (kein Luftspalt)
+    }
+}
+// backbox721Dress: cremefarbener Korpus ab Boden, braunes
+// Frontband suedlich mit BACKBOX-Schrift (Stack-Text via
+// text675Box/glyphExtra703, echtes X statt Pixel-Hack wie 695),
+// dunkles Ausgabefenster mit Lichtstreifen (nachts warm
+// leuchtend, opak) und 3 hellbraunen Broetchen im Fenster.
+static void __attribute__((noinline)) backbox721Dress() {
+    if (cull721(k721[90], k721[91])) return;
+    float cx721 = k721[90], cy721 = k721[91];
+    RGBA creme721 = makeColor(240, 226, 196);
+    RGBA braun721 = makeColor(146, 102, 60);
+    float kz721 = k721[103] * k721[2];
+    box610(cx721, cy721, kz721, k721[101], k721[102], k721[103], creme721, k721[0]); // Korpus creme
+    float fy721 = cy721 - k721[102] * k721[2] - k721[107] * k721[2];
+    box610(cx721, fy721, k721[106], k721[101], k721[107], k721[105], braun721, k721[0]); // Frontband braun suedlich
+    char bk721Text[8];
+    bk721Text[0] = 'B'; bk721Text[1] = 'A'; bk721Text[2] = 'C'; bk721Text[3] = 'K';
+    bk721Text[4] = 'B'; bk721Text[5] = 'O'; bk721Text[6] = 'X'; bk721Text[7] = 0; // 721: Stack-Text BACKBOX (0 B .sdata; echtes X via glyphExtra703)
+    text675Box(cx721, fy721, k721[106], k721[0], -k721[1], bk721Text, k721[108], k721[110], k721[107], makeColor(245, 240, 225)); // BACKBOX-Schrift (text675Box)
+    int night721 = (nightAmt > k721[4]) ? 1 : 0;
+    RGBA hell721 = night721 ? makeColor(255, 220, 160) : makeColor(205, 195, 175);
+    box610(cx721, fy721, k721[113], k721[111], k721[107], k721[112], makeColor(30, 34, 38), k721[0]); // Ausgabefenster dunkel
+    box610(cx721, fy721, k721[115], k721[114], k721[107], k721[116], hell721, k721[0], night721); // Ausgabebeleuchtung warmweiss (abends)
+    for (int bi721 = 0; bi721 < 3; bi721++) {
+        float bx721 = cx721 + ((float)bi721 - k721[1]) * k721[118];
+        box610(bx721, fy721 - k721[107], k721[119], k721[117], k721[107] * k721[3], k721[117] * k721[2], makeColor(222, 176, 104), k721[0]); // Broetchen hellbraun im Fenster
+    }
+}
+// 721-GESAMT Dressing: opaker Outdoor-Pass nach emit686Dressing.
+static void __attribute__((noinline)) emit721Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    park721Dress();
+    insekt721Dress();
+    backbox721Dress();
+}
+
 static void __attribute__((noinline)) label675(int idx675, char *buf675) {
     int n675 = 0;
     if (idx675 == 0) { buf675[n675++] = 'R'; buf675[n675++] = 'E'; buf675[n675++] = 'G'; buf675[n675++] = 'E'; buf675[n675++] = 'R'; buf675[n675++] = 'S'; buf675[n675++] = 'T'; buf675[n675++] = 'R'; }
@@ -58198,6 +58436,7 @@ s_figTex548 = 0; // 548
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
     emit719Dressing(); // 719 ueberweg719/kaffee719/schranke719 opak (box610, Outdoor-Pass)
+    emit721Dressing(); // 721 park721/insekt721/backbox721 opak (box610, Outdoor-Pass)
     emit716Dressing(); // 716 imbiss716/tank24h716/rad716 opak (box610, Outdoor-Pass)
     emit694Dressing(); // 694 post694/bank694 opak (box610, Outdoor-Pass)
     emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
