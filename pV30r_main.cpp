@@ -5696,6 +5696,17 @@ static volatile float k689[80] __attribute__((section(".data"))) = {
     0.95f, 0.3f, 0.3f,               // 77..79 Bank-Kollision Halbmase, weg689-Kollision Halbmass
 };
 
+// ---- 710 P1-V104-VISUAL-POLISH WELLE 2: Brunnen-ZTEST, LAB-Entzerrung, Preis/Hecken ----
+// Alle neuen Floats in EINER .data-Tabelle k710 (GP-Schonung wie 685/690),
+// 0 neue .lit4-Werte ausserhalb, 0 neue GS-Texturen, 0 PAK.
+// [0]=SARA-v-Betrag LAB (m), [1]=Hecken-Tiefe (m), [2]=Hecken-Hoehe (m),
+// [3]=Preis-Zeichenbreite (m), [4]=Preis-Segmentstaerke (m), [5]=Preis-Zeichenschritt (m),
+// [6..10]=Korbmontagen y/Toleranz/xWest/xOst/cz-Mindest (FIX2-Signatur)
+static volatile float k710[16] __attribute__((section(".data"))) = {
+    4.3f, 0.5f, 0.85f, 0.14f, 0.034f, 0.19f, -2.0f, 0.5f, // 0..7
+    -60.0f, -44.0f, 1.0f, 0.02f, 0.98f, 0.0001f, 0.0f, 0.0f, // 8..15 (14..15 Reserve)
+};
+
 // ---- 685 V104/V105 DORFKERN-CHARME & KURIER-JOB: ort685/paket685/blumen685 ----
 // Alle neuen Floats in EINER .data-Tabelle k685 (GP-Schonung wie 666/670/683),
 // 0 neue .lit4-Werte, 0 neue GS-Texturen. ort685: niedersaechsisches
@@ -24856,14 +24867,14 @@ static void buildVillage() {
                     if (inGap || len < k681[65]) continue;
                     float cx2 = (cuts[a] + cuts[a + 1]) * k681[2];
                     RGBA hedgeC = makeColor(58 + (gi % 3) * 8, 92 + (gi % 2) * 10, 54);
-                    addBoxPTex(cx2, hedgeY, k681[0], len, lit623[45], lit623[8], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE);
+                    addBoxPTex(cx2, hedgeY, k681[0], len, k710[1], k710[2], hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE); // 710: volle Hecke 0,50x0,85 (war 0,35x0,55 Platte)
                     addCollisionBox(cx2, hedgeY, len, k681[2]);
                 }
             }
         }
         // Seitenhecken am Torweg (Gartenkorridor Heim -> Dorfstrasse).
-        addBoxPTex(-lit623[13], -k681[181], k681[0], lit623[45], k681[8], lit623[8], makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(lit623[13], -k681[181], k681[0], lit623[45], k681[8], lit623[8], makeColor(66, 100, 60), 0, makeColor(66, 100, 60), TEX_HEDGE, TEX_HEDGE);
+        addBoxPTex(-lit623[13], -k681[181], k681[0], lit623[45], k681[8], k710[2], makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE); // 710: Hoehe 0,85
+        addBoxPTex(lit623[13], -k681[181], k681[0], lit623[45], k681[8], k710[2], makeColor(66, 100, 60), 0, makeColor(66, 100, 60), TEX_HEDGE, TEX_HEDGE); // 710: Hoehe 0,85
         addCollisionBox(-lit623[13], -k681[181], k681[2], k681[8]);
         addCollisionBox(lit623[13], -k681[181], k681[2], k681[8]);
     }
@@ -24914,7 +24925,7 @@ static void buildVillage() {
             {44.0f, 8.0f}, {52.0f, 8.0f}};
         for (int hi2 = 0; hi2 < 8; hi2++) {
             RGBA hc2 = (hi2 % 2 == 0) ? hedgeC2 : makeColor(66, 100, 60);
-            addBoxPTex(gHedge2[hi2][0], -lit623[73], k681[0], gHedge2[hi2][1], lit623[45], lit623[8], hc2, 0, hc2, TEX_HEDGE, TEX_HEDGE);
+            addBoxPTex(gHedge2[hi2][0], -lit623[73], k681[0], gHedge2[hi2][1], k710[1], k710[2], hc2, 0, hc2, TEX_HEDGE, TEX_HEDGE); // 710: volle Hecke (s.o.)
             addCollisionBox(gHedge2[hi2][0], -lit623[73], gHedge2[hi2][1], k681[2]);
         }
         // Gartenwege vom Torweg zu den Parzellen (Ost + West).
@@ -26000,6 +26011,15 @@ static void buildRoom() {
         if (pb601->hz <= lit623[56] || pb601->cen[2] <= k681[1] || pb601->hx < lit623[10]) continue;
         if (pb601->cen[0] >= -k681[187] && pb601->cen[0] <= -k681[15] && pb601->cen[1] >= -k681[107] && pb601->cen[1] <= k681[96]) pb601->hidden = 1; // 601v7: Wellblech-Zylinder NW-Hauserfronten (Diagnose-Signatur); Fallrohre (hx 0.06) bleiben
     }
+    // 710: P38-Basketball-Korbmontagen West/Ost (Mast/Brett/Ring/Netz bei y=-2) komplett ausblenden:
+    // 601v7 versteckt nur die Masten -> Brett schwebt vor dem Hausfenster (705-Bild 04). Nur diese 8 Boxen.
+    for (int i710 = 0; i710 < numCpuBoxes; i710++) {
+        CpuBox *pb710 = &cpuBoxes[i710];
+        if (pb710->hidden || pb710->cen[2] < k710[10]) continue;
+        if (fabsf(pb710->cen[1] - k710[6]) > k710[7]) continue;
+        if (pb710->cen[0] < k710[8] || pb710->cen[0] > k710[9]) continue;
+        pb710->hidden = 1; // 710: Korbmontage entfernt (Hausfenster frei)
+    }
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
     meshGridBoot398(); // 398-MESHGRID: Raster ueber allen Statik-Meshes bis hierher (Boot-Zahl), vor dynamischen Anhaengungen
     portBulliBoot(); // PORT-BULLI: Anbauteile im dynamischen Bereich
@@ -26008,7 +26028,7 @@ static void buildRoom() {
     // Residents (asylum seekers), police and security officers.
     // LAB522 (LAB-b D01-D07/C07): Homes/Yaws lokal -> LAB-Frame.
     float labNx, labNy;
-    lab522World(-k681[154], -lit623[57], labNx, labNy); // 600
+    lab522World(-k681[154], -k710[0], labNx, labNy); // 710: SARA 1,27 m vom Steueramt (war lit623[57]=3,1 -> 0,64 m Durchdringung)
     makeNpc(NPC_RESIDENT, labNx, labNy, -lit623[54] + kLab522A,
             makeColor(92, 84, 78), makeColor(178, 84, 62),
             makeColor(198, 136, 80), makeColor(178, 58, 46), "SARA");
@@ -49377,7 +49397,7 @@ static int seg628Mask(char c628) {
 }
 static void segChar628(float cx, float cy, float cz, float yaw628, int mask628, RGBA col628, int glow628) {
     float ux628 = cosf(yaw628), uy628 = sinf(yaw628);
-    float cw628 = k628[132], ch628 = k628[131], t628 = k628[134];
+    float cw628 = k710[3], ch628 = k628[131], t628 = k710[4]; // 710: breitere Ziffern + starkere Segmente (war 0,11/0,028 gestreckt/duenn)
     float hh628 = ch628 * k628[2], ht628 = t628 * k628[2];
     float vlen628 = hh628 - ht628;
     for (int sg628 = 0; sg628 < 7; sg628++) {
@@ -49395,7 +49415,7 @@ static void segChar628(float cx, float cy, float cz, float yaw628, int mask628, 
 }
 static void __attribute__((noinline)) segText628(const char *text628, float duStart628, float fcx628, float fcy628, float fux628, float fuy628, float rz628, float fYaw628, RGBA col628, int gl628) {
     for (int ci628 = 0; text628[ci628]; ci628++) {
-        float du628 = duStart628 + (float)ci628 * k628[133];
+        float du628 = duStart628 + (float)ci628 * k710[5]; // 710: Zeichenschritt 0,19 (war 0,16)
         if (text628[ci628] == '.') box610(fcx628 + fux628 * du628, fcy628 + fuy628 * du628, rz628 - k628[131] * k628[2] + k628[134] * k628[2], k628[134], k628[134], k628[134], col628, fYaw628, gl628);
         else segChar628(fcx628 + fux628 * du628, fcy628 + fuy628 * du628, rz628, fYaw628, seg628Mask(text628[ci628]), col628, gl628);
     }
@@ -49424,8 +49444,8 @@ static void __attribute__((noinline)) emitTotem628() {
         float fux628 = k628[115] * fs628, fuy628 = k628[116] * fs628;
         for (int row628 = 0; row628 < 3; row628++) {
             float rz628 = k628[128] + (k628[1] - (float)row628) * k628[130];
-            segText628(row628 ? (row628 == 1 ? "SUPER" : "DIESEL") : "E10", -(k628[125] * k628[2]) + k628[133], fcx628, fcy628, fux628, fuy628, rz628, fYaw628, lab628, gl628);
-            segText628(row628 ? (row628 == 1 ? "1.89" : "1.69") : "1.79", k628[125] * k628[2] - k628[133] * k628[2] - (float)3 * k628[133], fcx628, fcy628, fux628, fuy628, rz628, fYaw628, pr628, gl628);
+            segText628(row628 ? (row628 == 1 ? "SUPER" : "DIESEL") : "E10", -(k628[125] * k628[2]) + k710[5], fcx628, fcy628, fux628, fuy628, rz628, fYaw628, lab628, gl628);
+            segText628(row628 ? (row628 == 1 ? "1.89" : "1.69") : "1.79", k628[125] * k628[2] - k710[5] * k628[2] - (float)3 * k710[5], fcx628, fcy628, fux628, fuy628, rz628, fYaw628, pr628, gl628);
         }
     }
 }
@@ -52656,6 +52676,34 @@ static void __attribute__((noinline)) emitFountain617(qword_t **pq) {
     }
     int alpha617 = (int)(k617[27] * fad617);
     if (alpha617 < 1) return;
+    { // 710: CPU-Okklusion Auge->Brunnenmitte in der Grundriss-Ebene (GEQUAL-Pass schreibt kein Z:
+        // Zeichenreihenfolge malt die Fontaene sonst durch Hauswaende, 705-Bild 02; Haeuser sind Meshes,
+        // daher shape482-Fussabdruecke fuer Boxen UND Meshes statt nur CpuBoxen).
+        float ex710 = viewEye[0] - k617[4], ey710 = viewEye[1] - k617[5]; // Auge relativ Brunnenmitte
+        float seg2_710 = ex710 * ex710 + ey710 * ey710;
+        int n710o = numCpuBoxes + numCpuMeshes;
+        for (int i710o = 0; i710o < n710o; i710o++) {
+            float cx710, cy710;
+            if (i710o < MAX_CPU_BOXES) { if (cpuBoxes[i710o].hidden) continue; cx710 = cpuBoxes[i710o].cen[0] - k617[4]; cy710 = cpuBoxes[i710o].cen[1] - k617[5]; }
+            else { const CpuMeshInst &m710o = cpuMeshes[i710o - MAX_CPU_BOXES]; if (m710o.hidden) continue; cx710 = m710o.x - k617[4]; cy710 = m710o.y - k617[5]; }
+            if (cx710 * cx710 + cy710 * cy710 > seg2_710) continue; // Mitte hinter dem Brunnen
+            Shape482 w710o;
+            if (!shape482(i710o, w710o)) continue;
+            float ox710 = viewEye[0] - w710o.x, oy710 = viewEye[1] - w710o.y; // Auge relativ Boxmitte
+            float tx710 = k617[4] - w710o.x, ty710 = k617[5] - w710o.y; // Brunnen relativ Boxmitte
+            float ou710 = ox710 * w710o.c + oy710 * w710o.s, ov710 = -ox710 * w710o.s + oy710 * w710o.c;
+            float tu710 = tx710 * w710o.c + ty710 * w710o.s, tv710 = -tx710 * w710o.s + ty710 * w710o.c;
+            float t0_710 = 0.0f, t1_710 = 1.0f;
+            bool hit710 = true;
+            { float du710 = tu710 - ou710; // u-Achse
+              if (du710 > -k710[13] && du710 < k710[13]) { if (ou710 < -w710o.hx || ou710 > w710o.hx) hit710 = false; }
+              else { float inv710 = 1.0f / du710; float ta710 = (-w710o.hx - ou710) * inv710, tb710 = (w710o.hx - ou710) * inv710; if (ta710 > tb710) { float tw710 = ta710; ta710 = tb710; tb710 = tw710; } if (ta710 > t0_710) t0_710 = ta710; if (tb710 < t1_710) t1_710 = tb710; if (t0_710 > t1_710) hit710 = false; } }
+            if (hit710) { float dv710 = tv710 - ov710; // v-Achse
+              if (dv710 > -k710[13] && dv710 < k710[13]) { if (ov710 < -w710o.hy || ov710 > w710o.hy) hit710 = false; }
+              else { float inv710 = 1.0f / dv710; float ta710 = (-w710o.hy - ov710) * inv710, tb710 = (w710o.hy - ov710) * inv710; if (ta710 > tb710) { float tw710 = ta710; ta710 = tb710; tb710 = tw710; } if (ta710 > t0_710) t0_710 = ta710; if (tb710 < t1_710) t1_710 = tb710; if (t0_710 > t1_710) hit710 = false; } }
+            if (hit710 && t0_710 < k710[12] && t1_710 > k710[11]) return; // 710: Brunnen verdeckt -> Fontaene aus (kein X-Ray)
+        }
+    }
     emitTest1(pq, 1, 2, 1); // GEQUAL-Art wie 614 (Test 1,2,1)
     fx500SetAlpha500(pq, 0); // kein Z-Schreiben (0 X-Ray-Lecks)
     nightBlob590(pq, k617[4], k617[5], k617[16], k617[17], k617[17],
