@@ -5652,6 +5652,47 @@ static volatile float k686[96] __attribute__((section(".data"))) = {
     0.03f                         // 95 Schild Halbe v (Dicke)
 };
 static float flohCd686 __attribute__((section(".bss"))) = 0.0f; // 686: Flohmarkt-Cooldown s
+// ---- 719 V106 STRASSEN-AUTHENTIZITAET & BAHNHOF-KAFFEE: ueberweg719
+// (2 Fussgaenger-Ueberweg-Warnmasten mit Gelbblinkern beidseitig der
+// Regerstrasse s=160) + kaffee719 (Bahnhof-Kaffeeautomat, +22 LP) +
+// schranke719 (rot-weiss gestreifter Feldweg-Schlagbaum, geoeffnet).
+// Alle neuen Floats in EINER .data-Tabelle k719 (GP-Schonung wie
+// 667/670/682), 0 neue .lit4-Werte, 0 neue GS-Texturen. Alles opak
+// box610 im Outdoor-Pass nach emit667Dressing, strikt !playerInHall()
+// + hallOccludes478-Guard, z=0.0.
+static volatile float k719[96] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.25f, 1.2f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate, 5 Blinkrate Hz (fmod(gameClock*Rate,1): 1,2-Hz-Takt)
+    52.4099f, 21.8784f, 0.3939f,             // 6,7,8 ueberweg719 Sued (Reger s=160, off 6,2 ab Spur: 3,45 m ab Fahrbahnkante)
+    47.6505f, 33.3286f, 0.3939f,             // 9,10,11 ueberweg719 Nord (Reger s=160, off 6,2 gegenueber)
+    0.16f, 0.03f, 0.03f,                     // 12,13,14 Mastfuss Halbe/Mitten-z/Halbe z (z=0)
+    0.045f, 1.45f, 1.45f,                    // 15,16,17 Mast Halbe/Mitten-z/Halbe z (0..2,9 m Stahl)
+    0.30f, 0.020f, 2.35f, 0.30f,             // 18..21 Schild blau Halbe x/Halbe v/Mitten-z/Halbe z (0,60 m)
+    0.26f, 0.028f, 0.26f,                    // 22,23,24 Schild weiss Halbe x/Halbe v/Halbe z (vorstehend)
+    0.24f, 0.034f, 0.045f, 0.16f,            // 25..28 Zebrastreifen Halbe x/Halbe v/Halbe z, Schritt z (3x blau)
+    0.14f, 2.95f, 0.11f, 0.10f,              // 29..32 Blinkergehaeuse Halbe/Mitten-z, Linse Halbe, Linsen-v-Versatz (Front zur Strasse)
+    0.30f,                                   // 33 Ueberweg-Kollisionsmass (Mast)
+    310.0f, -425.0f,                         // 34,35 kaffee719 Mitte x/y (Bahnhof-Suedwestrand)
+    5.76f, 2.0f, 22.0f, 100.0f, 25.0f, 3.5f,  // 36 Zone^2 (2,4 m), 37 Preis EUR, 38 Heilung LP, 39 LP-Max, 40 Cooldown s, 41 Meldungsdauer s
+    1.0f, 0.44f, 0.14f,                      // 42..44 Sockel W/D/H (anthrazit)
+    0.92f, 0.36f, 1.45f,                     // 45..47 Korpus W/D/H (braun-rot)
+    0.12f,                                   // 48 Deckel-H (dunkelbraun)
+    0.30f, 1.28f, 0.04f,                     // 49..51 Frontband H/Mitten-z/-Dicke (dunkelbraun, Suedfront)
+    0.50f, 0.62f, 0.34f,                     // 52..54 Ausgabeklappe W/Mitten-z/H (dunkel)
+    0.56f, 0.98f, 0.08f,                     // 55..57 Ausgabebeleuchtung W/Mitten-z/H (warmweiss abends)
+    0.12f, 0.80f,                            // 58,59 Tasse Groesse/Mitten-z (weiss, in der Klappe)
+    0.028f,                                  // 60 KAFFEE-Pixelmass (text675Box, Stack-Text)
+    1.0f, 0.44f,                             // 61,62 kaffee-Kollisionsbox W/D
+    -631.0f, 367.0f, 1.9138f,                // 63,64,65 schranke719 Post x/y, Arm-Yaw (Feldweg LAB-Hesepe, Arm nach NW)
+    0.28f, 0.55f, 0.55f,                     // 66..68 Post Halbe x/Mitten-z/Halbe z (0..1,1 m grau, z=0)
+    0.36f, 1.16f, 0.06f,                     // 69..71 Postkappe Halbe/Mitten-z/Halbe z (dunkel)
+    0.30f, 1.05f, 0.15f,                     // 72..74 Lager Halbe/Mitten-z/Halbe z (anthrazit, am Postkopf)
+    0.88f, 0.0f, 0.44f, 0.24f, 0.08f,        // 75..79 Baum Segment Schritt dir=volle Laenge 0,88 (EXAKT Stoss-an-Stoss, 0 Spalt/0 Overlap)/Schritt z=0 (WAAGERECHT), Halbe dir/v/z
+    0.95f,                                   // 80 Baum Mitten-z KONSTANT (waagerechter Balken 0,87..1,03 m)
+    0.18f, 0.75f, -0.55f,                    // 81..83 Gegengewicht Halbe/Mitten-z/Dir-Versatz (hinter dem Post)
+    2.64f, 0.40f, 0.45f,                     // 84 Geo-Huelle Mitte-Versatz (Balkenmitte u=2,64, Balken 0..5,28), 85 Halbe v, 86 Post-Kollisionsmass
+    5.0f, 0.09f, 0.435f, 0.30f, 0.045f, 0.0f, 0.0f, 0.0f, 0.0f, // 87 Auflage-u am Balkenende (Balkenende u=5,28), 88 Auflage Halbe x/v, 89 Auflage Halbe z (0..0,87=Balkenunterkante), 90 Gabelkappe v-Versatz, 91 Gabelkappe Halbe v, 92..95 Reserve
+};
+static float kaffeeCd719 __attribute__((section(".bss"))) = 0.0f; // 719: Kaffee-Cooldown s
 // ---- 716 V106 DORF-IMBISS & NACHT-AKZENTE: imbiss716 (weiss-roter
 // Currywurst-/Pommes-Imbisswagen auf freier Nordostwiese 45/10, X <2,4 m:
 // -3 EUR, +25 LP (Deckel 100), 25 s Cooldown; Kauf-Erfolg spielt die
@@ -8784,6 +8825,51 @@ static void __attribute__((noinline)) flohmarkt686FrameHook(float dt, unsigned i
 static void flohmarkt686HintOverride(void) {
     if (!floh686Ok()) return;
     if (flohCd686 <= 0.0f && floh686Near()) strcpy(hintText, "X: FLOHMARKT VERKAUFEN (+7 EUR)");
+}
+
+// 719-KAFFEE kaffee719: Heissgetraenk zu Fuss draussen (<2,4 m, strikt
+// !playerInHall(), !drivingBulli wie 683): X = Kaffee kaufen (-2 EUR,
+// nur bei geld >= 2, sonst NOETIG-Meldung), +22 LP (Deckel 100),
+// 25 s Cooldown. Zone disjunkt zu 686/683 (Validator). Hint-Kette
+// sauber hinter 686, ueberschreibt nie Mission/Meldung (Guards wie 683).
+static int kaffee719Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int kaffee719Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx719 = playerX - k719[34], dy719 = playerY - k719[35];
+    return dx719 * dx719 + dy719 * dy719 <= k719[36];
+}
+static void __attribute__((noinline)) kaffee719FrameHook(float dt, unsigned int pressed) {
+    if (kaffeeCd719 > 0) kaffeeCd719 -= dt;
+    if (!kaffee719Ok() || !kaffee719Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    const char *t1719 = "BAHNHOF-KAFFEE: HEISSER KAFFEE (+22 LP)!";
+    const char *t3719 = "KAFFEEAUTOMAT AM BAHNHOF";
+    int r719 = 140, g719 = 255, b719 = 160, snd719 = 1;
+    if (playerHp >= k719[39]) {
+        t1719 = "KAFFEEAUTOMAT: LP BEREITS VOLL!";
+        t3719 = "KAFFEE ERST AB WENIGER LP";
+        r719 = 255; g719 = 190; b719 = 120; snd719 = 2;
+    } else if (geld < (int)k719[37]) {
+        t1719 = "KAFFEEAUTOMAT: 2 EUR NOETIG!";
+        t3719 = "HEISSER KAFFEE KOSTET 2 EUR";
+        r719 = 255; g719 = 120; b719 = 110; snd719 = 2;
+    } else if (kaffeeCd719 > 0) { audioTone(2); return; }
+    else {
+        kaffeeCd719 = k719[40];
+        geld -= (int)k719[37];
+        playerHp += k719[38];
+        if (playerHp > k719[39]) playerHp = k719[39];
+    }
+    showMsg(t1719, "KAFFEEAUTOMAT AM BAHNHOF", t3719, "BAHNHOF HESEPE", r719, g719, b719, k719[41], false);
+    audioTone(snd719);
+}
+static void kaffee719HintOverride(void) {
+    if (!kaffee719Ok()) return;
+    if (kaffeeCd719 <= 0 && kaffee719Near()) strcpy(hintText, "X: KAFFEE KAUFEN (2 EUR)");
 }
 // 716-IMBISS imbiss716: Currywurst & Pommes zu Fuss draussen (strikt
 // !playerInHall(), !drivingBulli wie 683): X <2,4 m: -3 EUR (nur geld>=3,
@@ -24804,6 +24890,21 @@ static void build689Collisions(void) {
     addCollisionBox(k689[53], k689[54], k689[73], k689[74]);
 }
 
+static void build719Collisions(void) {
+    for (int i719 = 0; i719 < 2; i719++) {
+        int b719 = 6 + i719 * 3;
+        float hc719 = cosf(k719[b719 + 2]), hs719 = sinf(k719[b719 + 2]);
+        if (hc719 < k719[0]) hc719 = -hc719;
+        if (hs719 < k719[0]) hs719 = -hs719;
+        float hm719 = k719[33] * (hc719 + hs719);
+        addCollisionBox(k719[b719], k719[b719 + 1], hm719, hm719);
+    }
+    addCollisionBox(k719[34], k719[35], k719[61], k719[62]); // kaffee719 Huelle
+    addCollisionBox(k719[63], k719[64], k719[86], k719[86]); // schranke719 Hauptpost
+    float sx719 = k719[63] + cosf(k719[65]) * k719[87], sy719 = k719[64] + sinf(k719[65]) * k719[87];
+    addCollisionBox(sx719, sy719, k719[88] + k719[88], k719[88] + k719[88]); // schranke719 Auflagepfosten (u=5,0)
+}
+
 // 685-KOLLISIONEN: ort685-Pfosten (2x, Welt aus Yaw), paket685-Huelle,
 // blumen685-Beete (2x) + Bank (einmalig in buildVillage).
 static void build685Collisions(void) {
@@ -25539,6 +25640,7 @@ static void buildVillage() {
     build687Collisions(); // 687 Milch/Findling/Poller-Kollisionen (einmalig)
     build683Collisions(); // 683 apo/pavillon/elader-Kollisionen (einmalig)
     build686Collisions(); // 686 Halt-Masten/Torampel/Flohmarkt-Kollisionen (einmalig)
+    build719Collisions(); // 719 Ueberweg/Kaffee/Schranke-Kollisionen (einmalig)
     build689Collisions(); // 689 tt689/weg689/box689-Kollisionen (einmalig)
     build685Collisions(); // 685 ort/paket/blumen-Kollisionen (einmalig)
     build690Collisions(); // 690 Mast/Pfosten-Kollisionen (einmalig)
@@ -35848,6 +35950,7 @@ static void updateGame(float dt, float elapsed) {
     brett690FrameHook(dt, pressed); // 690 Fundbuero-Aushang (+8 EUR)
     notfall717FrameHook(dt, pressed); // 717 Feuerwehr-Erste-Hilfe-Saeule (+30 LP gratis)
     blumen717FrameHook(dt, pressed); // 717 Blumenstand (+2 Ruf/+10 LP, -3 EUR)
+    kaffee719FrameHook(dt, pressed); // 719 Bahnhof-Kaffeeautomat (-2 EUR, +22 LP)
 
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
 
@@ -38239,6 +38342,7 @@ static void updateGame(float dt, float elapsed) {
     imbiss716HintOverride(); // 716 Imbisswagen-Kauf (Ende V106-Hint-Kette)
     notfall717HintOverride(); // 717 Feuerwehr-Erste-Hilfe-Saeule
     blumen717HintOverride(); // 717 Blumenstand
+    kaffee719HintOverride(); // 719 Bahnhof-Kaffeeautomat
 
 
 
@@ -56396,6 +56500,120 @@ static void __attribute__((noinline)) emit690Dressing() {
     brett690Dress();
 }
 
+// 719-DRESSING: ueberweg719 (2 Stahlmasten z=0 mit blau-weissem
+// Ueberweg-Schild und gelbem Warnblinker obendrauf, blinkt bei Nacht/
+// Regen 1,2 Hz), kaffee719 (braun-roter Kaffee-To-Go-Automat z=0 mit
+// KAFFEE-Schrift und warmweisser Ausgabebeleuchtung abends) und
+// schranke719 (grauer Stuetzpfosten z=0 mit schraeg nach oben
+// geoefnetem rot-weiss gestreiftem Schlagbaum und Gegengewicht) -
+// ALLES als box610 im opaken Outdoor-Pass (normales Z-Test/Z-Write,
+// 0 X-Ray, kein Alpha-Quad). Aufruf im !hallOccludes478 &&
+// outdoor616()-Block nach emit667Dressing (Guard strikt
+// !playerInHall + GS_PLAY, LAB innen sauber). EE-Budget:
+// Direktzugriffe k719[] wie 667 (keine Lokalkopien, keine neuen
+// Float-Literale ausserhalb der Tabelle; KAFFEE als Stack-Array).
+static void __attribute__((noinline)) box719H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// ueberweg719: schlanker Stahlmast (0..2,9 m) mit Fussplatte,
+// blau-weissem Ueberweg-Schild (blauer Rand, weisses Feld, 3 blaue
+// Zebrastreifen, beidseitig) und gelbem Warnblinker im Gehaeuse
+// obendrauf (Front zur Strasse, blinkt bei nightAmt > 0,25 oder
+// Regen weatherState == 2 im 1,2-Hz-Takt, 100 % opak, kein Alpha).
+static void ueberweg719Dress() {
+    int an719 = 0;
+    if (nightAmt > k719[4] || weatherState == 2) {
+        float ph719 = fmodf(gameClock * k719[5], k719[1]);
+        an719 = ph719 < k719[2] ? 1 : 0;
+    }
+    for (int i719 = 0; i719 < 2; i719++) {
+        int b719 = 6 + i719 * 3;
+        float mx719 = k719[b719], my719 = k719[b719 + 1], yaw719 = k719[b719 + 2];
+        float dx719 = mx719 - viewEye[0], dy719 = my719 - viewEye[1];
+        if (dx719 * dx719 + dy719 * dy719 > k719[3]) continue;
+        float fx719 = cosf(yaw719), fy719 = sinf(yaw719);
+        float ax719 = -fy719, ay719 = fx719; // +v zeigt vom Suedmast zur Strasse
+        float fs719 = (float)(i719 ? -1 : 1); // Frontseite: Sued +v, Nord -v
+        box719H(mx719, my719, k719[13], k719[12], k719[12], k719[14], 92, 98, 104, yaw719, 0); // Fussplatte Stahl
+        box719H(mx719, my719, k719[16], k719[15], k719[15], k719[17], 110, 116, 122, yaw719, 0); // Mast Stahl
+        box719H(mx719, my719, k719[20], k719[18], k719[19], k719[21], 0, 102, 179, yaw719, 0); // Schildrand blau beidseitig
+        box719H(mx719, my719, k719[20], k719[22], k719[23], k719[24], 245, 245, 245, yaw719, 0); // Schildfeld weiss
+        for (int zi719 = -1; zi719 <= 1; zi719 += 2) {
+            float fz719 = (float)zi719;
+            box719H(mx719, my719, k719[20] + fz719 * k719[28], k719[25], k719[26], k719[27], 0, 102, 179, yaw719, 0); // Zebrastreifen blau
+        }
+        box719H(mx719, my719, k719[20], k719[25], k719[26], k719[27], 0, 102, 179, yaw719, 0); // Zebrastreifen Mitte blau
+        float lx719 = mx719 + ax719 * fs719 * k719[32], ly719 = my719 + ay719 * fs719 * k719[32];
+        box719H(mx719, my719, k719[30], k719[29], k719[29], k719[29], 25, 25, 28, yaw719, 0); // Blinkergehaeuse schwarz
+        box719H(lx719, ly719, k719[30], k719[31], k719[31], k719[31],
+                an719 ? 255 : 120, an719 ? 190 : 85, an719 ? 0 : 20, yaw719, an719); // Linse gelb (blinkend opak)
+    }
+}
+// kaffee719Dress: Sockel anthrazit, Korpus braun-rot, dunkelbrauner
+// Deckel, dunkelbraunes Frontband suedlich mit KAFFEE-Schrift
+// (Stack-Text via text675Box, 0 B .sdata), dunkle Ausgabeklappe mit
+// weisser Tasse und warmweisser Ausgabebeleuchtung (nachts hell
+// leuchtend, opak).
+static void __attribute__((noinline)) kaffee719Dress() {
+    if (cull670(k719[34], k719[35])) return;
+    float cx719 = k719[34], cy719 = k719[35];
+    RGBA anth719 = makeColor(52, 56, 62);
+    RGBA rot719 = makeColor(140, 45, 35);
+    RGBA dunkel719 = makeColor(48, 30, 26);
+    box610(cx719, cy719, k719[44] * k719[2], k719[42], k719[43], k719[44], anth719); // Sockel
+    float kz719 = k719[44] + k719[47] * k719[2];
+    box610(cx719, cy719, kz719, k719[45], k719[46], k719[47], rot719); // Korpus braun-rot
+    float dz719 = kz719 + k719[47] * k719[2] + k719[48] * k719[2];
+    box610(cx719, cy719, dz719, k719[45] + k719[51], k719[46] + k719[51], k719[48], dunkel719); // Deckel dunkelbraun
+    float fy719 = cy719 - k719[46] * k719[2] - k719[51] * k719[2];
+    box610(cx719, fy719, k719[50], k719[45], k719[51], k719[49], dunkel719); // Frontband dunkelbraun suedlich
+    char ka719Text[7]; // 719: Stack-Text KAFFEE elementweise (kein .sdata-Literal; K-Glyphe via text675Box)
+    ka719Text[0] = 'K'; ka719Text[1] = 'A'; ka719Text[2] = 'F'; ka719Text[3] = 'F'; ka719Text[4] = 'E'; ka719Text[5] = 'E'; ka719Text[6] = 0;
+    text675Box(cx719, fy719, k719[50], k719[0], -k719[1], ka719Text, k719[60], k719[51], k719[51], makeColor(245, 240, 225)); // KAFFEE-Schrift (6 Zeichen, text675Box)
+    int night719 = (nightAmt > k719[4]) ? 1 : 0;
+    RGBA hell719 = night719 ? makeColor(255, 220, 160) : makeColor(205, 195, 175);
+    float ky719 = cy719 - k719[46] * k719[2] - k719[51] * k719[2];
+    box610(cx719, ky719, k719[53], k719[52], k719[51], k719[54], makeColor(30, 34, 38)); // Ausgabeklappe dunkel
+    box610(cx719, ky719 - k719[51], k719[56], k719[55], k719[51], k719[57], hell719, 0, night719); // Ausgabebeleuchtung warmweiss (abends)
+    box610(cx719, ky719 - k719[51] - k719[58] * k719[2], k719[59], k719[58], k719[58], k719[58], makeColor(245, 245, 240)); // Tasse weiss in der Klappe
+}
+// schranke719Dress: stabiler grauer Hauptpfosten (z=0) mit dunkler
+// Kappe, anthrazitfarbenem Lager am Kopf, WAAGERECHTEM durchgehendem
+// rot-weiss gestreiftem Balken auf konstanter Hoehe z=0,95 (6 Segmente
+// buendig Stoss-an-Stoss am Lager angeschlossen, Schritt 0,88 = volle
+// Laenge 0,88 = exakt Stoss-an-Stoss, 0 Spalt/0 Overlap), getragen am
+// Balkenende von einem schmalen grauen Auflagepfosten (z=0..0,87) mit
+// Gabelkappe ueber dem Balkenende.
+// Balken liegt seitlich am Feldwegrand/Quer zum Ackerrand (Yaw NW),
+// blockiert keinen Weg und keine Bulli-Fahrt.
+static void __attribute__((noinline)) schranke719Dress() {
+    float px719 = k719[63], py719 = k719[64], yaw719 = k719[65];
+    float dx719 = px719 - viewEye[0], dy719 = py719 - viewEye[1];
+    if (dx719 * dx719 + dy719 * dy719 > k719[3]) return;
+    float fx719 = cosf(yaw719), fy719 = sinf(yaw719); // Balkenrichtung (NW, waagerecht seitlich am Feldwegrand)
+    box719H(px719, py719, k719[67], k719[66], k719[66], k719[68], 110, 112, 116, yaw719, 0); // Post grau
+    box719H(px719, py719, k719[70], k719[69], k719[69], k719[71], 40, 42, 46, yaw719, 0); // Postkappe dunkel
+    float lx719 = px719 + fx719 * k719[75] * k719[2], ly719 = py719 + fy719 * k719[75] * k719[2];
+    box719H(lx719, ly719, k719[73], k719[72], k719[66], k719[74], 30, 32, 36, yaw719, 0); // Lager anthrazit
+    for (int si719 = 0; si719 < 6; si719++) {
+        float uo719 = (float)si719 * k719[75] + k719[77];
+        float cz719 = k719[80] + (float)si719 * k719[76];
+        int rot719 = (si719 & 1) ? 0 : 1;
+        box719H(px719 + fx719 * uo719, py719 + fy719 * uo719, cz719, k719[77], k719[78], k719[79],
+                rot719 ? 205 : 245, rot719 ? 35 : 245, rot719 ? 30 : 240, yaw719, 0); // Baumsegment rot/weiss (waagerecht, lueckenlos Stoss-an-Stoss)
+    }
+    float ux719 = px719 + fx719 * k719[87], uy719 = py719 + fy719 * k719[87]; // Auflagepfosten am Balkenende (u=5,0 vor Balkenende 5,28)
+    box719H(ux719, uy719, k719[89], k719[88], k719[88], k719[89], 110, 112, 116, yaw719, 0); // Auflagepfosten grau (z=0..0,87, traegt Balkenunterkante)
+    box719H(ux719, uy719, k719[80], k719[88], k719[90] + k719[91], k719[74], 40, 42, 46, yaw719, 0); // Gabelkappe dunkel (Bruecke ueber Balkenende, traegt mit Auflagepfosten)
+}
+// 719-GESAMT Dressing: opaker Outdoor-Pass nach emit667Dressing.
+static void __attribute__((noinline)) emit719Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    ueberweg719Dress();
+    kaffee719Dress();
+    schranke719Dress();
+}
 // 716-DRESSING: imbiss716 (weiss-roter Imbisswagen z=0: Korpus/Rotdach,
 // Rotstreifen S+N, POMMES-Tafel mit Schrift via text675Box als Stack-Text
 // (echtes M aus glyphExtra703), offene Verkaufsklappe mit dunklem
@@ -57592,6 +57810,7 @@ s_figTex548 = 0; // 548
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
+    emit719Dressing(); // 719 ueberweg719/kaffee719/schranke719 opak (box610, Outdoor-Pass)
     emit716Dressing(); // 716 imbiss716/tank24h716/rad716 opak (box610, Outdoor-Pass)
     emit694Dressing(); // 694 post694/bank694 opak (box610, Outdoor-Pass)
     emit687Dressing(); // 687 milch687/stein687/poller687 opak (box610, Outdoor-Pass)
