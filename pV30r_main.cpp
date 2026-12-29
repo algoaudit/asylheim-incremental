@@ -5703,6 +5703,56 @@ static volatile float k721[128] __attribute__((section(".data"))) = {
     1.00f, 0.44f,                           // 120,121 backbox721-Kollision W/D
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,      // 122..127 Reserve
 };
+// ---- 718 V106 DORF-CHARAKTER & RUF: spende718 (Kirchen-Spendenkasten,
+// Kirchplatz-Ost, X = -5 EUR / +3 Ruf / +10 LP) + plakat718 (2 deutsche
+// Litfasssaeulen Bahnhof & Schule-West, Leuchtring ab Nacht-Gate) +
+// sirene718 (Feuerwehr-E57-Dachsirene, Warnlicht blitzt bei Fahndung).
+// Sauberer Port von 692 (Basis V103) auf rel/V106-clean-staging 3a4f008
+// mit KOLLISIONS-FIX: plakat718 A steht auf (337/-388), 19,8 m Mitte zu
+// paket685 (324/-372) statt 0,00 m in 692 (Validator-Geometrie s. 718).
+// Alle neuen Floats in EINER .data-Tabelle k718 (GP-Schonung wie
+// 667/670/682/683), 0 neue .lit4-Werte, 0 neue GS-Texturen, Cooldown-
+// Static .bss ohne Init. Festprops opak box610 im Outdoor-Pass nach
+// emit690Dressing, strikt !playerInHall() + hallOccludes478-Guard.
+static volatile float k718[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 2.0f, 0.25f, 3600.0f, // 0 null, 1 eins, 2 halb, 3 zwei, 4 Nacht-Gate, 5 Cull^2 (Reserve)
+    140.0f, -238.0f, 0.0f,          // 6,7,8 spende718 Mitte x/y, Yaw (Kirchplatz-Ost)
+    5.76f, 5.0f, 3.0f, 10.0f,       // 9 Zone^2 (2,4 m), 10 Preis EUR, 11 Ruf-Plus, 12 LP-Plus
+    100.0f, 45.0f, 3.5f,            // 13 LP-Max, 14 Cooldown s, 15 Meldungsdauer s
+    0.50f, 1.00f, 0.60f,            // 16..18 Sockel H/W/D (grauer Stein, z=0)
+    0.56f, 0.84f, 0.48f,            // 19..21 Korpus H/W/D (dunkelgruen Holz)
+    0.12f, 0.08f,                   // 22,23 Deckel H/Ueberstand (gold)
+    0.18f, 0.86f, 0.04f,            // 24..26 Frontband H/Mitten-z/Dicke (gold, Suedfront)
+    0.30f, 0.05f, 1.00f, 0.03f,     // 27..30 Schlitz W/H/Mitten-z/Dicke (dunkel)
+    0.030f,                         // 31 SPENDE-Pixelmass (text675Box, Stack-Text)
+    1.00f, 0.60f,                   // 32,33 spende718-Kollision W/D (Sockelhuelle)
+    337.0f, -388.0f,                // 34,35 plakat718 A Mitte x/y (Bahnhof-Ost, KOLLISIONS-FIX >=5 m zu paket685)
+    -36.0f, -266.0f,                // 36,37 plakat718 B Mitte x/y (Schule/West-Dorf)
+    0.18f, 1.10f,                   // 38,39 Plakat-Sockel H/W=D (Stein, z=0)
+    0.64f, 0.94f,                   // 40,41 Plakat-Tier H/W=D (Saeulenringe)
+    0.50f, 0.64f,                   // 42,43 Plakat-Tier1 Mitten-z/Schritt (4 Tiers, 0,18..2,74)
+    0.14f, 2.81f, 1.00f,            // 44..46 Leuchtring H/Mitten-z/W=D (warm-weiss ab Nacht)
+    0.16f, 2.96f, 1.10f,            // 47..49 Dachkappe H/Mitten-z/W=D (dunkel)
+    0.10f, 3.09f, 0.36f,            // 50..52 Knauf H/Mitten-z/W=D (Gesamt ~3,14 m)
+    0.90f,                          // 53 Plakat-Kollisionsmass (Saeule)
+    87.1f, -271.0f, 1.1257f,        // 54,55,56 sirene718 Mitte x/y, Yaw (Feuerwehr HES-05)
+    7.68f,                          // 57 KSK-Dach Oberkante z (Fluegel-Dachplatte k644[6]+k644[14]=7,3+0,38; PAK-tt9 3,18 darunter begraben)
+    0.08f, 0.44f,                   // 58,59 Sirenen-Fuss H/W=D (Stahl, buendig auf Dach)
+    1.10f, 0.14f,                   // 60,61 Mast H/W=D (grauer Stahl)
+    0.08f, 1.22f, 0.30f,            // 62..64 Warnlicht-Kragen H/Mitten-z rel/W=D (dunkel)
+    0.14f, 1.33f, 0.24f,            // 65..67 Warnlinse H/Mitten-z rel/W=D (rot, blinkt bei Fahndung)
+    0.20f, 1.50f, 0.68f,            // 68..70 Pilzhut Stufe1 H/Mitten-z rel/W=D (grau)
+    0.18f, 1.69f, 0.52f,            // 71..73 Pilzhut Stufe2 H/Mitten-z rel/W=D (45 Grad versetzt)
+    0.16f, 1.86f, 0.34f,            // 74..76 Pilzhut Stufe3 H/Mitten-z rel/W=D (grau)
+    0.12f, 2.00f, 0.16f,            // 77..79 Hut-Knauf H/Mitten-z rel/W=D
+    4.0f, 0.7854f,                  // 80 Blinkrate (2 Hz), 81 pi/4 (Stufe2-Yaw-Versatz)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 82..89 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 90..97 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 98..105 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 106..113 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 114..121 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,             // 122..127 Reserve
+};
 static float flohCd686 __attribute__((section(".bss"))) = 0.0f; // 686: Flohmarkt-Cooldown s
 // ---- 720 V106 TEMPO/ALTGLAS/EIERAUTOMAT: tempo720/altglas720/eier720 ----
 // Alle neuen Floats in EINER .data-Tabelle k720 (GP-Schonung wie
@@ -9091,6 +9141,46 @@ static void __attribute__((noinline)) obj720FrameHook(float dt, unsigned int pre
 static void __attribute__((noinline)) obj720HintOverride(void) {
     if (altCd720 <= k720[0] && nah720(k720[41], k720[42], k720[43])) strcpy(hintText, "X: ALTGLAS EINWERFEN (+5 EUR)");
     else if (eierCd720 <= k720[0] && nah720(k720[64], k720[65], k720[66])) strcpy(hintText, "X: FRISCHE EIER (2 EUR)");
+}
+// 718-KIRCHENSPENDE spende718: Spendenkasten am Kirchplatz-Ostrand
+// (140/-238, guter Abstand zu Kirche/713-Portal-Fenstern/671-Baenken/
+// 683-Pavillon, s. Validator). X <2,4 m zu Fuss draussen (strikt
+// !playerInHall(), !drivingBulli wie 683/686): -5 EUR (nur bei geld>=5,
+// sonst NOETIG-Meldung), +3 Ruf (echte ruf-Variable via clampRufVal)
+// + +10 LP (Deckel 100), 45 s Cooldown. Hint-Kette am Ende der V106-
+// Kette hinter 690 eingereiht, ueberschreibt nie Mission/Meldung
+// (Guards wie 686). Cooldown-Static .bss ohne Init (GP-neutral).
+static float spendeCd718 __attribute__((section(".bss")));
+static int __attribute__((noinline)) spende718Ok(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int __attribute__((noinline)) spende718Near(void) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx718 = playerX - k718[6], dy718 = playerY - k718[7];
+    return dx718 * dx718 + dy718 * dy718 <= k718[9];
+}
+static void __attribute__((noinline)) spende718FrameHook(float dt, unsigned int pressed) {
+    if (spendeCd718 > 0.0f) spendeCd718 -= dt;
+    if (!spende718Ok() || !spende718Near()) return;
+    if (!(pressed & (uint32)sk::PADCROSS)) return;
+    if (spendeCd718 > 0.0f) { audioTone(2); return; }
+    if (geld < (int)k718[10]) {
+        showMsg("SPENDENKASTEN: 5 EUR NOETIG!", "KIRCHEN-SPENDE AM KIRCHPLATZ", "", "", 255, 120, 110, k718[15], false);
+        audioTone(2); return;
+    }
+    geld -= (int)k718[10];
+    ruf = clampRufVal(ruf + (int)k718[11]);
+    playerHp += k718[12];
+    if (playerHp > k718[13]) playerHp = k718[13];
+    spendeCd718 = k718[14];
+    showMsg("KIRCHEN-SPENDE: +3 RUF IM DORF!", "SPENDENKASTEN AN DER KIRCHE OST", "", "", 140, 255, 160, k718[15], false);
+    audioTone(1);
+}
+static void spende718HintOverride(void) {
+    if (!spende718Ok()) return;
+    if (spendeCd718 <= 0.0f && spende718Near()) strcpy(hintText, "X: SPENDENKASTEN FUELLEN (5 EUR)");
 }
 
 // 716-IMBISS imbiss716: Currywurst & Pommes zu Fuss draussen (strikt
@@ -25103,6 +25193,14 @@ static void build686Collisions(void) {
     addCollisionBox(k686[39], k686[40], tm686, tm686);
     addCollisionBox(k686[60], k686[61], k686[68], k686[69]);
 }
+// 718-KOLLISIONEN: Spendenkasten-Sockelhuelle + 2 Plakatsaeulen (AABB,
+// einmalig in buildVillage). Sirene718 sitzt auf dem Feuerwehrdach
+// (Feuerwehr-Dach) und braucht keine Boden-Kollision.
+static void build718Collisions(void) {
+    addCollisionBox(k718[6], k718[7], k718[32], k718[33]);
+    addCollisionBox(k718[34], k718[35], k718[53], k718[53]);
+    addCollisionBox(k718[36], k718[37], k718[53], k718[53]);
+}
 // 721-KOLLISIONEN: 2 Park-Masten + Insektenhotel +
 // Backbox (AABB, einmalig in buildVillage).
 static void build721Collisions(void) {
@@ -25883,6 +25981,7 @@ static void buildVillage() {
     build719Collisions(); // 719 Ueberweg/Kaffee/Schranke-Kollisionen (einmalig)
     build721Collisions(); // 721 Park/Insektenhotel/Backbox-Kollisionen (einmalig)
     build720Collisions(); // 720 tempo720/altglas720/eier720-Kollisionen (einmalig)
+    build718Collisions(); // 718 Spendenkasten/Plakatsaeulen-Kollisionen (einmalig)
     build689Collisions(); // 689 tt689/weg689/box689-Kollisionen (einmalig)
     build685Collisions(); // 685 ort/paket/blumen-Kollisionen (einmalig)
     build690Collisions(); // 690 Mast/Pfosten-Kollisionen (einmalig)
@@ -36198,6 +36297,7 @@ static void updateGame(float dt, float elapsed) {
     blitzer667FrameHook(dt); // 667 blitzer667 Regerstrassen-Blitzer
     tempo720FrameHook(dt); // 720 Radar-Tempo-Tafel Bonus (+5 EUR bei 25..55 km/h)
     obj720FrameHook(dt, pressed); // 720 Altglas-Einwurf (+5 EUR) / Eierautomat (-2 EUR, +18 LP)
+    spende718FrameHook(dt, pressed); // 718 Kirchen-Spende (-5 EUR, +3 Ruf, +10 LP)
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
@@ -38590,6 +38690,7 @@ static void updateGame(float dt, float elapsed) {
     kaffee719HintOverride(); // 719 Bahnhof-Kaffeeautomat
     backbox721HintOverride(); // 721 SB-Backbox
     obj720HintOverride(); // 720 Altglas-Einwurf / Eierautomat (Ende V106-Hint-Kette)
+    spende718HintOverride(); // 718 Kirchen-Spende
 
 
 
@@ -55462,6 +55563,84 @@ static void __attribute__((noinline)) text675Box(float cx, float cy, float cz, f
         }
     }
 }
+// 718-DRESSING: spende718 (dunkelgruener/goldener Holz-Spendenkasten auf
+// grauem Steinsockel, z=0, SPENDE-Schrift suedlich via text675Box-
+// Stack-Text), plakat718 (2 klassische Litfasssaeulen ~3,14 m:
+// Steinsockel, 4 bunte Plakatringe rot/blau/gelb/weiss, warm-weisser
+// Leuchtring unter dunkler Dachkappe ab Nacht-Gate, opak) und
+// sirene718 (grauer Stahlmast + gestufter E57-Pilzhut buendig auf der
+// KSK-Fluegeldach z=7,68 (Fix3: PAK-tt9 3,18 im Fluegel begraben), rotes Warnlicht darunter blitzt bei
+// Fahndung im 2-Hz-Takt gameClock*4) als opake box610 im regulaeren
+// Outdoor-Pass (normales Z-Test/Z-Write, 0 X-Ray). Aufruf im
+// !hallOccludes478-Block nach emit690Dressing (emit718Dressing-Guard
+// strikt !playerInHall + GS_PLAY, LAB innen sauber).
+// EE-Budget: Direktzugriffe k718[] wie 683 (keine Lokalkopien).
+static void __attribute__((noinline)) spende718Dress() {
+    if (cull670(k718[6], k718[7])) return;
+    float cx718 = k718[6], cy718 = k718[7];
+    RGBA stein718 = makeColor(132, 130, 122);
+    RGBA gruen718 = makeColor(24, 84, 44);
+    RGBA gold718 = makeColor(188, 148, 44);
+    box610(cx718, cy718, k718[16] * k718[2], k718[17], k718[18], k718[16], stein718, k718[8]); // Steinsockel grau (z=0)
+    float kz718 = k718[16] + k718[19] * k718[2]; // Korpus-Mitten-z
+    box610(cx718, cy718, kz718, k718[20], k718[21], k718[19], gruen718, k718[8]); // Korpus dunkelgruen Holz
+    float dz718 = kz718 + k718[19] * k718[2] + k718[22] * k718[2]; // Deckel-Mitten-z
+    box610(cx718, cy718, dz718, k718[20] + k718[23], k718[21] + k718[23], k718[22], gold718, k718[8]); // Deckel gold
+    float fy718 = cy718 - k718[21] * k718[2] - k718[26] * k718[2]; // Frontband suedlich
+    box610(cx718, fy718, k718[25], k718[20], k718[26], k718[24], gold718, k718[8]); // Frontband gold suedlich
+    char sp718Text[7];
+    sp718Text[0] = 'S'; sp718Text[1] = 'P'; sp718Text[2] = 'E'; sp718Text[3] = 'N';
+    sp718Text[4] = 'D'; sp718Text[5] = 'E'; sp718Text[6] = 0; // Stack-Text SPENDE (0 B .sdata)
+    text675Box(cx718, fy718, k718[25], k718[8], -k718[1], sp718Text, k718[31], k718[26], k718[26], makeColor(245, 240, 220)); // SPENDE-Schrift (text675Box)
+    float sy718 = cy718 - k718[21] * k718[2] - k718[30] * k718[2]; // Einwurfschlitz suedlich
+    box610(cx718, sy718, k718[29], k718[27], k718[30], k718[28], makeColor(20, 22, 20), k718[8]); // Einwurfschlitz dunkel
+}
+static void __attribute__((noinline)) plakat718Dress() {
+    int night718 = (nightAmt > k718[4]) ? 1 : 0;
+    RGBA stein718 = makeColor(132, 130, 122);
+    for (int pi718 = 0; pi718 < 2; pi718++) {
+        float px718 = pi718 ? k718[36] : k718[34];
+        float py718 = pi718 ? k718[37] : k718[35];
+        if (cull670(px718, py718)) continue;
+        box610(px718, py718, k718[38] * k718[2], k718[39], k718[39], k718[38], stein718, k718[0]); // Plakat-Sockel Stein (z=0)
+        for (int ti718 = 0; ti718 < 4; ti718++) {
+            RGBA tier718 = (ti718 == 0) ? makeColor(205, 44, 38) : (ti718 == 1) ? makeColor(34, 84, 196) : (ti718 == 2) ? makeColor(242, 198, 40) : makeColor(245, 245, 240);
+            box610(px718, py718, k718[42] + (float)ti718 * k718[43], k718[41], k718[41], k718[40], tier718, k718[0]); // Plakatring rot/blau/gelb/weiss
+        }
+        RGBA ring718 = night718 ? makeColor(255, 238, 196) : makeColor(96, 98, 102);
+        box610(px718, py718, k718[45], k718[46], k718[46], k718[44], ring718, k718[0], night718); // Leuchtring warm-weiss ab Nacht (opak)
+        box610(px718, py718, k718[48], k718[49], k718[49], k718[47], makeColor(44, 46, 50), k718[0]); // Dachkappe dunkel
+        box610(px718, py718, k718[51], k718[52], k718[52], k718[50], makeColor(44, 46, 50), k718[0]); // Knauf dunkel
+    }
+}
+static void __attribute__((noinline)) sirene718Dress() {
+    if (cull670(k718[54], k718[55])) return;
+    float sx718 = k718[54], sy718 = k718[55], bz718 = k718[57];
+    RGBA stahl718 = makeColor(150, 152, 156);
+    RGBA hut718 = makeColor(168, 170, 174);
+    RGBA dunk718 = makeColor(52, 54, 58);
+    box610(sx718, sy718, bz718 + k718[58] * k718[2], k718[59], k718[59], k718[58], stahl718, k718[56]); // Sirenen-Fuss Stahl auf Dachplatte
+    box610(sx718, sy718, bz718 + k718[58] + k718[60] * k718[2], k718[61], k718[61], k718[60], stahl718, k718[56]); // Mast Stahlgrau
+    box610(sx718, sy718, bz718 + k718[63], k718[64], k718[64], k718[62], dunk718, k718[56]); // Warnlicht-Kragen dunkel
+    int fahnd718 = (notorietyStars > 0) ? 1 : 0;
+    int blink718 = ((int)(gameClock * k718[80])) & 1; // 2 Hz wie torampel686
+    int rotAn718 = (fahnd718 && blink718) ? 1 : 0;
+    RGBA linse718 = rotAn718 ? makeColor(255, 45, 35) : makeColor(140, 30, 24);
+    box610(sx718, sy718, bz718 + k718[66], k718[67], k718[67], k718[65], linse718, k718[56], rotAn718); // Warnlinse rot (Fahndung blinkt 2 Hz)
+    box610(sx718, sy718, bz718 + k718[69], k718[70], k718[70], k718[68], hut718, k718[56]); // Pilzhut Stufe1 grau
+    box610(sx718, sy718, bz718 + k718[72], k718[73], k718[73], k718[71], hut718, k718[56] + k718[81]); // Pilzhut Stufe2 (45 Grad versetzt)
+    box610(sx718, sy718, bz718 + k718[75], k718[76], k718[76], k718[74], hut718, k718[56]); // Pilzhut Stufe3 grau
+    box610(sx718, sy718, bz718 + k718[78], k718[79], k718[79], k718[77], dunk718, k718[56]); // Hut-Knauf dunkel
+}
+// 718-GESAMT Dressing: opaker Outdoor-Pass nach emit690Dressing.
+static void __attribute__((noinline)) emit718Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    { int triCapSave718 = s_triSoftCap; s_triSoftCap = kTriBudget; // 718: wenige Tris aus der Silhouetten-Reserve (wie 577/706; sonst Soft-Cap-Drop der Dachsirene im dichten Blick, shot_cam-Beweis)
+    sirene718Dress();
+    spende718Dress();
+    plakat718Dress();
+    s_triSoftCap = triCapSave718; }
+}
 // 717-DRESSING: notfall717 (Feuerwehr-Erste-Hilfe-Saeule mit weissem
 // Kreuz auf gruenem Kopffeld, "112"-Schrift aus glyphExtra703,
 // nachts hellgruen glow opak), blumen717 (Holzstand mit rot-weiss
@@ -58271,6 +58450,7 @@ s_figTex548 = 0; // 548
     emit689Dressing(); // 689 tt689/weg689/box689 opak (box610, Outdoor-Pass)
     emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
     emit690Dressing(); // 690 flagge690/brett690 opak (box610, Outdoor-Pass)
+    emit718Dressing(); // 718 spende718/plakat718/sirene718 opak (box610, Outdoor-Pass)
     emit714Dressing(); // 714 Paketstation-Details opak (box610, Outdoor-Pass)
     emit713Dressing(); // 713 Kirchenfenster/Portal opak (box610, Outdoor-Pass)
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
