@@ -5268,6 +5268,41 @@ static volatile float k717[92] __attribute__((section(".data"))) = {
     0.30f, 0.07f, 0.72f,              // 87..89 Klappengriff W/H/Mitten-z (hell)
     1.07f, 1.0f,                      // 90,91 wert-Kollision je Container W/D
 };
+// ---- 723 V107 RADWEG-FAHRRADSTAENDER: weg723 (2 RAD-Wegweiser mit buendigem
+// Mast-Ende an der Schild-Unterkante, RAD beidseitig leserichtig ueber
+// text675Box als Stack-Array) + stand723 (2 ueberdachte Fahrradstaender-
+// Anlagen aus 698-radstand: Pfosten buendig unter EINTEILIGER Dachplatte
+// (Fix2-Review: gestuft = Lichtspalt + RAD-Schild-Schnitt; jetzt 0 Spalt,
+// RAD-Schild 0,10 unter Dach-Unterkante an 2 Haengern), 3 Anlehnbuegel
+// z=0, blaues RAD-Schild beidseitig, je 2 Raeder als 12-Segment-Ringe mit
+// Speichen/Nabe + vollem beam621-Rahmen (Fix2, Muster bahnhofRad621),
+// X <2,4 m = +5 EUR wie 698). Alle neuen
+// Floats in EINER .data-Tabelle k723 (GP-Schonung wie 716/717), Cooldowns
+// .bss ohne Init, 0 neue .lit4-Werte. Basis c9c84de574201e2574385619dfc8b844884b7acf.
+static volatile float k723[72] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.25f,        // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Reserve (Nacht-Gate-Konvention 716)
+    48.0f, 17.5f, -2.7446f,                  // 5,6,7 weg723 #1 Mitte x/y, Yaw (Reger westlich Stand #1, Front -v NW)
+    94.0f, 0.0f, -2.7446f,                   // 8,9,10 weg723 #2 Mitte x/y, Yaw (Ost-Gruenflaeche westlich Stand #2)
+    57.5f, 18.0f, -2.7446f,                  // 11,12,13 stand723 #1 Mitte x/y, Front-Yaw (Fix2-Shift +2,5/+2,0: Rampe stunt627 war 0,43 m; Front -v NW)
+    100.0f, -6.0f, -2.7446f,                 // 14,15,16 stand723 #2 Mitte x/y, Front-Yaw (Ost-Gruenflaeche, Front -v NW)
+    5.76f, 45.0f, 3.5f, 5.0f,                // 17 Zone^2 (2,4 m), 18 Cooldown s, 19 Meldungsdauer s, 20 Bonus EUR (X am Stand)
+    0.09f, 1.845f,                           // 21,22 Weg-Mast W/D, Mast-H (0..1,845; Oberkante = Schild-Unterkante buendig)
+    1.50f, 0.35f, 0.04f, 2.02f,              // 23..26 Weg-Schild W/H/D/Mitten-z (Unterkante 1,845 = Mast-H, blau)
+    0.065f,                                  // 27 Mast-v hinter Schildmitte (Mastfront fluchtig an Schildrueckseite)
+    0.40f, 0.06f,                            // 28,29 Fussplatte W/D, H (z=0 verankert)
+    0.06f, 0.045f, 0.04f,                    // 30..32 RAD-Pixelmass/textOff/textDicke (text675Box, Stack-Text, beidseitig)
+    1.50f, 0.80f, 0.08f,                     // 33..35 Stand-Pfosten u-/v-Versatz, W/D (Stahl)
+    2.145f, 2.145f,                          // 36,37 Vorder-/Hinterpfosten-H gleich (Fix2: einteilig flaches Dach, Oberkanten = Dach-Unterkante)
+    3.40f, 2.30f, 2.18f, 0.10f, 0.07f, 0.50f, // 38..43 Dach W/durchgehende Platten-D/Mitten-z/Schild-Abstand unter Dach/Dicke/Schild-Haenger-u (Fix2 einteilig)
+    1.10f, 0.28f, 0.82f, 0.80f,              // 44..47 Anlehnbuegel u-Schritt (3x)/W(u)/D(v)/H (z 0..0,80 verankert)
+    1.40f, 1.87f, 1.05f,                     // 48..50 Stand-Schild W/Mitten-z/v-Vers. (Fix2: Oberkante 2,045 = 0,10 unter Dach-Unterkante, Frontflaeche 0,08 hinter Vorderkante)
+    0.50f, 0.31f, 0.06f,                     // 51..53 Fahrrad halber Radstand/Radring-Radius (Nabenz = 52+Reifen/2, Unterkante buendig z=0)/Beam-Dicke
+    0.85f, 0.38f, 0.88f, -0.25f, 0.10f,      // 54..58 Sattel-z/Lenker-u/Lenker-z/Sattel-u/Lenker-Vorlauf (Beam-Rahmen 698)
+    -0.80f, -0.60f, 0.60f,                   // 59..61 Bike1-v/Bike1-u/Bike2-u (Fix2 versetzt geparkt: v getrennt, alle 4 Naben distinkt)
+    0.24f, 0.09f, 0.05f,                     // 62..64 Sattel W/D/H
+    4.0f, 0.44f,                             // 65,66 Kollisionshuellen voll W/D: Stand quadratisch yaw-sicher / Weg-Mast
+    3.1415927f, 0.06f, -0.08f, -0.58f, 0.42f, // 67 Pi (RAD yaw+Pi-Fix), 68 Reifen-Dicke (Fix2 Ring), 69 Tretlager-u, 70 Bike2-v, 71 Lenkerbreite
+};
 // ---- 679 V101 STRASSEN-ATMOSPHAERE + DORF-MINISPIEL: leit679 (12 paarweise
 // deutsche Leitpfosten entlang der Landstrasse LAB<->Dorf auf der echten
 // PAK-Ribbon-Asphaltkette (Ribbon-Polyline geo679chain2 wie 678-Z,
@@ -9216,6 +9251,42 @@ static void __attribute__((noinline)) spende718FrameHook(float dt, unsigned int 
 static void spende718HintOverride(void) {
     if (!spende718Ok()) return;
     if (spendeCd718 <= 0.0f && spende718Near()) strcpy(hintText, "X: SPENDENKASTEN FUELLEN (5 EUR)");
+}
+// 723-RAD stand723: Fahrradkette am Stand richten (zu Fuss draussen, strikt
+// !playerInHall(), !drivingBulli wie 698/717). X <2,4 m: +5 EUR via
+// creditGeldNow, 45 s Cooldown (.bss ohne Init). Hint-Kette am Ende hinter 717.
+static float radCd723a __attribute__((section(".bss")));
+static float radCd723b __attribute__((section(".bss")));
+static int __attribute__((noinline)) ok723(void) {
+    if (gameState != GS_PLAY || pauseOpen || msgModal || drivingBulli) return 0;
+    if (nb499ShopOpen) return 0;
+    return !playerInHall();
+}
+static int __attribute__((noinline)) near723At(int bx723) {
+    if (gameState != GS_PLAY || drivingBulli) return 0;
+    float dx723 = playerX - k723[bx723], dy723 = playerY - k723[bx723 + 1];
+    return dx723 * dx723 + dy723 * dy723 <= k723[17];
+}
+static void __attribute__((noinline)) hook723Core(int md723, float dt, unsigned int pressed) {
+    float *cd723 = md723 ? &radCd723b : &radCd723a;
+    if (*cd723 > 0.0f) *cd723 -= dt;
+    if (!ok723()) return;
+    if (!near723At(md723 ? 14 : 11)) return;
+    if (!(pressed & (unsigned int)sk::PADCROSS)) return;
+    if (*cd723 > 0.0f) return;
+    *cd723 = k723[18];
+    creditGeldNow((int)k723[20]);
+    showMsg("NACHBAR HILFT: +5 EUR TRINKGELD!", "FAHRRADKETTE AM RADSTAENDER GERICHTET", "", "", 255, 205, 80, k723[19], false);
+    audioTone(1);
+}
+static void __attribute__((noinline)) stand723FrameHook(float dt, unsigned int pressed) {
+    hook723Core(0, dt, pressed); // 723 Fahrradkette richten Stand #1 (+5 EUR)
+    hook723Core(1, dt, pressed); // 723 Fahrradkette richten Stand #2 (+5 EUR)
+}
+static void stand723HintOverride(void) {
+    if (!ok723()) return;
+    if (radCd723a <= 0.0f && near723At(11)) strcpy(hintText, "X: FAHRRADKETTE RICHTEN (+5 EUR)");
+    if (radCd723b <= 0.0f && near723At(14)) strcpy(hintText, "X: FAHRRADKETTE RICHTEN (+5 EUR)");
 }
 
 // 716-IMBISS imbiss716: Currywurst & Pommes zu Fuss draussen (strikt
@@ -25449,6 +25520,13 @@ static void build716Collisions(void) {
         addCollisionBox(bx716, by716, hm716, hm716);
     }
 }
+// 723-KOLLISIONEN: Weg-Masten (2x) + Stand-Huellen quadratisch (2x, einmalig in buildVillage).
+static void build723Collisions(void) {
+    for (int i723 = 0; i723 < 2; i723++) {
+        addCollisionBox(k723[i723 ? 8 : 5], k723[i723 ? 9 : 6], k723[66], k723[66]); // Weg-Masten
+        addCollisionBox(k723[i723 ? 14 : 11], k723[i723 ? 15 : 12], k723[65], k723[65]); // Stand-Huellen
+    }
+}
 static void buildVillage() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -26103,6 +26181,7 @@ static void buildVillage() {
     build690Collisions(); // 690 Mast/Pfosten-Kollisionen (einmalig)
     build694Collisions(); // 694 Postkasten/Parkbank-Kollisionen (einmalig)
     build716Collisions(); // 716 Imbisswagen/Rad-Saeulen-Kollisionen (einmalig)
+    build723Collisions(); // 723 Weg/Stand-Kollisionen (einmalig)
         int meshVor656 = numCpuMeshes; // 656: 519b-Altmoebel (feat_519b.h unveraendert) hier nachruecken (nur kol=0-Items)
         build519Furniture(); // 519b Strassenmoebel
         for (int mi656 = meshVor656; mi656 < numCpuMeshes; mi656++) {
@@ -36560,6 +36639,7 @@ static void updateGame(float dt, float elapsed) {
     tempo720FrameHook(dt); // 720 Radar-Tempo-Tafel Bonus (+5 EUR bei 25..55 km/h)
     obj720FrameHook(dt, pressed); // 720 Altglas-Einwurf (+5 EUR) / Eierautomat (-2 EUR, +18 LP)
     spende718FrameHook(dt, pressed); // 718 Kirchen-Spende (-5 EUR, +3 Ruf, +10 LP)
+    stand723FrameHook(dt, pressed); // 723 Fahrradkette richten (+5 EUR je Stand)
 
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > kLit594[0]) invCoffeeT -= dt;
@@ -38949,6 +39029,7 @@ static void updateGame(float dt, float elapsed) {
     backbox721HintOverride(); // 721 SB-Backbox
     obj720HintOverride(); // 720 Altglas-Einwurf / Eierautomat (Ende V106-Hint-Kette)
     spende718HintOverride(); // 718 Kirchen-Spende
+    stand723HintOverride(); // 723 Fahrradkette (Ende V107-Hint-Kette hinter 717)
 
 
 
@@ -57222,6 +57303,115 @@ static void __attribute__((noinline)) blumen685Dress() {
     box610(cx685, cy685 + t685[66], t685[67], t685[62], t685[70], t685[69], holz685, t685[0]); // Lehnenplanke 1
     box610(cx685, cy685 + t685[66], t685[68], t685[62], t685[70], t685[69], holz685, t685[0]); // Lehnenplanke 2
 }
+static int cull723(float x723, float y723) {
+    float dx723 = x723 - viewEye[0], dy723 = y723 - viewEye[1];
+    return dx723 * dx723 + dy723 * dy723 > k723[3];
+}
+// 723-DRESSING: weg723 + stand723 als opake box610/beam621 im regulaeren
+// Outdoor-Pass (normales Z-Test/Z-Write, 0 X-Ray). Aufruf im !hallOccludes478-
+// Block nach emit715Dressing (Guard strikt !playerInHall + GS_PLAY, LAB innen
+// sauber). RAD-Schrift beidseitig leserichtig: Front (-v) per yaw+Pi/side=+1,
+// Rueckseite (+v) per yaw+Pi/side=-1 (empirischer Fix: text675Box-Seite -1
+// bei Frame-Yaw spiegelt jede Glyphe einzeln - shot_cam-Lauf 1 gegen 698/717
+// bewiesen; yaw+Pi mit Seiten-Tausch behaelt Reihenfolge+Flaeche und kippt die
+// Glyphen-Spiegelung, Stack-Array per Einzelzuweisung wie 717). EE-Budget: eine
+// t723-Stackkopie fuer alle vier Objekte, Schleifen je Typ.
+static void __attribute__((noinline)) emit723Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    float t723[72];
+    memcpy(t723, (const void *)(const float *)k723, sizeof(t723));
+    char rad723Text[4]; // RAD als Stack-Array (0 B .sdata, Einzelzuweisungen)
+    rad723Text[0] = 'R'; rad723Text[1] = 'A'; rad723Text[2] = 'D'; rad723Text[3] = 0;
+    RGBA weiss723 = makeColor(245, 245, 240);
+    RGBA blau723 = makeColor(34, 84, 196);
+    RGBA stahl723 = makeColor(110, 116, 122);
+    RGBA dunkel723 = makeColor(44, 46, 50);
+    for (int wi723 = 0; wi723 < 2; wi723++) { // weg723 RAD-Wegweiser (Mast buendig an Schild-Unterkante)
+        int wb723 = wi723 ? 8 : 5;
+        float cx723 = t723[wb723], cy723 = t723[wb723 + 1], yw723 = t723[wb723 + 2];
+        if (cull723(cx723, cy723)) continue;
+        float fx723 = cosf(yw723), fy723 = sinf(yw723);
+        float ax723 = -fy723, ay723 = fx723; // +v rueckwaerts, Front -v
+        float mx723 = cx723 + ax723 * t723[27], my723 = cy723 + ay723 * t723[27]; // Mastachse hinter Schild
+        box610(mx723, my723, t723[29] * t723[2], t723[28], t723[28], t723[29], dunkel723, yw723); // Fussplatte (z=0)
+        box610(mx723, my723, t723[22] * t723[2], t723[21], t723[21], t723[22], stahl723, yw723); // Mast 0..Schildunterkante (kein Durchstoss)
+        box610(cx723, cy723, t723[26], t723[23], t723[25], t723[24], blau723, yw723); // Schild blau
+        text675Box(cx723, cy723, t723[26], yw723 + t723[67], t723[1], rad723Text, t723[30], t723[31], t723[32], weiss723); // RAD Front (-v) leserichtig (yaw+Pi/side=+1)
+        text675Box(cx723, cy723, t723[26], yw723 + t723[67], -t723[1], rad723Text, t723[30], t723[31], t723[32], weiss723); // RAD Rueckseite (+v) leserichtig (yaw+Pi/side=-1)
+    }
+    for (int si723 = 0; si723 < 2; si723++) { // stand723 Fahrradstaender-Anlagen (698-Geometrie, Pfosten/Dach buendig)
+        int sb723 = si723 ? 14 : 11;
+        float cx723 = t723[sb723], cy723 = t723[sb723 + 1], yw723 = t723[sb723 + 2];
+        if (cull723(cx723, cy723)) continue;
+        float fx723 = cosf(yw723), fy723 = sinf(yw723);
+        float ax723 = -fy723, ay723 = fx723; // +v hinten, Front -v
+        for (int pi723 = -1; pi723 <= 1; pi723 += 2) {
+            for (int pj723 = -1; pj723 <= 1; pj723 += 2) {
+                float ph723 = (pj723 < 0) ? t723[36] : t723[37]; // Pfosten-H gleich hoch (Fix2 flaches Dach; Oberkante = Dach-Unterkante buendig)
+                box610(cx723 + fx723 * (float)pi723 * t723[33] + ax723 * (float)pj723 * t723[34],
+                       cy723 + fy723 * (float)pi723 * t723[33] + ay723 * (float)pj723 * t723[34],
+                       ph723 * t723[2], t723[35], t723[35], ph723, stahl723, yw723); // Staender-Pfosten (z=0, Oberkante = Dach-Unterkante)
+            }
+        }
+        box610(cx723, cy723, t723[40], t723[38], t723[39], t723[42], dunkel723, yw723); // Dachplatte EINTEILIG durchgehend (Fix2: 0 mm Luftspalt, 4 Pfosten buendig)
+        for (int ui723 = -1; ui723 <= 1; ui723++) {
+            float uu723 = (float)ui723 * t723[44];
+            box610(cx723 + fx723 * uu723, cy723 + fy723 * uu723, t723[47] * t723[2], t723[45], t723[46], t723[47], stahl723, yw723); // Anlehnbuegel (z=0 verankert)
+        }
+        float sx723 = cx723 - ax723 * t723[50], sy723 = cy723 - ay723 * t723[50];
+        box610(sx723, sy723, t723[49], t723[48], t723[25], t723[24], blau723, yw723); // Stand-Schild blau (Fix2: Oberkante 0,10 unter Dach-Unterkante, vollstaendig sichtbar)
+        text675Box(sx723, sy723, t723[49], yw723 + t723[67], t723[1], rad723Text, t723[30], t723[31], t723[32], weiss723); // RAD Front leserichtig (yaw+Pi/side=+1)
+        text675Box(sx723, sy723, t723[49], yw723 + t723[67], -t723[1], rad723Text, t723[30], t723[31], t723[32], weiss723); // RAD Rueckseite leserichtig (yaw+Pi/side=-1)
+        for (int hu723 = -1; hu723 <= 1; hu723 += 2) { // Schild-Haenger (Fix2): 0,10-Luecke Dach<->Schild beidseitig eingesteckt (keine Schwebe, keine Kante im Schild)
+            float huu723 = (float)hu723 * t723[43];
+            box610(sx723 + fx723 * huu723, sy723 + fy723 * huu723, t723[49] + t723[24] * t723[2] + t723[53] * t723[2], t723[53], t723[25], t723[41] + t723[53], stahl723, yw723);
+        }
+        RGBA reif723 = makeColor(36, 36, 40);
+        RGBA felg723 = makeColor(168, 174, 180);
+        RGBA satt723 = makeColor(52, 44, 36);
+        float hubz723 = t723[52] + t723[68] * t723[2]; // Nabenz (Fix2: Reifen-Unterkante buendig z=0)
+        for (int bi723 = 0; bi723 < 2; bi723++) { // Fix2: versetzt geparkt (Bike2-v != Bike1-v), Ringraeder statt Scheiben
+            float bu723 = bi723 ? t723[61] : t723[60];
+            float bv723 = bi723 ? t723[70] : t723[59];
+            RGBA fr723 = bi723 ? blau723 : makeColor(196, 44, 44);
+            float sbx723 = cx723 + fx723 * (bu723 + t723[57]) + ax723 * bv723;
+            float sby723 = cy723 + fy723 * (bu723 + t723[57]) + ay723 * bv723;
+            float hdx723 = cx723 + fx723 * (bu723 + t723[55]) + ax723 * bv723;
+            float hdy723 = cy723 + fy723 * (bu723 + t723[55]) + ay723 * bv723;
+            float bbx723 = cx723 + fx723 * (bu723 + t723[69]) + ax723 * bv723;
+            float bby723 = cy723 + fy723 * (bu723 + t723[69]) + ay723 * bv723;
+            float rax723 = cx723 + fx723 * (bu723 - t723[51]) + ax723 * bv723;
+            float ray723 = cy723 + fy723 * (bu723 - t723[51]) + ay723 * bv723;
+            float fax723 = cx723 + fx723 * (bu723 + t723[51]) + ax723 * bv723;
+            float fay723 = cy723 + fy723 * (bu723 + t723[51]) + ay723 * bv723;
+            beam621(rax723, ray723, hubz723, sbx723, sby723, t723[54], t723[53], fr723); // Sitzstrebe
+            beam621(rax723, ray723, hubz723, bbx723, bby723, t723[52], t723[53], fr723); // Kettenstrebe
+            beam621(bbx723, bby723, t723[52], sbx723, sby723, t723[54], t723[53], fr723); // Sitzrohr
+            beam621(sbx723, sby723, t723[54], hdx723, hdy723, t723[56], t723[53], fr723); // Oberrohr
+            beam621(hdx723, hdy723, t723[56], bbx723, bby723, t723[52], t723[53], fr723); // Unterrohr
+            beam621(hdx723, hdy723, t723[56], fax723, fay723, hubz723, t723[53], fr723); // Gabel
+            beam621(hdx723, hdy723, t723[56], hdx723, hdy723, t723[56] + t723[53], t723[53], dunkel723); // Vorbau
+            float lb723 = t723[71] * t723[2];
+            beam621(hdx723 - ax723 * lb723, hdy723 - ay723 * lb723, t723[56] + t723[53], hdx723 + ax723 * lb723, hdy723 + ay723 * lb723, t723[56] + t723[53], t723[53], dunkel723); // Lenker quer
+            for (int wj723 = 0; wj723 < 2; wj723++) {
+                float wx723 = wj723 ? fax723 : rax723;
+                float wy723 = wj723 ? fay723 : ray723;
+                for (int rk723 = 0; rk723 < 12; rk723++) { // 12-Segment-Reifenring (Muster bahnhofRad621), hohl statt Scheibe
+                    float a1v723 = (float)rk723 * t723[67] / 6;
+                    float a2v723 = a1v723 + t723[67] / 6;
+                    beam621(wx723 + fx723 * cosf(a1v723) * t723[52], wy723 + fy723 * cosf(a1v723) * t723[52], hubz723 + sinf(a1v723) * t723[52],
+                            wx723 + fx723 * cosf(a2v723) * t723[52], wy723 + fy723 * cosf(a2v723) * t723[52], hubz723 + sinf(a2v723) * t723[52], t723[68], reif723);
+                }
+                for (int sp723 = 0; sp723 < 6; sp723++) { // 6 Speichen hellgrau (Felgen-/Naben-Kern lesbar)
+                    float av723 = (float)sp723 * t723[67] / 3;
+                    beam621(wx723, wy723, hubz723, wx723 + fx723 * cosf(av723) * t723[52], wy723 + fy723 * cosf(av723) * t723[52], hubz723 + sinf(av723) * t723[52], t723[68] * t723[2], felg723);
+                }
+                beam621(wx723 - ax723 * t723[68] * t723[2], wy723 - ay723 * t723[68] * t723[2], hubz723, wx723 + ax723 * t723[68] * t723[2], wy723 + ay723 * t723[68] * t723[2], hubz723, t723[68], felg723); // Nabe
+            }
+            box610(sbx723, sby723, t723[54] + t723[53] * t723[2], t723[62], t723[63], t723[64], satt723, yw723); // Sattel
+        }
+    }
+}
 // 715 FIX4: LAB-Vorhof-Fusswege + West-Rasen-Weg als flache opake box610-Platten
 // (Outdoor-Pass, strikt !playerInHall(), Basis z=0 wie 685/690-Dressing, keine
 // Kollision - box610 registriert keine CpuBox). Hauptweg entlang der LAB-
@@ -58939,6 +59129,7 @@ s_figTex548 = 0; // 548
     emit714Dressing(); // 714 Paketstation-Details opak (box610, Outdoor-Pass)
     emit713Dressing(); // 713 Kirchenfenster/Portal opak (box610, Outdoor-Pass)
     emit715Dressing(); // 715 LAB-Vorhof-/West-Fusswege opak (box610, Outdoor-Pass, Block guardet !playerInHall)
+    emit723Dressing(); // 723 weg723/stand723 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
