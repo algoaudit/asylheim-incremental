@@ -6659,6 +6659,91 @@ static volatile float k741[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 119..127 Reserve
 };
 
+// ---- 748 V109 DORF-EINGANG & LAND... ----
+// ort748: rustikales 2-pfostiges Holz-Willkommensschild HESEPE am
+// Ost-Ortseingang (129/49, Reger-Ost-Yaw 0,3263+Pi, Front -v zur
+// Strasse NNW): 2 dunkle Pfosten z=0 (Oberkante 2,10 == Tafel-
+// Oberkante == Dach-Unterkante buendig), helle Holztafel buendig
+// Pfostenfront mit dunklem HESEPE via text675Box yaw+Pi/side=+1
+// (Stack-Text, 0,04 gestaffelt vor Tafelfront), 3-stufiges dunkles
+// Satteldach mit Firstbalken buendig gestuft (Ueberstand), am Fuss
+// buendig zwischen den Pfosten ein Holz-Blumenkasten mit Erde,
+// 3 grunen Laubbueschen und Blueten (buendig gestapelt).
+// Frei: Huelle >=10,39 m zu schild731-Ost/tempo720/stand723/jagd740/
+// heu741/eier720/insekt721/altglas720/rast732/rad723/kleid746/
+// wegkreuz743/milch745 (Validator), 2,94 m zur OSM-Asphaltkante
+// (Reger kl0), Gebaeude 13,92 m, PAK-Box 5,39 m.
+// wagen748: hoelzerner Bauern-Heuwagen im Suedfeld (100/-168, Yaw 0,6):
+// 4 dunkle oktogonale Räder z=0 (5 Schichten, graue Naben-Kappen
+// aussenseitig buendig) auf 2 Achsbalken buendig Rad-Oberkanten,
+// Leiterwagen-Boden buendig Achsen, 4 niedrige Seitenbretter
+// buendig Boden (0 mm Spalt), 3 goldgelbe Stroh-Quader buendig
+// Boden, gestufte Holz-Deichsel nach vorn (+u, 3 Segmente buendig
+// gestuft) mit Stuetzfuss z=0 buendig unter Seg3 (nichts schwebt).
+// Frei (Recon-verifiziert, offene Wiese): PAK-Seg 39,9 m, Baum 108 m, Gebaeude 47 m, Nachbarn >=42 m.
+// ruh748: dunkelgrüne Holz-Latten-Ruhebank (3 Sitz- + 2 Lehnen-
+// latten, anthrazit Füsse z=0) + weiss-grüne INFO-Spazierweg-Stele
+// 1,5 m daneben (Betonsockel z=0, Kappe buendig, INFO via
+// text675Box yaw+Pi/side=+1 0,04 gestaffelt vor dem grünen Band,
+// 2 Weg-Markierungen buendig Stelefront) am Verbindungsweg
+// Dorf<->Schule (-37,55/-236,42, Yaw -1,984, Front -v NW zum PAK-Pfad).
+// Frei: Pfad-Mitte 4,72 m, PAK-Box 3,78 m, Gebaeude 34,3 m, Nachbarn
+// >=46 m (schul736/bolz742/pause744/plakat718B/tor684/korb671/...).
+// Alle neuen Floats in EINER .data-Tabelle k748 (GP-Schonung wie
+// 736-741), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 (+text675Box) in EINER
+// Funktion dress748 mit EINER Stack-Kopie t748 aus k748. Aufruf
+// aus emit748Dressing im Outdoor-Pass nach emit741Dressing (Guard
+// strikt !playerInHall() + hallOccludes478 + GS_PLAY).
+static volatile float k748[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    129.0f, 49.0f, 3.4679f,                       // 6,7,8 ort748 Mitte x/y, Yaw (Reger 0,3263+Pi, Front -v NNW zur Strasse)
+    0.95f, 0.14f, 2.10f,                          // 9,10,11 Pfosten u-Versatz/Breite=Tiefe/Hoehe (z=0, Oberkante == Tafel-Oberkante/Dach-Unterkante)
+    2.04f, 0.08f, 0.85f, 1.25f,                   // 12,13,14,15 Tafel W/D/H/Unterkante (Rueck buendig Pfostenfront, Enden buendig Pfosten-Aussenflaechen)
+    0.04f, 0.07f, 0.03f,                          // 16,17,18 HESEPE-Staffel/Pixelmass/-Dicke (text675Box, Stack-Text)
+    2.24f, 0.34f, 0.24f, 0.14f, 0.07f,            // 19,20,21,22,23 Satteldach Platte W/D1/D2/D3/H (buendig Tafel-Oberkante, Ueberstand, gestuft)
+    2.28f, 0.10f, 0.06f,                          // 24,25,26 Firstbalken W/D/H (buendig Platte 3)
+    0.05f,                                        // 27 Dach-Mittenversatz |v| (deckt Pfosten+Tafel ab)
+    1.76f, 0.28f, 0.24f, 0.02f,                   // 28,29,30,31 Blumenkasten W/D/H/Mittenversatz|v| (z=0, Enden buendig Pfosten-Innenflaechen)
+    1.68f, 0.20f, 0.04f,                          // 32,33,34 Erde W/D/H (buendig Kasten-Oberkante)
+    0.40f, 0.22f, 0.22f,                          // 35,36,37 Laub-Busch W/D/H (3x, buendig Erde)
+    0.16f, 0.10f,                                  // 38,39 Blueten W=D/H (auf Laub, buendig)
+    100.0f, -168.0f, 0.6f,                         // 40,41,42 wagen748 Mitte x/y, Yaw (Deichsel +u)
+    0.90f, 0.10f,                                 // 43,44 Rad-Durchmesser/-Dicke (v)
+    1.15f, 0.82f,                                 // 45,46 Rad-u/-v-Versatz (+- Achsen/Seiten)
+    0.42f, 0.78f,                                 // 47,48 Rad-Schicht-Sehnen (u) klein/mittel (Mitte = Durchmesser 43)
+    0.12f, 0.18f, 0.30f,                          // 49,50,51 Rad-Schicht-Hoehen Rand/Mitte-Rand/Mitte (Summe 2x = Durchmesser 0,90)
+    0.24f, 0.08f,                                 // 52,53 Nabenkappe W(u)=H(z)/Dicke(v) (Rueck buendig Radseite, grau)
+    1.74f, 0.14f, 0.12f,                          // 54,55,56 Achsbalken Laenge(v)/Breite(u)/H (buendig Rad-Oberkante 0,90..1,02)
+    3.40f, 1.70f, 0.12f,                          // 57,58,59 Boden Laenge(u)/W(v)/H (buendig Achsen 1,02..1,14)
+    0.34f, 0.06f,                                 // 60,61 Seitenbrett H/Dicke (1,14..1,48, buendig Boden, 0 mm Spalt)
+    0.84f, 1.30f, 0.38f,                          // 62,63,64 Stroh-Quader Laenge(u)/W(v)/H (3x, buendig Boden)
+    0.90f, 0.88f, 0.88f,                          // 65,66,67 Deichsel Seg1/2/3 Laenge(u) (buendig Bodenfront, gestuft absteigend)
+    0.12f, 0.12f,                                 // 68,69 Deichsel Breite(v)/H (alle Segmente)
+    1.02f, 0.90f, 0.78f,                          // 70,71,72 Deichsel Seg1/2/3 Mitten-z (je 0,12-Stufe buendig)
+    0.12f, 0.72f, 3.94f,                          // 73,74,75 Stuetzfuss W=D/H/u-Mitte (z=0, Oberkante buendig Seg3-Unterkante 0,72)
+    -37.55f, -236.42f, -1.984f,                     // 76,77,78 ruh748 Bank-Mitte x/y, Yaw (Front -v NW zum Pfad, Stele +u)
+    1.90f,                                        // 79 Bank/Sitz-/Lehnenlatten Laenge (u)
+    0.80f, 0.08f, 0.55f, 0.08f,                   // 80,81,82,83 Fuss-u-Versatz/W(u)/Fussbalken-D(v)/W(u) (Fussbalken z=0..0,08)
+    0.08f,                                        // 84 Bein/Tuer W=D (alle Beine)
+    0.37f, 0.20f,                                 // 85,86 Vorderbein H (0,08..0,45)/|v|-Mitte (Frontseite)
+    0.82f, 0.20f,                                 // 87,88 Rueckbein H (0,08..0,90, traegt Lehne)/|v|-Mitte (Rueckseite)
+    0.13f, 0.16f, 0.05f,                          // 89,90,91 Sitzlatte D(v)/v-Schritt/H (3x, Rueck buendig Rueckbein-Front, buendig Beinen)
+    0.12f, 0.05f,                                 // 92,93 Lehnenlatte H/D(v) (2x, Front buendig Rueckbein-Front)
+    0.68f, 0.16f,                                 // 94,95 Lehnenlatte1 Mitten-z/-Schritt(z, 2x)
+    1.50f,                                        // 96 Stele u-Mitte (Abstand Bankmitte 1,5 m)
+    0.62f, 0.44f, 0.18f,                          // 97,98,99 Betonsockel W/D/H (z=0)
+    0.52f, 0.10f, 1.55f,                          // 100,101,102 Stele W/D/H (buendig Sockel 0,18..1,73)
+    0.58f, 0.16f, 0.08f,                          // 103,104,105 Stele-Kappe W/D/H (buendig Koerper 1,73..1,81)
+    0.52f, 0.04f, 0.30f, 1.45f,                   // 106,107,108,109 INFO-Band W/D/H/Mitten-z (gruen, buendig Stelefront)
+    0.04f, 0.032f, 0.03f,                         // 110,111,112 INFO-Staffel/Pixelmass/-Dicke (text675Box, Stack-Text)
+    0.20f, 0.05f, 0.03f, 1.05f,                   // 113,114,115,116 Weg-Markierung W/H/D/Mitten-z (gruen, buendig Stelefront unter Band)
+    0.05f, 0.10f,                                  // 117,118 Querleiste H/W(u) (2x unter Sitzlatten, buendig Beine/Rueckbein-Front)
+    0.55f, 0.92f, 0.41f, 0.12f, 0.10f,             // 119 Laub-u-Schritt, 120 Stroh-u-Schritt, 121 Querleiste D(v), 122 Deichsel-Stufung-Ueberlapp, 123 Markierung2-Abstand(z)
+    0.0f, 0.0f, 0.0f, 0.0f,                       // 124..127 Reserve
+};
+
+
 // ---- 740 V108/V109 DORF-ATMOSPHAERE Y: baeck740 (weiss-brauner
 // Holz-Stehtisch am Dorfplatz westlich der backbox721 (15,-33):
 // Tischmitte (8,5/-32,5), Yaw 0, Front -v suedlich. Dunkler oktogo-
@@ -59211,6 +59296,160 @@ static void __attribute__((noinline)) emit741Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress741();
 }
+// 748-DRESSING: ort748 (2 Pfosten z=0 buendig Tafel-Oberkante/
+// Dach-Unterkante, helle Tafel buendig Pfostenfront mit HESEPE
+// via text675Box yaw+Pi/side=+1 0,04 gestaffelt, Satteldach-
+// Platten + First buendig gestuft mit Ueberstand, Blumenkasten
+// buendig zwischen Pfosten mit Erde/Laub/Blueten buendig
+// gestapelt) + wagen748 (4 Raeder z=0, 5 Oktogon-Schichten je
+// Rad, graue Naben-Kappen seitenbuendig, 2 Achsbalken buendig
+// Rad-Oberkanten, Boden buendig Achsen, 4 Seitenbretter buendig
+// Boden, 3 Stroh-Quader buendig Boden, 3 Deichsel-Segmente
+// buendig gestuft nach vorn, Stuetzfuss z=0 buendig Seg3) +
+// ruh748 (2 Fussrahmen z=0, 3 Sitzlatten buendig Beine, 2
+// Lehnenlatten buendig Rueckbein-Fronten; Stele: Sockel z=0,
+// Koerper/Kappe buendig, INFO-Band buendig Stelefront mit INFO
+// via text675Box yaw+Pi/side=+1 0,04 gestaffelt, 2 Markierungen
+// buendig Stelefront). ALLES opak box610 (+text675Box-Glyphen)
+// in EINER Funktion dress748 mit EINER Stack-Kopie t748 aus
+// k748. Aufruf aus emit748Dressing im Outdoor-Pass nach
+// emit741Dressing (Guard strikt !playerInHall() +
+// hallOccludes478 + GS_PLAY, LAB sauber).
+static void __attribute__((noinline)) dress748() {
+    float t748[128]; memcpy(t748, (const void *)(const float *)k748, sizeof(t748));
+    RGBA holzD748 = makeColor(92, 68, 42), tafel748 = makeColor(198, 166, 114);
+    RGBA dach748 = makeColor(64, 48, 32);
+    RGBA holzM748 = makeColor(124, 92, 56);
+    RGBA laub748 = makeColor(58, 112, 52);
+    RGBA nabe748 = makeColor(150, 152, 156), stroh748 = makeColor(222, 184, 92);
+    RGBA anth748 = makeColor(44, 46, 50), gruen748 = makeColor(30, 88, 46);
+    RGBA weiss748 = makeColor(244, 246, 248);
+    if (!cull670(t748[6], t748[7])) { // ort748: Holz-Willkommensschild HESEPE (Ost-Ortseingang, Front -v NNW zur Strasse)
+        float fx748 = cosf(t748[8]), fy748 = sinf(t748[8]);
+        float vx748 = -fy748, vy748 = fx748; // +v rueckwaerts (SSO), Front -v (NNW zur Regerstrasse)
+        float cx748 = t748[6], cy748 = t748[7];
+        for (int s748 = -1; s748 <= 1; s748 += 2) { // 2 dunkle Holzpfosten (z=0, Oberkante == Tafel-Oberkante == Dach-Unterkante)
+            float fs748 = (float)s748;
+            box610(cx748 + fx748 * fs748 * t748[9], cy748 + fy748 * fs748 * t748[9], t748[11] * t748[2], t748[10], t748[10], t748[11], holzD748, t748[8]); // Pfosten dunkles Holz
+        }
+        float bv748 = t748[10] * t748[2] + t748[13] * t748[2]; // Tafel-Mitte |v| (Rueck buendig Pfostenfront)
+        float bx748 = cx748 - vx748 * bv748, by748 = cy748 - vy748 * bv748;
+        float bz748 = t748[15] + t748[14] * t748[2]; // Tafel-Mitten-z
+        box610(bx748, by748, bz748, t748[12], t748[13], t748[14], tafel748, t748[8]); // Holztafel hell (buendig Pfosten, Enden buendig Pfosten-Aussenflaechen)
+        char hesepe748Text[7]; // HESEPE als Stack-Array (0 B .sdata, Einzelzuweisungen wie 741)
+        hesepe748Text[0] = 'H'; hesepe748Text[1] = 'E'; hesepe748Text[2] = 'S'; hesepe748Text[3] = 'E'; hesepe748Text[4] = 'P'; hesepe748Text[5] = 'E'; hesepe748Text[6] = 0;
+        text675Box(bx748, by748, bz748, t748[8] + t748[4], t748[1], hesepe748Text, t748[17], t748[13] * t748[2] + t748[16] + t748[18] * t748[2], t748[18], dach748); // HESEPE-Schrift dunkel ungespiegelt (yaw+Pi/side=+1, 0,04 gestaffelt)
+        float rx748 = cx748 - vx748 * t748[27], ry748 = cy748 - vy748 * t748[27]; // Dach-Mitte (Ueberstand, deckt Pfosten+Tafel ab)
+        for (int i748 = 0; i748 < 3; i748++) { // Satteldach 3 Platten (buendig Pfosten-/Tafel-Oberkante, gestuft)
+            float dd748 = (i748 == 0) ? t748[20] : ((i748 == 1) ? t748[21] : t748[22]);
+            box610(rx748, ry748, t748[11] + (float)i748 * t748[23] + t748[23] * t748[2], t748[19], dd748, t748[23], dach748, t748[8]); // Dachplatte dunkel
+        }
+        box610(rx748, ry748, t748[11] + (float)3 * t748[23] + t748[26] * t748[2], t748[24], t748[25], t748[26], holzD748, t748[8]); // Firstbalken dunkel (buendig Platte 3)
+        float kx748 = cx748 - vx748 * t748[31], ky748 = cy748 - vy748 * t748[31]; // Blumenkasten-Mitte buendig zwischen Pfosten
+        box610(kx748, ky748, t748[30] * t748[2], t748[28], t748[29], t748[30], holzM748, t748[8]); // Blumenkasten Holz (z=0, Enden buendig Pfosten-Innenflaechen)
+        for (int i748 = 0; i748 < 3; i748++) { // 3 Laubbuesche + Blueten (buendig Kasten-Oberkante gestapelt)
+            float uo748 = ((float)i748 - t748[1]) * t748[119];
+            float lx748 = kx748 + fx748 * uo748, ly748 = ky748 + fy748 * uo748;
+            box610(lx748, ly748, t748[30] + t748[37] * t748[2], t748[35], t748[36], t748[37], laub748, t748[8]); // Laub gruen
+            box610(lx748, ly748, t748[30] + t748[37] + t748[39] * t748[2], t748[38], t748[38], t748[39], weiss748, t748[8]); // Bluete weiss
+        }
+    }
+    if (!cull670(t748[40], t748[41])) { // wagen748: hoelzerner Bauern-Heuwagen (Suedfeld, Deichsel +u vorn)
+        float fx748 = cosf(t748[42]), fy748 = sinf(t748[42]);
+        float vx748 = -fy748, vy748 = fx748; // u = Wagenlaengsachse, v = quer
+        float cx748 = t748[40], cy748 = t748[41];
+        for (int s748 = -1; s748 <= 1; s748 += 2) { // 4 Raeder: je 5 Oktogon-Schichten + 2 Naben-Kappen
+            float fs748 = (float)s748;
+            for (int q748 = -1; q748 <= 1; q748 += 2) {
+                float fq748 = (float)q748;
+                float wx748 = cx748 + fx748 * fs748 * t748[45] + vx748 * fq748 * t748[46];
+                float wy748 = cy748 + fy748 * fs748 * t748[45] + vy748 * fq748 * t748[46];
+                float lz748 = t748[0];
+                for (int j748 = 0; j748 < 5; j748++) { // Rad-Schichten (Oktogon-Sehnen, buendig gestapelt, z=0)
+                    float sh748 = (j748 == 2) ? t748[51] : (((j748 == 1) || (j748 == 3)) ? t748[50] : t748[49]);
+                    float ch748 = (j748 == 2) ? t748[43] : (((j748 == 1) || (j748 == 3)) ? t748[48] : t748[47]);
+                    box610(wx748, wy748, lz748 + sh748 * t748[2], ch748, t748[44], sh748, dach748, t748[42]); // Rad-Stufe dunkles Holz
+                    lz748 += sh748;
+                }
+                float hv748 = (t748[44] * t748[2] + t748[53] * t748[2]) * fq748; // Nabenkappe aussen (Rueck buendig Rad-Aussenseite)
+                box610(wx748 + vx748 * hv748, wy748 + vy748 * hv748, t748[43] * t748[2], t748[52], t748[53], t748[52], nabe748, t748[42]); // Nabenkappe grau
+            }
+        }
+        for (int s748 = -1; s748 <= 1; s748 += 2) { // 2 Achsbalken (buendig Rad-Oberkanten, Querachse v)
+            float fs748 = (float)s748;
+            box610(cx748 + fx748 * fs748 * t748[45], cy748 + fy748 * fs748 * t748[45], t748[43] + t748[56] * t748[2], t748[55], t748[54], t748[56], holzD748, t748[42]); // Achsbalken dunkel
+        }
+        float bz748 = t748[43] + t748[56]; // Boden-Unterkante (buendig Achsen-Oberkanten)
+        box610(cx748, cy748, bz748 + t748[59] * t748[2], t748[57], t748[58], t748[59], holzM748, t748[42]); // Leiterwagen-Boden Holz (buendig Achsen)
+        for (int q748 = -1; q748 <= 1; q748 += 2) { // 2 lange Seitenbretter (buendig Boden-Oberkante/Rand)
+            float fq748 = (float)q748;
+            float v748 = fq748 * (t748[58] * t748[2] - t748[61] * t748[2]);
+            box610(cx748 + vx748 * v748, cy748 + vy748 * v748, bz748 + t748[59] + t748[60] * t748[2], t748[57], t748[61], t748[60], holzM748, t748[42]); // Seitenbrett lang
+        }
+        for (int s748 = -1; s748 <= 1; s748 += 2) { // 2 kurze Seitenbretter (Enden buendig Langbretter-Innenflaechen)
+            float fs748 = (float)s748;
+            float u748 = fs748 * (t748[57] * t748[2] - t748[61] * t748[2]);
+            box610(cx748 + fx748 * u748, cy748 + fy748 * u748, bz748 + t748[59] + t748[60] * t748[2], t748[61], t748[58] - t748[61] - t748[61], t748[60], holzM748, t748[42]); // Seitenbrett quer
+        }
+        for (int i748 = 0; i748 < 3; i748++) { // 3 Stroh-Quader (buendig Boden, ragen ueber die Bretter)
+            float uo748 = ((float)i748 - t748[1]) * t748[120];
+            box610(cx748 + fx748 * uo748, cy748 + fy748 * uo748, bz748 + t748[59] + t748[64] * t748[2], t748[62], t748[63], t748[64], stroh748, t748[42]); // Stroh goldgelb
+        }
+        float du748 = t748[57] * t748[2] + t748[65] * t748[2]; // Deichsel Seg1-Mitte u (Rueck buendig Bodenfront)
+        for (int i748 = 0; i748 < 3; i748++) { // 3 Deichsel-Segmente (buendig gestuft absteigend, Ueberlapp 122)
+            float dl748 = (i748 == 0) ? t748[65] : (((i748 == 1) ? t748[66] : t748[67]));
+            float dz748 = (i748 == 0) ? t748[70] : (((i748 == 1) ? t748[71] : t748[72]));
+            box610(cx748 + fx748 * du748, cy748 + fy748 * du748, dz748, dl748, t748[68], t748[69], holzD748, t748[42]); // Deichsel-Segment dunkel
+            du748 = du748 + dl748 * t748[2] - t748[122] + ((i748 == 0) ? t748[66] : t748[67]) * t748[2];
+        }
+        box610(cx748 + fx748 * t748[75], cy748 + fy748 * t748[75], t748[74] * t748[2], t748[73], t748[73], t748[74], holzD748, t748[42]); // Stuetzfuss dunkel (z=0, Oberkante buendig Seg3-Unterkante)
+    }
+    if (!cull670(t748[76], t748[77])) { // ruh748: gruene Ruhebank + INFO-Ste... (Code Teil 2 unten)
+        float fx748 = cosf(t748[78]), fy748 = sinf(t748[78]);
+        float vx748 = -fy748, vy748 = fx748; // +v rueckwaerts (SO), Front -v (NW zum Pfad)
+        float cx748 = t748[76], cy748 = t748[77];
+        for (int s748 = -1; s748 <= 1; s748 += 2) { // je Seite Fussrahmen (Fussbalken z=0, Vorder-/Rueckbein buendig)
+            float fs748 = (float)s748;
+            float ux748 = cx748 + fx748 * fs748 * t748[80], uy748 = cy748 + fy748 * fs748 * t748[80];
+            box610(ux748, uy748, t748[83] * t748[2], t748[81], t748[82], t748[83], anth748, t748[78]); // Fussbalken anthrazit (z=0)
+            box610(ux748 - vx748 * t748[86], uy748 - vy748 * t748[86], t748[83] + t748[85] * t748[2], t748[84], t748[84], t748[85], anth748, t748[78]); // Vorderbein anthrazit (buendig Fussbalken)
+            box610(ux748 + vx748 * t748[88], uy748 + vy748 * t748[88], t748[83] + t748[87] * t748[2], t748[84], t748[84], t748[87], anth748, t748[78]); // Rueckbein anthrazit (buendig, traegt Lehne)
+        }
+        float qv748 = (t748[88] - t748[84] * t748[2]) - t748[121] * t748[2]; // Querleisten-Mitte v (Rueck buendig Rueckbein-Front)
+        for (int s748 = -1; s748 <= 1; s748 += 2) { // 2 Querleisten anthrazit (buendig Vorderbein-Oberkanten, Rueck buendig Rueckbein-Front)
+            float fs748 = (float)s748;
+            box610(cx748 + fx748 * fs748 * t748[80] + vx748 * qv748, cy748 + fy748 * fs748 * t748[80] + vy748 * qv748, t748[83] + t748[85] + t748[117] * t748[2], t748[118], t748[121], t748[117], anth748, t748[78]); // Querleiste anthrazit
+        }
+        float sv748 = t748[88] - t748[84] * t748[2] - t748[89] * t748[2]; // hinterste Sitzlatte |v| (Rueck buendig Rueckbein-Front)
+        for (int i748 = 0; i748 < 3; i748++) { // 3 dunkelgruene Sitzlatten (buendig Beinen)
+            float v748 = sv748 - (float)(2 - i748) * t748[90];
+            box610(cx748 + vx748 * v748, cy748 + vy748 * v748, t748[83] + t748[85] + t748[117] + t748[91] * t748[2], t748[79], t748[89], t748[91], gruen748, t748[78]); // Sitzlatte gruen (buendig Querleisten)
+        }
+        float lv748 = t748[88] - t748[84] * t748[2] - t748[93] * t748[2]; // Lehnenlatten-Mitte |v| (Rueck buendig Rueckbein-Front)
+        for (int i748 = 0; i748 < 2; i748++) { // 2 dunkelgruene Lehnenlatten
+            box610(cx748 + vx748 * lv748, cy748 + vy748 * lv748, t748[94] + (float)i748 * t748[95], t748[79], t748[93], t748[92], gruen748, t748[78]); // Lehnenlatte gruen
+        }
+        float sx748 = cx748 + fx748 * t748[96], sy748 = cy748 + fy748 * t748[96]; // Stele-Mitte (1,5 m neben der Bank)
+        box610(sx748, sy748, t748[99] * t748[2], t748[97], t748[98], t748[99], nabe748, t748[78]); // Betonsockel grau (z=0)
+        box610(sx748, sy748, t748[99] + t748[102] * t748[2], t748[100], t748[101], t748[102], weiss748, t748[78]); // Stele-Koerper weiss (buendig Sockel)
+        box610(sx748, sy748, t748[99] + t748[102] + t748[105] * t748[2], t748[103], t748[104], t748[105], gruen748, t748[78]); // Stele-Kappe gruen (buendig Koerper)
+        float bv748 = t748[101] * t748[2] + t748[107] * t748[2]; // INFO-Band-Mitte |v| (Rueck buendig Stelefront)
+        float bx748 = sx748 - vx748 * bv748, by748 = sy748 - vy748 * bv748;
+        box610(bx748, by748, t748[109], t748[106], t748[107], t748[108], gruen748, t748[78]); // INFO-Band gruen
+        char info748Text[5]; // INFO als Stack-Array (0 B .sdata, Einzelzuweisungen wie 741)
+        info748Text[0] = 'I'; info748Text[1] = 'N'; info748Text[2] = 'F'; info748Text[3] = 'O'; info748Text[4] = 0;
+        text675Box(bx748, by748, t748[109], t748[78] + t748[4], t748[1], info748Text, t748[111], t748[107] * t748[2] + t748[110] + t748[112] * t748[2], t748[112], weiss748); // INFO-Schrift weiss ungespiegelt (yaw+Pi/side=+1, 0,04 gestaffelt)
+        float mv748 = t748[101] * t748[2] + t748[115] * t748[2]; // Markierung-Mitte |v| (Rueck buendig Stelefront)
+        for (int i748 = 0; i748 < 2; i748++) { // 2 Weg-Markierungen (buendig Stelefront, gestuft untereinander)
+            box610(sx748 - vx748 * mv748, sy748 - vy748 * mv748, t748[116] - (float)i748 * (t748[114] + t748[123]), t748[113], t748[115], t748[114], gruen748, t748[78]); // Weg-Markierung gruen
+        }
+    }
+}
+static void __attribute__((noinline)) emit748Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress748();
+}
+
 
 // 740-DRESSING: baeck740 (dunkler oktogonaler Fuss z=0, Saeule
 // buendig bis zur Platten-Unterkante, 2 Holzplatten (oben pi/4
@@ -62569,6 +62808,7 @@ s_figTex548 = 0; // 548
     emit739Dressing(); // 739 eis739/schliess739/pumpe739 opak (box610, Outdoor-Pass)
     emit744Dressing(); // 744 bad744/pause744/weg744 opak (box610, Outdoor-Pass)
     emit741Dressing(); // 741 heu741/luft741/gem741 opak (box610, Outdoor-Pass)
+    emit748Dressing(); // 748 ort748/wagen748/ruh748 opak (box610, Outdoor-Pass)
     emit740Dressing(); // 740 baeck740/lab740/jagd740 opak (box610, Outdoor-Pass)
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
