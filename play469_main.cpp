@@ -6718,6 +6718,91 @@ static volatile float k735[128] __attribute__((section(".data"))) = {
     0.04f, -0.28f, -0.24f,                         // 118..120 Block-D/Route-v auf Bloecken/Route-v auf Papier
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,       // 121..127 Reserve
 };
+// ---- 744 V109 DORF-ATMOSPHAERE & ORIENTIERUNG CC: bad744 (blau-weisses
+// FREIBAD-Eingangsschild am Ost-Zugang vor dem Freibad-Grundstueck p68
+// x[-89,-51]/y[24,48]: Mitte (-47,5/36,0) auf dem Streifen zwischen
+// Freibad-Ostrand und PAK-Oststrasse (tt18) x=-43,3, Yaw Pi/2, Front -v
+// Ost zur Strasse: 2 Holzpfosten z=0, blauer Vorstand bueendig vor den
+// Pfostenfronten, Schutzdach bueendig auf Vorstand-Oberkante/Pfosten-
+// ruecken, FREIBAD-Stapeltext weiss 0,05 vor der Vorstandfront via
+// text675Box (yaw+Pi/side=+1, Stack-Text); hellblaue Holz-Wartebank
+// (Fuesse z=0, 3 Sitzlatten + 2 Lehnenlatten bueendig) 1,85 m seitlich
+// +u; gelb-blauer Freibad-Muelleimer auf eigenem Pfosten z=0 -1,55 m -u)
+// + pause744 (ueberdachter PAUSE-Schaukasten + Holz-Pausentisch am
+// freien Ost-/Suedost-Rand des Schulhofs, Schulframe u=15/v=-20 ->
+// Welt (3,10/-284,16), Yaw 0,62832 = Schulframe, Front -v SSE;
+// Erststandorte u=13/v=-25 (0,5 m neben flasche682Schule) und u=18/v=-18
+// (Pausentisch vom Ostfluegel-Mesh verdeckt) wurden per Beweisbild verworfen):
+// 2-pfostiger Infokasten z=0 mit hellem Rueckpanel bueendig Pfosten-
+// front, bueendigem Pult-Schutzdach auf den Pfostenoberkanten, blauem
+// PAUSE-Kopfband bueendig Panel-Front/-oberkante mit PAUSE via
+// text675Box (Stack-Text), 2 horizontalen Aufhaengeleisten bueendig
+// Panel-Front + 2 bunten Stundenplan-Blaettern 0,04 gestaffelt auf den
+// Leisten; rustikaler Picknick-Pausentisch (2 Gestelle aus Fussleisten
+// z=0 + Pfosten + Querbalken bueendig gestapelt, Tischplatte bueendig,
+// 2 integrierte Sitzbaenke auf seitlichen Stuetzen bueendig) +u;
+// + weg744 (Dorf-Suedost-Wegweiser-Knoten an der echten Strasse
+// Kirche<->Bahnhof, OSM-Segment 63 (170,0/-342,4)->(203,5/-235,7),
+// Posten (176,22/-303,30) NW-Verge, Yaw 1,266946 strassenparallel,
+// Front -v ESE zur Fahrbahn; Erststandort Seg238 ohne sichtbare
+// tt18-Fahrbahnkachel am Posten wurde verworfen): Betonsockel z=0, dunkler Holzpfosten
+// bueendig, 2 gelbe Richtungstafeln bueendig vor der Pfostenfront
+// uebereinander (KIRCHE oben Mitten-z 2,0 / BAHNHOF unten 1,35,
+// lichter Abstand 0,37 >= 0,25, 0 Ueberlappung) mit KIRCHE/BAHNHOF
+// via text675Box 0,05 gestaffelt (Stack-Texte), schlichte dunkle
+// Holz-Rastbank 2,0 m daneben +u (Fuesse z=0, Sitz bueendig). Alle
+// neuen Floats in EINER .data-Tabelle k744, 0 neue .lit4-Werte,
+// 0 String-Literale in .sdata. Alles opak box610/text675Box im
+// Outdoor-Pass nach emit731Dressing, strikt !playerInHall() +
+// hallOccludes478 + 60-m-Cull (cull670).
+static volatile float k744[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    -47.5f, 36.0f, 1.5708f,                        // 6,7,8 bad744 Mitte x/y, Yaw Pi/2 (Front -v Ost)
+    0.12f, 0.12f, 2.1f,                            // 9,10,11 Schildpfosten W/D/H (Holz dunkel, z=0, Oberkante bueendig Schutzdach-Unterkante)
+    0.8f, 0.09f,                                   // 12,13 Pfosten u-Versatz +- / v-Mitte (Front bueendig Vorstandrueck)
+    2.0f, 0.06f, 0.55f, 1.825f,                    // 14,15,16,17 Vorstand blau W/D/H/Mitten-z (1,55..2,10)
+    2.2f, 0.34f, 0.05f, -0.02f,                    // 18,19,20,21 Schutzdach W/D/H/v-Mitte (bueendig Vorstand-Oberkante)
+    0.06f, 0.05f, 0.03f,                           // 22,23,24 FREIBAD-Text Pixelmass/Staffel vor Vorstandfront/Dicke
+    1.85f,                                         // 25 Wartebank Mitte u (seitlich +u vom Schild)
+    1.4f, 0.09f, 0.56f, 0.42f,                     // 26,27,28,29 Wartebank W/Fuss W/Fuss D/Fuss-H (hellblau, z=0)
+    -0.05f, 0.04f,                                 // 30,31 Wartebank Mitte v / Fuss-v-Versatz rel. Bankmitte
+    0.40f, 0.06f,                                  // 32,33 Sitz-GesamtD/H (3 Latten bueendig, Unterkante bueendig Fuss-Oberkante)
+    0.11f, 0.035f,                                 // 34,35 Sitzlatten D/Spalt (3xD+2xSpalt=0,40)
+    0.08f, 0.09f, 0.42f,                           // 36,37,38 Lehnenpfosten W/D/H (bueendig Sitzrueckkante, rueck bueendig Fuss)
+    0.09f, 0.05f,                                  // 39,40 Lehnenlatten H/D (Rueck bueendig Pfostenfront)
+    -1.55f,                                        // 41 Mulleimer Mitte u (seitlich -u vom Schild)
+    0.10f, 0.90f,                                  // 42,43 Mulleimer-Pfosten W(=D)/H (Holz, z=0)
+    0.42f, 0.34f, 0.50f,                           // 44,45,46 Mulleimer gelb W/D/H (bueendig Pfostenoberkante)
+    0.05f, 0.46f, 0.38f,                           // 47,48,49 Mulleimer-Deckel blau H/W/D (bueendig Behaelter-Oberkante)
+    0.02f,                                         // 50 Mulleimer Mitte v
+    3.091f, -284.1635f, 0.62832f,                // 51,52,53 pause744 Mitte x/y (Schulframe u=15/v=-20), Yaw Schulframe (Front -v SSE)
+    -1.9f,                                         // 54 Schaukasten Mitte u (seitlich -u vom Tisch)
+    0.10f, 1.9f, 0.55f, 0.10f,                     // 55,56,57,58 Kastenpfosten W(=D)/H/u-Versatz +-/v-Mitte (Holz dunkel, z=0)
+    1.3f, 0.05f, 1.1f, 1.25f, 0.025f,              // 59..63 Rueckpanel hell W/D/H/Mitten-z/v-Mitte (Rueck bueendig Pfostenfront)
+    1.5f, 0.55f, 0.05f, -0.05f,                    // 64,65,66,67 Pult-Schutzdach W/D/H/v-Mitte (bueendig Pfostenoberkanten)
+    1.3f, 0.04f, 0.22f,                            // 68,69,70 PAUSE-Kopfband blau W/D/H (Rueck bueendig Panel-Front, Oberkante bueendig Panel-Oberkante)
+    0.04f, 0.05f, 0.03f,                           // 71,72,73 PAUSE-Text Pixelmass/Staffel vor Kopfbandfront/Dicke
+    1.11f, 0.04f, 0.06f,                           // 74,75,76 Aufhaengeleisten W/D/H (Rueck bueendig Panel-Front)
+    0.45f, 0.03f, 0.60f, 1.15f, 0.33f,             // 77..81 Stundenplan-Blaetter W/D/H/Mitten-z/u-Versatz +- (Rueck 0,04 gestaffelt)
+    0.9f,                                          // 82 Pausentisch Mitte u
+    1.9f, 1.1f, 0.06f, 0.78f,                      // 83,84,85,86 Tischplatte W/D/H/Mitten-z (0,75..0,81)
+    0.75f,                                         // 87 Tischgestell u-Versatz +- (2 Gestelle)
+    1.75f, 0.07f,                                  // 88,89 Fussleisten D(v)/H (Holz dunkel, z=0)
+    0.09f, 0.62f, 0.50f,                           // 90,91,92 Gestellpfosten W(=D)/H (0,07..0,69 bueendig)/v-Versatz +-
+    0.12f, 1.10f, 0.06f,                           // 93,94,95 Querbalken W/D(v)/H (bueendig Pfostenoberkanten, Platten-Unterkante bueendig)
+    0.30f, 0.05f, 0.45f,                           // 96,97,98 Integrierte Sitzbaenke D/H/Mitten-z (seitlich v=+-)
+    0.85f,                                         // 99 Sitzbank v-Versatz +-
+    0.05f, 0.40f,                                  // 100,101 Bankstuetzen H/Mitten-z (Pfosten-Aussenflaeche bis Sitzbank-Mitte)
+    176.22f, -303.3f, 1.266946f,                   // 102,103,104 weg744 Posten x/y (OSM-Seg63), Yaw strassenparallel (Front -v ESE zur Strasse)
+    0.5f, 0.25f,                                   // 105,106 Betonsockel W(=D)/H (grau, z=0)
+    0.14f, 2.1f,                                   // 107,108 Holzpfosten dunkel W(=D)/H (bueendig Sockel, 0,25..2,35)
+    1.25f, 0.04f, 0.28f, 2.0f,                     // 109,110,111,112 Tafel oben KIRCHE W/Platten-D/H/Mitten-z (Rueck bueendig Pfostenfront)
+    1.45f, 0.28f, 1.35f,                           // 113,114,115 Tafel unten BAHNHOF W/H/Mitten-z (Platten-D = [110], Abstand 0,37)
+    0.05f, 0.05f, 0.03f,                           // 116,117,118 Wegweiser-Text Pixelmass/Staffel vor Tafelfront/Dicke
+    2.0f, 1.8f, 0.07f, 0.36f, 0.42f,               // 119..123 Rastbank u-Abstand/W/Fuss W/D/H (dunkles Holz, Fuesse z=0)
+    0.06f, 0.40f, 0.45f, 0.10f,                    // 124,125,126,127 Rastbank Sitz H/D/Mitten-z/Mitte v (Sitz bueendig Fuesse)
+};
+
 // ---- 745 V109 DORF-ALLTAG & HANDWERK DD: gas745 (grauer Metall-Gas-
 // flaschendepot-Kaefig GAS auf der freien Ost-Yard-Flaeche der
 // Tankstelle: Mitte (42/16), Yaw 0.394 wie wasch731/luft741, Front -v
@@ -59611,6 +59696,151 @@ static void __attribute__((noinline)) emit735Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress735();
 }
+// 744-DRESSING: bad744 (FREIBAD-Schild + Wartebank + Mulleimer am
+// Freibad-Ostzugang) + pause744 (PAUSE-Schaukasten + Pausentisch am
+// Schulhof-Suedostrand) + weg744 (Wegweiser KIRCHE/BAHNHOF + Rastbank
+// am Strassenrand Kirche<->Bahnhof) als opake box610/text675Box im
+// regulaeren Outdoor-Pass nach emit731Dressing (Guard strikt
+// !playerInHall + hallOccludes478 + GS_PLAY, LAB innen sauber). Alle
+// Teile bodengegruendet z=0 bzw. buendig gestuft (0 mm Luftspalt),
+// gestaffelte Frontflaechen mit Halte-/Brueckenteilen oder Staffel
+// 0,04/0,05 (0 Interpenetration, 0 Z-Fighting), FREIBAD-/PAUSE-/
+// KIRCHE-/BAHNHOF-Schrift via text675Box yaw+Pi/side=+1 ungespiegelt
+// (Stack-Texte elementweise). EINER Stack-Kopie t744 aus k744.
+static void __attribute__((noinline)) dress744() {
+    float t744[128]; memcpy(t744, (const void *)(const float *)k744, sizeof(t744));
+    RGBA holz744 = makeColor(110, 80, 50), holzD744 = makeColor(84, 60, 38);
+    RGBA blau744 = makeColor(30, 90, 200);
+    RGBA hell744 = makeColor(238, 240, 236);
+    RGBA bank744 = makeColor(130, 190, 230);
+    RGBA gelb744 = makeColor(242, 198, 48);
+    RGBA rot744 = makeColor(215, 80, 70);
+    RGBA schwarz744 = makeColor(25, 25, 25), tisch744 = makeColor(150, 108, 66);
+    if (!cull670(t744[6], t744[7])) { // bad744: FREIBAD-Eingangsschild (Ostzugang, Front -v Ost zur Strasse)
+        float fx744 = cosf(t744[8]), fy744 = sinf(t744[8]);
+        float vx744 = -fy744, vy744 = fx744; // v-Achse (Front -v)
+        float cx744 = t744[6], cy744 = t744[7];
+        for (int s744 = -1; s744 <= 1; s744 += 2) { // 2 Schildpfosten Holz (z=0, Rueckseite Vorstand)
+            float fs744 = (float)s744;
+            box610(cx744 + fx744 * fs744 * t744[12] + vx744 * t744[13], cy744 + fy744 * fs744 * t744[12] + vy744 * t744[13], t744[11] * t744[2], t744[9], t744[10], t744[11], holz744, t744[8]); // Schildpfosten Holz
+        }
+        float bdz744 = t744[17];
+        box610(cx744, cy744, bdz744, t744[14], t744[15], t744[16], blau744, t744[8]); // Vorstand blau (Rueck buendig Pfostenfronten)
+        float rdz744 = t744[17] + t744[16] * t744[2] + t744[20] * t744[2]; // Schutzdach-Mitten-z (Unterkante buendig Vorstand-Oberkante)
+        box610(cx744 + vx744 * t744[21], cy744 + vy744 * t744[21], rdz744, t744[18], t744[19], t744[20], blau744, t744[8]); // Schutzdach blau (buendig Vorstandrand/Pfosten)
+        char freibad744Text[8]; // FREIBAD als Stack-Array (0 B .sdata, Einzelzuweisungen wie 743)
+        freibad744Text[0] = 'F'; freibad744Text[1] = 'R'; freibad744Text[2] = 'E'; freibad744Text[3] = 'I'; freibad744Text[4] = 'B'; freibad744Text[5] = 'A'; freibad744Text[6] = 'D'; freibad744Text[7] = 0;
+        text675Box(cx744, cy744, bdz744, t744[8] + t744[4], t744[1], freibad744Text, t744[22], t744[15] * t744[2] + t744[23] + t744[24] * t744[2], t744[24], hell744); // FREIBAD hell ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+        float bx744 = cx744 + fx744 * t744[25], by744 = cy744 + fy744 * t744[25]; // Wartebank-Mitte (1,85 m seitlich +u)
+        float uf744 = t744[26] * t744[2] - t744[27] * t744[2]; // Bankfuss-u-Versatz (Aussenfluchten buendig Sitzlatten)
+        float fv744 = t744[30] + t744[31]; // Fuss-Mitte v (rel. Prop)
+        for (int s744 = -1; s744 <= 1; s744 += 2) { // 2 Bankfuesse z=0 + Lehnenpfosten buendig Fuss-Oberkante
+            float fs744 = (float)s744;
+            box610(bx744 + fx744 * fs744 * uf744 + vx744 * fv744, by744 + fy744 * fs744 * uf744 + vy744 * fv744, t744[29] * t744[2], t744[27], t744[28], t744[29], bank744, t744[8]); // Bankfuss hellblau (z=0)
+            float pv744 = t744[30] + t744[32] * t744[2] + t744[37] * t744[2]; // Lehnenpfosten-Mitte v (Front buendig Sitz-Rueckkante)
+            box610(bx744 + fx744 * fs744 * uf744 + vx744 * pv744, by744 + fy744 * fs744 * uf744 + vy744 * pv744, t744[29] + t744[38] * t744[2], t744[36], t744[37], t744[38], bank744, t744[8]); // Lehnenpfosten hellblau (buendig Fuss/Sitz)
+        }
+        float sdz744 = t744[29] + t744[33] * t744[2]; // Sitzlatten-Mitten-z (Unterkante buendig Fuss-Oberkante)
+        for (int j744 = -1; j744 <= 1; j744++) { // 3 Sitzlatten hellblau (Gesamt-D 0,40 buendig Fussfront/-rueck)
+            float fj744 = (float)j744;
+            box610(bx744 + vx744 * (t744[30] + fj744 * (t744[34] + t744[35])), by744 + vy744 * (t744[30] + fj744 * (t744[34] + t744[35])), sdz744, t744[26], t744[34], t744[33], bank744, t744[8]); // Sitzlatte hellblau
+        }
+        float bv744 = t744[30] + t744[32] * t744[2] - t744[40] * t744[2]; // Lehnenlatten-Mitte v (Rueck buendig Pfostenfront)
+        float blz744 = t744[29] + t744[38] - t744[39]; // Lehnenlatten-Mitten-z oben (Oberkante buendig Pfostenoberkante)
+        for (int j744 = 0; j744 < 2; j744++) { // 2 Lehnenlatten hellblau (buendig Pfostenfront)
+            float lz744 = blz744 - (float)j744 * (t744[39] + t744[38] * t744[2] * t744[2]);
+            box610(bx744 + vx744 * bv744, by744 + vy744 * bv744, lz744, t744[26], t744[40], t744[39], bank744, t744[8]); // Lehnenlatte hellblau
+        }
+        float mx744 = cx744 + fx744 * t744[41], my744 = cy744 + fy744 * t744[41]; // Mulleimer-Mitte (-1,55 m seitlich -u)
+        box610(mx744 + vx744 * t744[50], my744 + vy744 * t744[50], t744[43] * t744[2], t744[42], t744[42], t744[43], holz744, t744[8]); // Mulleimer-Pfosten Holz (z=0)
+        box610(mx744 + vx744 * t744[50], my744 + vy744 * t744[50], t744[43] + t744[46] * t744[2], t744[44], t744[45], t744[46], gelb744, t744[8]); // Mulleimer gelb (buendig Pfostenoberkante)
+        box610(mx744 + vx744 * t744[50], my744 + vy744 * t744[50], t744[43] + t744[46] + t744[47] * t744[2], t744[48], t744[49], t744[47], blau744, t744[8]); // Deckel blau (buendig Behaelter)
+    }
+    if (!cull670(t744[51], t744[52])) { // pause744: PAUSE-Schaukasten + Pausentisch (Schulhof-Suedostrand, Front -v SSE)
+        float fx744 = cosf(t744[53]), fy744 = sinf(t744[53]);
+        float vx744 = -fy744, vy744 = fx744; // v-Achse (Front -v)
+        float cx744 = t744[51], cy744 = t744[52];
+        float kx744 = cx744 + fx744 * t744[54], ky744 = cy744 + fy744 * t744[54]; // Schaukasten-Mitte (-1,9 m seitlich -u)
+        for (int s744 = -1; s744 <= 1; s744 += 2) { // 2 Kastenpfosten Holz dunkel (z=0)
+            float fs744 = (float)s744;
+            box610(kx744 + fx744 * fs744 * t744[57] + vx744 * t744[58], ky744 + fy744 * fs744 * t744[57] + vy744 * t744[58], t744[56] * t744[2], t744[55], t744[55], t744[56], holzD744, t744[53]); // Kastenpfosten Holz dunkel
+        }
+        box610(kx744 + vx744 * t744[63], ky744 + vy744 * t744[63], t744[62], t744[59], t744[60], t744[61], hell744, t744[53]); // Rueckpanel hell (Rueck buendig Pfostenfronten)
+        float kt744 = t744[56]; // Pfostenoberkante (Dach-Unterkante buendig)
+        box610(kx744 + vx744 * t744[67], ky744 + vy744 * t744[67], kt744 + t744[66] * t744[2], t744[64], t744[65], t744[66], holzD744, t744[53]); // Pult-Schutzdach Holz dunkel (buendig Pfosten)
+        float pf744 = t744[63] - t744[60] * t744[2]; // Panel-Front-Plan (v) (Band-/Leisten-Rueck buendig)
+        float kv744 = pf744 - t744[69] * t744[2]; // Kopfband-Mitte v (Rueck buendig Panel-Front)
+        float kbz744 = t744[62] + t744[61] * t744[2] - t744[70] * t744[2]; // Kopfband-Mitten-z (Oberkante buendig Panel-Oberkante)
+        box610(kx744 + vx744 * kv744, ky744 + vy744 * kv744, kbz744, t744[68], t744[69], t744[70], blau744, t744[53]); // Kopfband blau
+        char pause744Text[6]; // PAUSE als Stack-Array (0 B .sdata, Einzelzuweisungen wie 743)
+        pause744Text[0] = 'P'; pause744Text[1] = 'A'; pause744Text[2] = 'U'; pause744Text[3] = 'S'; pause744Text[4] = 'E'; pause744Text[5] = 0;
+        text675Box(kx744 + vx744 * kv744, ky744 + vy744 * kv744, kbz744, t744[53] + t744[4], t744[1], pause744Text, t744[71], t744[69] * t744[2] + t744[72] + t744[73] * t744[2], t744[73], hell744); // PAUSE hell ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+        float lv744 = pf744 - t744[75] * t744[2]; // Leisten-Mitte v (Rueck buendig Panel-Front)
+        float ltz744 = t744[80] + t744[79] * t744[2] - t744[76] * t744[2]; // Obere Leiste Mitten-z (Oberkante buendig Blatt-Oberkante)
+        float lbz744 = t744[80] - t744[79] * t744[2] + t744[76] * t744[2]; // Untere Leiste Mitten-z (Unterkante buendig Blatt-Unterkante)
+        for (int j744 = 0; j744 < 2; j744++) { // 2 Aufhaengeleisten Holz (Rueck buendig Panel-Front, Blattkanten buendig)
+            float lz744b = (j744 == 0) ? ltz744 : lbz744;
+            box610(kx744 + vx744 * lv744, ky744 + vy744 * lv744, lz744b, t744[74], t744[75], t744[76], holz744, t744[53]); // Aufhaengeleiste Holz
+        }
+        float sv744 = pf744 - t744[75] - t744[78] * t744[2]; // Blaetter-Mitte v (Rueck buendig Leistenfront, 0,04 gestaffelt vor Panel-Front inkl. Leisten)
+        for (int s744 = -1; s744 <= 1; s744 += 2) { // 2 Stundenplan-Blaetter bunt (Rueck buendig Leisten)
+            float fs744 = (float)s744;
+            RGBA sc744 = (s744 < 0) ? gelb744 : rot744;
+            box610(kx744 + fx744 * fs744 * t744[81] + vx744 * sv744, ky744 + fy744 * fs744 * t744[81] + vy744 * sv744, t744[80], t744[77], t744[78], t744[79], sc744, t744[53]); // Stundenplan-Blatt bunt
+        }
+        float tx744 = cx744 + fx744 * t744[82], ty744 = cy744 + fy744 * t744[82]; // Pausentisch-Mitte (+0,9 m seitlich +u)
+        for (int s744 = -1; s744 <= 1; s744 += 2) { // 2 Tischgestelle: Fussleisten z=0 + Pfosten + Querbalken buendig gestapelt
+            float fs744 = (float)s744;
+            float gx744 = tx744 + fx744 * fs744 * t744[87], gy744 = ty744 + fy744 * fs744 * t744[87];
+            box610(gx744, gy744, t744[89] * t744[2], t744[90], t744[88], t744[89], holzD744, t744[53]); // Fussleiste Holz dunkel (z=0)
+            for (int r744 = -1; r744 <= 1; r744 += 2) { // Gestellpfosten (buendig Fussleiste/Querbalken)
+                float fr744 = (float)r744;
+                box610(gx744 + vx744 * fr744 * t744[92], gy744 + vy744 * fr744 * t744[92], t744[89] + t744[91] * t744[2], t744[90], t744[90], t744[91], holzD744, t744[53]); // Gestellpfosten Holz dunkel
+            }
+            float qz744 = t744[89] + t744[91] + t744[95] * t744[2]; // Querbalken-Mitten-z (buendig Pfostenoberkanten)
+            box610(gx744, gy744, qz744, t744[93], t744[94], t744[95], holzD744, t744[53]); // Querbalken Holz dunkel
+            for (int r744 = -1; r744 <= 1; r744 += 2) { // Bankstuetzen (Aussenflaeche Pfosten bis Sitzbank-Unterkante buendig)
+                float fr744 = (float)r744;
+                float bv744b = t744[92] + t744[90] * t744[2]; // Stuetzen-v-Start (Pfosten-Aussenflaeche)
+                float bl744 = t744[99] - bv744b; // Stuetzen-Laenge v (bis Sitzbank-Mitte)
+                box610(gx744 + vx744 * fr744 * (bv744b + bl744 * t744[2]), gy744 + vy744 * fr744 * (bv744b + bl744 * t744[2]), t744[101], t744[90], bl744, t744[100], holzD744, t744[53]); // Bankstuetze Holz dunkel
+            }
+        }
+        box610(tx744, ty744, t744[86], t744[83], t744[84], t744[85], tisch744, t744[53]); // Tischplatte Holz (buendig Querbalken)
+        for (int s744 = -1; s744 <= 1; s744 += 2) { // 2 integrierte Sitzbaenke (Unterkante buendig Stuetzen-Oberkanten)
+            float fs744 = (float)s744;
+            box610(tx744 + vx744 * fs744 * t744[99], ty744 + vy744 * fs744 * t744[99], t744[98], t744[83], t744[96], t744[97], tisch744, t744[53]); // Sitzbank Holz
+        }
+    }
+    if (!cull670(t744[102], t744[103])) { // weg744: Wegweiser KIRCHE/BAHNHOF + Rastbank (Strassenrand, Front -v ESE zur Fahrbahn)
+        float fx744 = cosf(t744[104]), fy744 = sinf(t744[104]);
+        float vx744 = -fy744, vy744 = fx744; // v-Achse (Front -v)
+        float cx744 = t744[102], cy744 = t744[103];
+        box610(cx744, cy744, t744[106] * t744[2], t744[105], t744[105], t744[106], hell744, t744[104]); // Betonsockel hellgrau (z=0)
+        box610(cx744, cy744, t744[106] + t744[108] * t744[2], t744[107], t744[107], t744[108], holzD744, t744[104]); // Holzpfosten dunkel (buendig Sockel)
+        float pv744 = -(t744[107] + t744[110]) * t744[2]; // Tafel-Mitte v (Rueck buendig Pfostenfront)
+        box610(cx744 + vx744 * pv744, cy744 + vy744 * pv744, t744[112], t744[109], t744[110], t744[111], gelb744, t744[104]); // Tafel oben gelb KIRCHE
+        box610(cx744 + vx744 * pv744, cy744 + vy744 * pv744, t744[115], t744[113], t744[110], t744[114], gelb744, t744[104]); // Tafel unten gelb BAHNHOF (0,37 lichter Abstand, 0 Ueberlappung)
+        char kirche744Text[7]; // KIRCHE als Stack-Array (0 B .sdata, Einzelzuweisungen wie 743)
+        kirche744Text[0] = 'K'; kirche744Text[1] = 'I'; kirche744Text[2] = 'R'; kirche744Text[3] = 'C'; kirche744Text[4] = 'H'; kirche744Text[5] = 'E'; kirche744Text[6] = 0;
+        text675Box(cx744 + vx744 * pv744, cy744 + vy744 * pv744, t744[112], t744[104] + t744[4], t744[1], kirche744Text, t744[116], t744[110] * t744[2] + t744[117] + t744[118] * t744[2], t744[118], schwarz744); // KIRCHE schwarz ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+        char bahnhof744Text[8]; // BAHNHOF als Stack-Array (0 B .sdata, Einzelzuweisungen wie 743)
+        bahnhof744Text[0] = 'B'; bahnhof744Text[1] = 'A'; bahnhof744Text[2] = 'H'; bahnhof744Text[3] = 'N'; bahnhof744Text[4] = 'H'; bahnhof744Text[5] = 'O'; bahnhof744Text[6] = 'F'; bahnhof744Text[7] = 0;
+        text675Box(cx744 + vx744 * pv744, cy744 + vy744 * pv744, t744[115], t744[104] + t744[4], t744[1], bahnhof744Text, t744[116], t744[110] * t744[2] + t744[117] + t744[118] * t744[2], t744[118], schwarz744); // BAHNHOF schwarz ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+        float bx744 = cx744 + fx744 * t744[119], by744 = cy744 + fy744 * t744[119]; // Rastbank-Mitte (2,0 m daneben +u, strassenparallel versetzt)
+        float uf744 = t744[120] * t744[2] - t744[121] * t744[2]; // Rastbankfuss-u-Versatz (Aussenfluchten buendig Sitzplatte)
+        for (int s744 = -1; s744 <= 1; s744 += 2) { // 2 Rastbankfuesse z=0 (dunkles Holz)
+            float fs744 = (float)s744;
+            box610(bx744 + fx744 * fs744 * uf744 + vx744 * t744[127], by744 + fy744 * fs744 * uf744 + vy744 * t744[127], t744[123] * t744[2], t744[121], t744[122], t744[123], holzD744, t744[104]); // Rastbankfuss dunkel (z=0)
+        }
+        box610(bx744 + vx744 * t744[127], by744 + vy744 * t744[127], t744[126], t744[120], t744[125], t744[124], holzD744, t744[104]); // Rastbank-Sitz dunkel (buendig Fuesse)
+    }
+}
+static void __attribute__((noinline)) emit744Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress744();
+}
+
 // 745-DRESSING: gas745 (GAS-Kaefig mit 4 Gasflaschen auf der Tankstellen-
 // Ost-Yard-Flaeche) + milch745 (Holz-Milchbank mit 3 Milchkannen + HOF-Schild
 // am NE-Feldwegrand) + post745 (gelbe Postkiste POST + Stromkasten mit
@@ -62310,6 +62540,7 @@ s_figTex548 = 0; // 548
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
+    emit744Dressing(); // 744 bad744/pause744/weg744 opak (box610, Outdoor-Pass)
     emit741Dressing(); // 741 heu741/luft741/gem741 opak (box610, Outdoor-Pass)
     emit740Dressing(); // 740 baeck740/lab740/jagd740 opak (box610, Outdoor-Pass)
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
