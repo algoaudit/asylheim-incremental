@@ -810,6 +810,7 @@ static void ortsleben589Init(); // 589: Ortskern-Figuren anlegen
 static void updateOrtsleben589(float dt); // 589: je Bildfolge
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void sfxAt485(int kind,float x,float y);
+static void __attribute__((noinline)) sfx724(int kind, float x, float y); // 724-FIX4 EE-Trim: ein outlined Aufruf statt 14 sfxAt485-Inlines
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void fxBootHook();          // GTA-ACTIVE-FX-BUNDLE HOOK: FX-Boxen beim Weltbau (Adapter unten)
 static void fxFrameHook(float dt); // GTA-ACTIVE-FX-BUNDLE HOOK: dt fuer FX-Ticks im Renderer merken
@@ -2713,6 +2714,15 @@ static volatile float k712[48] __attribute__((section(".data"))) = {
     -45.0f, 0.6f, -69.5f, -46.0f, 2.2f, 0.0f, 12.0f, 0.35f,
     6.0f, -34.7f, 25.5f, -35.2f, -42.5f, 3.62f, 0.43f, 0.04f, 0.32f, 0.06f,
 };
+// ---- 724 P1-OPTIK+SFX (V107): Bordstein-/Slab-Kanten Stein statt Himmelsgrau (FIX1), schwebende Kegelspitzen REGERSTR/Postkasten aus (FIX2, 601-Props 615), Markt-Nordwand-Schild statt nackter Grau-Platte (FIX3), Studio-SFX Dorf-Automaten (FIX4).
+// Alle neuen Floats in EINER .data-Tabelle k724 (GP-Schonung wie 712), 0 neue .lit4-Werte.
+static volatile float k724[48] __attribute__((section(".data"))) = {
+    0.0f, 3.0f, 0.2f, 0.1f, 0.6f, 0.0f, 15.44f, -30.44f, 6.0f, 8.0f,
+    0.1f, 0.45f, 0.15f, -14.2f, -8.6f, -26.56f, -14.03f, 0.08f, 3600.0f, -7.0f,
+    15.42f, 1.75f, 7.2f, 1.44f, 0.08f, 6.8f, 1.12f, 0.06f, 0.12f, -36.0f,
+    -33.0f, 0.12f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+};
 // ---- 703 P0-VISUAL-FIXES A (V104): Lampenkopf-Schrumpfung, Schild-Cluster-
 // Hide (8,-70), verwaiste Orange-Glow-Platten Dorfplatz + Strassenschild-Mesh.
 // Alle neuen Floats in EINER .data-Tabelle k703 (GP-Schonung wie 694),
@@ -2839,6 +2849,21 @@ static void publish473() {
             if (fabsf(b712.hx - k712[44]) > k712[47] || fabsf(b712.hy - k712[45]) > k712[47] || fabsf(b712.hz - k712[46]) > k712[47]) continue;
             for (int j712 = 0; j712 < 3; j712++)
                 if (fabsf(b712.cen[0] - plate712[j712][0]) < k712[47] && fabsf(b712.cen[1] - plate712[j712][1]) < k712[47] && fabsf(b712.cen[2] - plate712[j712][2]) < k712[47]) { b712.hidden = 1; break; }
+        }
+    }
+    { // 724-FIX1+FIX3: Bordstein-Oberflaechen/-Kanten Stein-Textur (texTop/texSide=0) statt blankem Himmel-Grau (hellblaue Querlinien Dorfplatz-Suedost), Slab-Kanten Suedband Stein, nackte Grau-Platten 68/78/88 Markt-Nordwand + Westwand aus (Diag-Dump724 i507/i513, BERICHT_724)
+        for (int i724 = 0; i724 < numCpuBoxes && i724 < PAK_BOX_WIN_START; i724++) {
+            CpuBox &b724 = cpuBoxes[i724];
+            if (b724.hidden) continue;
+            if (b724.texTop == 6 && b724.hx > k724[9] && b724.hy > k724[9] && b724.cen[1] < k724[29]) { b724.texTop = -1; continue; } // 724-FIX1: Gras-Naht (4m-Weltphase, helle Querlinie y=-32) Suedreihe flach statt Textur-Naht
+            if (!b724.glow && b724.pattern == 0 && b724.texTop == -1 && b724.texSide == -1 && (int)(unsigned char)b724.col.red == 188 && (int)(unsigned char)b724.col.green == 182 && (int)(unsigned char)b724.col.blue == 166 && b724.hx > k724[1] && b724.hy < k724[2] && b724.hz < k724[3]) { b724.texTop = 0; b724.texSide = 0; continue; }
+            if (b724.pattern == 4 && b724.texTop == 0 && b724.texSide == -1 && b724.hz < k724[3] && b724.cen[1] >= k724[29] && b724.cen[1] <= k724[30]) { b724.texSide = 0; continue; }
+            if (!b724.glow && b724.pattern == 0 && b724.texTop == -1 && b724.texSide == -1 && (int)(unsigned char)b724.col.red == 68 && (int)(unsigned char)b724.col.green == 78 && (int)(unsigned char)b724.col.blue == 88 && fabsf(b724.hz - k724[11]) < k724[12] && ((b724.hx > k724[9] && b724.hy < k724[10] && fabsf(b724.cen[0] - k724[5]) < k724[4] && fabsf(b724.cen[1] - k724[6]) < k724[4]) || (b724.hy > k724[9] && b724.hx < k724[10] && fabsf(b724.cen[0] - k724[7]) < k724[4] && fabsf(b724.cen[1] - k724[8]) < k724[4]))) b724.hidden = 1;
+        }
+        for (int m724 = 0; m724 < numCpuMeshes && m724 < PAK_MESH_WIN_START; m724++) { // 724-FIX2: Kegelspitzen ueber Holzstand/Postkasten ausblenden (601-Props 615 bei (-14.2,-8.6) + (-26.56,-14.03), Diag-Projektion BERICHT_724)
+            CpuMeshInst &mm724 = cpuMeshes[m724];
+            if (mm724.hidden || (int)mm724.meshId != MESH_CONE) continue;
+            if ((fabsf(mm724.x - k724[13]) < k724[17] && fabsf(mm724.y - k724[14]) < k724[17]) || (fabsf(mm724.x - k724[15]) < k724[17] && fabsf(mm724.y - k724[16]) < k724[17])) mm724.hidden = 1;
         }
     }
     { // 730 FIX1: Parkbucht-Kiste (PAK-Boxen i667/668, verwaist auf der
@@ -9364,6 +9389,7 @@ static void tafel675FrameHook(float dt, unsigned int pressed) {
     tafelCd675 = k675[3];
     creditGeldNow((int)k675[4]);
     showMsg("HESEPE ENTDECKT +10 EUR", "TAFEL GELESEN - DORF KENNENLERNEN", "ALLE 90 SEKUNDEN NEU LESBAR", "HESEPE DORF-INFO", 255, 205, 80, k675[6], false);
+    sfx724(7, k675[34], k675[35]); // 724-FIX4 Studio-Erfolg
     audioTone(1);
     printf("[tafel675] geld=%d\n", geld);
     fflush(stdout);
@@ -9404,6 +9430,7 @@ static void sale666Buy(float dt, unsigned int pressed, int mode666) {
     if (playerHp > k666[7]) playerHp = k666[7];
     showMsg(mode666 ? "VANILLE-EIS +20 LP" : "FRISCHES OBST +15 LP", mode666 ? "EISWAGEN AM DORFPLATZ" : "WOCHENMARKT OBSTSTAND", "", "", 140, 255, 160, k666[9], false);
     voicePlay(mode666 ? 81 : 87);
+    sfx724(6, k666[2 + mode666 * 8], k666[3 + mode666 * 8]); // 724-FIX4 Studio-Kasse
     audioTone(1);
 }
 static void obst666FrameHook(float dt, unsigned int pressed) { sale666Buy(dt, pressed, 0); }
@@ -9444,6 +9471,7 @@ static void __attribute__((noinline)) brezel676Buy(float dt, unsigned int presse
     if (playerHp > k676[7]) playerHp = k676[7];
     showMsg("FRISCHE BREZEL +18 LP", "BIERGARTEN-TRESEN", "", "", 140, 255, 160, k676[9], false);
     voicePlay((brezelTalkIdx676++) & 1 ? 88 : 82);
+    sfx724(6, k676[10], k676[11]); // 724-FIX4 Studio-Kasse
     audioTone(1);
 }
 static void __attribute__((noinline)) brezel676FrameHook(float dt, unsigned int pressed) { brezel676Buy(dt, pressed); }
@@ -9488,6 +9516,7 @@ static void __attribute__((noinline)) job670Buy(float dt, unsigned int pressed, 
     showMsg(mode670 == 0 ? "PFANDBON EINGELOEST +8 EUR" : (mode670 == 1 ? "BRIEF ABGESCHICKT +6 EUR" : "DRUCKPROBE OK +12 EUR"),
             mode670 == 0 ? "PFANDAUTOMAT AM MARKT" : (mode670 == 1 ? "BRIEFKASTEN AM DORFPLATZ" : "HYDRANT FEUERWEHR HESEPE"),
             "", "", 140, 255, 160, k670[7 + mode670 * 6], false);
+    sfx724(mode670 == 1 ? 9 : (mode670 == 2 ? 7 : 6), k670[2 + mode670 * 6], k670[3 + mode670 * 6]); // 724-FIX4 Studio Muenz/Stempel/Erfolg
     audioTone(1);
 }
 static void __attribute__((noinline)) pfand670FrameHook(float dt, unsigned int pressed) { job670Buy(dt, pressed, 0); }
@@ -9542,6 +9571,7 @@ static void __attribute__((noinline)) sale717Buy(float dt, unsigned int pressed,
         playerHp += k717[35];
         if (playerHp > k717[10]) playerHp = k717[10];
         showMsg("BLUMENSTRAUSS GEKAUFT: +2 RUF!", "BLUMENSTAND IM DORF-WESTEN", "", "", 140, 255, 160, k717[37], false);
+        sfx724(6, k717[30], k717[31]); // 724-FIX4 Studio-Kasse
         audioTone(1);
         return;
     }
@@ -9554,6 +9584,7 @@ static void __attribute__((noinline)) sale717Buy(float dt, unsigned int pressed,
     playerHp += k717[9];
     if (playerHp > k717[10]) playerHp = k717[10];
     showMsg("FEUERWEHR ERSTE HILFE: +30 LP!", "FEUERWEHR-VORPLATZ HESEPE", "", "", 140, 255, 160, k717[12], false);
+    sfx724(7, k717[6], k717[7]); // 724-FIX4 Studio-Erfolg
     audioTone(1);
 }
 static void __attribute__((noinline)) notfall717FrameHook(float dt, unsigned int pressed) { sale717Buy(dt, pressed, 0); }
@@ -9604,6 +9635,7 @@ static void __attribute__((noinline)) apo683FrameHook(float dt, unsigned int pre
         playerHp += k683[10];
         if (playerHp > k683[11]) playerHp = k683[11];
         voicePlay(80);
+        sfx724(6, k683[6], k683[7]); // 724-FIX4 Studio-Kasse
     }
     showMsg(t1683, "NOTDIENST-AUTOMAT AM MARKT", t3683, "DORFAPOTHEKE HESEPE", r683, g683, b683, k683[13], false);
     audioTone(snd683);
@@ -9635,6 +9667,7 @@ static void __attribute__((noinline)) post694FrameHook(float dt, unsigned int pr
     postCd694 = k694[6];
     creditGeldNow((int)k694[5]);
     showMsg("POST-EILBRIEF ABGEGEBEN: +7 EUR!", "POSTKASTEN IN DER DORF-SUEDOSTWIESE", "", "", 255, 205, 80, k694[7], false);
+    sfx724(9, k694[8], k694[9]); // 724-FIX4 Studio-Stempel
     audioTone(1);
 }
 static void post694HintOverride(void) {
@@ -9936,6 +9969,7 @@ static void __attribute__((noinline)) imbiss716FrameHook(float dt, unsigned int 
         playerHp += k716[10];
         if (playerHp > k716[11]) playerHp = k716[11];
         voicePlay((imbissTalkIdx716++) & 1 ? 84 : 78); // 716: ElevenLabs-Studio-Clips 78/84 (Currywurst-Imbisswagen, 708)
+        sfx724(6, k716[5], k716[6]); // 724-FIX4 Studio-Kasse
     }
     showMsg(t1716, "DORF-IMBISS NORDOSTWIESE", t3716, "", r716, g716, b716, k716[13], false);
     audioTone(snd716);
@@ -9977,6 +10011,7 @@ static void __attribute__((noinline)) milch687FrameHook(float dt, unsigned int p
     if (playerHp > k687[12]) playerHp = k687[12];
     showMsg("MILCHTANKSTELLE: FRISCHE MILCH (+20 LP)!", "HOFMILCH-AUTOMAT AM FELDRAND", "", "", 140, 255, 160, k687[14], false);
     voicePlay(79);
+    sfx724(6, k687[6], k687[7]); // 724-FIX4 Studio-Kasse
     audioTone(1);
 }
 static void milch687HintOverride(void) {
@@ -10012,6 +10047,7 @@ static void __attribute__((noinline)) fitness684FrameHook(float dt, unsigned int
         playerHp = nhp684 > k684[10] ? k684[10] : nhp684;
         showMsg("TRIMM-DICH WORKOUT: +15 LP FIT!", "FITNESSRECK AM LAB-VORHOF", "WORKOUT IM FREIEN", "TRIMM-DICH AM DORF", 140, 255, 160, k684[12], false);
     }
+    sfx724(7, k684[28], k684[29]); // 724-FIX4 Studio-Erfolg
     audioTone(1);
 }
 static void fitness684HintOverride(void) {
@@ -10073,6 +10109,7 @@ static void __attribute__((noinline)) paket685FrameHook(float dt, unsigned int p
     paketCd685 = k685[10];
     creditGeldNow((int)k685[9]);
     showMsg("BAHNHOF-KURIER: EXPRESS-PAKET +9 EUR!", "PAKETAUTOMAT AM BAHNHOF-VORPLATZ", "EXPRESS-PAKET ABGEHOLT - GUTE FAHRT!", "DORFKURIER HESEPE", 140, 255, 160, k685[11], false);
+    sfx724(6, k685[6], k685[7]); // 724-FIX4 Studio-Kasse
     audioTone(1);
 }
 static void paket685HintOverride(void) {
@@ -10106,6 +10143,7 @@ static void __attribute__((noinline)) brett690FrameHook(float dt, unsigned int p
     creditGeldNow((int)k690[15]);
     showMsg("FUNDBUERO-AUSHANG: +8 EUR FINDERLOHN!", "SCHWARZES BRETT IM DORF-WESTEN", "FUNDBUERO-AUSHANG GEPRUEFT - GUTE WACHE!", "DORF-FUNDBUERO HESEPE", 140, 255, 160, k690[17], false);
     voicePlay(83);
+    sfx724(6, k690[11], k690[12]); // 724-FIX4 Studio-Kasse
     audioTone(1);
 }
 static void brett690HintOverride(void) {
@@ -10160,6 +10198,7 @@ static void __attribute__((noinline)) lotto679FrameHook(float dt, unsigned int p
     else if (r679 >= (unsigned int)k679[89]) { win679 = (int)k679[93]; t679 = "RUBBELLOS: +2 EUR GEWONNEN!"; }
     if (win679 > 0) geld += win679;
     showMsg(t679, "RUBBELLOS-AUTOMAT AM DORFPLATZ", "", "", win679 ? 140 : 200, win679 ? 255 : 220, win679 ? 160 : 255, k679[88], false);
+    sfx724(win679 ? 7 : 6, k679[83], k679[84]); // 724-FIX4 Studio Kasse/Erfolg
     audioTone(win679 ? 1 : 2);
 }
 static void __attribute__((noinline)) lotto679HintOverride(void) {
@@ -30218,6 +30257,7 @@ static void sfxAt485(int kind,float x,float y) {
     int l=(int)(gain*(k681[1]-k681[320]*pan)),r=(int)(gain*(k681[1]+k681[320]*pan));
     audioEnqueue(0x1000000 | (r<<16) | (l<<8) | kind);
 }
+static void __attribute__((noinline)) sfx724(int kind, float x, float y) { sfxAt485(kind, x, y); } // 724-FIX4
 static void enginePollAudio(float dt, float elapsed) {
     audioNow = elapsed;
     if (!audioInitPolled && audioSema >= 0) {
@@ -54963,6 +55003,7 @@ static void __attribute__((noinline)) emitWasser632(qword_t **pq) { // wasser632
     if (playerInHall()) return; // nur draussen
     float dx = k617[4] - playerX, dy = k617[5] - playerY;
     if (dx * dx + dy * dy > k617[7]) return; // 65-m-Culling wie Fontaeene 617
+    { float cdx724 = k617[4] - viewEye[0], cdy724 = k617[5] - viewEye[1]; if (cdx724 * cdx724 + cdy724 * cdy724 > k617[11]) return; } // 724-FIX1: Brunnen-Glanz nur bei Nahkamera (k617[11]=100=10m^2), sonst Off-Screen-Ringe als helle Querlinien ueber Suedwiese/Gehweg
     if (*pq + 8 > gifPkt + kGifPktCap - 16) return;
     int baseA = (int)k632[57]; // Ring-Alpha (EE-Waage: keine Nacht-Staffel)
     int crC = 168, cgC = 200, cbC = 232; // silberblau
@@ -57353,6 +57394,16 @@ static void __attribute__((noinline)) emit717Dressing() {
     notfall717Dress();
     blumen717Dress();
     wert717Dress();
+}
+static void __attribute__((noinline)) emit724Dressing() { // 724-FIX3: Markt-Nordwand-Schild (dunkler Rahmen + Creme-Platte + MARKT-Schrift ueber text675Box) statt nackter Grau-Platte, opak box610 Outdoor-Pass
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    float dx724 = viewEye[0] - k724[19], dy724 = viewEye[1] - k724[20];
+    if (dx724 * dx724 + dy724 * dy724 > k724[18]) return;
+    RGBA frame724 = makeColor(38, 42, 50), cream724 = makeColor(234, 228, 206);
+    box610(k724[19], k724[20], k724[21], k724[22], k724[24], k724[23], frame724, k724[0], 0); // Rahmen dunkelgrau
+    box610(k724[19], k724[20] - k724[27], k724[21], k724[25], k724[24], k724[26], cream724, k724[0], 0); // Platte creme
+    char markt724Txt[6]; markt724Txt[0] = 'M'; markt724Txt[1] = 'A'; markt724Txt[2] = 'R'; markt724Txt[3] = 'K'; markt724Txt[4] = 'T'; markt724Txt[5] = 0;
+    text675Box(k724[19], k724[20], k724[21], k724[0], -1, markt724Txt, k724[31], k724[28], k724[32], makeColor(96, 32, 28)); // MARKT-Schrift
 }
 
 // 694-DRESSING: post694 (gelb-dunkelgrauer Eilbriefkasten auf Sockel mit
@@ -60879,6 +60930,7 @@ s_figTex548 = 0; // 548
     emit671Dressing(); // 671 kirche/schule/bahnInfo opak (box610, Outdoor-Pass)
     emit667Dressing(); // 667 blitzer667/abfahrt667/fwTor667 opak (box610, Outdoor-Pass)
     emit717Dressing(); // 717 notfall717/blumen717/wert717 opak (box610, Outdoor-Pass)
+    emit724Dressing(); // 724 Markt-Schild opak (box610, Outdoor-Pass)
 
     emit682Dressing(); // 682 luft/flaschen/baken opak (box610, Outdoor-Pass)
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
