@@ -7045,6 +7045,68 @@ static volatile float k735[128] __attribute__((section(".data"))) = {
     0.04f, -0.28f, -0.24f,                         // 118..120 Block-D/Route-v auf Bloecken/Route-v auf Papier
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,       // 121..127 Reserve
 };
+// ---- 743 V109 DORF-ALLTAG & VEREINSLEBEN BB: buch743 (oeffentlicher
+// Dorf-Buecherschrank BUECHER am Nordrand des Dorfkerns (-8/25,
+// Front -v Nord zum Dorfplatz): dunkler Sockel z=0, tannengruener Korpus
+// buendig auf dem Sockel, flaches Schutzdach buendig auf der Korpus-
+// Oberkante, gelbes Kopfband buendig Korpusfront mit BUECHER via
+// text675Box (yaw+Pi/side=+1, Stack-Text), 2 Seitenleisten buendig
+// Korpusfront, 3 Holz-Regalboeden buendig Korpusfront mit 15 bunten
+// Buchruecken (Rueckflaeche 0,06 vor der Korpusfront, 0 Z-Fighting) +
+// eigene addCollisionBox) + fwbox743 (Feuerwehr-Schlauchkasten FEUER
+// an der SO-Fassade (Backstein) Nord-Ecke der Halle HES-05, Frame u=12,6/v=19,8 ->
+// Welt (103,7379/-271,6620), Yaw 1,1254, Front -v SO, Tore v=3,5/11,0 weit frei
+// komplett frei): 2 anthrazit Stahlfuesse z=0, roter Korpus buendig,
+// Ueberstand-Dach buendig, helles Sichtfenster 0,04 gestaffelt mit
+// Haltekloetzen, rote Schlauchrolle + gelbes Strahlrohr buendig auf
+// der Fensterfront, FEUER-Kopfband buendig Korpusfront, 2 rot-weiss
+// gestreifte Warnpoller (u=+-1,35) Segmente buendig gestapelt z=0 +
+// kreuz743 (Feld-Wegkreuz am offenen Nordfeldrand (165/48), Front -v
+// oestlich/Yaw Pi/2, Blick uebers Westfeld): 2-stufiger Granitsockel z=0, Eichenholz-Kreuz (Vertikal-
+// Segmente + Querbalken buendig aneinander), Schutzdach-Platten
+// buendig gestuft oben, 2 abgestufte Findlinge z=0 links/rechts,
+// rustikale Holzbank 1,8 m seitlich (+u) mit Lehnenpfosten + Latte
+// buendig auf Sitzplatte/Fuessen. Alle neuen Floats in EINER .data-
+// Tabelle k743, 0 neue .lit4-Werte, 0 String-Literale in .sdata.
+// Alles opak box610/text675Box im Outdoor-Pass nach emit731Dressing,
+// strikt !playerInHall() + hallOccludes478 + 60-m-Cull (cull670).
+static volatile float k743[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    -8.0f, 25.0f, 0.0f,                   // 6,7,8 buch743 Mitte x/y, Yaw 0 (Front -v suedlich)
+    1.36f, 0.56f, 0.12f,                          // 9,10,11 Sockel W/D/H (dunkel, z=0)
+    1.20f, 0.42f, 1.74f, 0.05f,                   // 12,13,14,15 Korpus W/D/H/v-Mitte (tannengruen, Rueck buendig Sockel)
+    1.40f, 0.62f, 0.06f, -0.02f,                  // 16,17,18,19 Schutzdach W/D/H/v-Mitte (buendig Korpus-Oberkante 1,86)
+    1.08f, 0.16f,                                 // 20,21 BUECHER-Kopfband W/H (gelb, buendig Korpusfront/-oberkante)
+    0.06f, 0.57f,                                 // 22,23 Seitenleisten W(u)/u-Versatz +- (buendig Korpusfront)
+    1.08f, 0.30f, 0.04f, 0.48f, 0.40f,            // 24..28 Regalboeden W/D/H/1.Mitten-z/-Schritt z (3x, Rueck buendig Korpusfront)
+    0.22f,                                        // 29 Buchruecken Tiefe v
+    0.18f, 0.15f, 0.19f, 0.16f, 0.18f,            // 30..34 Buchbreiten 1..5 (u, Summe+4x0,04=1,02 auf 1,08-Regal)
+    -0.51f, 0.26f,                                // 35,36 Buchreihen u-Start/Hoehe (je Regal 5 Stueck)
+    0.06f, 0.04f, 0.028f, 0.03f,                  // 37,38,39,40 Buch-Rueckstaffel vor Korpusfront/Staffel-Pool/Pixelmass/-Dicke (text675Box)
+    1.40f, 0.79f,                                 // 41,42 Kollisions-Huelle W/D (addCollisionBox)
+    103.7379f, -271.6620f, 1.1254f,               // 43,44,45 fwbox743 Mitte x/y, Yaw (Frame522d4 u=12,6/v=19,8)
+    0.42f, 0.10f, 0.44f, 0.12f,                   // 46..49 Fuss u-Versatz/W(u)/D/H (anthrazit, z=0)
+    1.10f, 0.50f, 1.30f,                          // 50,51,52 Korpus W/D/H (rot, buendig Fuesse 0,12..1,42)
+    1.22f, 0.62f, 0.07f,                          // 53,54,55 Dach W/D/H (Ueberstand, buendig Korpus-Oberkante 1,42)
+    0.80f, 0.56f, 0.04f, 0.86f, 0.04f,            // 56..60 Sichtfenster W/H/D/Mitten-z/-Staffel (hell, 0,04 vor Korpusfront)
+    0.08f, 0.30f, 0.10f,                          // 61,62,63 Halteklotz W(u)/u-Versatz +-/H (fuellt die 0,04-Staffel buendig)
+    0.24f, 0.32f, 0.14f, 0.06f, 0.68f,            // 64..68 Schlauchrolle Wmin/Wmax/Schicht-H/D/Unterkante-z (rot, buendig Fensterfront)
+    0.07f, 0.05f, 0.18f, 1.02f, 0.08f, -0.11f,    // 69..74 Strahlrohr W=H/D/1.u-Mitte/1.Mitten-z/u-Schritt/z-Schritt (gelb, 3 Segmente)
+    0.90f, 0.20f, 0.04f, 1.32f,                   // 75..78 FEUER-Kopfband W/H/D/Mitten-z (buendig Korpusfront/-oberkante)
+    0.04f, 0.04f,                                 // 79,80 FEUER-Pixelmass/-Staffel (text675Box, Stack-Text)
+    1.35f, 0.16f,                                 // 81,82 Warnpoller u-Abstand +-/Seitenmass (rot-weiss gestreift, +/-)
+    165.0f, 48.0f, 1.5707963f,                    // 83,84,85 kreuz743 Mitte x/y, Yaw Pi/2 (Front -v oestlich, offenes Nordfeld)
+    0.90f, 0.60f, 0.14f,                          // 86,87,88 Granitsockel Stufe1 W/D/H (grau, z=0)
+    0.68f, 0.46f, 0.14f,                          // 89,90,91 Granitsockel Stufe2 W/D/H (buendig Stufe1, 0,14..0,28)
+    0.14f, 0.10f, 1.27f, 0.13f, 0.30f, 0.90f,     // 92..97 Kreuzbalken W/D/Vertikal-unten-H/Querbalken-H/Vertikal-oben-H/Querbalken-W (Eiche dunkel, buendig)
+    0.50f, 0.30f, 0.05f, 0.34f, 0.22f,            // 98..102 Schutzdach Platte1 W/D/H + Platte2 W/D (buendig gestuft auf Vertikal-Oberkante 1,98)
+    0.85f, 0.42f, 0.34f, 0.20f, 0.30f, 0.26f,     // 103..108 Findlinge u-Abstand +-/unten W/D/H + oben W/D (grau, z=0, abgestuft)
+    1.8f, 0.07f, 0.36f, 0.40f, 0.72f, 0.06f,      // 109..114 Holzbank u-Abstand/Fuss W(u)/Fuss D/Fuss-H (z=0)/Sitz W/H
+    0.45f, 0.34f,                                 // 115,116 Lehnenpfosten-H (buendig Sitzplatte)/Lehnenlatten-Mittenversatz (buendig Fuss-Oberkante)
+    0.0f, 1.0f, 0.0f, 0.4308189f, 0.9024384f,   // 117 Guard-Flag buch-Kollision (0->1), 118,119 buch fx/fy (cos/sin Pi, EE-Budget 742-Muster), 120,121 fw fx/fy (cos/sin -0,4454)
+    0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,             // 122 Rollenbreiten-Schritt (Wmax-Wmin), 123..127 Reserve
+};
+
 // ---- 746 V109 DORF-ALLTAG & NATUR EE: pr746 (blau-weisses Bahnhof-
 // Pendler-Parkplatzschild PARKEN auf 2 grauen Stahlpfosten an der
 // offenen Bahnhof-Suedwest-Zufahrt: Mitte (300/-436), Yaw -1.5708,
@@ -60606,6 +60668,153 @@ static void __attribute__((noinline)) emit746Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress746();
 }
+// 743-DRESSING: buch743 + fwbox743 (+2 Warnpoller) + kreuz743 (2 Findlinge
+// + Holzbank) als opake box610/text675Box im regulaeren Outdoor-Pass nach
+// emit731Dressing (Guard strikt !playerInHall + hallOccludes478 + GS_PLAY,
+// LAB innen sauber). Alle Teile bodengegruendet z=0 bzw. buendig gestuft
+// (0 mm Luftspalt), gestaffelte Frontflaechen mit Halte-/Brueckenteilen
+// oder Staffel-Pool 0,04 (0 Interpenetration, 0 Z-Fighting), BUECHER- und
+// FEUER-Schrift via text675Box ungespiegelt (FEUER yaw+Pi/side=+1, BUECHER Basis-Yaw/side=-1 wg. EE-cosf(2Pi)-Spiegelung) (Stack-Text
+// elementweise). EINER Stack-Kopie t743 aus k743 fuer alle 3 Objekte.
+static void __attribute__((noinline)) dress743() {
+    float t743[128]; memcpy(t743, (const void *)(const float *)k743, sizeof(t743)); // Kollisions-Guard = k743[117]-Flag (kein neues GP-Objekt)
+    RGBA kor743 = makeColor(46, 92, 58); // Sockel/Dach buch nutzen anth743 (EE-Budget)
+    RGBA band743 = makeColor(238, 192, 64); // Dach buch nutzt sock743 (EE-Budget)
+    RGBA holz743 = makeColor(150, 108, 66), weiss743 = makeColor(245, 245, 240);
+    RGBA rot743 = makeColor(196, 36, 28), rotD743 = makeColor(150, 24, 18);
+    RGBA anth743 = makeColor(44, 46, 50); // Fenster nutzt weiss743, Strahlrohr nutzt band743 (EE-Budget)
+    RGBA blau743 = makeColor(34, 84, 196);
+    RGBA gruen743 = makeColor(52, 140, 64), ocker743 = makeColor(196, 140, 62);
+    RGBA granit743 = makeColor(128, 130, 134); // Stufe2/Findling-oben nutzen granit743 (EE-Budget Fix)
+    RGBA eiche743 = makeColor(84, 60, 38); // Bank nutzt holz743 (EE-Budget)
+    if (!cull670(t743[6], t743[7])) { // buch743: Dorf-Buecherschrank BUECHER (Nordrand Dorfkern, Front -v suedlich)
+        float fx743 = t743[118], fy743 = t743[119]; // Frame cos/sin Pi als k743-Slots (kein cosf/sinf, EE-Budget wie 742)
+        float vx743 = -fy743, vy743 = fx743; // v-Achse (Front -v)
+        float cx743 = t743[6], cy743 = t743[7];
+        float vf743 = t743[15] - t743[13] * t743[2]; // Korpusfront-Plan (v)
+        box610(cx743, cy743, t743[11] * t743[2], t743[9], t743[10], t743[11], anth743, t743[8]); // Sockel dunkel (z=0)
+        float kz743 = t743[11] + t743[14] * t743[2];
+        box610(cx743 + vx743 * t743[15], cy743 + vy743 * t743[15], kz743, t743[12], t743[13], t743[14], kor743, t743[8]); // Korpus tannengruen (buendig Sockel)
+        float kt743 = t743[11] + t743[14]; // Korpus-Oberkante (Dach-Unterkante buendig)
+        box610(cx743 + vx743 * t743[19], cy743 + vy743 * t743[19], kt743 + t743[18] * t743[2], t743[16], t743[17], t743[18], anth743, t743[8]); // Schutzdach flach (buendig Korpus)
+        float bv743 = vf743 - t743[38] * t743[2]; // Kopfband-/Leisten-Mitte v (Rueck buendig Korpusfront, D = Staffel-Pool 0,04)
+        float bkz743 = kt743 - t743[21] * t743[2]; // Kopfband-Mitten-z (Oberkante buendig Korpus-Oberkante)
+        box610(cx743 + vx743 * bv743, cy743 + vy743 * bv743, bkz743, t743[20], t743[38], t743[21], band743, t743[8]); // Kopfband gelb
+        char buecher743Text[8]; // BUECHER als Stack-Array (0 B .sdata, Einzelzuweisungen wie 741)
+        buecher743Text[0] = 'B'; buecher743Text[1] = 'U'; buecher743Text[2] = 'E'; buecher743Text[3] = 'C'; buecher743Text[4] = 'H'; buecher743Text[5] = 'E'; buecher743Text[6] = 'R'; buecher743Text[7] = 0;
+        text675Box(cx743 + vx743 * bv743, cy743 + vy743 * bv743, bkz743, t743[8], -t743[1], buecher743Text, t743[39], t743[38] * t743[2] + t743[38] + t743[40] * t743[2], t743[40], anth743); // BUECHER dunkel ungespiegelt (Yaw Pi/side=-1: EE-cosf(2Pi) spiegelt, daher Basis-Yaw)
+        for (int s743 = -1; s743 <= 1; s743 += 2) { // 2 Seitenleisten (Rueck buendig Korpusfront, buendig Kopfband-Seiten)
+            float fs743 = (float)s743;
+            box610(cx743 + fx743 * fs743 * t743[23] + vx743 * bv743, cy743 + fy743 * fs743 * t743[23] + vy743 * bv743, kz743, t743[22], t743[38], t743[14], kor743, t743[8]); // Seitenleiste tannengruen
+        }
+        float rv743 = vf743 - t743[25] * t743[2]; // Regalboeden-Mitte v (Rueck buendig Korpusfront)
+        float bkv743 = vf743 - t743[37] - t743[29] * t743[2]; // Buchruecken-Mitte v (Rueck 0,06 vor Korpusfront, >=4 cm Staffel)
+        RGBA bcAll743[5]; // Farbpalette einmalig (Index statt 5-fach-Ternary, EE-Budget)
+        bcAll743[0] = rot743; bcAll743[1] = blau743; bcAll743[2] = gruen743; bcAll743[3] = band743; bcAll743[4] = ocker743; // Gelb-Buch = band743 (EE-Budget)
+        for (int sh743 = 0; sh743 < 3; sh743++) { // 3 Holz-Regalboeden mit je 5 bunten Buchruecken
+            float rcz743 = t743[27] + (float)sh743 * t743[28];
+            box610(cx743 + vx743 * rv743, cy743 + vy743 * rv743, rcz743, t743[24], t743[25], t743[26], holz743, t743[8]); // Regalbrett Holz (buendig Korpusfront)
+            float bcz743 = rcz743 + t743[26] * t743[2] + t743[36] * t743[2]; // Buch-Mitten-z (Unterkante buendig Regal-Oberkante)
+            float uu743 = t743[35];
+            for (int i743 = 0; i743 < 5; i743++) { // Buchruecken rot/blau/gruen/gelb/ocker stehend (0,06 vor Rueckwand, kein Z-Fighting)
+                int ci743 = i743 + sh743; if (ci743 >= 5) ci743 -= 5; // (i+sh)%5 ohne Division (EE-Budget)
+                float bw743 = t743[30 + ci743]; // Buchbreite per Index aus k743 (EE-Budget statt Ternary-Kette)
+                RGBA bc743 = bcAll743[ci743];
+                box610(cx743 + fx743 * (uu743 + bw743 * t743[2]) + vx743 * bkv743, cy743 + fy743 * (uu743 + bw743 * t743[2]) + vy743 * bkv743, bcz743, bw743, t743[29], t743[36], bc743, t743[8]); // Buchruecken bunt
+                uu743 += bw743 + t743[38];
+            }
+        }
+        if (k743[117] == t743[0]) { // einmalig: eigene Kollisions-Huelle (Guard-Flag k743[117], 0 neue GP-Objekte)
+            addCollisionBox(cx743, cy743, t743[41], t743[42]); // Yaw Pi: AABB == Huelle W x D direkt (EE-Budget)
+            k743[117] = t743[1];
+        }
+    }
+    if (!cull670(t743[43], t743[44])) { // fwbox743: Feuer-Schlauchkasten FEUER (SO-Fassade Nord-Ecke HES-05, Front -v SO)
+        float fx743 = t743[120], fy743 = t743[121]; // Frame cos/sin -0,4454 als k743-Slots (kein cosf/sinf, EE-Budget)
+        float vx743 = -fy743, vy743 = fx743; // v-Achse (Front -v)
+        float cx743 = t743[43], cy743 = t743[44];
+        float vf743 = -t743[51] * t743[2]; // Korpusfront-Plan (v, Korpus-Mitte v=0)
+        for (int s743 = -1; s743 <= 1; s743 += 2) { // 2 anthrazit Stahlfuesse (z=0, buendig unter Korpus)
+            float fs743 = (float)s743;
+            box610(cx743 + fx743 * fs743 * t743[46], cy743 + fy743 * fs743 * t743[46], t743[49] * t743[2], t743[47], t743[48], t743[49], anth743, t743[45]); // Stahlfuss anthrazit
+        }
+        float kz743 = t743[49] + t743[52] * t743[2];
+        box610(cx743, cy743, kz743, t743[50], t743[51], t743[52], rot743, t743[45]); // Korpus rot (buendig Fuesse)
+        float kt743 = t743[49] + t743[52]; // Korpus-Oberkante (Dach-Unterkante buendig)
+        box610(cx743 + vx743 * t743[19], cy743 + vy743 * t743[19], kt743 + t743[55] * t743[2], t743[53], t743[54], t743[55], rotD743, t743[45]); // Ueberstand-Dach dunkelrot (buendig Korpus)
+        float fv743 = vf743 - t743[60] - t743[58] * t743[2]; // Fenster-Mitte v (Rueck 0,04 gestaffelt vor Korpusfront)
+        for (int s743 = -1; s743 <= 1; s743 += 2) { // Haltekloetze fuellen die 0,04-Staffel buendig (Korpusfront<->Fensterrueck)
+            float fs743 = (float)s743;
+            box610(cx743 + fx743 * fs743 * t743[62] + vx743 * (vf743 - t743[60] * t743[2]), cy743 + fy743 * fs743 * t743[62] + vy743 * (vf743 - t743[60] * t743[2]), t743[59], t743[61], t743[60], t743[63], anth743, t743[45]); // Halteklotz anthrazit
+        }
+        box610(cx743 + vx743 * fv743, cy743 + vy743 * fv743, t743[59], t743[56], t743[58], t743[57], weiss743, t743[45]); // Sichtfenster weiss
+        float ff743 = fv743 - t743[58] * t743[2]; // Fensterfront-Plan (Rolle Rueck buendig Fensterfront)
+        float rv743 = ff743 - t743[67] * t743[2]; // Schlauchrolle-Mitte v
+        float ru743 = -t743[62] * t743[2]; // Rollen-Mitte u (-0,15)
+        float rz743 = t743[68] + t743[66] * t743[2]; // Rollen-Schicht 0 Mitten-z (Basis vor Schleife, EE-Budget)
+        for (int j743 = 0; j743 < 3; j743++) { // Schlauchrolle: 3 Stapel-Schichten (Oktogon-Anmutung, buendig)
+            float rw743 = t743[64] + (float)(j743 == 1) * t743[122]; // Wmin + (Mitte? Wmax-Wmin:0) arithmetisch (EE-Budget)
+            box610(cx743 + fx743 * ru743 + vx743 * rv743, cy743 + fy743 * ru743 + vy743 * rv743, rz743 + (float)j743 * t743[66], rw743, t743[67], t743[66], rotD743, t743[45]); // Schlauchrolle dunkelrot
+        }
+        float nv743 = ff743 - t743[67] - t743[58] * t743[2]; // Naben-Mitte v (Rueck buendig Rollenfront, D=Fenster-D 0,04)
+        box610(cx743 + fx743 * ru743 + vx743 * nv743, cy743 + fy743 * ru743 + vy743 * nv743, t743[68] + t743[66] + t743[66] * t743[2], t743[61], t743[58], t743[61], anth743, t743[45]); // Rollenabe anthrazit
+        float sv743 = ff743 - t743[70] * t743[2]; // Strahlrohr-Mitte v (Rueck buendig Fensterfront)
+        for (int i743 = 0; i743 < 3; i743++) { // Strahlrohr gelb: 3 Stufen diagonal abwaerts (buendig Fensterfront)
+            float su743 = t743[71] + (float)i743 * t743[73];
+            float sz743 = t743[72] + (float)i743 * t743[74];
+            box610(cx743 + fx743 * su743 + vx743 * sv743, cy743 + fy743 * su743 + vy743 * sv743, sz743, t743[69], t743[70], t743[69], band743, t743[45]); // Strahlrohr-Segment gelb
+        }
+        float bv743 = vf743 - t743[77] * t743[2]; // Kopfband-Mitte v (Rueck buendig Korpusfront)
+        box610(cx743 + vx743 * bv743, cy743 + vy743 * bv743, t743[78], t743[75], t743[77], t743[76], rotD743, t743[45]); // Kopfband dunkelrot
+        char feuer743Text[6]; // FEUER als Stack-Array (0 B .sdata, Einzelzuweisungen wie 741)
+        feuer743Text[0] = 'F'; feuer743Text[1] = 'E'; feuer743Text[2] = 'U'; feuer743Text[3] = 'E'; feuer743Text[4] = 'R'; feuer743Text[5] = 0;
+        text675Box(cx743 + vx743 * bv743, cy743 + vy743 * bv743, t743[78], t743[45] + t743[4], t743[1], feuer743Text, t743[79], t743[77] * t743[2] + t743[80] + t743[40] * t743[2], t743[40], weiss743); // FEUER-Schrift weiss ungespiegelt (yaw+Pi/side=+1, 0,04 gestaffelt)
+        for (int s743 = -1; s743 <= 1; s743 += 2) { // 2 Warnpoller rot-weiss (u=+-1,35 flankierend, Segmente buendig gestapelt z=0)
+            float fs743 = (float)s743;
+            for (int j743 = 0; j743 < 4; j743++) {
+                RGBA pc743 = (j743 & 1) ? rot743 : weiss743;
+                box610(cx743 + fx743 * fs743 * t743[81], cy743 + fy743 * fs743 * t743[81], (float)j743 * t743[21] + t743[21] * t743[2], t743[82], t743[82], t743[21], pc743, t743[45]); // Pollersegment rot/weiss
+            }
+        }
+    }
+    if (!cull670(t743[83], t743[84])) { // kreuz743: Feld-Wegkreuz + 2 Findlinge + Holzbank (Nordfeld, Front -v oestlich)
+        float fx743 = t743[0], fy743 = t743[1]; // Yaw Pi/2: cos=0/sin=1 aus Anker-Slots (kein cosf/sinf, EE-Budget)
+        float vx743 = -fy743, vy743 = fx743; // v-Achse (Front -v)
+        float cx743 = t743[83], cy743 = t743[84];
+        box610(cx743, cy743, t743[88] * t743[2], t743[86], t743[87], t743[88], granit743, t743[85]); // Granitsockel Stufe1 (z=0)
+        box610(cx743, cy743, t743[88] + t743[91] * t743[2], t743[89], t743[90], t743[91], granit743, t743[85]); // Granitsockel Stufe2 (buendig Stufe1)
+        float zb743 = t743[88] + t743[91]; // Balken-Unterkante (buendig Sockel-Oberkante 0,28)
+        box610(cx743, cy743, zb743 + t743[94] * t743[2], t743[92], t743[93], t743[94], eiche743, t743[85]); // Vertikalbalken unten Eiche
+        float zq743 = zb743 + t743[94]; // Querbalken-Unterkante (buendig Vertikal-unten-Oberkante)
+        box610(cx743, cy743, zq743 + t743[95] * t743[2], t743[97], t743[93], t743[95], eiche743, t743[85]); // Querbalken (buendig Vertikal)
+        float zo743 = zq743 + t743[95]; // Vertikal-oben-Unterkante (buendig Querbalken-Oberkante)
+        box610(cx743, cy743, zo743 + t743[96] * t743[2], t743[92], t743[93], t743[96], eiche743, t743[85]); // Vertikalbalken oben Eiche
+        float zd743 = zo743 + t743[96]; // Schutzdach-Unterkante (buendig Vertikal-Oberkante 1,98)
+        box610(cx743, cy743, zd743 + t743[100] * t743[2], t743[98], t743[99], t743[100], eiche743, t743[85]); // Schutzdach Platte1 (buendig Vertikal)
+        box610(cx743, cy743, zd743 + t743[100] + t743[100] * t743[2], t743[101], t743[102], t743[100], eiche743, t743[85]); // Schutzdach Platte2 (buendig Platte1)
+        for (int s743 = -1; s743 <= 1; s743 += 2) { // 2 Findlingssteine links/rechts (z=0, oben buendig auf unten abgestuft)
+            float fs743 = (float)s743;
+            box610(cx743 + fx743 * fs743 * t743[103] + vx743 * t743[15], cy743 + fy743 * fs743 * t743[103] + vy743 * t743[15], t743[106] * t743[2], t743[104], t743[105], t743[106], granit743, t743[85]); // Findling unten grau
+            box610(cx743 + fx743 * fs743 * t743[103] + vx743 * t743[15], cy743 + fy743 * fs743 * t743[103] + vy743 * t743[15], t743[106] + t743[21] * t743[2], t743[107], t743[108], t743[21], granit743, t743[85]); // Findling oben hellgrau (buendig)
+        }
+        float bx743 = cx743 + fx743 * t743[109], by743 = cy743 + fy743 * t743[109]; // Bank-Mitte (1,8 m seitlich +u)
+        float uf743 = t743[113] * t743[2] - t743[110] * t743[2]; // Bankfuss-u-Versatz (Aussenfluchten buendig Sitzplatte)
+        for (int s743 = -1; s743 <= 1; s743 += 2) { // 2 Bankfuesse z=0 + Lehnenpfosten buendig Sitzplatte
+            float fs743 = (float)s743;
+            box610(bx743 + fx743 * fs743 * uf743, by743 + fy743 * fs743 * uf743, t743[112] * t743[2], t743[110], t743[111], t743[112], eiche743, t743[85]); // Bankfuss Eiche dunkel (z=0)
+            float pv743 = t743[111] * t743[2] + t743[110] * t743[2]; // Lehnenpfosten-Mitte v (Front buendig Sitzplatten-Rueckkante, hinter der Platte)
+            box610(bx743 + fx743 * fs743 * uf743 + vx743 * pv743, by743 + fy743 * fs743 * uf743 + vy743 * pv743, t743[112] + t743[115] * t743[2], t743[110], t743[110], t743[115], eiche743, t743[85]); // Lehnenpfosten (buendig Sitzplatte/Fuss)
+        }
+        box610(bx743, by743, t743[112] + t743[114] * t743[2], t743[113], t743[111], t743[114], holz743, t743[85]); // Sitzplatte Holz (buendig Fuesse)
+        float lv743 = t743[111] * t743[2] - t743[93] * t743[2]; // Lehnenlatten-Mitte v (Rueck buendig Pfostenfront = Sitz-Rueckkante 0,18, D=Balken-D)
+        box610(bx743 + vx743 * lv743, by743 + vy743 * lv743, t743[112] + t743[116], t743[113], t743[93], t743[95], holz743, t743[85]); // Lehnenlatte Holz (buendig Pfostenfront)
+    }
+}
+static void __attribute__((noinline)) emit743Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress743();
+}
+
 
 // 744-DRESSING: bad744 (FREIBAD-Schild + Wartebank + Mulleimer am
 // Freibad-Ostzugang) + pause744 (PAUSE-Schaukasten + Pausentisch am
@@ -63598,6 +63807,7 @@ s_figTex548 = 0; // 548
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
+    emit743Dressing(); // 743 buch743/fwbox743/kreuz743 opak (box610, Outdoor-Pass)
     emit739Dressing(); // 739 eis739/schliess739/pumpe739 opak (box610, Outdoor-Pass)
     emit744Dressing(); // 744 bad744/pause744/weg744 opak (box610, Outdoor-Pass)
     emit741Dressing(); // 741 heu741/luft741/gem741 opak (box610, Outdoor-Pass)
