@@ -6659,6 +6659,89 @@ static volatile float k741[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 111..118 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 119..127 Reserve
 };
+// ---- 751 V109/V110 DORF-INFRASTRUKTUR & BAHNUEBERGANG JJ: bahn751
+// (deutsches Bahnuebergang-Andreaskreuz mit ZUG-Zusatztafel am
+// Strassenrand der Bahnhof-Zufahrt (285/-444), Yaw 1,2858 = seg250,
+// Front -v OSO zur Fahrbahn (OSM-Kantenabstand ~2,6 m): dunkle
+// Bodenplatte z=0, grauer Stahlmast buendig Platte->Kreuzschritt-
+// Unterkante (Oberkante 2,075 == untere Schritt-Unterkante, 0
+// Durchstoss), weiss-rotes Andreaskreuz aus 4 gestuften Armen
+// (je 3 Schritte 0,17, innere 2 weiss, Spitze rot): Diagonalbarre
+// NE/SW (front) und NW/SO (rueck) um 0,04 tiefengestaffelt
+// (v-Mitten -/+0,045 bei 0,05 Dicke, 0 Z-Fighting), darunter
+// weisse Zusatztafel buendig Mastfront mit schwarzem ZUG via
+// text675Box (yaw+Pi/side=+1, Stack-Text, Glyphen-Rueckflaeche
+// 0,04 vor der Tafelfront gestaffelt). Frei: >=10,0 m zu
+// pr746/schliess739/sperr738/ticket735/kaffee719/paket685/
+// plakat718A/rast732/bhf729/uhr734/weg744 (Validator).
+// hund751 (Gemeinde-Hundekotbeutel-Spender HUND + Abfallbehaelter
+// + Holz-Spaziergaengerbank am Nordwest-Dorf-Gruenstreifen
+// (-20/62), Yaw -0,7854, Front -v SO): dunkler Stahlpfosten z=0
+// bis 1,56, tannengruener Spenderkasten buendig Pfostenfront oben
+// (Rueck buendig Pfostenfront, Oberkante buendig Pfostenoberkante)
+// mit schwarzem Entnahme-Schlitz + rotem Tueten-Symbol buendig
+// Kastenfront und weissem HUND via text675Box (yaw+Pi/side=+1,
+// Stack-Text, 0,04 gestaffelt), grauer Abfallbehaelter buendig
+// Pfostenfront unter dem Kasten (Oberkante buendig Kasten-
+// Unterkante), 1,8 m daneben (+u) braune Holzbank (2 Vorderbeine
+// z=0 buendig Sitzlatten-Unterkanten, Rueckpfosten unten/oben
+// buendig Sitzlatten, 3 Sitzlatten + 2 Lehnenlatten buendig).
+// Frei: >=8,0 m zu pumpe739/bad744/natur746/feld736/post745/
+// flagge690/brett690/blumen717/p68, >=10 m Spielplatz-Zaun/
+// Eingang, Gebaeude/PAK-Boxen >=3,5 m (Validator).
+// loesch751 (Feuerwehr-Loeschwasser-Hinweistafel WASSER mit
+// weiss-rotem Rahmen am Sued-Dorfstrassenrand (133/-320), Yaw
+// 2,8234 = seg243, Front -v N zur Fahrbahn, OSM-Kantenabstand
+// ~2,9 m): 2 graue Stahlpfosten z=0 (Oberkanten 1,10 buendig
+// Schild-Unterkante, 0 Durchstoss), weisse Schildplatte buendig
+// Pfostenfronten, roter Rahmen (Ober-/Unterriegel + 2 Seitenriegel
+// buendig Plattenfront, Ecken Stoss an Stoss), blauer Wasser-
+// Streifen buendig Plattenfront unten, schwarzes WASSER via
+// text675Box (yaw+Pi/side=+1, Stack-Text, 0,04 gestaffelt).
+// Frei: >=8,0 m zu fw732/notfall717/hydr731/fwbox743/weg744/
+// brun738/spende718/gem741/kirche713 (Validator).
+// Alle neuen Floats in EINER .data-Tabelle k751 (GP-Schonung wie
+// 736-741), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit741Dressing, strikt !playerInHall() + hallOccludes478.
+static volatile float k751[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    285.0f, -444.0f, 1.2858f,                     // 6,7,8 bahn751 Mitte x/y, Yaw (seg250, Front -v OSO zur Fahrbahn)
+    1.10f, 0.55f, 0.08f,                          // 9,10,11 Bodenplatte W(u)/D(v)/H (dunkel, z=0)
+    0.09f, 0.09f, 2.075f,                          // 12,13,14 Mast W/D/Oberkante (grau, buendig Platte; Oberkante == Schritt-Unterkante)
+    2.30f,                                        // 15 Kreuz-Mittenz (Schritt0-Unterkante 2,13)
+    0.18f, 0.18f, 0.27f,                          // 16,17,18 Kreuz-Schritt Pitch/W(u)/H(z) (Stufen buendig, 4 Arme x 3)
+    0.05f, 0.045f,                                // 19,20 Balken-D(v)/v-Mittenversatz (front -, rueck +; Luecke 0,04)
+    0.04f, 0.045f, 0.03f,                         // 21,22,23 ZUG-Staffel/Pixelmass/-Dicke (text675Box, Stack-Text)
+    0.62f, 0.04f, 0.30f, 1.55f,                   // 24,25,26,27 ZUG-Tafel W/D/H/Mitten-z (weiss, Rueck buendig Mastfront)
+    0.0f,                                         // 28 Reserve bahn751
+    -20.0f, 62.0f, -0.7854f,                      // 29,30,31 hund751 Post-Mitte x/y, Yaw (Nordwest-Gruen, Front -v SO)
+    0.10f, 0.10f, 1.56f,                          // 32,33,34 Pfosten W/D/H-Oberkante (dunkel, z=0)
+    0.44f, 0.24f, 0.40f,                          // 35,36,37 Spenderkasten W/D/H (tannengruen, Rueck buendig Pfostenfront, oben buendig)
+    0.22f, 0.045f, 0.03f, 1.28f,                  // 38,39,40,41 Schlitz W/H/D/Mitten-z (schwarz, Rueck buendig Kastenfront)
+    0.09f, 0.11f, 0.155f,                         // 42,43,44 Tueten-Symbol W/H/u-Mitte (rot, Rueck buendig Kastenfront, D wie 40)
+    0.04f, 0.028f, 0.03f, 1.44f,                  // 45,46,47,48 HUND-Staffel/Pixelmass/-Dicke/Mitten-z (weiss, Stack-Text)
+    0.38f, 0.32f, 0.52f,                          // 49,50,51 Abfallbehaelter W/D/H (grau, Rueck buendig Pfostenfront, Oberkante buendig Kasten-Unterkante)
+    1.8f,                                         // 52 Bank-u-Versatz ab Post-Mitte (1,8 m daneben)
+    0.08f, 0.08f, 0.44f,                          // 53,54,55 Bank-Bein W/D/Sitzhoehe (braun, z=0 bis Sitzlatten-Unterkante)
+    1.70f, 0.14f, 0.045f, 0.14f,                  // 56,57,58,59 Sitzlatte Laenge(u)/Tiefe(v)/H/v-Schritt (3x, Stoss an Stoss buendig Beine)
+    0.65f, 0.19f, 0.89f,                          // 60,61,62 Bein-u-Mitte/Rueckpfosten-v/Ruecken-Oberkante (Rueckpfosten geteilt an Sitz)
+    0.13f, 0.04f, 0.66f, 0.825f,                  // 63,64,65,66 Lehnenlatte H/D/Mitten-z unten/oben (2x, Rueck buendig Rueckpfostenfronten)
+    0.0f,                                         // 67 Reserve hund751
+    133.0f, -320.0f, 2.8234f,                     // 68,69,70 loesch751 Mitte x/y, Yaw (seg243, Front -v N zur Fahrbahn)
+    0.45f, 0.07f, 0.07f, 1.10f,                   // 71,72,73,74 Pfosten u-Versatz/W/D/H-Oberkante (grau, z=0; Oberkante == Schild-Unterkante)
+    1.25f, 0.05f, 0.62f,                          // 75,76,77 Schildplatte W/D/H (weiss, Rueck buendig Pfostenfronten, z 1,10..1,72)
+    0.03f, 0.10f, 0.10f,                          // 78,79,80 Rahmen-D(v)/Ober-/Unterriegel-H/Seitenriegel-W(u) (rot, Rueck buendig Plattenfront)
+    1.05f, 0.16f,                                 // 81,82 Blaustreifen W/H (blau, Rueck buendig Plattenfront, unten buendig Unterriegel-Oberkante)
+    0.04f, 0.04f, 0.03f, 1.48f,                   // 83,84,85,86 WASSER-Staffel/Pixelmass/-Dicke/Mitten-z (schwarz, Stack-Text)
+    0.0f, 0.0f,                                   // 87,88 Reserve loesch751
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 89..96 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 97..104 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 105..112 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 113..120 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,      // 121..127 Reserve
+};
+
 // ---- 750 V109 DORF-NOSTALGIE & LANDLEBEN II: tel750 (klassische
 // deutsche Telefon-Stele „TEL“ der 2000er-PS2-Aera, grau-magenta mit
 // Regendach, am Dorf-Gehweg Ost (133,5/32,0), Yaw -1,0570 = seg230-
@@ -59892,6 +59975,123 @@ static void __attribute__((noinline)) emit750Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress750();
 }
+// 751-DRESSING: bahn751 (Bodenplatte z=0, Mast buendig Platte->
+// Schritt-Unterkante 2,075 ohne Durchstoss, Andreaskreuz 4 Arme x
+// 3 gestufte Schritte (innen weiss, Spitze rot), Diagonalbarre
+// front/rueck 0,04 tiefengestaffelt, weisse ZUG-Tafel buendig
+// Mastfront mit ZUG via text675Box yaw+Pi/side=+1 0,04
+// gestaffelt) + hund751 (Pfosten z=0, Spenderkasten buendig
+// Pfostenfront oben mit Schlitz/Tuetensymbol buendig Front und
+// HUND via text675Box 0,04 gestaffelt, Behaelter buendig
+// Pfostenfront unter Kasten, Holzbank 1,8 m daneben: Beine
+// z=0, Rueckpfosten geteilt an Sitzlatten, 3 Sitz- + 2
+// Lehnenlatten buendig) + loesch751 (2 Pfosten z=0 enden
+// buendig Schild-Unterkante 1,10 ohne Durchstoss, Platte
+// buendig Pfostenfronten, roter Rahmen buendig Plattenfront
+// Stoss an Stoss, blauer Streifen buendig unten, WASSER via
+// text675Box yaw+Pi/side=+1 0,04 gestaffelt). ALLES opak box610
+// (+text675Box-Glyphen) in EINER Funktion dress751 mit EINER
+// Stack-Kopie t751 aus k751. Aufruf aus emit751Dressing im
+// Outdoor-Pass nach emit741Dressing (Guard strikt
+// !playerInHall() + hallOccludes478 + GS_PLAY, LAB sauber).
+static void __attribute__((noinline)) dress751() {
+    float t751[128]; memcpy(t751, (const void *)(const float *)k751, sizeof(t751));
+    RGBA dunkel751 = makeColor(52, 54, 58), stahl751 = makeColor(150, 154, 160);
+    RGBA weiss751 = makeColor(246, 248, 250), rot751 = makeColor(210, 32, 28);
+    RGBA schwarz751 = makeColor(24, 24, 28);
+    RGBA tann751 = makeColor(36, 92, 54), grau751 = makeColor(128, 132, 138);
+    RGBA holz751 = makeColor(110, 78, 48), blau751 = makeColor(36, 84, 168);
+    if (!cull670(t751[6], t751[7])) { // bahn751: Andreaskreuz + ZUG-Tafel (Bahnhof-Zufahrt, Front -v zur Fahrbahn)
+        float fx751 = cosf(t751[8]), fy751 = sinf(t751[8]);
+        float vx751 = -fy751, vy751 = fx751; // +v rueckwaerts, Front -v
+        float cx751 = t751[6], cy751 = t751[7];
+        box610(cx751, cy751, t751[11] * t751[2], t751[9], t751[10], t751[11], dunkel751, t751[8]); // Bodenplatte dunkel (z=0)
+        float mz751 = t751[11] + (t751[14] - t751[11]) * t751[2];
+        box610(cx751, cy751, mz751, t751[12], t751[13], t751[14] - t751[11], stahl751, t751[8]); // Stahlmast grau (buendig Platte, Oberkante == Schritt-Unterkante)
+        for (int q751 = -1; q751 <= 1; q751 += 2) { // 4 Arme des Andreaskreuzes (gestuft, je 3 Schritte)
+            for (int r751 = -1; r751 <= 1; r751 += 2) {
+                float fs751 = (float)q751, rs751 = (float)r751;
+                float bv751 = ((q751 * r751) > 0) ? -t751[20] : t751[20]; // Diagonalbarre front (NE/SW) / rueck (NW/SO), 0,04 tiefengestaffelt
+                for (int i751 = 0; i751 < 3; i751++) { // Schritte innen->aussen (Stoss an Stoss buendig)
+                    float su751 = (t751[2] + (float)i751) * t751[16]; // Schritt-Mitte |u| und |z| ab Kreuzmitte
+                    RGBA kcol751 = (i751 == 2) ? rot751 : weiss751; // Spitze rot, innen weiss
+                    box610(cx751 + fx751 * fs751 * su751 + vx751 * bv751, cy751 + fy751 * fs751 * su751 + vy751 * bv751, t751[15] + rs751 * su751, t751[17], t751[19], t751[18], kcol751, t751[8]); // Kreuzschritt
+                }
+            }
+        }
+        float tv751 = -(t751[13] + t751[25]) * t751[2]; // Tafel-Mitte v (Rueck buendig Mastfront)
+        box610(cx751 + vx751 * tv751, cy751 + vy751 * tv751, t751[27], t751[24], t751[25], t751[26], weiss751, t751[8]); // ZUG-Tafel weiss
+        char zug751Text[4]; // ZUG als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        zug751Text[0] = 'Z'; zug751Text[1] = 'U'; zug751Text[2] = 'G'; zug751Text[3] = 0;
+        float toff751 = t751[13] * t751[2] + t751[25] + t751[21] + t751[23] * t751[2]; // Staffel ab Tafelfront
+        text675Box(cx751, cy751, t751[27], t751[8] + t751[4], t751[1], zug751Text, t751[22], toff751, t751[23], schwarz751); // ZUG-Schrift schwarz ungespiegelt (yaw+Pi/side=+1, 0,04 gestaffelt)
+    }
+    if (!cull670(t751[29], t751[30])) { // hund751: Spender + Behaelter am Pfosten, Holzbank 1,8 m daneben (Nordwest-Gruen, Front -v SO)
+        float fx751 = cosf(t751[31]), fy751 = sinf(t751[31]);
+        float vx751 = -fy751, vy751 = fx751; // +v rueckwaerts, Front -v
+        float cx751 = t751[29], cy751 = t751[30];
+        box610(cx751, cy751, t751[34] * t751[2], t751[32], t751[33], t751[34], dunkel751, t751[31]); // Stahlpfosten dunkel (z=0)
+        float kv751 = -(t751[33] + t751[36]) * t751[2]; // Kasten-Mitte v (Rueck buendig Pfostenfront)
+        box610(cx751 + vx751 * kv751, cy751 + vy751 * kv751, t751[34] - t751[37] * t751[2], t751[35], t751[36], t751[37], tann751, t751[31]); // Spenderkasten tannengruen (Oberkante buendig Pfostenoberkante)
+        float bv751 = -(t751[33] + t751[50]) * t751[2]; // Behaelter-Mitte v (Rueck buendig Pfostenfront)
+        box610(cx751 + vx751 * bv751, cy751 + vy751 * bv751, t751[34] - t751[37] - t751[51] * t751[2], t751[49], t751[50], t751[51], grau751, t751[31]); // Abfallbehaelter grau (Oberkante buendig Kasten-Unterkante)
+        float sv751 = -(t751[33] * t751[2] + t751[36] + t751[40] * t751[2]); // Schlitz/Symbol-Mitte v (Rueck buendig Kastenfront)
+        box610(cx751 + vx751 * sv751, cy751 + vy751 * sv751, t751[41], t751[38], t751[40], t751[39], schwarz751, t751[31]); // Entnahme-Schlitz schwarz
+        box610(cx751 + fx751 * t751[44] + vx751 * sv751, cy751 + fy751 * t751[44] + vy751 * sv751, t751[41], t751[42], t751[40], t751[43], rot751, t751[31]); // Tueten-Symbol rot (Stoss an Schlitz)
+        char hund751Text[5]; // HUND als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        hund751Text[0] = 'H'; hund751Text[1] = 'U'; hund751Text[2] = 'N'; hund751Text[3] = 'D'; hund751Text[4] = 0;
+        float hoff751 = t751[33] * t751[2] + t751[36] + t751[45] + t751[47] * t751[2]; // Staffel ab Kastenfront
+        text675Box(cx751, cy751, t751[48], t751[31] + t751[4], t751[1], hund751Text, t751[46], hoff751, t751[47], weiss751); // HUND-Schrift weiss ungespiegelt (yaw+Pi/side=+1, 0,04 gestaffelt)
+        float bcx751 = cx751 + fx751 * t751[52], bcy751 = cy751 + fy751 * t751[52]; // Bank-Mitte 1,8 m daneben (+u)
+        for (int s751 = -1; s751 <= 1; s751 += 2) { // je Seite: Vorderbein z=0 + Rueckpfosten unten/oben buendig Sitz
+            float fs751 = (float)s751;
+            float bu751 = fs751 * t751[60]; // Bein-Mitte u ab Bank-Mitte
+            box610(bcx751 + fx751 * bu751 - vx751 * t751[59], bcy751 + fy751 * bu751 - vy751 * t751[59], t751[55] * t751[2], t751[53], t751[54], t751[55], holz751, t751[31]); // Vorderbein braun (z=0, v = vordere Sitzlatte)
+            box610(bcx751 + fx751 * bu751 + vx751 * t751[61], bcy751 + fy751 * bu751 + vy751 * t751[61], t751[55] * t751[2], t751[53], t751[54], t751[55], holz751, t751[31]); // Rueckpfosten unten (z=0..Sitzhoehe)
+            float rb751 = t751[55] + t751[58]; // Sitz-Oberkante (Rueckpfosten oben buendig darauf)
+            box610(bcx751 + fx751 * bu751 + vx751 * t751[61], bcy751 + fy751 * bu751 + vy751 * t751[61], rb751 + (t751[62] - rb751) * t751[2], t751[53], t751[54], t751[62] - rb751, holz751, t751[31]); // Rueckpfosten oben (buendig Sitzlatten, Oberkante buendig Lehnen)
+        }
+        for (int i751 = 0; i751 < 3; i751++) { // 3 Sitzlatten braun (buendig Beine/Rueckpfosten)
+            float iv751 = ((float)i751 - t751[1]) * t751[59];
+            box610(bcx751 + vx751 * iv751, bcy751 + vy751 * iv751, t751[55] + t751[58] * t751[2], t751[56], t751[57], t751[58], holz751, t751[31]); // Sitzlatte
+        }
+        float lv751 = t751[61] - t751[54] * t751[2] - t751[64] * t751[2]; // Lehnenlatten-Mitte v (Rueck buendig Rueckpfostenfronten)
+        for (int j751 = 0; j751 < 2; j751++) { // 2 Lehnenlatten braun
+            float lz751 = (j751 == 0) ? t751[65] : t751[66];
+            box610(bcx751 + vx751 * lv751, bcy751 + vy751 * lv751, lz751, t751[56], t751[64], t751[63], holz751, t751[31]); // Lehnenlatte
+        }
+    }
+    if (!cull670(t751[68], t751[69])) { // loesch751: WASSER-Schild auf 2 Pfosten (Sued-Dorfstrasse, Front -v zur Fahrbahn)
+        float fx751 = cosf(t751[70]), fy751 = sinf(t751[70]);
+        float vx751 = -fy751, vy751 = fx751; // +v rueckwaerts, Front -v
+        float cx751 = t751[68], cy751 = t751[69];
+        for (int s751 = -1; s751 <= 1; s751 += 2) { // 2 Stahlpfosten grau (z=0, Oberkanten buendig Schild-Unterkante, 0 Durchstoss)
+            float fs751 = (float)s751;
+            box610(cx751 + fx751 * fs751 * t751[71], cy751 + fy751 * fs751 * t751[71], t751[74] * t751[2], t751[72], t751[73], t751[74], stahl751, t751[70]); // Pfosten
+        }
+        float pv751 = -(t751[73] + t751[76]) * t751[2]; // Platten-Mitte v (Rueck buendig Pfostenfronten)
+        float pz751 = t751[74] + t751[77] * t751[2]; // Platten-Mitten-z (Unterkante buendig Pfostenoberkanten)
+        box610(cx751 + vx751 * pv751, cy751 + vy751 * pv751, pz751, t751[75], t751[76], t751[77], weiss751, t751[70]); // Schildplatte weiss
+        float rv751 = -(t751[73] * t751[2] + t751[76] + t751[78] * t751[2]); // Rahmen/Streifen-Mitte v (Rueck buendig Plattenfront)
+        box610(cx751 + vx751 * rv751, cy751 + vy751 * rv751, t751[74] + t751[79] * t751[2], t751[81], t751[78], t751[79], rot751, t751[70]); // Unterriegel rot (buendig Plattenfront/Unterkante)
+        box610(cx751 + vx751 * rv751, cy751 + vy751 * rv751, t751[74] + t751[77] - t751[79] * t751[2], t751[81], t751[78], t751[79], rot751, t751[70]); // Oberriegel rot (buendig Plattenfront/Oberkante)
+        for (int s751 = -1; s751 <= 1; s751 += 2) { // 2 Seitenriegel rot (Stoss an Ober-/Unterriegel, buendig Plattenkanten)
+            float fs751 = (float)s751;
+            float su751 = fs751 * (t751[81] + t751[80]) * t751[2];
+            box610(cx751 + fx751 * su751 + vx751 * rv751, cy751 + fy751 * su751 + vy751 * rv751, pz751, t751[80], t751[78], t751[77], rot751, t751[70]); // Seitenriegel
+        }
+        box610(cx751 + vx751 * rv751, cy751 + vy751 * rv751, t751[74] + t751[79] + t751[82] * t751[2], t751[81], t751[78], t751[82], blau751, t751[70]); // Wasser-Streifen blau (buendig Unterriegel-Oberkante)
+        char wasser751Text[7]; // WASSER als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        wasser751Text[0] = 'W'; wasser751Text[1] = 'A'; wasser751Text[2] = 'S'; wasser751Text[3] = 'S'; wasser751Text[4] = 'E'; wasser751Text[5] = 'R'; wasser751Text[6] = 0;
+        float woff751 = t751[73] * t751[2] + t751[76] + t751[83] + t751[85] * t751[2]; // Staffel ab Plattenfront
+        text675Box(cx751, cy751, t751[86], t751[70] + t751[4], t751[1], wasser751Text, t751[84], woff751, t751[85], schwarz751); // WASSER-Schrift schwarz ungespiegelt (yaw+Pi/side=+1, 0,04 gestaffelt)
+    }
+}
+static void __attribute__((noinline)) emit751Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress751();
+}
+
 
 // 741-DRESSING: heu741 (3er-Stroh-Rundballen-Pyramide Ostfeld:
 // je Ballen 5 gestufte Schichten Oktogon + Endkappe/Nabe je
@@ -63814,6 +64014,7 @@ s_figTex548 = 0; // 548
     emit748Dressing(); // 748 ort748/wagen748/ruh748 opak (box610, Outdoor-Pass)
     emit749Dressing(); // 749 mai749/hof749/rast749 opak (box610, Outdoor-Pass)
     emit750Dressing(); // 750 tel750/tor750/raufe750 opak (box610, Outdoor-Pass)
+    emit751Dressing(); // 751 bahn751/hund751/loesch751 opak (box610, Outdoor-Pass)
     emit740Dressing(); // 740 baeck740/lab740/jagd740 opak (box610, Outdoor-Pass)
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
