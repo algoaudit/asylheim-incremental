@@ -2762,6 +2762,41 @@ static volatile float k694[96] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 89..95 Reserve
 };
 static float postCd694 __attribute__((section(".bss"))) = 0.0f; // 694: Eilbrief-Cooldown s
+// ---- 730 V107 SPARKASSEN-/MARKT-FRONT-FEINSCHLIFF: FIX1 Parkbucht-Kiste +
+// schraege Tuer-Platte (West-Rueckwand i3009 + Ost-Zwilling i3000) per
+// publish473-AABB-Hide, FIX2 Markt-Tuer-Fragment = transienter Walker-/
+// Streaming-Geist ohne statischen Defekt (s. BERICHT_730, kein Hide an der
+// Tuer), FIX3 atm730 (anthrazit Wetterschutz-Vordach buendig an
+// der Sparkassen-Fassade ueber dem Geldautomaten mit ungespiegeltem ATM-
+// Kopfband via text675Box + 2 bodengegruendete dunkelgruene Dorf-Muelleimer
+// mit Einwurf-Schlitz und Dachkappe). Alle neuen Floats in EINER .data-
+// Tabelle k730 (GP-Schonung wie 694/721), 0 neue .lit4-Distinct-Werte,
+// 0 neue GS-Texturen, keine neuen Globals mit Init.
+static volatile float k730[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f,                 // 0 null, 1 eins, 2 halb
+    -19.62f, -17.38f, -6.74f, -5.60f, -0.02f, 1.03f, // 3..8 Kiste Hide-AABB (i667+i668 union, zmin leicht unter 0)
+    -22.42f, -22.32f, -10.87f, -10.83f, 1.49f, 1.59f, // 9..14 Platte Hide-AABB (West-Rueckwand i3009, cen-eng)
+    -15.67f, -15.57f, -10.87f, -10.83f, 1.49f, 1.59f, // 15..20 Ost-Rueckwand i3000 (Geist-Zwilling, cen-eng)
+    -17.5f, -11.1f, -9.85f, 2.03f, 0.85f, 0.625f, // 21..26 ATM-Vordach Mitte-x/Wand-y/Front-y/Platten-cz/Halbe-x/Halbe-y
+    0.04f, 2.25f, 0.18f, 0.03f, 0.06f, 0.10f, // 27..32 Platten-Halbe-z / Kopfband cz/Halbe-z/Halbe-y / ATM-Pixel / Text-off
+    0.0f, 0.0f,                      // 33,34 Reserve
+    -24.5f, -10.0f, 13.2f, 4.6f,      // 35..38 Muelleimer S/M x/y (Sparkasse-Westfront / Markt-Ostfront)
+    0.25f, 0.19f, 0.19f,              // 39..41 Eimer Mitten-z/Halbe x/Halbe v (0..0,50 m, dunkelgruen)
+    0.53f, 0.21f, 0.21f, 0.03f,       // 42..45 Dachkappe Mitten-z/Halbe x/Halbe v/Halbe z (0,50..0,56 m)
+    0.38f, 0.26f, 0.20f, 0.02f, 0.05f, // 46..50 Einwurf-Schlitz cz/Halbe x/Frontversatz/Halbe v/Halbe z (dunkel, +y Front, 3 cm vorstehend)
+    0.02f,                            // 51 Text-Dicke (ATM-Glyphen)
+    0.44f, 0.44f,                     // 52,53 Eimer-Kollision W/D (Vollmasse)
+    -22.37f, 1.54f, 2.22f, 1.15f, -15.62f, -10.85f, 0.02f, 0.0f, // 54..60 Rueckwand-Panels cx/cz/hx/hz/Ost-cx/cy/hy, 61 Reserve
+    -14.66f, -14.54f, -10.56f, -10.44f, -0.05f, 0.05f, 0.0f, 0.0f, // 62..67 Barrier-Hide-AABB (Mesh i252), 68,69 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 70..77 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 78..85 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 86..93 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 94..101 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 102..109 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 110..117 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 118..125 Reserve
+    0.0f, 0.0f,                         // 126,127 Reserve
+};
 static void publish473() {
     // 623: cold-build literals in .data table (GP pool relief, values unchanged)
     static volatile float lit623[] __attribute__((section(".data"))) = {
@@ -2804,6 +2839,25 @@ static void publish473() {
             if (fabsf(b712.hx - k712[44]) > k712[47] || fabsf(b712.hy - k712[45]) > k712[47] || fabsf(b712.hz - k712[46]) > k712[47]) continue;
             for (int j712 = 0; j712 < 3; j712++)
                 if (fabsf(b712.cen[0] - plate712[j712][0]) < k712[47] && fabsf(b712.cen[1] - plate712[j712][1]) < k712[47] && fabsf(b712.cen[2] - plate712[j712][2]) < k712[47]) { b712.hidden = 1; break; }
+        }
+    }
+    { // 730 FIX1: Parkbucht-Kiste (PAK-Boxen i667/668, verwaist auf der
+        // 631b-Parkbucht) + schraege Sparkassen-Tuer-Platte eng ausblenden.
+        // Platte = West-Schaufenster-Rueckwand i3009 (Shop476 front() kind0,
+        // cen -22,37/-10,85/1,54, col 40/54/64, texSide 0): exakt die dunkle
+        // 4,44x2,30-m-Platte am West-Tuerpfosten aus den Sichtungen 725/04 +
+        // Diag6-Uebersicht, transient nach Sektions-Teleport (Diag6-Close
+        // derselben Session sauber). Rueckwand liegt vollstaendig hinter der
+        // Glasbox i3010 (gleiche x/z-Fussabdruck, y 9 cm versetzt) -> Hide
+        // aendert die Frontoptik nicht, entfernt aber den Geist. Ost-Zwilling
+        // i3000 wird mit ausgeblendet (gleiche Konstruktion, Glas i3001 davor).
+        // Nur Zentren in der AABB.
+        for (int i730 = 0; i730 < numCpuBoxes && i730 < PAK_BOX_WIN_START; i730++) {
+            CpuBox &b730 = cpuBoxes[i730];
+            if (b730.hidden) continue;
+            if (b730.cen[0] >= k730[3] && b730.cen[0] <= k730[4] && b730.cen[1] >= k730[5] && b730.cen[1] <= k730[6] && b730.cen[2] >= k730[7] && b730.cen[2] <= k730[8]) { b730.hidden = 1; continue; }
+            if (b730.cen[0] >= k730[9] && b730.cen[0] <= k730[10] && b730.cen[1] >= k730[11] && b730.cen[1] <= k730[12] && b730.cen[2] >= k730[13] && b730.cen[2] <= k730[14]) { b730.hidden = 1; continue; }
+            if (b730.cen[0] >= k730[15] && b730.cen[0] <= k730[16] && b730.cen[1] >= k730[17] && b730.cen[1] <= k730[18] && b730.cen[2] >= k730[19] && b730.cen[2] <= k730[20]) b730.hidden = 1;
         }
     }
     memcpy(s_pakLive408,s_pakStage408,sizeof(s_pakLive408));
@@ -56697,6 +56751,46 @@ static void __attribute__((noinline)) emit717Dressing() {
 // emit694Dressing-Guard. EE-Budget: Direktzugriffe k694[] wie 686
 // (keine Lokalkopien, keine neuen Float-Literale ausserhalb der Tabelle;
 // POST als Stack-Array ueber text675Box, kein Kurz-Literal in .sdata).
+// 730-DRESSING atm730: anthrazit Wetterschutz-Vordach buendig an der
+// Sparkassen-Fassade (Wand-y k730[22], 0 Luftspalt) ueber dem roten
+// Geldautomaten (Mitte k730[21]=-17,5): Platte k730[21..27] mit Kopfband
+// k730[28..30] an der Front-y k730[23] und ungespiegeltem ATM-Kopfband
+// via text675Box (Stack-Text, yaw 0/side +1 = lesbar von +y, Text-Versatz
+// k730[32] mit >=4 cm Tiefenstaffelung zur Kopfband-Front); darunter
+// 2 bodengegruendete dunkelgruene Dorf-Muelleimer (Koerper/Dachkappe/
+// Einwurf-Schlitz +y-Front, Kollision) bei der Sparkasse (Westfront)
+// und beim Markt (Ostfront), je >=2,5 m frei von Tueren/Stufen/
+// park721/bank694/Fahrbahn (Validator). ALLES opak box610 im Outdoor-
+// Pass nach emit718Dressing, strikt !playerInHall() + hallOccludes478-
+// Guard, eigener cull670 je Prop. EE-Budget: Direktzugriffe k730[].
+static void __attribute__((noinline)) box730H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+static void __attribute__((noinline)) atm730Dress() {
+    float cx730 = k730[21];
+    float cy730 = (k730[22] + k730[23]) * k730[2]; // Platten-Mitte y (Wand..Front halbiert)
+    if (cull670(cx730, cy730)) return;
+    box730H(cx730, cy730, k730[24], k730[25], k730[26], k730[27], 42, 44, 48, k730[0], 0); // Vordach anthrazit (buendig Wand->Front)
+    box730H(cx730, k730[23] - k730[30], k730[28], k730[25], k730[30], k730[29], 42, 44, 48, k730[0], 0); // Kopfband buendig auf Platte an der Front
+    char atm730Txt[4];
+    atm730Txt[0] = 'A'; atm730Txt[1] = 'T'; atm730Txt[2] = 'M'; atm730Txt[3] = 0;
+    text675Box(cx730, k730[23] - k730[30], k730[28], k730[0], k730[1], atm730Txt, k730[31], k730[32], k730[51], makeColor(245, 245, 245)); // ATM weiss auf Kopfband (ungespiegelt von +y)
+}
+static void __attribute__((noinline)) bin730Dress(float bx730, float by730) {
+    box730H(bx730, by730, k730[39], k730[40], k730[41], k730[39], 28, 84, 44, k730[0], 0); // Koerper dunkelgruen (z=0)
+    box730H(bx730, by730, k730[42], k730[43], k730[44], k730[45], 20, 62, 32, k730[0], 0); // Dachkappe dunkelgruen
+    box730H(bx730, by730 + k730[48], k730[46], k730[47], k730[49], k730[50], 18, 20, 18, k730[0], 0); // Einwurf-Schlitz dunkel (+y-Front)
+    addCollisionBox(bx730, by730, k730[52], k730[53]);
+}
+static void __attribute__((noinline)) emit730Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    atm730Dress();
+    if (!cull670(k730[54], k730[59])) box730H(k730[54], k730[59], k730[55], k730[56], k730[60], k730[57], 40, 54, 64, k730[0], 0); // West-Rueckwand hinter Glas (Ersatz i3009, 4 cm hinter Glasrueckseite)
+    if (!cull670(k730[58], k730[59])) box730H(k730[58], k730[59], k730[55], k730[56], k730[60], k730[57], 40, 54, 64, k730[0], 0); // Ost-Rueckwand hinter Glas (Ersatz i3000)
+    if (!cull670(k730[35], k730[36])) bin730Dress(k730[35], k730[36]); // Mulleimer Sparkasse-Westfront
+    if (!cull670(k730[37], k730[38])) bin730Dress(k730[37], k730[38]); // Mulleimer Markt-Ostfront
+}
 static int cull694(float x694, float y694) {
     float dx694 = x694 - viewEye[0], dy694 = y694 - viewEye[1];
     return dx694 * dx694 + dy694 * dy694 > k694[3];
@@ -60077,6 +60171,7 @@ s_figTex548 = 0; // 548
     emit685Dressing(); // 685 ort685/paket685/blumen685 opak (box610, Outdoor-Pass)
     emit690Dressing(); // 690 flagge690/brett690 opak (box610, Outdoor-Pass)
     emit718Dressing(); // 718 spende718/plakat718/sirene718 opak (box610, Outdoor-Pass)
+    emit730Dressing(); // 730 atm730 Vordach/Muelleimer opak (box610, Outdoor-Pass)
     emit729Dressing(); // 729 pav729/bhf729/kiosk729/kirch729 opak (box610, Outdoor-Pass)
     emit711Dressing(); // 711 Schulfenster/Tuerrahmen opak (box610, Outdoor-Pass)
     emit714Dressing(); // 714 Paketstation-Details opak (box610, Outdoor-Pass)
