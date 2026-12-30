@@ -6659,6 +6659,88 @@ static volatile float k741[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 111..118 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 119..127 Reserve
 };
+// ---- 750 V109 DORF-NOSTALGIE & LANDLEBEN II: tel750 (klassische
+// deutsche Telefon-Stele „TEL“ der 2000er-PS2-Aera, grau-magenta mit
+// Regendach, am Dorf-Gehweg Ost (133,5/32,0), Yaw -1,0570 = seg230-
+// Richtung umgekehrt, Front -v SW zur Fahrbahn (OSM-seg230, Kanten-
+// abstand 2,21 m): dunkler Sockel z=0, silbergraue Saeule buendig
+// darauf (0,12..1,67), magenta-pinkes Kopfband buendig mit weissem
+// ungespiegeltem TEL (text675Box yaw+Pi/side=+1, Stack-Text, Glyphen-
+// Rueckflaeche 0,04 m vor der Kopfband-Front gestaffelt), 2-stufige
+// graue Regendach-Haube buendig gestuft (1,97..2,12), dunkle
+// Hoerer-/Tasten-Nische buendig Saeulenfront mit hellem Tastenfeld
+// buendig Nischenfront (rechte Haelfte) + dunklem Hoerer buendig
+// Nischenfront (linke Haelfte), seitliche blaugraue Windschutz-
+// Fluegel buendig an den Saeulenseiten (Frontflaechen buendig
+// Saeulenfront-Ebene). Frei: >=6,0 m zu spiegel737/post745/halt686/
+// halt726/atm730/park721/tafel738/baeck740/eis739/buch743/bench622,
+// Gebaeude/PAK-Boxen >=3,5 m (Validator).
+// tor750 (gemauerte Kirchplatz-Eingangspfeiler mit Ziergitter-
+// Fluegeln am offenen Sued-Zugang zum Kirchplatz, Mitte (136/-261),
+// Yaw 0, Durchgang N-S): je Seite Sandstein-Sockel z=0 + Pfeiler-
+// koerper buendig (0,18..1,33) + ueberstehende Deckplatte buendig
+// (1,33..1,43) + gestufte Steinkugel buendig (1,43..1,83), 3,20 m
+// offener Durchgang zwischen den Pfeiler-Innenflaechen (komplett
+// begehbar, keine Sperre), aussen je ein 1,10 m breiter anthrazit-
+// farbener Ziergitter-Fluegel buendig an der Pfeiler-Aussenflaeche
+// (Ober-/Unterholm + 3 senkrechte Staebe buendig zwischen den
+// Holmen). Frei: >=5,0 m zu kirche713/spende718/brun738/gem741/
+// kirch729/pavillon683/weg744, >=6,0 m zu osm0770, Gebaeude >=5,0,
+// Strassen/PAK-Boxen >=3,5 m, Kirche im Hintergrund (Validator).
+// raufe750 (norddeutsche ueberdachte Holz-Heuraufe mit Stroh auf
+// der freien Nordwest-Weide (-113/150), Yaw 0,7854, Front -v SO):
+// 4 dunkle Holzpfosten z=0 (Oberkanten 1,95) + 2-stufiges buendiges
+// Satteldach mit Firstbalken (1,95..2,18), Holz-Futtertrog auf
+// 0,55 m (Bodenplatte buendig Pfosten/Seitenbrett-Unterkanten,
+// 2 Seitenbretter buendig darauf) mit 2-stufiger goldgelber
+// Heu-Fuellung buendig im Trog (0,55..0,95) + 3 Querlatten buendig
+// auf den Seitenbrett-Oberkanten mit Mittels-Laengslatte buendig
+// darauf (Heuraufe-Gitter). Frei: >=12,0 m zu feld736/bad744/
+// pumpe739/Freibad-p68/hof749/meile742, >=5,0 m zu Strassen/
+// Gebaeuden/PAK-Boxen (Validator).
+// Alle neuen Floats in EINER .data-Tabelle k750 (GP-Schonung wie
+// 736-741), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit741Dressing, strikt !playerInHall() + hallOccludes478.
+static volatile float k750[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    133.5f, 32.0f, -1.0570f,                      // 6,7,8 tel750 Mitte x/y, Yaw (seg230, Front -v SW zur Fahrbahn)
+    0.72f, 0.52f, 0.12f,                          // 9,10,11 Sockel W/D/H (dunkelgrau, z=0)
+    0.58f, 0.40f, 1.55f,                          // 12,13,14 Saeule W/D/H (silbergrau, buendig Sockel 0,12..1,67)
+    0.66f, 0.46f, 0.30f,                          // 15,16,17 Kopfband W/D/H (magenta, buendig Saeule 1,67..1,97)
+    0.74f, 0.54f, 0.08f,                          // 18,19,20 Regendach-Haube 1 W/D/H (grau, buendig Kopfband 1,97..2,05)
+    0.62f, 0.44f, 0.07f,                          // 21,22,23 Regendach-Haube 2 W/D/H (buendig gestuft, 2,05..2,12)
+    0.40f, 0.04f, 0.55f, 1.06f,                   // 24,25,26,27 Nische W/D/H/Mitten-z (dunkel, Rueck buendig Saeulenfront)
+    0.26f, 0.03f, 0.22f, 1.12f,                   // 28,29,30,31 Tastenfeld W/D/H/Mitten-z (hellgrau, Rueck buendig Nischenfront, u s. Code)
+    0.09f, 0.05f, 0.44f, -0.13f, 1.06f,           // 32,33,34,35,36 Hoerer W/D/H/u-Versatz/Mitten-z (schwarz, Rueck buendig Nischenfront)
+    0.04f, 0.42f, 0.95f, 1.03f,                   // 37,38,39,40 Windschutz W(u)/D(v)/H/Mitten-z (blaugrau, Innenflaece buendig Saeulenseite)
+    0.04f, 0.04f, 0.03f,                          // 41,42,43 TEL-Staffel/Pixelmass/-Dicke (text675Box, Stack-Text)
+    136.0f, -261.0f, 0.0f,                        // 44,45,46 tor750 Mitte x/y, Yaw (Sued-Zugang, Durchgang N-S)
+    0.70f, 0.70f, 0.18f,                          // 47,48,49 Sockel W/D/H (Sandstein dunkel, z=0)
+    0.55f, 0.55f, 1.15f,                          // 50,51,52 Pfeiler W/D/H (Sandstein, buendig Sockel 0,18..1,33)
+    0.72f, 0.72f, 0.10f,                          // 53,54,55 Deckplatte W/D/H (buendig Pfeiler, 1,33..1,43, Ueberstand)
+    0.30f, 0.30f, 0.12f,                          // 56,57,58 Kugel unten W/D/H (buendig Deckplatte, 1,43..1,55)
+    0.38f, 0.38f, 0.16f,                          // 59,60,61 Kugel Mitte W/D/H (buendig, 1,55..1,71)
+    0.30f, 0.30f, 0.12f,                          // 62,63,64 Kugel oben W/D/H (buendig, 1,71..1,83)
+    1.60f,                                         // 65 Passage-Halbweite (Innenflaeche, Durchgang 3,20 m)
+    1.10f, 0.06f, 0.08f,                          // 66,67,68 Ziergitter-Holm W/D/H (anthrazit, buendig Pfeiler-Aussenflaeche)
+    1.18f, 0.28f,                                 // 69,70 Oberholm-/Unterholm-Mitten-z (1,14..1,22 bzw. 0,24..0,32)
+    0.05f, 0.05f, 0.82f, 0.73f, 0.525f,           // 71,72,73,74,75 Gitterstab W/D/H/Mitten-z/u-Versatz ab Fluegelmitte (buendig Holme)
+    -113.0f, 150.0f, 0.7854f,                     // 76,77,78 raufe750 Mitte x/y, Yaw (Nordwest-Weide, Front -v SO)
+    1.05f, 0.45f, 0.12f, 1.95f,                   // 79,80,81,82 Pfosten u-/v-Versatz/W(=D)/H (dunkles Holz, z=0..1,95)
+    2.60f, 1.30f, 0.08f,                          // 83,84,85 Satteldach Stufe 1 W/D/H (buendig Pfostenoberkanten 1,95..2,03)
+    0.85f, 0.08f,                                 // 86,87 Satteldach Stufe 2 D/H (buendig, 2,03..2,11, W wie 83)
+    2.64f, 0.16f, 0.07f,                          // 88,89,90 Firstbalken W/D/H (buendig Stufe 2, 2,11..2,18)
+    2.30f, 0.78f, 0.06f,                          // 91,92,93 Trog-Boden W/D/H (Holz, 0,49..0,55, Oberkante buendig Seitenbrett-Unterkante)
+    0.42f, 0.06f, 0.76f, 0.36f,                   // 94,95,96,97 Seitenbrett H/D/Mitten-z/v-Versatz (0,55..0,97, buendig Trog-Boden)
+    2.14f, 0.66f, 0.22f,                          // 98,99,100 Heu-Fuellung unten W/D/H (goldgelb, buendig Trog-Boden 0,55..0,77)
+    1.90f, 0.50f, 0.18f,                          // 101,102,103 Heu-Fuellung oben W/D/H (buendig, 0,77..0,95)
+    0.08f, 0.95f, 0.05f, 0.75f,                   // 104,105,106,107 Querlatte W(u)/D(v)/H/u-Schritt (buendig Seitenbrett-Oberkanten 0,97..1,02)
+    0.08f, 0.05f,                                 // 108,109 Laengslatte D/H (Mittels-Latte, buendig Querlatten 1,02..1,07, W wie 91)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 110..117 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 118..127 Reserve
+};
+
 // ---- 749 V109/V110 DORF-TRADITION & HOFSTAND HH: mai749
 // (norddeutscher Dorf-Maibaum mit gruenem Kranz-Kreuz, 4
 // haengenden Baendern, weissem Wappen-Querbalken mit 2
@@ -59633,6 +59715,122 @@ static void __attribute__((noinline)) emit734Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress734();
 }
+// 750-DRESSING: tel750 (Telefon-Stele TEL grau-magenta: Sockel
+// z=0, Saeule/Kopfband/Regendach-Hauben buendig gestuft, Nische
+// buendig Saeulenfront, Tastenfeld + Hoerer buendig Nischenfront,
+// Windschutz-Fluegel buendig Saeulenseiten, TEL via text675Box
+// yaw+Pi/side=+1 0,04 gestaffelt vor Kopfband) + tor750 (je Seite
+// Sockel/Pfeiler/Deckplatte/Kugel buendig gestuft auf z=0, 3,20 m
+// offener Durchgang, Ziergitter-Fluegel aussen buendig Pfeiler-
+// Aussenflaeche mit Ober-/Unterholm + 3 Staeben buendig) +
+// raufe750 (4 Pfosten z=0 buendig Dachstufen/First, Trog-Boden
+// buendig Pfosten, Seitenbretter buendig Trog-Boden, Heu-Fuellung
+// buendig Trog, Querlatten buendig Seitenbrett-Oberkanten,
+// Mittels-Laengslatte buendig Querlatten). ALLES opak box610
+// (+text675Box-Glyphen) in EINER Funktion dress750 mit EINER
+// Stack-Kopie t750 aus k750. Aufruf aus emit750Dressing im
+// Outdoor-Pass nach emit741Dressing (Guard strikt
+// !playerInHall() + hallOccludes478 + GS_PLAY, LAB sauber).
+static void __attribute__((noinline)) dress750() {
+    float t750[128]; memcpy(t750, (const void *)(const float *)k750, sizeof(t750));
+    RGBA dunkel750 = makeColor(52, 54, 58), grau750 = makeColor(168, 172, 180);
+    RGBA magenta750 = makeColor(198, 32, 110), haube750 = makeColor(140, 144, 150);
+    RGBA nische750 = makeColor(34, 36, 40), tasten750 = makeColor(196, 200, 204);
+    RGBA hoerer750 = makeColor(22, 22, 26), fluegel750 = makeColor(118, 128, 140);
+    RGBA weiss750 = makeColor(246, 248, 250);
+    RGBA stein750 = makeColor(150, 146, 136), steinD750 = makeColor(118, 114, 104);
+    RGBA anthra750 = makeColor(42, 44, 48);
+    RGBA holz750 = makeColor(92, 68, 42), trog750 = makeColor(116, 88, 56);
+    RGBA dach750 = makeColor(96, 78, 54), heu750 = makeColor(224, 186, 92);
+    RGBA heuHell750 = makeColor(238, 204, 112);
+    if (!cull670(t750[6], t750[7])) { // tel750: Telefon-Stele TEL grau-magenta (Dorf-Gehweg Ost, Front -v SW zur Fahrbahn)
+        float fx750 = cosf(t750[8]), fy750 = sinf(t750[8]);
+        float vx750 = -fy750, vy750 = fx750; // +v rueckwaerts (NE), Front -v (SW)
+        float cx750 = t750[6], cy750 = t750[7];
+        box610(cx750, cy750, t750[11] * t750[2], t750[9], t750[10], t750[11], dunkel750, t750[8]); // Sockel dunkelgrau (z=0)
+        box610(cx750, cy750, t750[11] + t750[14] * t750[2], t750[12], t750[13], t750[14], grau750, t750[8]); // Saeule silbergrau (buendig Sockel)
+        float kb750 = t750[11] + t750[14]; // Kopfband-Unterkante (buendig Saeulen-Oberkante)
+        float kz750 = kb750 + t750[17] * t750[2]; // Kopfband-Mitten-z
+        box610(cx750, cy750, kz750, t750[15], t750[16], t750[17], magenta750, t750[8]); // Kopfband magenta-pink
+        box610(cx750, cy750, kb750 + t750[17] + t750[20] * t750[2], t750[18], t750[19], t750[20], haube750, t750[8]); // Regendach-Haube 1 grau (buendig Kopfband)
+        box610(cx750, cy750, kb750 + t750[17] + t750[20] + t750[23] * t750[2], t750[21], t750[22], t750[23], haube750, t750[8]); // Regendach-Haube 2 (buendig gestuft)
+        float nv750 = t750[13] * t750[2] + t750[25] * t750[2]; // Nische-Mitte |v| (Rueck buendig Saeulenfront)
+        box610(cx750 - vx750 * nv750, cy750 - vy750 * nv750, t750[27], t750[24], t750[25], t750[26], nische750, t750[8]); // Hoerer-/Tasten-Nische dunkel
+        float tv750 = nv750 + t750[25] * t750[2] + t750[29] * t750[2]; // Tastenfeld-Mitte |v| (Rueck buendig Nischenfront)
+        float tu750 = t750[24] * t750[2] - t750[28] * t750[2]; // Tastenfeld-Mitte u (rechte Nischenhaelfte, buendig)
+        box610(cx750 + fx750 * tu750 - vx750 * tv750, cy750 + fy750 * tu750 - vy750 * tv750, t750[31], t750[28], t750[29], t750[30], tasten750, t750[8]); // Tastenfeld hellgrau
+        float hv750 = nv750 + t750[25] * t750[2] + t750[33] * t750[2]; // Hoerer-Mitte |v| (Rueck buendig Nischenfront)
+        box610(cx750 + fx750 * t750[35] - vx750 * hv750, cy750 + fy750 * t750[35] - vy750 * hv750, t750[36], t750[32], t750[33], t750[34], hoerer750, t750[8]); // Hoerer schwarz (linke Nischenhaelfte)
+        for (int s750 = -1; s750 <= 1; s750 += 2) { // Windschutz-Fluegel seitlich blaugrau (buendig Saeulenseiten)
+            float fs750 = (float)s750;
+            float wu750 = t750[12] * t750[2] + t750[37] * t750[2]; // Fluegel-Mitte |u| (Innenflaeche buendig Saeulenseite)
+            float wv750 = t750[38] * t750[2] - t750[13] * t750[2]; // Fluegel-Mitte v (Front buendig Saeulenfront-Ebene)
+            box610(cx750 + fx750 * fs750 * wu750 + vx750 * wv750, cy750 + fy750 * fs750 * wu750 + vy750 * wv750, t750[40], t750[37], t750[38], t750[39], fluegel750, t750[8]); // Windschutz-Fluegel
+        }
+        char tel750Text[4]; // TEL als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        tel750Text[0] = 'T'; tel750Text[1] = 'E'; tel750Text[2] = 'L'; tel750Text[3] = 0;
+        text675Box(cx750, cy750, kz750, t750[8] + t750[4], t750[1], tel750Text, t750[42], t750[16] * t750[2] + t750[41] + t750[43] * t750[2], t750[43], weiss750); // TEL-Schrift weiss ungespiegelt (yaw+Pi/side=+1, 0,04 gestaffelt vor Kopfband)
+    }
+    if (!cull670(t750[44], t750[45])) { // tor750: gemauerte Kirchplatz-Pfeiler + Ziergitter (Sued-Zugang, Durchgang N-S offen)
+        float fx750 = cosf(t750[46]), fy750 = sinf(t750[46]);
+        float vx750 = -fy750, vy750 = fx750; // +v nordwaerts durch den Durchgang, Front -v suedlich
+        float cx750 = t750[44], cy750 = t750[45];
+        float pu750 = t750[65] + t750[50] * t750[2]; // Pfeiler-Mitte |u| (Innenflaeche = Passage-Halbweite)
+        float wu750 = pu750 + t750[50] * t750[2] + t750[66] * t750[2]; // Gitterfluegel-Mitte |u| (Innenende buendig Pfeiler-Aussenflaeche)
+        for (int s750 = -1; s750 <= 1; s750 += 2) { // 2 Torpfeiler + je 1 Ziergitter-Fluegel aussen
+            float fs750 = (float)s750;
+            float px750 = cx750 + fx750 * fs750 * pu750, py750 = cy750 + fy750 * fs750 * pu750;
+            box610(px750, py750, t750[49] * t750[2], t750[47], t750[48], t750[49], steinD750, t750[46]); // Sockel Sandstein dunkel (z=0)
+            box610(px750, py750, t750[49] + t750[52] * t750[2], t750[50], t750[51], t750[52], stein750, t750[46]); // Pfeilerkoerper Sandstein (buendig Sockel)
+            float dz750 = t750[49] + t750[52] + t750[55] * t750[2]; // Deckplatten-Mitten-z
+            box610(px750, py750, dz750, t750[53], t750[54], t750[55], steinD750, t750[46]); // Deckplatte dunkel (buendig Pfeiler, Ueberstand)
+            float uz750 = t750[49] + t750[52] + t750[55]; // Kugel-Unterkante (buendig Deckplatte)
+            box610(px750, py750, uz750 + t750[58] * t750[2], t750[56], t750[57], t750[58], stein750, t750[46]); // Steinkugel unten (buendig)
+            box610(px750, py750, uz750 + t750[58] + t750[61] * t750[2], t750[59], t750[60], t750[61], stein750, t750[46]); // Steinkugel Mitte (buendig)
+            box610(px750, py750, uz750 + t750[58] + t750[61] + t750[64] * t750[2], t750[62], t750[63], t750[64], stein750, t750[46]); // Steinkugel oben (buendig)
+            float gx750 = cx750 + fx750 * fs750 * wu750, gy750 = cy750 + fy750 * fs750 * wu750;
+            box610(gx750, gy750, t750[69], t750[66], t750[67], t750[68], anthra750, t750[46]); // Ziergitter-Oberholm anthrazit (buendig Pfeiler-Aussenflaeche)
+            box610(gx750, gy750, t750[70], t750[66], t750[67], t750[68], anthra750, t750[46]); // Ziergitter-Unterholm anthrazit
+            for (int i750 = 0; i750 < 3; i750++) { // 3 senkrechte Gitterstaebe je Fluegel (buendig Holme)
+                float iu750 = (i750 == 0) ? -t750[75] : (((i750 == 2) ? t750[75] : t750[0]));
+                box610(gx750 + fx750 * fs750 * iu750, gy750 + fy750 * fs750 * iu750, t750[74], t750[71], t750[72], t750[73], anthra750, t750[46]); // Gitterstab anthrazit
+            }
+        }
+    }
+    if (!cull670(t750[76], t750[77])) { // raufe750: ueberdachte Holz-Heuraufe mit Heu (Nordwest-Weide, Front -v SO)
+        float fx750 = cosf(t750[78]), fy750 = sinf(t750[78]);
+        float vx750 = -fy750, vy750 = fx750; // +v rueckwaerts (NW), Front -v (SO)
+        float cx750 = t750[76], cy750 = t750[77];
+        for (int s750 = -1; s750 <= 1; s750 += 2) { // 4 dunkle Holzpfosten (z=0, Oberkanten buendig Dach Stufe 1)
+            for (int r750 = -1; r750 <= 1; r750 += 2) {
+                float fs750 = (float)s750, fr750 = (float)r750;
+                box610(cx750 + fx750 * fs750 * t750[79] + vx750 * fr750 * t750[80], cy750 + fy750 * fs750 * t750[79] + vy750 * fr750 * t750[80], t750[82] * t750[2], t750[81], t750[81], t750[82], holz750, t750[78]); // Pfosten dunkles Holz
+            }
+        }
+        box610(cx750, cy750, t750[82] + t750[85] * t750[2], t750[83], t750[84], t750[85], dach750, t750[78]); // Satteldach Stufe 1 (buendig Pfostenoberkanten)
+        box610(cx750, cy750, t750[82] + t750[85] + t750[87] * t750[2], t750[83], t750[86], t750[87], dach750, t750[78]); // Satteldach Stufe 2 (buendig gestuft)
+        box610(cx750, cy750, t750[82] + t750[85] + t750[87] + t750[90] * t750[2], t750[88], t750[89], t750[90], holz750, t750[78]); // Firstbalken dunkles Holz (buendig Stufe 2)
+        float bz750 = t750[96] - t750[94] * t750[2] - t750[93] * t750[2]; // Trog-Boden-Mitten-z (Oberkante buendig Seitenbrett-Unterkante)
+        box610(cx750, cy750, bz750, t750[91], t750[92], t750[93], trog750, t750[78]); // Trog-Boden Holz auf 0,55 m (buendig Pfosten)
+        for (int s750 = -1; s750 <= 1; s750 += 2) { // 2 Seitenbretter des Troges (buendig Trog-Boden/Pfosten)
+            float fs750 = (float)s750;
+            box610(cx750 + vx750 * fs750 * t750[97], cy750 + vy750 * fs750 * t750[97], t750[96], t750[91], t750[95], t750[94], trog750, t750[78]); // Seitenbrett Holz
+        }
+        float hz750 = t750[96] - t750[94] * t750[2]; // Heu-Unterkante (buendig Trog-Boden-Oberkante 0,55)
+        box610(cx750, cy750, hz750 + t750[100] * t750[2], t750[98], t750[99], t750[100], heu750, t750[78]); // Heu-Fuellung unten goldgelb
+        box610(cx750, cy750, hz750 + t750[100] + t750[103] * t750[2], t750[101], t750[102], t750[103], heuHell750, t750[78]); // Heu-Fuellung oben hellgold (buendig)
+        for (int i750 = 0; i750 < 3; i750++) { // 3 Querlatten der Heuraufe (buendig Seitenbrett-Oberkanten, Enden aufliegend)
+            float iu750 = (i750 == 0) ? -t750[107] : (((i750 == 2) ? t750[107] : t750[0]));
+            box610(cx750 + fx750 * iu750, cy750 + fy750 * iu750, t750[96] + t750[94] * t750[2] + t750[106] * t750[2], t750[104], t750[105], t750[106], holz750, t750[78]); // Querlatte dunkles Holz
+        }
+        box610(cx750, cy750, t750[96] + t750[94] * t750[2] + t750[106] + t750[109] * t750[2], t750[91], t750[108], t750[109], holz750, t750[78]); // Mittels-Laengslatte (buendig Querlatten)
+    }
+}
+static void __attribute__((noinline)) emit750Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress750();
+}
+
 // 741-DRESSING: heu741 (3er-Stroh-Rundballen-Pyramide Ostfeld:
 // je Ballen 5 gestufte Schichten Oktogon + Endkappe/Nabe je
 // Stirnseite; 2 unten buendig z=0 nebeneinander, 1 buendig
@@ -63405,6 +63603,7 @@ s_figTex548 = 0; // 548
     emit741Dressing(); // 741 heu741/luft741/gem741 opak (box610, Outdoor-Pass)
     emit748Dressing(); // 748 ort748/wagen748/ruh748 opak (box610, Outdoor-Pass)
     emit749Dressing(); // 749 mai749/hof749/rast749 opak (box610, Outdoor-Pass)
+    emit750Dressing(); // 750 tel750/tor750/raufe750 opak (box610, Outdoor-Pass)
     emit740Dressing(); // 740 baeck740/lab740/jagd740 opak (box610, Outdoor-Pass)
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
