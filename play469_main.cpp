@@ -6067,6 +6067,68 @@ static volatile float k721[128] __attribute__((section(".data"))) = {
     1.00f, 0.44f,                           // 120,121 backbox721-Kollision W/D
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,      // 122..127 Reserve
 };
+// ---- 727 V107 DORF-DETAILS L: wagen727 (Einkaufswagen-Unterstand am
+// Markt-Parkplatz (-0.5,22) [Fix A]: 4 Stahlpfosten z=0, buendig gestuftes Dach,
+// Seiten-Fuehrungsschienen, 4 ineinander geschobene Wagen mit roten
+// Griffen) + ramm727 (2 gelb-schwarze U-Buegel [Fix B] nur an den
+// schmalen Enden der Zapfsaeulen-Insel (west 17,18 / ost 23,20), je
+// 2 Pfosten z=0 nur im Nordband + oberer Querbuegel, Spur 100% frei) +
+// kuebel727 (4 Granit-Pflanzkuebel [Fix C] an freien Dorfplatz-Ecken
+// um den Brunnen k617[4/5] (-5,-21,5), Zentren k727[59..66]). Alle
+// neuen Floats in EINER .data-Tabelle k727 (GP-Schonung wie 686/726),
+// 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen Globals mit
+// Init. Alles opak box610 im Outdoor-Pass nach emit721Dressing,
+// strikt !playerInHall() + hallOccludes478-Guard, bodengegruendet z=0,
+// Staffelungen bueendig (0 mm Luftspalt) bzw. >=0,04 m Abstand.
+// Geometrie-Beweise s. arbeit\727\validate727.py.
+static volatile float k727[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m)
+    -0.5f, 22.0f,              // 4,5 wagen727 Mitte x/y (Fix A: freie Flaeche NOe Markt-Parkplatz, >=9,3m zu allem)
+    1.55f, 0.75f, 0.045f,      // 6..8 Pfosten u/v-Versatz, Halbe
+    1.15f, 1.15f,              // 9,10 Pfosten Mitten-z/Halbe z (0..2,30)
+    0.12f, 0.03f, 0.03f,       // 11..13 Fussplatte Halbe/Mitten-z/Halbe z (z=0)
+    1.70f, 0.90f, 2.33f,       // 14..16 Dach1 Halbe x/y/Mitten-z (2,30..2,38, buendig auf Pfosten)
+    0.04f,                     // 17 Dach Halbe z (alle 3 Stufen buendig gestapelt)
+    1.50f, 0.70f, 2.40f,       // 18..20 Dach2 Halbe x/y/Mitten-z (2,38..2,46)
+    1.30f, 0.50f, 2.47f,       // 21..23 Dach3 Halbe x/y/Mitten-z (2,46..2,54)
+    1.55f, 0.55f, 1.05f,       // 24..26 Fuehrungsschiene Halbe x/Mitten-z unten/oben (Laengsseiten)
+    0.03f,                     // 27 Schiene Halbe v/z
+    -0.45f, 0.30f,             // 28,29 Wagen0-Mittenversatz x/Nest-Schritt x
+    0.42f, 0.24f, 0.03f,       // 30..32 Wagen Rahmen-Seitenschiene Halbe x/y-Versatz(laufend)/Halbe
+    0.18f,                     // 33 Rahmen-Seitenschiene Mitten-z
+    0.05f, 0.05f,              // 34,35 Rad Halbe/Mitten-z (z=0)
+    0.36f, 0.20f,              // 36,37 Rad x-/y-Versatz
+    0.13f,                     // 38 Achsbalken Mitten-z (0,10..0,16, beruehrt Radoberkante)
+    0.40f, 0.025f, 0.25f, 0.45f, // 39..42 Korb-Boden Halbe x/Halbe z/Halbe y/Mitten-z
+    0.92f, 0.68f, 0.015f,      // 43..45 Korb-Rand/Mittelstab Mitten-z oben/unten, Halbe
+    0.69f, 0.225f,             // 46,47 Korb-Eckpfosten Mitten-z/Halbe z (0,465..0,915, 1cm Uebergriff)
+    0.98f, 0.035f, 0.28f, 0.03f, // 48..51 Griff Mitten-z/Halbe z/Halbe y/Halbe x (rot, hinten)
+    0.48f,                     // 52 Griff x-Versatz (hinten, -x)
+    0.95f, 0.05f, 0.44f, 0.02f, // 53..56 Griffstuetze Mitten-z/Halbe x+z/x-Versatz hinten/Halbe y
+    -0.19f,                    // 57 Bluete2 y-Versatz
+    0.02f, 0.0f, -16.2f, 3.3f, -9.9f, -0.6f, -25.3f, -10.9f, // 58 Nest-y, 59..66 kuebel727 Mitten N/O/S/W x/y (Fix C freie Ecken)
+    -15.6f, -0.10f, -0.11f, -0.15f, 0.0f, -0.12f, 0.09f, // 66 Kuebel-W-Mitte y, 67..72 Busch2-Versatz N/O/S (zum Brunnen)
+    0.11f, -0.10f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 73,74 Busch2-Versatz W x/y, 75..80 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 81..85 Reserve
+    17.18f, 23.20f, 21.35f,    // 86,87 ramm727 Buegel-Mitten x west/ost (Inselenden, Fix B), 88 Cull-y Pumpenreihe
+    21.02f,                    // 89 Pfosten sued y (nur Nordband: Tankspur y<20,99 frei, Limousine clippt nicht)
+    21.42f, 21.22f,            // 90 Pfosten nord y (vor Wandvorsprung 21,475), 91 Querbuegel Mitte-y
+    0.03f, 0.45f, 0.45f,       // 92..94 Pfosten Halbe/Mitten-z/Halbe z (0..0,90)
+    0.0f, 0.23f, 0.80f, 0.045f, // 95 Reserve (alt Querbuegel-Mitte), 96 Querbuegel Halbe y (Spanne 0,46 <= Sockel 0,80), 97,98 Mitten-z/Halbe z+x
+    2.55f,                     // 99 Reserve (alt Kardinal-Abstand 2,55; Fix C: Zentren s. K[59..66])
+    0.42f, 0.09f, 0.09f,       // 100..102 Sockel Halbe/Mitten-z/Halbe z (z=0, 0..0,18)
+    0.38f, 0.38f, 0.20f,       // 103..105 Koerper Halbe/Mitten-z/Halbe z (0,18..0,58, buendig auf Sockel)
+    0.35f, 0.61f, 0.03f,       // 106..108 Erde Halbe/Mitten-z/Halbe z (0,58..0,64)
+    0.63f, 0.05f, 0.035f,      // 109..111 Randbalken Mitten-z/Halbe z/Halbe Breite (0,58..0,68)
+    0.385f,                    // 112 Randbalken Mittenversatz (Erde 0,35 + Halbe Breite)
+    0.83f, 0.19f, 0.31f,       // 113..115 Busch1 Mitten-z/Halbe z/Halbe x+y (0,64..1,02 auf Erde)
+    1.12f, 0.10f, 0.20f,       // 116..118 Busch2 Mitten-z/Halbe z/Halbe (1,02..1,22 buendig auf Busch1)
+    0.16f,                     // 119 Busch2 Versatz zum Brunnen hin
+    0.03f, 1.03f,              // 120,121 Bluete Halbe/Mitten-z (in Busch1-Oberkante eingetaucht)
+    0.06f,                     // 122 Blueten-Versatz je Kuebelindex
+    0.18f, 0.10f, -0.14f, 0.16f, // 123..126 Bluete0/1 x/y-Versatz
+    0.02f                      // 127 Bluete2 x-Versatz
+};
 // ---- 728 V107 VISUAL-POLISH M: FIX1 Saegezahn-Giebel (drawGable-Fuellung
 // bis zum P49-Streifenprofil, Ebene 4 cm vor dem Streifenende - die
 // Giebeldreiecke lagen unter dem gestuften Dachprofil, orange Streifenenden
@@ -57526,6 +57588,120 @@ static void __attribute__((noinline)) emit721Dressing() {
     insekt721Dress();
     backbox721Dress();
 }
+// 727-DRESSING: wagen727 (Stahlpfosten-Unterstand mit buendig gestuftem
+// Dach + Fuehrungsschienen + 4 genesteten Einkaufswagen: Drahtkorb aus
+// Boden/Rand/Mittelstaeben/Eckpfosten hellgrau, rote Griffe hinten,
+// Raeder z=0) + ramm727 (gelbe Pfosten + schwarzer Querbuegel exakt
+// 0,04 m vor jeder Zapfsaeulen-Stirnflaeche, Sued-Durchfahrt frei) +
+// kuebel727 (Granit-Kuebel: dunkler Sockel z=0, grauer Koerper, Erde,
+// Randbalken buendig, dunkelgruener Busch + kleine Naturblueten) -
+// ALLES als box610 im opaken Outdoor-Pass (normales Z-Test/Z-Write,
+// 0 X-Ray). Strikt !playerInHall() im emit727Dressing-Guard.
+// EE-Budget: Direktzugriffe k727[] wie 726 (keine Lokalkopien, keine
+// neuen Float-Literale ausserhalb der Tabelle).
+static void __attribute__((noinline)) box727H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+// wagen727: Einkaufswagen-Unterstand (-0.5,22) auf freier Flaeche NOe des Markt-Parkplatzes (Fix A).
+static void __attribute__((noinline)) wagen727Dress() {
+    float cx727 = k727[4], cy727 = k727[5];
+    float dx727 = cx727 - viewEye[0], dy727 = cy727 - viewEye[1];
+    if (dx727 * dx727 + dy727 * dy727 > k727[3]) return;
+    for (int sx727 = -1; sx727 <= 1; sx727 += 2) {
+        float fs727 = (float)sx727;
+        for (int sy727 = -1; sy727 <= 1; sy727 += 2) {
+            float fy727 = (float)sy727;
+            float px727 = cx727 + fs727 * k727[6], py727 = cy727 + fy727 * k727[7];
+            box727H(px727, py727, k727[12], k727[11], k727[11], k727[13], 88, 90, 94, k727[0], 0); // Fussplatte (z=0)
+            box727H(px727, py727, k727[9], k727[8], k727[8], k727[10], 52, 54, 58, k727[0], 0); // Pfosten anthrazit (z=0)
+        }
+    }
+    box727H(cx727, cy727, k727[16], k727[14], k727[15], k727[17], 70, 76, 82, k727[0], 0); // Dach1 buendig auf Pfosten (2,30)
+    box727H(cx727, cy727, k727[20], k727[18], k727[19], k727[17], 96, 102, 108, k727[0], 0); // Dach2 buendig (2,38)
+    box727H(cx727, cy727, k727[23], k727[21], k727[22], k727[17], 64, 68, 74, k727[0], 0); // Dach3 buendig (2,46)
+    for (int sy727 = -1; sy727 <= 1; sy727 += 2) {
+        float fy727 = (float)sy727;
+        box727H(cx727, cy727 + fy727 * k727[7], k727[25], k727[24], k727[27], k727[27], 120, 126, 132, k727[0], 0); // Fuehrungsschiene unten
+        box727H(cx727, cy727 + fy727 * k727[7], k727[26], k727[24], k727[27], k727[27], 120, 126, 132, k727[0], 0); // Fuehrungsschiene oben
+    }
+    for (int ci727 = 0; ci727 < 4; ci727++) {
+        float ccx727 = cx727 + k727[28] + (float)ci727 * k727[29];
+        float ccy727 = cy727 + ((float)ci727 - k727[1]) * k727[58]; // Nest-y-Versatz (keine koplanaren Flaechen)
+        for (int ss727 = -1; ss727 <= 1; ss727 += 2) {
+            float fs727 = (float)ss727;
+            box727H(ccx727, ccy727 + fs727 * k727[31], k727[33], k727[30], k727[32], k727[32], 150, 155, 160, k727[0], 0); // Rahmen-Seitenschiene
+            box727H(ccx727 + fs727 * k727[36], ccy727, k727[38], k727[32], k727[41], k727[32], 150, 155, 160, k727[0], 0); // Achsbalken
+            for (int sw727 = -1; sw727 <= 1; sw727 += 2) {
+                float fw727 = (float)sw727;
+                box727H(ccx727 + fs727 * k727[36], ccy727 + fw727 * k727[37], k727[35], k727[34], k727[34], k727[34], 35, 35, 38, k727[0], 0); // Rad (z=0)
+                box727H(ccx727 + fs727 * k727[36], ccy727 + fw727 * k727[31], (k727[33] + k727[42]) * k727[2], k727[32], k727[32], (k727[42] - k727[33]) * k727[2] + k727[40], 150, 155, 160, k727[0], 0); // Korb-Stuetzbein Rahmen->Boden
+            }
+            box727H(ccx727 + fs727 * k727[39], ccy727 + k727[41], k727[46], k727[45], k727[45], k727[47], 205, 210, 215, k727[0], 0); // Korb-Eckpfosten nord
+            box727H(ccx727 + fs727 * k727[39], ccy727 - k727[41], k727[46], k727[45], k727[45], k727[47], 205, 210, 215, k727[0], 0); // Korb-Eckpfosten sued
+            box727H(ccx727 + fs727 * k727[39], ccy727 + k727[41], k727[43], k727[45], k727[41], k727[45], 205, 210, 215, k727[0], 0); // Korb-Rand oben nord
+            box727H(ccx727 + fs727 * k727[39], ccy727 - k727[41], k727[43], k727[45], k727[41], k727[45], 205, 210, 215, k727[0], 0); // Korb-Rand oben sued
+            box727H(ccx727 + fs727 * k727[39], ccy727 + k727[41], k727[44], k727[45], k727[41], k727[45], 205, 210, 215, k727[0], 0); // Korb-Mittelstab nord
+            box727H(ccx727 + fs727 * k727[39], ccy727 - k727[41], k727[44], k727[45], k727[41], k727[45], 205, 210, 215, k727[0], 0); // Korb-Mittelstab sued
+        }
+        box727H(ccx727, ccy727, k727[42], k727[39], k727[41], k727[40], 215, 220, 225, k727[0], 0); // Korb-Boden hellgrau
+        for (int se727 = -1; se727 <= 1; se727 += 2) {
+            float fe727 = (float)se727;
+            box727H(ccx727 + fe727 * k727[39], ccy727, k727[43], k727[45], k727[41], k727[45], 205, 210, 215, k727[0], 0); // Korb-Rand oben Stirn
+            box727H(ccx727 + fe727 * k727[39], ccy727, k727[44], k727[45], k727[41], k727[45], 205, 210, 215, k727[0], 0); // Korb-Mittelstab Stirn
+        }
+        for (int sh727 = -1; sh727 <= 1; sh727 += 2) {
+            float fh727 = (float)sh727;
+            box727H(ccx727 - k727[55], ccy727 + fh727 * k727[31], k727[53], k727[54], k727[56], k727[54], 199, 25, 38, k727[0], 0); // Griffstuetze rot
+        }
+        box727H(ccx727 - k727[52], ccy727, k727[48], k727[51], k727[50], k727[49], 199, 25, 38, k727[0], 0); // Schiebegriff rot hinten
+    }
+}
+// ramm727: 2 U-Buegel an den schmalen Inselenden (Fix B, Limousine frei).
+static void __attribute__((noinline)) ramm727Dress() {
+    float dx727 = k727[86] - viewEye[0], dy727 = k727[88] - viewEye[1];
+    if (dx727 * dx727 + dy727 * dy727 > k727[3]) return;
+    for (int pi727 = 0; pi727 < 2; pi727++) {
+        float bx727 = pi727 ? k727[87] : k727[86]; // Fix B: nur die zwei schmalen Inselenden (west/ost), Tankspur frei
+        box727H(bx727, k727[89], k727[93], k727[92], k727[92], k727[94], 245, 190, 30, k727[0], 0); // Pfosten sued gelb (z=0, nur Nordband)
+        box727H(bx727, k727[90], k727[93], k727[92], k727[92], k727[94], 245, 190, 30, k727[0], 0); // Pfosten nord gelb (z=0, vor Wandvorsprung)
+        box727H(bx727, k727[91], k727[97], k727[92], k727[96], k727[98], 35, 35, 38, k727[0], 0); // Querbuegel schwarz buendig (Enden = Pfosten-Aussenflaechen)
+    }
+}
+// kuebel727: 4 Granit-Pflanzkuebel an freien Ecken um den Dorfplatz-Brunnen (Fix C).
+static void __attribute__((noinline)) kuebel727Dress() {
+    float bx727 = k617[4], by727 = k617[5];
+    float dx727 = bx727 - viewEye[0], dy727 = by727 - viewEye[1];
+    if (dx727 * dx727 + dy727 * dy727 > k727[3]) return;
+    for (int qi727 = 0; qi727 < 4; qi727++) {
+        float cx727 = k727[59 + qi727 * 2], cy727 = k727[60 + qi727 * 2]; // Fix C: freie Dorfplatz-Ecken (Validator s. validate727.py)
+        box727H(cx727, cy727, k727[101], k727[100], k727[100], k727[102], 58, 56, 54, k727[0], 0); // Sockel dunkler Granit (z=0)
+        box727H(cx727, cy727, k727[104], k727[103], k727[103], k727[105], 128, 126, 120, k727[0], 0); // Koerper grauer Granit
+        box727H(cx727, cy727, k727[107], k727[106], k727[106], k727[108], 74, 58, 40, k727[0], 0); // Erde
+        for (int ss727 = -1; ss727 <= 1; ss727 += 2) {
+            float fs727 = (float)ss727;
+            box727H(cx727, cy727 + fs727 * k727[112], k727[109], k727[100], k727[111], k727[110], 96, 94, 90, k727[0], 0); // Randbalken nord/sued
+            box727H(cx727 + fs727 * k727[112], cy727, k727[109], k727[111], k727[106], k727[110], 96, 94, 90, k727[0], 0); // Randbalken ost/west
+        }
+        box727H(cx727, cy727, k727[113], k727[115], k727[115], k727[114], 52, 84, 48, k727[0], 0); // Busch1 auf Erde
+        box727H(cx727 + k727[67 + qi727 * 2], cy727 + k727[68 + qi727 * 2], k727[116], k727[118], k727[118], k727[117], 64, 98, 54, k727[0], 0); // Busch2 zum Brunnen versetzt (Versatz aus Tabelle)
+        for (int fi727 = 0; fi727 < 3; fi727++) {
+            float fx727 = fi727 == 0 ? k727[123] : (fi727 == 1 ? k727[125] : k727[127]);
+            float fy727 = fi727 == 0 ? k727[124] : (fi727 == 1 ? k727[126] : k727[57]);
+            int fr727 = fi727 == 0 ? 232 : (fi727 == 1 ? 208 : 238);
+            int fg727 = fi727 == 0 ? 214 : (fi727 == 1 ? 150 : 234);
+            int fb727 = fi727 == 0 ? 140 : (fi727 == 1 ? 150 : 222);
+            box727H(cx727 + fx727 + ((float)qi727 - k727[1]) * k727[122], cy727 + fy727, k727[121], k727[120], k727[120], k727[120], fr727, fg727, fb727, k727[0], 0); // Naturbluete gedeckt
+        }
+    }
+}
+// 727-GESAMT Dressing: opaker Outdoor-Pass (Aufruf nach emit721Dressing).
+static void __attribute__((noinline)) emit727Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    wagen727Dress();
+    ramm727Dress();
+    kuebel727Dress();
+}
 // 728-DRESSING: zebra728 (6 deutsche Zebrastreifen exakt zwischen den
 // beiden ueberweg719-Warnmasten an der Regerstrasse s=160, Mitten aus
 // k719-Masten, Streifenlaenge entlang der Fahrtrichtung, 0,04 m ueber
@@ -60711,6 +60887,7 @@ s_figTex548 = 0; // 548
     emit733Dressing(); // 733 spiel733/bank733/lab733 opak (box610, Outdoor-Pass)
     emit719Dressing(); // 719 ueberweg719/kaffee719/schranke719 opak (box610, Outdoor-Pass)
     emit721Dressing(); // 721 park721/insekt721/backbox721 opak (box610, Outdoor-Pass)
+    emit727Dressing(); // 727 wagen727/ramm727/kuebel727 opak (box610, Outdoor-Pass)
     emit728Dressing(); // 728 zebra728/leit728 opak (box610, Outdoor-Pass)
     tempo720Dress(); // 720 tempo720 opak (box610, Outdoor-Pass nach emit686)
     altglas720Dress(); // 720 altglas720 opak (box610, Outdoor-Pass)
