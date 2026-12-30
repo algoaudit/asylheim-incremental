@@ -5953,6 +5953,67 @@ static volatile float k726[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 117..126 Reserve
     0.0f                              // 127 Reserve
 };
+// ---- 733 V108 DORF-ATMOSPHAERE R: spiel733 (Fix A: kleine bunte
+// Kinderrutsche (Holz-Leiter mit 3 Sprossen z=0, Podest oben mit
+// seitlichem Gelaender, gestufte gelb-rote Rutschbahn + Auslauf
+// auf z=0, alles buendig verbunden) auf dem freien Ost-Rasen im
+// eingezauenten Spielplatz 634 (Mitte (-20,19), Zaun 13x8 m;
+// ersetzt die erste 733-Doppelschaukel direkt vor der emit634-
+// Schaukel (Nord y=21,3); Raster-Abstaende s. BERICHT_733.md) +
+// kleine Federwippe (schwarze Spiralsaeule
+// 5 Segmente alternierend yaw 0/pi-viertel auf Fussplatte z=0,
+// blauer Korpus, gelber Griff, roter Sitz, buendig gestapelt) auf der
+// freien Rasenflaeche im eingezauenten Spielplatz 634 +
+// Alt-Schaukel (-22,3..-17,7/21,3)) +
+// bank733 (solide Holz-Elternbank mit Blick zum Spielplatz: dunkle
+// Stahlbeine z=0 (vorn bis Sitz-Unterkante 0,44 buendig, hinten bis
+// 0,95 als Lehnenstuetzen), 3 Sitzlatten buendig auf den Beinen,
+// 2 Lehnenlatten buendig an den hinteren Bein-Nordflaechen) auf
+// freier Suedwest-Rasenflaeche am Spielplatz-Rand +
+// lab733 (2 moderne anthrazitfarbene Stahl-Pollerleuchten z=0..0,95
+// symmetrisch beidseits des gepflasterten 715-Hauptwegs (Fix B:
+// LAB-Lokal u=+-2,13, v=-26,0; 0,7 m ausserhalb der 715-
+// Bordsteine (Versatz u=+-1,19, Breite 0,18), sauber vor der
+// torampel686 (LAB-Lokal -2,0/-22,0), Richtung Kamera am
+// Wegeingang; Fussplatte/Korpus/Kragen/
+// v=-10,0 aus 715-Hauptweg/Pad abgeleitet; Fussplatte/Korpus/Kragen/
+// Lichtring buendig gestapelt, Lichtring tags hellgrau, nachts
+// nightAmt > 0,15 warm-bernstein opak glow, kein Blendband).
+// Alle neuen Floats in EINER .data-Tabelle k733 (GP-Schonung wie
+// 726/732), 0 neue .lit4-Werte ausserhalb der Tabelle, 0 neue
+// GS-Texturen, keine neuen Globals mit Init => Delta (.sdata+.sbss)
+// = 0 B. Alles opak box610 im Outdoor-Pass, strikt !playerInHall() +
+// hallOccludes478-Guard. Geometrie-Beweise s. arbeit\733\validate733.py.
+static volatile float k733[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.15f,  // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate (nightAmt > 0,15)
+    -16.0f, 19.4f,                     // 5,6 spiel733 Rutsche-Mitte x/y (Ost-Rasen im 634-Zaun, Fix A)
+    -0.70f, 0.26f, 0.045f, 1.05f,       // 7..10 Leiter-x-Versatz, Holm-y-Versatz/Halbe, Podest-Oberkante (Holme z=0)
+    -0.375f, 0.28f, 0.35f,              // 11..13 Podest x-Versatz/Halbe x/y (Westflaeche buendig Leiter-Holme)
+    0.95f, -0.16f, 0.045f,              // 14..16 Podest-Unterkante (buendig Beine/Bahn-Bord), Podestbein-x-Versatz/Halbe
+    1.40f, 1.48f, 0.04f, 0.035f,        // 17..20 Gelaender-Pfosten-Oberkante, Oberholm-Oberkante/Halbe z, Sprossen-Halbe z
+    -22.3f, 19.2f,                     // 21,22 Federwippe-Mitte x/y (West-Rasen im 634-Zaun)
+    0.25f, 0.06f, 0.11f, 0.09f,        // 23..26 Fussplatte Halbe/Oberkante, Feder-Halbe (Quadrat), Segment-Hoehe (5x, buendig ab 0,06)
+    0.51f, 0.45f, 0.20f, 0.69f,        // 27..30 Korpus Unterkante (buendig Feder-Oberkante)/Halbe x/y/Oberkante
+    -0.22f, 0.18f, 0.16f, 0.75f,       // 31..34 Sitz x-Versatz (hinten)/Halbe x/y/Oberkante (buendig Korpus-Oberkante)
+    0.03f,                             // 35 Sitz Halbe z
+    0.32f, 0.04f, 0.95f,               // 36..38 Griff-Pfosten x-Versatz/Halbe, Griff-Oberkante (Pfosten buendig Korpus->Griff)
+    0.03f, 0.25f, 0.7854f,             // 39..41 Griff Halbe z/Halbe y (quer), pi/4 (Feder-Spiral-Yaw alternierend)
+    -29.6f, 12.6f,                     // 42,43 bank733 Mitte x/y (Suedwest-Rasen am Spielplatz-Rand, Blick Nord)
+    0.9f, 0.65f, 0.04f,                // 44..46 Bank Laengen-Halbe/Bein-x-Versatz/Bein-Halbe
+    0.20f, -0.28f, 0.95f,              // 47..49 Vorderbein-y/Rueckbein-y (Lehnenstuetze)/Rueckbein-Oberkante (z=0)
+    0.44f, 0.025f, 0.07f, 0.17f,       // 50..53 Sitzlatten Unterkante (buendig Beine)/Halbe z/Halbe y/Schritt y (3x)
+    -0.215f, 0.025f, 0.68f, 0.86f,     // 54..57 Lehnenlatten y-Mitte (buendig Rueckbein-Nordflaeche)/Halbe y/Mitten-z 1/2 (2x)
+    0.055f,                            // 58 Lehnenlatte Halbe z
+    2.13f, -26.0f,                     // 59,60 lab733 Poller |u|/v (LAB-Lokal, 0,7 m ausserhalb 715-Bordsteine, vor torampel686)
+    0.15f, 0.05f, 0.09f, 0.80f,        // 61..64 Fussplatte Halbe/Oberkante, Koerper Halbe/Oberkante (buendig)
+    0.11f, 0.86f, 0.10f, 0.95f,        // 65..68 Kragen Halbe/Oberkante, Lichtring Halbe/Oberkante (buendig, z=0..0,95)
+    0.36f, 0.32f, 0.28f, 0.035f, 0.25f, 0.80f, 0.28f, 0.70f, 0.45f, 0.12f, // 69 Bank-Querlatte Unterk., 70..78 Rutsche Sprossen-z1/-Schritt/-Halbe-x, Bahn-Halbe-y, Saeule1-Oberk., Stufenlaenge, Saeulen-Oberk. 2/3, Auslauf-Oberk.
+    0.105f, 0.30f, 0.045f, -0.61f, -0.14f, 0.04f, 0.85f, 0.35f, 0.215f, 0.0f, // 79..88 Rutsche Auslauflaenge, Gelaender-y-Versatz/-Halbe, Pfosten-x 1/2, Oberholm-Halbe-y, Huelle-Halbe x/y, Sprossen-Halbe-y, Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 89..98 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 99..108 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 109..118 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,          // 119..127 Reserve
+};
 // ---- 721 V106 DORF-CHARAKTER & ALLTAG: park721 (2 klassische deutsche
 // P-Parkplatzschilder an den Westecken der Sparkassen-/Markt-Buchten,
 // Stahlmast bis Schildunterkante 1,92 m (kein Durchstoss), blaues Schild weiss gerahmt, grosses weisses P
@@ -56271,6 +56332,109 @@ static void __attribute__((noinline)) emit726Dressing() {
     zaun726Dress();
     schau726Dress();
 }
+// 733-DRESSING: spiel733 (Fix A Kinderrutsche: 2 Holz-Holme z=0..1,05
+// mit 3 Sprossen buendig zwischen den Holmen, Podest (Oberkante
+// 1,05) buendig an den Holmen, 4 Gelaender-Pfosten + 2 Oberholme
+// buendig auf dem Podest, gestufte Rutschbahn (rotes Bord 0,95 +
+// 3 gelbe Saeulen + roter Auslauf, jede Saeule z=0);
+// Federwippe: Fussplatte z=0, 5 schwarze Feder-Segmente
+// Sitze; Federwippe: Fussplatte z=0, 5 schwarze Feder-Segmente
+// buendig gestapelt (alternierend yaw 0/pi-viertel = Spiraloptik),
+// blauer Korpus buendig auf der Feder (0,51), roter Sitz buendig auf
+// dem Korpus, gelber Griff-Pfosten buendig Korpus->Griffquerstueck) +
+// bank733 (Vorderbeine z=0..0,44 buendig unter den Sitzlatten,
+// Rueckbeine/Lehnenstuetzen z=0..0,95, Sitzlatten buendig auf den
+// Beinen, Lehnenlatten buendig an den Stuetzen-Nordflaechen) +
+// lab733 (anthrazit Poller symmetrisch beidseits des 715-Hauptwegs
+// (Fix B u=+-2,13 v=-26,0, vor torampel686): Fussplatte z=0..0,05,
+// Stahlkoerper 0,05..0,80, Kragen 0,80..0,86,
+// Milchglas-Lichtring 0,86..0,95 tags hellgrau, nachts ab
+// Milchglas-Lichtring 0,86..0,95 tags hellgrau, nachts ab
+// nightAmt > 0,15 warm-bernstein opak glow - alles buendig gestapelt,
+// 0 mm Luftspalt, 0 Interpenetration).
+// ALLES als opake box610 in EINER Funktion dress733 mit EINER
+// Stack-Kopie t733 aus k733 (wie 732). Aufruf aus emit733Dressing
+// im Outdoor-Pass nach emit726Dressing (Guard strikt !playerInHall
+// + GS_PLAY + !hallOccludes478, LAB innen sauber).
+static void __attribute__((noinline)) box733H(float x, float y, float z, float hx, float hy, float hz,
+                                              int rC, int gC, int bC, float yaw, int glow) {
+    box610(x, y, z, hx + hx, hy + hy, hz + hz, makeColor(rC, gC, bC), yaw, glow); // Halbe -> Vollmasse
+}
+static void __attribute__((noinline)) dress733() {
+    float t733[128]; memcpy(t733, (const void *)(const float *)k733, sizeof(t733)); // 733: Stack-Kopie statt volatile-Reloads (wie 732)
+    int night733 = (nightAmt > t733[4]) ? 1 : 0;
+    if (!cull670(t733[5], t733[6])) { // spiel733 Kinderrutsche (Ost-Rasen im 634-Zaun, Fix A)
+        float ce733 = t733[5] + t733[11] + t733[12]; // Podest-Ostflaeche x
+        float c1733 = ce733 + t733[75] * t733[2]; // Bahn-Saeule1-Mitte x
+        float c2733 = c1733 + t733[75];
+        float c3733 = c2733 + t733[75];
+        float cr733 = c3733 + t733[75] * t733[2] + t733[79] * t733[2]; // Auslauf-Mitte x
+        for (int b733 = -1; b733 <= 1; b733 += 2) {
+            float fb733 = (float)b733;
+            box733H(t733[5] + t733[7], t733[6] + fb733 * t733[8], t733[10] * t733[2], t733[9], t733[9], t733[10] * t733[2], 122, 88, 50, t733[0], 0); // Leiterholm Holz (z=0, buendig Podest-Oberkante)
+            box733H(t733[5] + t733[15], t733[6] + fb733 * t733[8], t733[14] * t733[2], t733[16], t733[16], t733[14] * t733[2], 52, 54, 58, t733[0], 0); // Podestbein Stahl (z=0, buendig Podest-Unterkante)
+            box733H((t733[5] + t733[82] + t733[83]) * t733[2], t733[6] + fb733 * t733[80], (t733[17] + t733[18]) * t733[2], (t733[83] - t733[82]) * t733[2], t733[84], t733[19], 52, 54, 58, t733[0], 0); // Oberholm Stahl (buendig auf Pfosten-Oberkanten)
+        }
+        for (int i733 = 0; i733 < 3; i733++) {
+            box733H(t733[5] + t733[7], t733[6], t733[70] + (float)i733 * t733[71], t733[72], t733[87], t733[20], 122, 88, 50, t733[0], 0); // Sprosse Holz (buendig zwischen den Holmen)
+        }
+        box733H(t733[5] + t733[11], t733[6], (t733[14] + t733[10]) * t733[2], t733[12], t733[13], (t733[10] - t733[14]) * t733[2], 146, 110, 66, t733[0], 0); // Podest Holz (Westflaeche buendig Leiter-Holme)
+        for (int a733 = -1; a733 <= 1; a733 += 2) {
+            float fa733 = (float)a733;
+            float px733 = t733[5] + ((a733 < 0) ? t733[82] : t733[83]);
+            for (int b733 = -1; b733 <= 1; b733 += 2) {
+                float fb733 = (float)b733;
+                box733H(px733, t733[6] + fb733 * t733[80], (t733[10] + t733[17]) * t733[2], t733[81], t733[81], (t733[17] - t733[10]) * t733[2], 52, 54, 58, t733[0], 0); // Gelaender-Pfosten Stahl (buendig auf Podest)
+            }
+        }
+        box733H(c1733, t733[6], (t733[74] + t733[14]) * t733[2], t733[75] * t733[2], t733[73], (t733[14] - t733[74]) * t733[2], 204, 44, 36, t733[0], 0); // Bahn-Bord rot (buendig Podest-Ostflaeche + Saeule1-Oberkante)
+        box733H(c1733, t733[6], t733[74] * t733[2], t733[75] * t733[2], t733[73], t733[74] * t733[2], 244, 190, 40, t733[0], 0); // Bahn-Saeule1 gelb (z=0)
+        box733H(c2733, t733[6], t733[76] * t733[2], t733[75] * t733[2], t733[73], t733[76] * t733[2], 244, 190, 40, t733[0], 0); // Bahn-Saeule2 gelb (z=0, buendig an Saeule1)
+        box733H(c3733, t733[6], t733[77] * t733[2], t733[75] * t733[2], t733[73], t733[77] * t733[2], 244, 190, 40, t733[0], 0); // Bahn-Saeule3 gelb (z=0, buendig an Saeule2)
+        box733H(cr733, t733[6], t733[78] * t733[2], t733[79] * t733[2], t733[73], t733[78] * t733[2], 204, 44, 36, t733[0], 0); // Auslauf rot (z=0, buendig an Saeule3)
+    }
+    if (!cull670(t733[21], t733[22])) { // spiel733 Federwippe (West-Rasen im 634-Zaun)
+        box733H(t733[21], t733[22], t733[24] * t733[2], t733[23], t733[23], t733[24] * t733[2], 30, 30, 32, t733[0], 0); // Fussplatte schwarz (z=0)
+        for (int i733 = 0; i733 < 5; i733++) {
+            float sz733 = t733[24] + ((float)i733 + t733[2]) * t733[26];
+            box733H(t733[21], t733[22], sz733, t733[25], t733[25], t733[26] * t733[2], 30, 30, 32, (i733 % 2) ? t733[41] : t733[0], 0); // Feder-Segment schwarz (Spiral-Yaw alternierend, buendig gestapelt)
+        }
+        box733H(t733[21], t733[22], (t733[27] + t733[30]) * t733[2], t733[28], t733[29], (t733[30] - t733[27]) * t733[2], 40, 90, 200, t733[0], 0); // Korpus blau (Unterkante buendig Feder-Oberkante 0,51)
+        box733H(t733[21] + t733[31], t733[22], t733[34] - t733[35], t733[32], t733[33], t733[35], 204, 44, 36, t733[0], 0); // Sitz rot (Unterkante buendig Korpus-Oberkante)
+        box733H(t733[21] + t733[36], t733[22], (t733[30] + t733[38]) * t733[2] - t733[39], t733[37], t733[37], (t733[38] - t733[30]) * t733[2] - t733[39], 244, 190, 40, t733[0], 0); // Griff-Pfosten gelb (buendig Korpus->Griff-Unterkante)
+        box733H(t733[21] + t733[36], t733[22], t733[38] - t733[39], t733[37], t733[40], t733[39], 244, 190, 40, t733[0], 0); // Griffquerstueck gelb (Unterkante buendig Pfosten-Oberkante)
+    }
+    if (!cull670(t733[42], t733[43])) { // bank733 Elternbank (Suedwest-Rasen, Blick Nord zum Spielplatz)
+        for (int a733 = -1; a733 <= 1; a733 += 2) {
+            float fa733 = (float)a733;
+            box733H(t733[42] + fa733 * t733[45], t733[43] + t733[47], t733[50] * t733[2], t733[46], t733[46], t733[50] * t733[2], 52, 54, 58, t733[0], 0); // Vorderbein Stahl (z=0, buendig Sitzlatten-Unterkante)
+            box733H(t733[42] + fa733 * t733[45], t733[43] + t733[48], t733[49] * t733[2], t733[46], t733[46], t733[49] * t733[2], 52, 54, 58, t733[0], 0); // Rueckbein/Lehnenstuetze Stahl (z=0)
+            box733H(t733[42] + fa733 * t733[45], t733[43] + (t733[47] + t733[48]) * t733[2], (t733[69] + t733[50]) * t733[2], t733[46], (t733[47] - t733[48]) * t733[2] - t733[46], (t733[50] - t733[69]) * t733[2], 52, 54, 58, t733[0], 0); // Querlatte Stahl (buendig zwischen Vorder-/Rueckbein, traegt die Sitzlatten)
+        }
+        for (int i733 = -1; i733 <= 1; i733++) {
+            float fi733 = (float)i733;
+            box733H(t733[42], t733[43] + fi733 * t733[53], t733[50] + t733[51], t733[44], t733[52], t733[51], 168, 124, 78, t733[0], 0); // Sitzlatte Holz (buendig auf den Beinen)
+        }
+        box733H(t733[42], t733[43] + t733[54], t733[56], t733[44], t733[55], t733[58], 168, 124, 78, t733[0], 0); // Lehnenlatte 1 Holz (buendig an Stuetzen-Nordflaechen)
+        box733H(t733[42], t733[43] + t733[54], t733[57], t733[44], t733[55], t733[58], 168, 124, 78, t733[0], 0); // Lehnenlatte 2 Holz (buendig an Stuetzen-Nordflaechen)
+    }
+    for (int a733 = -1; a733 <= 1; a733 += 2) { // lab733 Pollerleuchten (LAB-Lokal u=+-2,13, v=-26,0)
+        float fa733 = (float)a733;
+        float px733, py733;
+        lab522World(fa733 * t733[59], t733[60], px733, py733);
+        if (cull670(px733, py733)) continue;
+        box733H(px733, py733, t733[62] * t733[2], t733[61], t733[61], t733[62] * t733[2], 44, 46, 50, t733[0], 0); // Fussplatte anthrazit (z=0)
+        box733H(px733, py733, (t733[62] + t733[64]) * t733[2], t733[63], t733[63], (t733[64] - t733[62]) * t733[2], 52, 54, 58, t733[0], 0); // Koerper Stahl (buendig)
+        box733H(px733, py733, (t733[64] + t733[66]) * t733[2], t733[65], t733[65], (t733[66] - t733[64]) * t733[2], 44, 46, 50, t733[0], 0); // Kragen anthrazit (buendig)
+        box733H(px733, py733, (t733[66] + t733[68]) * t733[2], t733[67], t733[67], (t733[68] - t733[66]) * t733[2], night733 ? 255 : 210, night733 ? 196 : 212, night733 ? 110 : 205, t733[0], night733); // Lichtring Milchglas (tags hellgrau, nachts warm-bernstein opak)
+    }
+}
+// 733-GESAMT Dressing: opaker Outdoor-Pass (Aufruf nach emit726Dressing).
+static void __attribute__((noinline)) emit733Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress733();
+}
+
 
 
 
@@ -60157,6 +60321,7 @@ s_figTex548 = 0; // 548
     emit683Dressing(); // 683 apo683/pavillon683/elader683 opak (box610, Outdoor-Pass)
     emit686Dressing(); // 686 halt686/torampel686/flohmarkt686 opak (box610, Outdoor-Pass)
     emit726Dressing(); // 726 halt726/zaun726/schau726 opak (box610, Outdoor-Pass)
+    emit733Dressing(); // 733 spiel733/bank733/lab733 opak (box610, Outdoor-Pass)
     emit719Dressing(); // 719 ueberweg719/kaffee719/schranke719 opak (box610, Outdoor-Pass)
     emit721Dressing(); // 721 park721/insekt721/backbox721 opak (box610, Outdoor-Pass)
     emit728Dressing(); // 728 zebra728/leit728 opak (box610, Outdoor-Pass)
