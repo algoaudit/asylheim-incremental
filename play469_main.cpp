@@ -6804,6 +6804,72 @@ static volatile float k735[128] __attribute__((section(".data"))) = {
     0.04f, -0.28f, -0.24f,                         // 118..120 Block-D/Route-v auf Bloecken/Route-v auf Papier
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,       // 121..127 Reserve
 };
+// ---- 746 V109 DORF-ALLTAG & NATUR EE: pr746 (blau-weisses Bahnhof-
+// Pendler-Parkplatzschild PARKEN auf 2 grauen Stahlpfosten an der
+// offenen Bahnhof-Suedwest-Zufahrt: Mitte (300/-436), Yaw -1.5708,
+// Front -v West zur Zufahrtsstrasse: 2 Pfosten z=0 enden buendig an
+// der Schild-Unterkante 1,55 (0 Durchstoss, Rueck buendig Schild-
+// Rueck), blaue Tafel 1,6 m mit weissem Rand (4 Leisten buendig
+// Tafelfront), PARKEN weiss ungespiegelt 0,05 gestaffelt (text675Box
+// yaw+Pi/side=+1, Stack-Text), flankiert in 1,8 m von 2 anthrazit-
+// farbenen Pollern z=0 mit je 2 weissen Reflektor-Ringen als
+// buendig gestapelte Segmente) + kleid746 (cremeweiss-gruener
+// Altkleider-Sammelcontainer KLEIDER am freien NE-Feldwegrand: Mitte
+// (99/71), Yaw 2.0846 wie milch745, Front -v NE zum Feldweg: 4 dunkle
+// Standfuesse z=0, Korpus buendig auf Fuessen, 2-stufig abgeschraegtes
+// gruenes Dach buendig, gruene Einwurf-Kippklappe buendig Korpusfront
+// mit dunklem Griffbuegel buendig Klappenfront, gruenes Band 0,04 vor
+// Korpusfront gestaffelt (Halteklotz-Bruecke buendig), KLEIDER weiss
+// ungespiegelt 0,05 gestaffelt) + natur746 (Norddeutscher Naturschutz-
+// Nistkasten-Baumstamm NATUR am ruhigen NW-Feldrand: Posten (-35/50),
+// Yaw 1.5708, Front -v Ost zum Westdorf-Weg: dunkler Holz-Pfahl z=0
+// 2,2 m, 2 versetzte Holz-Vogelnistkaesten (naturbraun, gestuftes
+// Satteldach gruen/rot buendig, dunkles Einflugloch + Sitzstange
+// buendig Kastenfront, Kastenrueck buendig Pfostenfront 0 mm Spalt),
+// daneben 1,6 m ein gruenes NATUR-Inftaefelchen auf eigenem Holz-
+// pfosten z=0 buendig mit NATUR weiss ungespiegelt 0,05 gestaffelt).
+// Alle neuen Floats in EINER .data-Tabelle k746, 0 neue .lit4-Werte,
+// 0 String-Literale in .sdata. Alles opak box610/text675Box im
+// Outdoor-Pass nach emit736Dressing, strikt !playerInHall() +
+// hallOccludes478 + 60-m-Cull (cull670). Teilweise geteilte Slots:
+// k746[20/21] Text-Staffel/Dicke fuer alle drei Schriften.
+static volatile float k746[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Reserve
+    300.0f, -436.0f, -1.5708f,                     // 6,7,8 pr746 Mitte x/y, Yaw (Front -v West, Bahnhof-Suedwest-Zufahrt)
+    0.55f, 0.07f, 1.55f, 0.06f,                    // 9..12 Schildpfosten |u|/W(=D)/H(z=0..1,55 buendig Schild-Unterkante)/v-Mitte (Rueck buendig Schild-Rueck)
+    1.6f, 0.05f, 0.75f, 1.925f,                    // 13..16 PARKEN-Tafel blau W/D/H/Mitten-z (1,55..2,30)
+    0.05f, 0.03f,                                  // 17,18 Weissrand-Leisten H(bzw. W)/D (Rueck buendig Tafelfront)
+    0.05f, 0.05f, 0.03f,                           // 19,20,21 PARKEN-Text Pixelmass/Staffel vor Tafelfront/Dicke (Staffel/Dicke auch fuer alle 746-Texte)
+    1.8f, 0.16f, 0.18f,                            // 22,23,24 Poller |u|/W(=D)/Ring W(=D) (anthrazit, z=0)
+    0.55f, 0.07f, 0.09f, 0.07f,                    // 25..28 Poller-Segmente H: Basis 0..0,55/Ring1/Mitte/Ring2+Kappe 0,78..0,85 (buendig gestapelt)
+    0.0f, 0.0f,                                    // 29,30 Reserve
+    99.0f, 71.0f, 2.0846f,                         // 31,32,33 kleid746 Mitte x/y, Yaw (Front -v NE zum Feldweg, wie milch745)
+    0.12f, 0.12f, 0.75f, 0.35f,                    // 34..37 Standfuesse W(=D)/H(z=0)/|u|/|v| (dunkel)
+    1.8f, 0.95f, 1.05f,                            // 38,39,40 Korpus creme W/D/H (buendig Fuessen, 0,12..1,17)
+    1.9f, 1.0f, 0.06f, 0.15f, 0.065f,              // 41..45 Dachstufen W/D0/H je Stufe/-D-Schritt/v-Schritt(Rueck) (2 Stufen buendig, gruen)
+    1.2f, 0.40f, 0.95f, 0.05f,                     // 46..49 Einwurfklappe gruen W/H/Mitten-z/D (Rueck buendig Korpusfront, 0,75..1,15)
+    0.5f, 0.06f, 0.04f,                            // 50,51,52 Griffbuegel dunkel W/H/D (Rueck buendig Klappenfront, Mitten-z=[48])
+    1.5f, 0.32f, 0.42f, 0.04f, 0.04f, 0.30f, 0.12f, // 53..59 Band gruen W/H(0,26..0,58)/Mitten-z/D/Staffel 0,04/Halteklotz W/H (Bruecke buendig)
+    0.045f,                                        // 60 KLEIDER-Text Pixelmass (Staffel [20], Dicke [21])
+    0.0f, 0.0f,                                    // 61,62 Reserve
+    -35.0f, 50.0f, 1.5708f,                        // 63,64,65 natur746 Posten x/y, Yaw (Front -v Ost, NW-Feldrand)
+    0.16f, 2.2f,                                   // 66,67 Holz-Pfahl W(=D)/H (dunkel, z=0..2,20)
+    0.22f, 0.34f, 0.28f, 0.42f,                    // 68..71 Nistkasten |u|/W(u)/D(v)/H (naturbraun, Rueck buendig Pfostenfront, Innenkante 0,05 < Pfostenkante 0,08 = Flaechenkontakt)
+    1.55f, 0.30f,                                  // 72,73 Kasten Mitten-z0 (1,34..1,76)/+Schritt (Kasten1 1,64..2,06, versetzt)
+    0.40f, 0.34f, 0.06f, 0.14f,                    // 74..77 Satteldach W/D0/H je Stufe/-D-Schritt (2 Stufen buendig Kasten, gruen/rot)
+    0.09f, 0.03f, 0.10f,                           // 78,79,80 Einflugloch dunkel W(=H)/D/Mitten-z-Versatz (+ab Kastenmitte, Rueck buendig Kastenfront)
+    0.16f, 0.10f, 0.04f, 0.12f,                    // 81..84 Sitzstange W(u)/D(v)/H/z-Versatz unter Loch (-, Rueck buendig Kastenfront)
+    1.6f, 0.09f, 0.85f,                            // 85,86,87 NATUR-Tafel u-Abstand/Pfosten W(=D)/H (z=0, Holz dunkel)
+    0.55f, 0.04f, 0.28f, 0.72f,                    // 88..91 NATUR-Tafel gruen W/D/H(0,58..0,86)/Mitten-z (Rueck buendig Pfostenfront)
+    0.025f,                                        // 92 NATUR-Text Pixelmass (Staffel [20], Dicke [21])
+    0.0f, 0.0f,                                    // 93,94 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 95..102 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 103..110 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 111..118 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 119..126 Reserve
+    0.0f,                                           // 127 Reserve
+};
+
 // ---- 744 V109 DORF-ATMOSPHAERE & ORIENTIERUNG CC: bad744 (blau-weisses
 // FREIBAD-Eingangsschild am Ost-Zugang vor dem Freibad-Grundstueck p68
 // x[-89,-51]/y[24,48]: Mitte (-47,5/36,0) auf dem Streifen zwischen
@@ -59782,6 +59848,120 @@ static void __attribute__((noinline)) emit735Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress735();
 }
+// 746-DRESSING: pr746 (blau-weisses PARKEN-Parkplatzschild mit
+// weissem Rand + 2 Reflektor-Pollern an der Bahnhof-Suedwest-Zufahrt)
+// + kleid746 (cremeweiss-gruener Altkleidercontainer KLEIDER mit
+// Kippklappe am NE-Feldwegrand) + natur746 (Holzpfahl mit 2
+// Vogelnistkaesten + NATUR-Taefelchen am NW-Feldrand) als opake
+// box610/text675Box im regulaeren Outdoor-Pass nach
+// emit736Dressing (Guard strikt !playerInHall + hallOccludes478 +
+// GS_PLAY, LAB innen sauber). Alle Teile bodengegruendet z=0 bzw.
+// buendig gestuft (0 mm Luftspalt, Pfostenenden buendig an
+// Taefel-Unterkanten = 0 Durchstoss), gestaffelte Frontflaechen
+// mit Halte-/Bruecke oder Staffel 0,04/0,05 (0 Interpenetration,
+// 0 Z-Fighting), PARKEN-/KLEIDER-/NATUR-Schrift via text675Box
+// yaw+Pi/side=+1 ungespiegelt (Stack-Texte elementweise). EINER
+// Stack-Kopie t746 aus k746.
+static void __attribute__((noinline)) dress746() {
+    float t746[128]; memcpy(t746, (const void *)(const float *)k746, sizeof(t746));
+    RGBA blau746 = makeColor(30, 84, 196), weis746 = makeColor(245, 245, 240);
+    RGBA stahl746 = makeColor(128, 132, 136), anthr746 = makeColor(52, 54, 58), dunk746 = makeColor(40, 40, 44);
+    RGBA crem746 = makeColor(240, 238, 225), gruen746 = makeColor(45, 125, 70), gruenD746 = makeColor(35, 100, 55);
+    RGBA holzD746 = makeColor(85, 60, 35), holz746 = makeColor(140, 100, 60), rot746 = makeColor(165, 45, 35);
+    if (!cull670(t746[6], t746[7])) { // pr746: PARKEN-Schild + 2 Poller (Bahnhof-Suedwest-Zufahrt, Front -v West)
+        float fx746 = cosf(t746[8]), fy746 = sinf(t746[8]);
+        float vx746 = -fy746, vy746 = fx746; // v-Achse (Front -v)
+        float cx746 = t746[6], cy746 = t746[7];
+        for (int s746 = -1; s746 <= 1; s746 += 2) { // 2 Schildpfosten Stahl (z=0, Oberkante buendig Schild-Unterkante)
+            float fs746 = (float)s746;
+            box610(cx746 + fx746 * fs746 * t746[9] + vx746 * t746[12], cy746 + fy746 * fs746 * t746[9] + vy746 * t746[12], t746[11] * t746[2], t746[10], t746[10], t746[11], stahl746, t746[8]); // Schildpfosten Stahl
+        }
+        box610(cx746, cy746, t746[16], t746[13], t746[14], t746[15], blau746, t746[8]); // Tafel blau
+        float rv746 = -(t746[14] * t746[2] + t746[18] * t746[2]); // Rand-Mitte v (Rueck buendig Tafelfront)
+        for (int j746 = -1; j746 <= 1; j746 += 2) { // 2 waagerechte Rand-Leisten weiss (buendig Tafelfront)
+            float fj746 = (float)j746;
+            box610(cx746 + vx746 * rv746, cy746 + vy746 * rv746, t746[16] + fj746 * (t746[15] * t746[2] - t746[17] * t746[2]), t746[13], t746[18], t746[17], weis746, t746[8]); // Rand-Leiste waagerecht weiss
+        }
+        for (int s746 = -1; s746 <= 1; s746 += 2) { // 2 senkrechte Rand-Leisten weiss (buendig Tafelfront, zwischen Waagerechten)
+            float fs746 = (float)s746;
+            box610(cx746 + fx746 * fs746 * (t746[13] * t746[2] - t746[17] * t746[2]) + vx746 * rv746, cy746 + fy746 * fs746 * (t746[13] * t746[2] - t746[17] * t746[2]) + vy746 * rv746, t746[16], t746[17], t746[18], t746[15] - t746[17] - t746[17], weis746, t746[8]); // Rand-Leiste senkrecht weiss
+        }
+        char parkText746[7]; // PARKEN als Stack-Array (0 B .sdata, Einzelzuweisungen wie 745)
+        parkText746[0] = 'P'; parkText746[1] = 'A'; parkText746[2] = 'R'; parkText746[3] = 'K'; parkText746[4] = 'E'; parkText746[5] = 'N'; parkText746[6] = 0;
+        text675Box(cx746, cy746, t746[16], t746[8] + t746[4], t746[1], parkText746, t746[19], t746[14] * t746[2] + t746[20] + t746[21] * t746[2], t746[21], weis746); // PARKEN weiss ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+        for (int s746 = -1; s746 <= 1; s746 += 2) { // 2 Poller anthrazit mit 2 Reflektor-Ringen (buendig gestapelt, z=0)
+            float fs746 = (float)s746;
+            float bx746 = cx746 + fx746 * fs746 * t746[22], by746 = cy746 + fy746 * fs746 * t746[22];
+            box610(bx746, by746, t746[25] * t746[2], t746[23], t746[23], t746[25], anthr746, t746[8]); // Poller-Basis anthrazit
+            box610(bx746, by746, t746[25] + t746[26] * t746[2], t746[24], t746[24], t746[26], weis746, t746[8]); // Reflektor-Ring 1 weiss
+            box610(bx746, by746, t746[25] + t746[26] + t746[27] * t746[2], t746[23], t746[23], t746[27], anthr746, t746[8]); // Poller-Mitte anthrazit
+            box610(bx746, by746, t746[25] + t746[26] + t746[27] + t746[26] * t746[2], t746[24], t746[24], t746[26], weis746, t746[8]); // Reflektor-Ring 2 weiss
+            box610(bx746, by746, t746[25] + t746[26] + t746[27] + t746[26] + t746[28] * t746[2], t746[23], t746[23], t746[28], anthr746, t746[8]); // Poller-Kappe anthrazit
+        }
+    }
+    if (!cull670(t746[31], t746[32])) { // kleid746: Altkleidercontainer KLEIDER (NE-Feldwegrand, Front -v NE zum Feldweg)
+        float fx746 = cosf(t746[33]), fy746 = sinf(t746[33]);
+        float vx746 = -fy746, vy746 = fx746; // v-Achse (Front -v)
+        float cx746 = t746[31], cy746 = t746[32];
+        for (int s746 = -1; s746 <= 1; s746 += 2) { // 4 Standfuesse dunkel (z=0)
+            float fs746 = (float)s746;
+            for (int r746 = -1; r746 <= 1; r746 += 2) {
+                float fr746 = (float)r746;
+                box610(cx746 + fx746 * fs746 * t746[36] + vx746 * fr746 * t746[37], cy746 + fy746 * fs746 * t746[36] + vy746 * fr746 * t746[37], t746[35] * t746[2], t746[34], t746[34], t746[35], dunk746, t746[33]); // Standfuss dunkel (z=0)
+            }
+        }
+        box610(cx746, cy746, t746[35] + t746[40] * t746[2], t746[38], t746[39], t746[40], crem746, t746[33]); // Korpus cremeweiss (buendig Fuessen)
+        for (int j746 = 0; j746 < 2; j746++) { // 2-stufig abgeschraegtes Dach gruen (buendig Korpus/Schicht-Stoss)
+            float fj746 = (float)j746;
+            box610(cx746 + vx746 * fj746 * t746[45], cy746 + vy746 * fj746 * t746[45], t746[35] + t746[40] + t746[43] * t746[2] + fj746 * t746[43], t746[41], t746[42] - fj746 * t746[44], t746[43], gruen746, t746[33]); // Dachstufe gruen
+        }
+        float kv746 = -(t746[39] * t746[2] + t746[49] * t746[2]); // Klappen-Mitte v (Rueck buendig Korpusfront)
+        box610(cx746 + vx746 * kv746, cy746 + vy746 * kv746, t746[48], t746[46], t746[49], t746[47], gruenD746, t746[33]); // Einwurfklappe gruen
+        float gv746 = kv746 - (t746[49] * t746[2] + t746[52] * t746[2]); // Griff-Mitte v (Rueck buendig Klappenfront)
+        box610(cx746 + vx746 * gv746, cy746 + vy746 * gv746, t746[48], t746[50], t746[52], t746[51], dunk746, t746[33]); // Griffbuegel dunkel
+        float hv746 = -(t746[39] * t746[2] + t746[57] * t746[2]); // Halteklotz-Mitte v (brueckt 0,04-Staffel buendig)
+        box610(cx746 + vx746 * hv746, cy746 + vy746 * hv746, t746[55], t746[58], t746[57], t746[59], gruenD746, t746[33]); // Band-Halteklotz dunkelgruen
+        float bv746 = -(t746[39] * t746[2] + t746[57] + t746[56] * t746[2]); // Band-Mitte v (Rueck 0,04 gestaffelt vor Korpusfront)
+        box610(cx746 + vx746 * bv746, cy746 + vy746 * bv746, t746[55], t746[53], t746[56], t746[54], gruen746, t746[33]); // Band gruen
+        char kleidText746[8]; // KLEIDER als Stack-Array (0 B .sdata, Einzelzuweisungen wie 745)
+        kleidText746[0] = 'K'; kleidText746[1] = 'L'; kleidText746[2] = 'E'; kleidText746[3] = 'I'; kleidText746[4] = 'D'; kleidText746[5] = 'E'; kleidText746[6] = 'R'; kleidText746[7] = 0;
+        text675Box(cx746 + vx746 * bv746, cy746 + vy746 * bv746, t746[55], t746[33] + t746[4], t746[1], kleidText746, t746[60], t746[56] * t746[2] + t746[20] + t746[21] * t746[2], t746[21], weis746); // KLEIDER weiss ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+    }
+    if (!cull670(t746[63], t746[64])) { // natur746: Holzpfahl + 2 Nistkaesten + NATUR-Tafel (NW-Feldrand, Front -v Ost)
+        float fx746 = cosf(t746[65]), fy746 = sinf(t746[65]);
+        float vx746 = -fy746, vy746 = fx746; // v-Achse (Front -v)
+        float cx746 = t746[63], cy746 = t746[64];
+        box610(cx746, cy746, t746[67] * t746[2], t746[66], t746[66], t746[67], holzD746, t746[65]); // Holz-Pfahl dunkel (z=0)
+        for (int i746 = 0; i746 < 2; i746++) { // 2 Vogelnistkaesten versetzt (Rueck buendig Pfostenfront, 0 mm Spalt)
+            float fu746 = (float)(i746 * 2 - 1) * t746[68];
+            float bz746 = t746[72] + (float)i746 * t746[73];
+            float bv746 = -(t746[66] * t746[2] + t746[70] * t746[2]); // Kasten-Mitte v (Rueck buendig Pfostenfront)
+            float bx746 = cx746 + fx746 * fu746 + vx746 * bv746, by746 = cy746 + fy746 * fu746 + vy746 * bv746;
+            RGBA dr746 = (i746 == 0) ? gruen746 : rot746;
+            box610(bx746, by746, bz746, t746[69], t746[70], t746[71], holz746, t746[65]); // Nistkasten-Korpus naturbraun
+            for (int j746 = 0; j746 < 2; j746++) { // 2-stufiges Satteldach buendig Kasten (gruen links, rot rechts)
+                float fj746 = (float)j746;
+                box610(bx746 + vx746 * (t746[70] - (t746[75] - fj746 * t746[77])) * t746[2], by746 + vy746 * (t746[70] - (t746[75] - fj746 * t746[77])) * t746[2], bz746 + t746[71] * t746[2] + t746[76] * t746[2] + fj746 * t746[76], t746[74], t746[75] - fj746 * t746[77], t746[76], dr746, t746[65]); // Satteldach-Stufe (Rueck buendig Kastenrueck)
+            }
+            float hv746 = bv746 - (t746[70] * t746[2] + t746[79] * t746[2]); // Loch-Mitte v (Rueck buendig Kastenfront)
+            box610(bx746 + vx746 * (hv746 - bv746), by746 + vy746 * (hv746 - bv746), bz746 + t746[80], t746[78], t746[79], t746[78], dunk746, t746[65]); // Einflugloch dunkel
+            float pv746 = bv746 - (t746[70] * t746[2] + t746[82] * t746[2]); // Sitzstange-Mitte v (Rueck buendig Kastenfront)
+            box610(bx746 + vx746 * (pv746 - bv746), by746 + vy746 * (pv746 - bv746), bz746 + t746[80] - t746[84], t746[81], t746[82], t746[83], holzD746, t746[65]); // Sitzstange dunkel
+        }
+        float sx746 = cx746 + fx746 * t746[85], sy746 = cy746 + fy746 * t746[85]; // Tafel-Mitte (+1,6 m seitlich +u)
+        box610(sx746, sy746, t746[87] * t746[2], t746[86], t746[86], t746[87], holzD746, t746[65]); // Tafelpfosten Holz dunkel (z=0)
+        float tv746 = -(t746[86] * t746[2] + t746[89] * t746[2]); // Tafel-Mitte v (Rueck buendig Pfostenfront)
+        box610(sx746 + vx746 * tv746, sy746 + vy746 * tv746, t746[91], t746[88], t746[89], t746[90], gruen746, t746[65]); // Tafel gruen
+        char natText746[6]; // NATUR als Stack-Array (0 B .sdata, Einzelzuweisungen wie 745)
+        natText746[0] = 'N'; natText746[1] = 'A'; natText746[2] = 'T'; natText746[3] = 'U'; natText746[4] = 'R'; natText746[5] = 0;
+        text675Box(sx746 + vx746 * tv746, sy746 + vy746 * tv746, t746[91], t746[65] + t746[4], t746[1], natText746, t746[92], t746[89] * t746[2] + t746[20] + t746[21] * t746[2], t746[21], weis746); // NATUR weiss ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+    }
+}
+static void __attribute__((noinline)) emit746Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress746();
+}
+
 // 744-DRESSING: bad744 (FREIBAD-Schild + Wartebank + Mulleimer am
 // Freibad-Ostzugang) + pause744 (PAUSE-Schaukasten + Pausentisch am
 // Schulhof-Suedostrand) + weg744 (Wegweiser KIRCHE/BAHNHOF + Rastbank
@@ -62780,6 +62960,7 @@ s_figTex548 = 0; // 548
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
     emit736Dressing(); // 736 schul736(Schild+Buegel)/saug736/feld736 opak (box610, Outdoor-Pass)
+    emit746Dressing(); // 746 pr746/kleid746/natur746 opak (box610, Outdoor-Pass)
     emit745Dressing(); // 745 gas745/milch745/post745 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
