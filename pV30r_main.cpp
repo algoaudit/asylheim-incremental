@@ -6717,6 +6717,80 @@ static volatile float k735[128] __attribute__((section(".data"))) = {
     0.04f, -0.28f, -0.24f,                         // 118..120 Block-D/Route-v auf Bloecken/Route-v auf Papier
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,       // 121..127 Reserve
 };
+// ---- 745 V109 DORF-ALLTAG & HANDWERK DD: gas745 (grauer Metall-Gas-
+// flaschendepot-Kaefig GAS auf der freien Ost-Yard-Flaeche der
+// Tankstelle: Mitte (42/16), Yaw 0.394 wie wasch731/luft741, Front -v
+// SO zum Vorfeld (NO-Position (30/30) per Screenshot als in der
+// Tankkomplex-Ziegelwand belegt verworfen, s. BERICHT_745):
+// dunkler Betonsockel z=0, Stahlbodenplatte buendig, 4 Eckpfosten
+// buendig Sockel/Dach, Dachplatte buendig Pfostenoberkanten, Rueckwand
+// buendig Pfostenrueck/Boden/Dach, 3 waagerechte Front-Gitterstaebe
+// buendig zwischen den Frontpfosten, 4 gestuft-zylindrische Gasflaschen
+// (2 rot + 2 grau, Koerper/Schulter/Ventilkopf buendig) buendig auf dem
+// Kafigboden hinter den Staeben, gelbes Kopfband buendig Frontpfosten-
+// fronten mit GAS dunkel ungespiegelt 0,05 gestaffelt (text675Box
+// yaw+Pi/side=+1, Stack-Text)) + milch745 (norddeutsche Holz-Milchbank
+// am NE-Feldwegrand: Mitte (118,52/41,93), Yaw 2.0846 strassenparallel,
+// Front -v NE zur Fahrbahn: 4 dunkle Holzpfosten z=0, 2 Querriegel
+// buendig zwischen den Pfosten, 3 Ablagebohlen buendig auf den
+// Pfostenoberkanten (Unterkante 0,80, Oberflaeche 0,85), 3 silbergraue
+// Milchkannen (Koerper/Hals/Deckel/Griff buendig) buendig auf der
+// Mittelbohle, Hofschild braun buendig Pfostenfront mit HOF weiss
+// ungespiegelt 0,05 gestaffelt) + post745 (gelbe Post-Ablagekiste +
+// grauer Stromverteiler am Nord-Dorfstrassenrand: Posten (-3,66/39),
+// Yaw 0.6826, Front -v SO zur Fahrbahn-Junction: Postkiste auf grauem
+// Stahlsockel z=0, 2-stufig abgeschraegtes Regendach buendig, dunkler
+// Griff-Schlitz buendig Korpusfront, dunkles POST-Feld 0,04 vor der
+// Korpusfront gestaffelt (Halteklotz-Brücke buendig), POST hellgelb
+// ungespiegelt 0,05 gestaffelt; Stromkasten 1,3 m daneben +u auf dunklem
+// Betonsockel z=0, 2 Lueftungsschlitze buendig Front, gelbes Blitz-
+// Warnquadrat 0,04 gestaffelt (Halteklotz-Brücke buendig)). Alle neuen
+// Floats in EINER .data-Tabelle k745, 0 neue .lit4-Werte, 0 String-
+// Literale in .sdata. Alles opak box610/text675Box im Outdoor-Pass
+// nach emit736Dressing, strikt !playerInHall() + hallOccludes478 +
+// 60-m-Cull (cull670). Teilweise geteilte Slots: k745[80/81] Staffel/
+// Dicke auch fuer POST/Vents/Blitz, k745[105] 0,04-Staffel auch Blitz.
+static volatile float k745[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Reserve
+    42.0f, 16.0f, 0.394f,                         // 6,7,8 gas745 Mitte x/y, Yaw (Front -v SO, Tankstellen-Ost-Yard)
+    2.0f, 1.2f, 0.12f,                            // 9,10,11 Betonsockel dunkel W/D/H (z=0)
+    1.9f, 1.1f, 0.05f,                            // 12,13,14 Kafigboden Stahl W/D/H (buendig Sockel, Flaschen buendig darauf)
+    0.08f, 0.85f, 0.45f, 1.50f,                   // 15..18 Eckpfosten W(=D)/u+-/v+-/H (buendig Boden-Oberkante/Dach, 0,17..1,67)
+    2.1f, 1.3f, 0.06f,                            // 19,20,21 Dachplatte W/D/H (buendig Pfostenoberkanten 1,67)
+    1.9f, 0.22f, 0.04f, 1.51f,                    // 22..25 Kopfband gelb W/H/D/Mitten-z (Rueck buendig Frontpfostenfronten)
+    0.04f, 0.05f, 0.03f,                          // 26,27,28 GAS-Text Pixelmass/Staffel vor Bandfront/Dicke
+    1.62f, 0.04f, 0.06f, 0.55f, 0.40f,             // 29..33 Front-Gitterstaebe W/D/H/Mitten-z0/+Schritt (buendig Frontpfosten)
+    1.78f, 0.04f, 1.50f,                          // 34,35,36 Rueckwand W/D/H (buendig Boden/Pfosten/Dach)
+    0.45f, -0.05f,                                // 37,38 Gasflaschen u-Schritt/v-Mitte
+    0.30f, 0.80f, 0.22f, 0.18f, 0.16f, 0.27f,      // 39..44 Flaschen Koerper W/H, Schulter W/H, Ventilkopf W/H (buendig gestuft)
+    0.15f, 0.15f,                                 // 45,46 Reserve
+    118.52f, 41.93f, 2.0846f,                     // 47,48,49 milch745 Mitte x/y, Yaw strassenparallel (Front -v NE zur Fahrbahn)
+    0.12f, 0.80f, 1.25f, 0.30f,                   // 50..53 Bankpfosten dunkel W(=D)/H/z=0/u+-/v+- (Oberkante 0,80)
+    2.38f, 0.08f, 0.12f, 0.56f,                   // 54..57 Querriegel W/D/H/Mitten-z (buendig zwischen Pfosten)
+    2.9f, 0.26f, 0.05f,                           // 58,59,60 Ablagebohlen W/D/H (buendig Pfostenoberkanten, Oberflaeche 0,85)
+    0.28f,                                         // 61 Bohlen v-Schritt +- (3 Bohlen, Luecken 0,02)
+    0.85f,                                         // 62 Milchkannen u-Schritt (3 Kannen u=-0,85/0/+0,85)
+    0.34f, 0.42f, 0.24f, 0.16f, 0.30f, 0.06f,      // 63..68 Kannen Koerper W(=D)/H, Hals W(=D)/H, Deckel W(=D)/H (buendig auf Bohle)
+    0.26f, 0.05f, 0.10f,                          // 69,70,71 Kannen-Griff W/D/H (Rueck buendig Deckel-Front)
+    2.05f, 0.10f, 1.55f,                          // 72,73,74 Hofschild u-Abstand/Pfosten W(=D)/H (z=0)
+    0.95f, 0.05f, 0.42f, 1.26f,                   // 75..78 Hofschild-Brett W/D/H/Mitten-z (Rueck buendig Pfostenfront)
+    0.06f, 0.05f, 0.03f,                          // 79,80,81 HOF-Text Pixelmass/Staffel/Dicke (Staffel/Dicke auch POST/Vents/Blitz)
+    -3.66f, 39.0f, 0.6826f,                       // 82,83,84 post745 Posten x/y, Yaw (Front -v SO zur Junction)
+    -0.65f,                                        // 85 Postkiste Mitte u (Stromkasten +1,3 m daneben, s. [109])
+    0.95f, 0.65f, 0.18f,                          // 86,87,88 Postkisten-Stahlsockel W/D/H (grau, z=0)
+    0.85f, 0.55f, 0.75f,                          // 89,90,91 Postkisten-Korpus gelb W/D/H (buendig Sockel, 0,18..0,93)
+    0.95f, 0.05f, 0.65f, 0.20f, 0.08f, 0.05f,      // 92..97 Regendach W/H/D0/-D-Schritt/v-Schritt(Rueck)/z-Schritt (2 Stufen buendig)
+    0.50f, 0.07f, 0.815f,                         // 98,99,100 Griff-Schlitz dunkel W/H/Mitten-z (Rueck buendig Korpusfront, D=[81])
+    0.66f, 0.24f, 0.54f, 0.03f, 0.04f, 0.10f, 0.10f, // 101..107 POST-Feld dunkel W/H/Mitten-z/D/Staffel 0,04/Halteklotz W/H
+    0.04f,                                         // 108 POST-Text Pixelmass (Staffel [80], Dicke [81])
+    0.65f,                                         // 109 Stromkasten Mitte u (+1,3 m zur Postkiste)
+    0.75f, 0.60f, 0.15f,                          // 110,111,112 Strom-Betonsockel W/D/H (dunkel, z=0)
+    0.65f, 0.50f, 1.05f,                          // 113,114,115 Strom-Korpus hellgrau W/D/H (buendig Sockel, 0,15..1,20)
+    0.72f, 0.56f, 0.05f,                          // 116,117,118 Strom-Dachplatte W/D/H (buendig Korpus-Oberkante)
+    0.40f, 0.05f, 0.90f, 0.10f,                   // 119..122 Lueftungsschlitze W/H/Mitten-z0/+Schritt (Rueck buendig Korpusfront, D=[81])
+    0.20f, 0.20f, 0.08f, 0.08f, 0.65f,             // 123..127 Blitz-Quadrat gelb W/H/Halteklotz W/H/Mitten-z (Staffel [105], D=[81])
+};
+
 
 // ---- 718 V106 DORF-CHARAKTER & RUF: spende718 (Kirchen-Spendenkasten,
 // Kirchplatz-Ost, X = -5 EUR / +3 Ruf / +10 LP) + plakat718 (2 deutsche
@@ -59150,6 +59224,135 @@ static void __attribute__((noinline)) emit735Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress735();
 }
+// 745-DRESSING: gas745 (GAS-Kaefig mit 4 Gasflaschen auf der Tankstellen-
+// Ost-Yard-Flaeche) + milch745 (Holz-Milchbank mit 3 Milchkannen + HOF-Schild
+// am NE-Feldwegrand) + post745 (gelbe Postkiste POST + Stromkasten mit
+// Blitzquadrat am Nord-Dorfstrassenrand) als opake box610/text675Box
+// im regulaeren Outdoor-Pass nach emit736Dressing (Guard strikt
+// !playerInHall + hallOccludes478 + GS_PLAY, LAB innen sauber). Alle
+// Teile bodengegruendet z=0 bzw. buendig gestuft (0 mm Luftspalt),
+// gestaffelte Frontflaechen mit Halte-/Brueckenteilen oder Staffel
+// 0,04/0,05 (0 Interpenetration, 0 Z-Fighting), GAS-/HOF-/POST-Schrift
+// via text675Box yaw+Pi/side=+1 ungespiegelt (Stack-Texte
+// elementweise). EINER Stack-Kopie t745 aus k745.
+static void __attribute__((noinline)) dress745() {
+    float t745[128]; memcpy(t745, (const void *)(const float *)k745, sizeof(t745));
+    RGBA holz745 = makeColor(95, 68, 40), holzH745 = makeColor(152, 110, 68);
+    RGBA dunk745 = makeColor(48, 50, 54), stahl745 = makeColor(134, 138, 142), dach745 = makeColor(98, 102, 106);
+    RGBA gelb745 = makeColor(245, 205, 45), gelbD745 = makeColor(228, 182, 32);
+    RGBA rot745 = makeColor(202, 46, 38), grauFl745 = makeColor(152, 154, 157);
+    RGBA silb745 = makeColor(186, 191, 196), hell745 = makeColor(198, 201, 204);
+    RGBA weis745 = makeColor(245, 245, 240), gelbH745 = makeColor(250, 226, 122);
+    if (!cull670(t745[6], t745[7])) { // gas745: GAS-Flaschendepot-Kaefig (Tankstellen-Ost-Yard, Front -v SO zum Vorfeld)
+        float fx745 = cosf(t745[8]), fy745 = sinf(t745[8]);
+        float vx745 = -fy745, vy745 = fx745; // v-Achse (Front -v)
+        float cx745 = t745[6], cy745 = t745[7];
+        box610(cx745, cy745, t745[11] * t745[2], t745[9], t745[10], t745[11], dunk745, t745[8]); // Betonsockel dunkel (z=0)
+        box610(cx745, cy745, t745[11] + t745[14] * t745[2], t745[12], t745[13], t745[14], stahl745, t745[8]); // Kafigboden Stahl (buendig Sockel)
+        for (int s745 = -1; s745 <= 1; s745 += 2) { // 4 Eckpfosten Stahl (buendig Sockel/Dach)
+            float fs745 = (float)s745;
+            for (int r745 = -1; r745 <= 1; r745 += 2) {
+                float fr745 = (float)r745;
+                box610(cx745 + fx745 * fs745 * t745[16] + vx745 * fr745 * t745[17], cy745 + fy745 * fs745 * t745[16] + vy745 * fr745 * t745[17], t745[11] + t745[14] + t745[18] * t745[2], t745[15], t745[15], t745[18], stahl745, t745[8]); // Eckpfosten Stahl (buendig Boden/Dach)
+            }
+        }
+        box610(cx745, cy745, t745[11] + t745[14] + t745[18] + t745[21] * t745[2], t745[19], t745[20], t745[21], dach745, t745[8]); // Dachplatte (buendig Pfostenoberkanten)
+        float wv745 = t745[17] + t745[15] * t745[2] + t745[35] * t745[2]; // Rueckwand-Mitte v (Rueck buendig Pfostenrueckflaechen)
+        box610(cx745 + vx745 * wv745, cy745 + vy745 * wv745, t745[11] + t745[14] + t745[36] * t745[2], t745[34], t745[35], t745[36], stahl745, t745[8]); // Rueckwand Stahl (buendig Boden/Dach)
+        for (int j745 = 0; j745 < 3; j745++) { // 3 waagerechte Front-Gitterstaebe (buendig zwischen Frontpfosten)
+            box610(cx745 - vx745 * t745[17], cy745 - vy745 * t745[17], t745[32] + (float)j745 * t745[33], t745[29], t745[30], t745[31], stahl745, t745[8]); // Frontstab Stahl
+        }
+        for (int i745 = 0; i745 < 4; i745++) { // 4 Gasflaschen buendig auf Kafigboden (2 rot + 2 grau, gestuft)
+            float bu745 = (float)(i745 * 2 - 3) * t745[37] * t745[2];
+            float bx745 = cx745 + fx745 * bu745 + vx745 * t745[38];
+            float by745 = cy745 + fy745 * bu745 + vy745 * t745[38];
+            RGBA fl745 = (i745 % 2 == 0) ? rot745 : grauFl745;
+            box610(bx745, by745, t745[11] + t745[14] + t745[40] * t745[2], t745[39], t745[39], t745[40], fl745, t745[8]); // Flaschenkoerper (buendig Boden)
+            box610(bx745, by745, t745[11] + t745[14] + t745[40] + t745[42] * t745[2], t745[41], t745[41], t745[42], fl745, t745[8]); // Flaschenschulter (buendig Koerper)
+            box610(bx745, by745, t745[11] + t745[14] + t745[40] + t745[42] + t745[44] * t745[2], t745[43], t745[43], t745[44], dunk745, t745[8]); // Ventilkopf dunkel (buendig Schulter)
+        }
+        float bv745 = -(t745[17] + t745[15] * t745[2]) - t745[24] * t745[2]; // Kopfband-Mitte v (Rueck buendig Frontpfostenfronten)
+        box610(cx745 + vx745 * bv745, cy745 + vy745 * bv745, t745[25], t745[22], t745[24], t745[23], gelb745, t745[8]); // Kopfband gelb
+        char gas745Text[4]; // GAS als Stack-Array (0 B .sdata, Einzelzuweisungen wie 744)
+        gas745Text[0] = 'G'; gas745Text[1] = 'A'; gas745Text[2] = 'S'; gas745Text[3] = 0;
+        text675Box(cx745 + vx745 * bv745, cy745 + vy745 * bv745, t745[25], t745[8] + t745[4], t745[1], gas745Text, t745[26], t745[24] * t745[2] + t745[27] + t745[28] * t745[2], t745[28], dunk745); // GAS dunkel ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+    }
+    if (!cull670(t745[47], t745[48])) { // milch745: Holz-Milchbank + Hofschild (NE-Feldwegrand, Front -v NE zur Fahrbahn)
+        float fx745 = cosf(t745[49]), fy745 = sinf(t745[49]);
+        float vx745 = -fy745, vy745 = fx745; // v-Achse (Front -v)
+        float cx745 = t745[47], cy745 = t745[48];
+        for (int s745 = -1; s745 <= 1; s745 += 2) { // 4 Bankpfosten Holz dunkel (z=0)
+            float fs745 = (float)s745;
+            for (int r745 = -1; r745 <= 1; r745 += 2) {
+                float fr745 = (float)r745;
+                box610(cx745 + fx745 * fs745 * t745[52] + vx745 * fr745 * t745[53], cy745 + fy745 * fs745 * t745[52] + vy745 * fr745 * t745[53], t745[51] * t745[2], t745[50], t745[50], t745[51], holz745, t745[49]); // Bankpfosten Holz dunkel (z=0)
+            }
+        }
+        for (int s745 = -1; s745 <= 1; s745 += 2) { // 2 Querriegel (buendig zwischen den Pfosten)
+            float fs745 = (float)s745;
+            box610(cx745 + vx745 * fs745 * t745[53], cy745 + vy745 * fs745 * t745[53], t745[57], t745[54], t745[55], t745[56], holz745, t745[49]); // Querriegel Holz dunkel
+        }
+        for (int j745 = -1; j745 <= 1; j745++) { // 3 Ablagebohlen (buendig Pfostenoberkanten, Oberflaeche 0,85)
+            float fj745 = (float)j745;
+            box610(cx745 + vx745 * fj745 * t745[61], cy745 + vy745 * fj745 * t745[61], t745[51] + t745[60] * t745[2], t745[58], t745[59], t745[60], holzH745, t745[49]); // Ablagebohle Holz hell
+        }
+        for (int i745 = 0; i745 < 3; i745++) { // 3 Milchkannen buendig auf der Mittelbohle (Oberflaeche 0,85)
+            float cu745 = (float)(i745 - 1) * t745[62];
+            float kx745 = cx745 + fx745 * cu745, ky745 = cy745 + fy745 * cu745;
+            float cz745 = t745[51] + t745[60]; // Bohlen-Oberflaeche 0,85 (Kannen-Unterkante buendig)
+            box610(kx745, ky745, cz745 + t745[64] * t745[2], t745[63], t745[63], t745[64], silb745, t745[49]); // Kannenkoerper silbergrau
+            box610(kx745, ky745, cz745 + t745[64] + t745[66] * t745[2], t745[65], t745[65], t745[66], silb745, t745[49]); // Kannen-Hals verjuengt (buendig Koerper)
+            box610(kx745, ky745, cz745 + t745[64] + t745[66] + t745[68] * t745[2], t745[67], t745[67], t745[68], stahl745, t745[49]); // Kannen-Deckel (buendig Hals)
+            float gv745 = -(t745[67] + t745[70]) * t745[2]; // Griff-Mitte v (Rueck buendig Deckel-Front)
+            box610(kx745 + vx745 * gv745, ky745 + vy745 * gv745, cz745 + t745[64] + t745[66] + t745[71] * t745[2], t745[69], t745[70], t745[71], dunk745, t745[49]); // Kannen-Griff dunkel
+        }
+        float sx745 = cx745 + fx745 * t745[72], sy745 = cy745 + fy745 * t745[72]; // Hofschild-Mitte (+2,05 m seitlich +u)
+        box610(sx745, sy745, t745[74] * t745[2], t745[73], t745[73], t745[74], holz745, t745[49]); // Schildpfosten Holz dunkel (z=0)
+        float sv745 = -(t745[73] + t745[76]) * t745[2]; // Schildbrett-Mitte v (Rueck buendig Pfostenfront)
+        box610(sx745 + vx745 * sv745, sy745 + vy745 * sv745, t745[78], t745[75], t745[76], t745[77], holzH745, t745[49]); // Schildbrett braun
+        char hof745Text[4]; // HOF als Stack-Array (0 B .sdata, Einzelzuweisungen wie 744)
+        hof745Text[0] = 'H'; hof745Text[1] = 'O'; hof745Text[2] = 'F'; hof745Text[3] = 0;
+        text675Box(sx745 + vx745 * sv745, sy745 + vy745 * sv745, t745[78], t745[49] + t745[4], t745[1], hof745Text, t745[79], t745[76] * t745[2] + t745[80] + t745[81] * t745[2], t745[81], weis745); // HOF weiss ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+    }
+    if (!cull670(t745[82], t745[83])) { // post745: Postkiste POST + Stromkasten (Dorfstrassenrand, Front -v SO zur Fahrbahn)
+        float fx745 = cosf(t745[84]), fy745 = sinf(t745[84]);
+        float vx745 = -fy745, vy745 = fx745; // v-Achse (Front -v)
+        float cx745 = t745[82], cy745 = t745[83];
+        float kx745 = cx745 + fx745 * t745[85], ky745 = cy745 + fy745 * t745[85]; // Postkisten-Mitte (-0,65 m seitlich -u)
+        box610(kx745, ky745, t745[88] * t745[2], t745[86], t745[87], t745[88], stahl745, t745[84]); // Stahlsockel grau (z=0)
+        box610(kx745, ky745, t745[88] + t745[91] * t745[2], t745[89], t745[90], t745[91], gelb745, t745[84]); // Postkisten-Korpus gelb (buendig Sockel)
+        for (int j745 = 0; j745 < 2; j745++) { // 2-stufig abgeschraegtes Regendach (buendig Korpus/Schicht-Stoss)
+            float fj745 = (float)j745;
+            box610(kx745 + vx745 * fj745 * t745[96], ky745 + vy745 * fj745 * t745[96], t745[88] + t745[91] + t745[93] * t745[2] + fj745 * t745[97], t745[92], t745[94] - fj745 * t745[95], t745[93], gelbD745, t745[84]); // Regendach-Stufe gelb dunkel
+        }
+        float kv745 = -(t745[90] + t745[81]) * t745[2]; // Schlitz-Mitte v (Rueck buendig Korpusfront, D=[81])
+        box610(kx745 + vx745 * kv745, ky745 + vy745 * kv745, t745[100], t745[98], t745[81], t745[99], dunk745, t745[84]); // Griff-Schlitz dunkel
+        float hv745 = -(t745[90] + t745[105]) * t745[2]; // Halteklotz-Mitte v (brueckt 0,04-Staffel buendig)
+        box610(kx745 + vx745 * hv745, ky745 + vy745 * hv745, t745[103], t745[106], t745[105], t745[107], dunk745, t745[84]); // Feld-Halteklotz dunkel
+        float fv745 = -(t745[90] * t745[2] + t745[105] + t745[104] * t745[2]); // POST-Feld-Mitte v (Rueck 0,04 gestaffelt vor Korpusfront)
+        box610(kx745 + vx745 * fv745, ky745 + vy745 * fv745, t745[103], t745[101], t745[104], t745[102], dunk745, t745[84]); // POST-Feld dunkel
+        char post745Text[5]; // POST als Stack-Array (0 B .sdata, Einzelzuweisungen wie 744)
+        post745Text[0] = 'P'; post745Text[1] = 'O'; post745Text[2] = 'S'; post745Text[3] = 'T'; post745Text[4] = 0;
+        text675Box(kx745 + vx745 * fv745, ky745 + vy745 * fv745, t745[103], t745[84] + t745[4], t745[1], post745Text, t745[108], t745[104] * t745[2] + t745[80] + t745[81] * t745[2], t745[81], gelbH745); // POST hellgelb ungespiegelt (yaw+Pi/side=+1, 0,05 gestaffelt)
+        float px745 = cx745 + fx745 * t745[109], py745 = cy745 + fy745 * t745[109]; // Stromkasten-Mitte (+0,65 m, 1,3 m Abstand zur Postkiste)
+        box610(px745, py745, t745[112] * t745[2], t745[110], t745[111], t745[112], dach745, t745[84]); // Strom-Betonsockel (z=0)
+        box610(px745, py745, t745[112] + t745[115] * t745[2], t745[113], t745[114], t745[115], hell745, t745[84]); // Strom-Korpus hellgrau (buendig Sockel)
+        box610(px745, py745, t745[112] + t745[115] + t745[118] * t745[2], t745[116], t745[117], t745[118], dach745, t745[84]); // Strom-Dachplatte (buendig Korpus)
+        float vt745 = -(t745[114] + t745[81]) * t745[2]; // Vent-Mitte v (Rueck buendig Korpusfront, D=[81])
+        for (int j745 = 0; j745 < 2; j745++) { // 2 Lueftungsschlitze dunkel (buendig Korpusfront)
+            box610(px745 + vx745 * vt745, py745 + vy745 * vt745, t745[121] + (float)j745 * t745[122], t745[119], t745[81], t745[120], dunk745, t745[84]); // Lueftungsschlitz dunkel
+        }
+        float bh745 = -(t745[114] + t745[105]) * t745[2]; // Blitz-Halteklotz-Mitte v (brueckt 0,04-Staffel buendig)
+        box610(px745 + vx745 * bh745, py745 + vy745 * bh745, t745[127], t745[125], t745[105], t745[126], dunk745, t745[84]); // Blitz-Halteklotz dunkel
+        float bl745 = -(t745[114] * t745[2] + t745[105] + t745[81] * t745[2]); // Blitz-Mitte v (Rueck 0,04 gestaffelt vor Korpusfront)
+        box610(px745 + vx745 * bl745, py745 + vy745 * bl745, t745[127], t745[123], t745[81], t745[124], gelb745, t745[84]); // Blitz-Warnquadrat gelb (0,04 gestaffelt)
+    }
+}
+static void __attribute__((noinline)) emit745Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress745();
+}
+
 
 // 723-DRESSING: weg723 + stand723 als opake box610/beam621 im regulaeren
 // Outdoor-Pass (normales Z-Test/Z-Write, 0 X-Ray). Aufruf im !hallOccludes478-
@@ -61725,6 +61928,7 @@ s_figTex548 = 0; // 548
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
     emit736Dressing(); // 736 schul736(Schild+Buegel)/saug736/feld736 opak (box610, Outdoor-Pass)
+    emit745Dressing(); // 745 gas745/milch745/post745 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
