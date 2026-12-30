@@ -6477,6 +6477,84 @@ static volatile float k734[112] __attribute__((section(".data"))) = {
     0.19f, 0.27f, 0.31f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 97 Marken-v (Rueckflaeche buendig Blattfront 0,17), 98 Stundenzeiger-v (buendig Minutenfront), 99 Sekundenzeiger-v (buendig Stundenfront), 100..104 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 105..111 Reserve
 };
+// ---- 740 V108/V109 DORF-ATMOSPHAERE Y: baeck740 (weiss-brauner
+// Holz-Stehtisch am Dorfplatz westlich der backbox721 (15,-33):
+// Tischmitte (8,5/-32,5), Yaw 0, Front -v suedlich. Dunkler oktogo-
+// naler Fuss z=0, Mittelsaeule buendig Fuss bis Platten-Unterkante,
+// Holzplatte unten + oben um 45 Grad gedreht buendig auf der Saeule
+// (Oktagon-Silhouette, Oberkante z=1,10), 2 weisse Kaffeebecher mit
+// brauner Kaffeeflaeche buendig auf der Platte. Direkt daneben der
+// bodengegruendete dunkle Info-Staender (Fuss z=0, Mast buendig
+// Fuss-Oberkante bis Tafel-Unterkante, Mastfront buendig Tafelrueck-
+// flaeche) mit weissem BROT via text675Box/Stack-Text 0,04 vor der
+// Tafelfront gestaffelt (Yaw+Pi/Seite +1 = ungespiegelt).
+// lab740 (moderne graue Metall-Wartebank auf der freien LAB-Vorhof-
+// Gruenflaeche LAB-lokal (-13,3,-24) westlich des Blumenbeets =
+// Welt (-819,79/532,39), Yaw -0,7819 (Front lokal -u westlich,
+// Laengsachse parallel zum 715-Weg): anthrazit Fussbalken
+// z=0, Vorder-/Rueckbeine + Seitenrahmen buendig verschachtelt,
+// 3 helle Sitz- + 2 Lehnen-Metalllatten buendig auf Beinen/Rahmen,
+// dazu dunkelgrauer Behoerden-Muellstaender mit Aschenbecher-Dach:
+// Koerper z=0, oktogonaler Rand + dunkle Oeffnung buendig gestuft,
+// Pfosten bodengegruendet mit Front buendig Koerperrueckflaeche,
+// Dach buendig Pfosten-Oberkante mit Aschenbecher-Schale buendig.
+// jagd740 (klassischer norddeutscher Holz-Hochsitz auf der freien
+// Ostfeld-Wiese (119,19), Yaw 0, Fensterfront -v suedlich): 4 dunkle
+// Holzstelzen z=0..2,40 mit 4 Querstreben (Ring z=1,15, Enden
+// buendig an den Stelzen-Innenflaechen), seitliche Holzleiter am
+// Ostfuss (2 Schienen z=0..2,40 buendig unter der Podestplatte,
+// 5 Sprossen buendig zwischen den Schienen), Podestplatte buendig
+// auf den Stelzen-Oberkanten, geschlossene Holz-Kanzel
+// (z=2,48..3,48): Rueck-/Seitenwaende buendig, Frontwand aus
+// Bruestung + 2 Pfosten + Sturz mit dunkler Fenster-Oeffnung und
+// dunklem Fenster-Einsatz buendig hinter der Frontwand, gestuftes
+// Satteldach (3 Stufen + Firstbalken) buendig auf den Wand-Ober-
+// kanten, Oberkante z=3,80. 0 mm Luftspalt, 0 schwebende Teile.
+// Alle neuen Floats in EINER .data-Tabelle k740 (GP-Schonung wie
+// 736/737/738/739), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine
+// neuen Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit731Dressing, strikt !playerInHall() + hallOccludes478.
+static volatile float k740[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f,  // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    8.5f, -32.5f, 0.0f,                            // 6,7,8 baeck740 Tischmitte x/y, Yaw (Dorfplatz W der backbox721, Front -v)
+    0.44f, 0.06f,                                  // 9,10 Tischfuss W=D (pi/4 oktogonal)/H (z=0, dunkel)
+    0.09f, 1.04f,                                  // 11,12 Mittelsaeule W=D/H-Oberkante (buendig Fuss bis Platte unten)
+    0.92f, 0.03f,                                  // 13,14 Platte unten W=D/H (buendig Saeule, 1,04..1,07)
+    0.84f, 0.03f,                                  // 15,16 Platte oben W=D (pi/4)/H (buendig, Oberkante z=1,10)
+    0.09f, 0.09f, 0.07f, 0.02f,                    // 17..20 Kaffeebecher W=D/H (buendig Platte 1,10..1,19)/Kaffee W=D/H (buendig Becher)
+    0.22f, 0.10f,                                  // 21,22 Becher-u/v-Versatz (+- diagonal, 2 Becher)
+    1.05f, -0.55f,                                 // 23,24 Info-Staender u/v-Versatz ab Tischmitte (Ost/Sued, direkt daneben)
+    0.50f, 0.34f, 0.05f,                           // 25..27 Staender-Fuss W(u)/D(v)/H (z=0, dunkel)
+    0.07f, 0.05f, 0.62f, 0.045f,                   // 28..31 Mast W(u)/D(v)/Oberkante=Tafel-Unterkante (buendig Fuss)/v-Mitte (Front buendig Tafelrueck)
+    0.72f, 0.04f, 0.52f,                           // 32..34 BROT-Tafel W/D/H (0,62..1,14, dunkel)
+    0.045f, 0.03f, 0.04f,                          // 35..37 BROT-Schrift Pixelmass/Dicke/Staffel vor Tafelfront (text675Box, Stack-Text)
+    -819.7925f, 532.3896f, -0.7819f,               // 38,39,40 lab740 Bankmitte Welt x/y (= LAB-lokal -13,3,-24 W vom Beet), Yaw (Front lokal -u, s. Kopfkommentar)
+    0.78f, 0.08f, 0.56f, 0.05f,                    // 41..44 Bankfussbalken u-Versatz (+-)/W(u)/D(v)/H (z=0, anthrazit; v-Mitte s. 53)
+    0.07f, -0.21f, 0.45f, 0.24f,                   // 45..48 Beine W=D/Vorderbein-v/Rueckbein-Oberkante (Sitz)/Rueckbein-v
+    0.855f, 0.40f,                                 // 49,50 Rueckbein-H (0,05..0,905)/Vorderbein-H (0,05..0,45)
+    0.06f, 0.38f, 0.015f, 0.07f,                   // 51..54 Seitenrahmen W(u)/D(v, Enden buendig Beinflaechen)/v-Mitte/H (Oberkante buendig Vorderbein)
+    1.90f, 0.13f, 0.04f, -0.20f, 0.14f,            // 55..59 Sitzlatten hell W(u)/D(v)/H (0,45..0,49)/Latte1-v/v-Schritt (3x)
+    0.295f, 0.04f, 0.13f, 0.66f, 0.18f,            // 60..64 Lehnenlatten v-Mitte (Front buendig Rueckbein-Rueck)/D(v)/H(z)/Mitten-z 1/z-Schritt (2x)
+    1.30f,                                         // 65 Muellstaender u-Versatz ab Bankmitte (+u lokal)
+    0.36f, 0.56f, 0.36f, 0.05f,                    // 66..69 Staender-Koerper W=D/H (z=0, dunkelgrau)/Rand W=D (pi/4)/H (buendig gestuft)
+    0.26f, 0.02f,                                  // 70,71 Oeffnung dunkel W=D (pi/4)/H (buendig Rand 0,61..0,63)
+    0.09f, 0.92f, 0.299558f,                      // 72..74 Pfosten W=D/H (z=0..0,92)/v-Mitte (Front buendig an Randspitze pi/4, s. 68)
+    0.52f, 0.88f, -0.05f, 0.05f,                   // 75..78 Dach (Aschenbecher-Dach) W(u)/D(v)/v-Mitte/H (buendig Pfosten-Oberkante 0,92..0,97)
+    0.20f, 0.03f, 0.0f,                            // 79..81 Aschenbecher-Schale W=D (pi/4)/H (buendig Dach 0,97..1,00)/Reserve
+    119.0f, 19.0f, 0.0f,                           // 82,83,84 jagd740 Mitte x/y, Yaw (Ostfeld-Wiese, Fensterfront -v suedlich)
+    0.55f, 0.14f, 2.40f,                           // 85..87 Stelzen Versatz (+- u/v)/W=D/H (z=0..2,40, dunkles Holz)
+    0.96f, 0.10f, 0.14f, 1.15f,                    // 88..91 Querstreben Laenge (buendig Stelzen-Innenflaechen)/Querschnitt/H/Mitten-z (4x Ring)
+    1.38f, 0.08f,                                  // 92,93 Podestplatte W=D/H (buendig Stelzen-Oberkanten 2,40..2,48)
+    1.30f, 0.06f, 1.00f,                           // 94..96 Kanzel Aussenmass W=D/Wandstaerke/Wand-H (2,48..3,48)
+    0.80f, 0.45f, 0.47f, 0.03f,                    // 97..100 Fenster-Oeffnung W(u)/H(z)/Brustung-H (ab Kanzel-Unterkante)/Einsatz-D(v) (dunkel, buendig Frontwandrueck)
+    1.54f, 0.07f, 1.10f, 0.66f,                    // 101..104 Satteldach Stufe1 W=D (Ueberstand)/Stufen-H/Stufe2-D(v)/Stufe3-D(v) (buendig gestuft)
+    0.24f, 0.11f,                                  // 105,106 Firstbalken D(v)/H (buendig Stufe3, Oberkante z=3,80)
+    0.66f, 0.06f, 0.28f,                           // 107..109 Leiter Schienen-u-Mitte (Ostseite)/Schiene W=D/H-Stelzwie 87/v-Versatz (+-)
+    0.50f, 0.05f, 0.35f, 0.425f,                   // 110..113 Sprossen Laenge (buendig Schienen-Innenflaechen)/W(u)=H(z)/Mitten-z 1/z-Schritt (5x)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 114..121 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,             // 122..127 Reserve
+};
+
 
 // ---- 735 V108/V109 FEUERWEHR-Z-FIX & DORF-INFRASTRUKTUR T: FIX1
 // (Feuerwehr-Querbalken-Endkappen in buildFeuerwehr522d4 gestaffelt:
@@ -58602,6 +58680,152 @@ static void __attribute__((noinline)) emit734Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress734();
 }
+// 740-DRESSING: baeck740 (dunkler oktogonaler Fuss z=0, Saeule
+// buendig bis zur Platten-Unterkante, 2 Holzplatten (oben pi/4
+// gedreht, Oktagon) buendig gestuft bis z=1,10, 2 weisse
+// Kaffeebecher mit brauner Kaffeeflaeche buendig auf der Platte;
+// Info-Staender: Fuss z=0, Mast buendig Fuss bis Tafel-Unterkante
+// mit Front buendig Tafelrueck, BROT-Schrift weiss via text675Box
+// (Stack-Text) 0,04 vor der Tafelfront, ungespiegelt) + lab740
+// (anthrazit Fussbalken z=0, Vorder-/Rueckbeine buendig, Seiten-
+// rahmen buendig zwischen den Beinen, 3 helle Sitzlatten buendig
+// auf Beinen/Rahmen, 2 helle Lehnenlatten mit Front buendig an den
+// Rueckbeinen; Muellstaender: Koerper z=0, Rand/Oeffnung buendig
+// gestuft, Pfosten z=0 mit Front buendig Koerperrueck, Dach buendig
+// Pfosten-Oberkante, Aschenbecher-Schale buendig auf dem Dach) +
+// jagd740 (4 dunkle Stelzen z=0..2,40 buendig unter der Podest-
+// platte, 4 Querstreben buendig zwischen den Stelzen, Ost-Leiter:
+// 2 Schienen z=0 buendig unter der Podestplatte + 5 Sprossen
+// buendig zwischen den Schienen, Kanzel-Waende buendig auf dem
+// Podest, Frontwand aus Brustung/Pfosten/Sturz mit dunklem
+// Fenster-Einsatz buendig hinter der Oeffnung, gestuftes
+// Satteldach buendig bis z=3,80). ALLES opak box610 (BROT-Text via
+// text675Box) in EINER Funktion dress740 mit EINER Stack-Kopie
+// t740 aus k740 (EE-Budget wie 739). Aufruf aus emit740Dressing
+// im Outdoor-Pass nach emit731Dressing (Guard strikt
+// !playerInHall() + hallOccludes478 + GS_PLAY, LAB innen sauber).
+static void __attribute__((noinline)) dress740() {
+    float t740[128]; memcpy(t740, (const void *)(const float *)k740, sizeof(t740));
+    RGBA holz740 = makeColor(168, 124, 78), dunkel740 = makeColor(44, 46, 50);
+    RGBA anth740 = makeColor(52, 54, 58), weiss740 = makeColor(242, 245, 240);
+    RGBA kaffee740 = makeColor(96, 64, 40), hell740 = makeColor(196, 202, 208);
+    RGBA grau740 = makeColor(74, 76, 80), schwarz740 = makeColor(24, 24, 28);
+    RGBA stelz740 = makeColor(88, 62, 40), kanz740 = makeColor(140, 102, 64);
+    RGBA dach740 = makeColor(74, 54, 36), platt740 = makeColor(120, 88, 54);
+    float pi4_740 = t740[4] * t740[2] * t740[2]; // pi/4 aus k740-Pi und Halb (Formelbasis statt Literal)
+    if (!cull670(t740[6], t740[7])) { // baeck740: Baeckerei-Stehtisch + BROT-Info-Staender (Dorfplatz, backbox721-West)
+        float fx740 = cosf(t740[8]), fy740 = sinf(t740[8]);
+        float vx740 = -fy740, vy740 = fx740; // Yaw 0: u=x Ost, v=y Nord, Front -v (Sued)
+        float cx740 = t740[6], cy740 = t740[7];
+        box610(cx740, cy740, t740[10] * t740[2], t740[9], t740[9], t740[10], dunkel740, t740[8] + pi4_740); // Tischfuss dunkel, oktogonal (z=0)
+        float smh740 = t740[12] - t740[10]; // Mittelsaeule (Fuss-Oberkante bis Platten-Unterkante buendig)
+        box610(cx740, cy740, t740[10] + smh740 * t740[2], t740[11], t740[11], smh740, dunkel740, t740[8]); // Mittelsaeule dunkel
+        box610(cx740, cy740, t740[12] + t740[14] * t740[2], t740[13], t740[13], t740[14], holz740, t740[8]); // Holzplatte unten (buendig Saeule)
+        float ptop740 = t740[12] + t740[14] + t740[16]; // Platten-Oberkante z=1,10
+        box610(cx740, cy740, t740[12] + t740[14] + t740[16] * t740[2], t740[15], t740[15], t740[16], holz740, t740[8] + pi4_740); // Holzplatte oben pi/4 (Oktagon, buendig)
+        for (int s740 = -1; s740 <= 1; s740 += 2) { // 2 weisse Kaffeebecher diagonal auf der Platte
+            float fs740 = (float)s740;
+            float kpx740 = cx740 + fx740 * fs740 * t740[21] + vx740 * fs740 * t740[22];
+            float kpy740 = cy740 + fy740 * fs740 * t740[21] + vy740 * fs740 * t740[22];
+            box610(kpx740, kpy740, ptop740 + t740[18] * t740[2], t740[17], t740[17], t740[18], weiss740, t740[8]); // Kaffeebecher weiss (buendig Platte)
+            box610(kpx740, kpy740, ptop740 + t740[18] + t740[20] * t740[2], t740[19], t740[19], t740[20], kaffee740, t740[8]); // Kaffeeflaeche braun (buendig Becher)
+        }
+        float sx740 = cx740 + fx740 * t740[23] + vx740 * t740[24];
+        float sy740 = cy740 + fy740 * t740[23] + vy740 * t740[24]; // Info-Staender-Mitte (direkt neben dem Tisch)
+        box610(sx740, sy740, t740[27] * t740[2], t740[25], t740[26], t740[27], anth740, t740[8]); // Staender-Fuss anthrazit (z=0)
+        float msh740 = t740[30] - t740[27]; // Mast (Fuss-Oberkante bis Tafel-Unterkante buendig)
+        box610(sx740 + vx740 * t740[31], sy740 + vy740 * t740[31], t740[27] + msh740 * t740[2], t740[28], t740[29], msh740, anth740, t740[8]); // Mast anthrazit (Front buendig Tafelrueck)
+        float bcz740 = t740[30] + t740[34] * t740[2]; // BROT-Tafel-Mitten-z
+        box610(sx740, sy740, bcz740, t740[32], t740[33], t740[34], dunkel740, t740[8]); // BROT-Tafel dunkel (buendig Mast-Oberkante)
+        char brot740[5]; brot740[0] = 'B'; brot740[1] = 'R'; brot740[2] = 'O'; brot740[3] = 'T'; brot740[4] = 0; // Stack-Text BROT (kein Kurz-Literal in .sdata)
+        float toff740 = t740[33] * t740[2] + t740[36] * t740[2] + t740[37]; // Text-Abstand ab Tafelmitte (Rueckflaeche 0,04 vor Tafelfront)
+        text675Box(sx740, sy740, bcz740, t740[8] + t740[4], t740[1], brot740, t740[35], toff740, t740[36], weiss740); // BROT-Schrift weiss (Front -v: Yaw+Pi/Seite +1, ungespiegelt)
+    }
+    if (!cull670(t740[38], t740[39])) { // lab740: Metall-Wartebank + Muellstaender (LAB-Vorhof W vom Beet, LAB-lokal -13,3/-24)
+        float fx740 = cosf(t740[40]), fy740 = sinf(t740[40]);
+        float vx740 = -fy740, vy740 = fx740; // Bank-Yaw -0,7819: Front lokal -u (Westrasen), Laengsachse parallel zum 715-Weg
+        float cx740 = t740[38], cy740 = t740[39];
+        for (int s740 = -1; s740 <= 1; s740 += 2) { // je Seite: Fussbalken + Vorder-/Rueckbein + Seitenrahmen
+            float fs740 = (float)s740;
+            float lux740 = cx740 + fx740 * fs740 * t740[41];
+            float luy740 = cy740 + fy740 * fs740 * t740[41];
+            box610(lux740 + vx740 * t740[53], luy740 + vy740 * t740[53], t740[44] * t740[2], t740[42], t740[43], t740[44], anth740, t740[40]); // Fussbalken anthrazit (z=0)
+            box610(lux740 + vx740 * t740[46], luy740 + vy740 * t740[46], t740[44] + t740[50] * t740[2], t740[45], t740[45], t740[50], anth740, t740[40]); // Vorderbein anthrazit (buendig Fussbalken)
+            box610(lux740 + vx740 * t740[48], luy740 + vy740 * t740[48], t740[44] + t740[49] * t740[2], t740[45], t740[45], t740[49], anth740, t740[40]); // Rueckbein anthrazit (buendig, traegt Lehne)
+            box610(lux740 + vx740 * t740[53], luy740 + vy740 * t740[53], t740[47] - t740[54] * t740[2], t740[51], t740[52], t740[54], anth740, t740[40]); // Seitenrahmen (Enden buendig Beinflaechen, Oberkante = Sitz-Unterkante)
+        }
+        for (int i740 = 0; i740 < 3; i740++) { // 3 helle Sitzlatten (buendig Beinen/Rahmen)
+            float sv740 = t740[58] + (float)i740 * t740[59];
+            box610(cx740 + vx740 * sv740, cy740 + vy740 * sv740, t740[47] + t740[57] * t740[2], t740[55], t740[56], t740[57], hell740, t740[40]);
+        }
+        for (int i740 = 0; i740 < 2; i740++) { // 2 helle Lehnenlatten (Front buendig Rueckbein-Rueckflaechen)
+            box610(cx740 + vx740 * t740[60], cy740 + vy740 * t740[60], t740[63] + (float)i740 * t740[64], t740[55], t740[61], t740[62], hell740, t740[40]);
+        }
+        float mx740 = cx740 + fx740 * t740[65], my740 = cy740 + fy740 * t740[65]; // Muellstaender-Mitte (+u lokal ab Bank)
+        box610(mx740, my740, t740[67] * t740[2], t740[66], t740[66], t740[67], grau740, t740[40]); // Staender-Koerper dunkelgrau (z=0)
+        box610(mx740, my740, t740[67] + t740[69] * t740[2], t740[68], t740[68], t740[69], grau740, t740[40] + pi4_740); // Rand pi/4 oktogonal (buendig Koerper)
+        box610(mx740, my740, t740[67] + t740[69] + t740[71] * t740[2], t740[70], t740[70], t740[71], schwarz740, t740[40] + pi4_740); // Oeffnung dunkel (buendig Rand)
+        box610(mx740 + vx740 * t740[74], my740 + vy740 * t740[74], t740[73] * t740[2], t740[72], t740[72], t740[73], dunkel740, t740[40]); // Dachpfosten dunkel (z=0, Front buendig an der Randspitze pi/4)
+        box610(mx740 + vx740 * t740[77], my740 + vy740 * t740[77], t740[73] + t740[78] * t740[2], t740[75], t740[76], t740[78], dunkel740, t740[40]); // Aschenbecher-Dach dunkel (buendig Pfosten-Oberkante)
+        box610(mx740, my740, t740[73] + t740[78] + t740[80] * t740[2], t740[79], t740[79], t740[80], schwarz740, t740[40] + pi4_740); // Aschenbecher-Schale (buendig Dach)
+    }
+    if (!cull670(t740[82], t740[83])) { // jagd740: Holz-Hochsitz/Jaegerkanzel (Ostfeld-Wiese)
+        float fx740 = cosf(t740[84]), fy740 = sinf(t740[84]);
+        float vx740 = -fy740, vy740 = fx740; // Yaw 0: u=x Ost, v=y Nord, Fensterfront -v (Sued)
+        float cx740 = t740[82], cy740 = t740[83];
+        for (int s740 = -1; s740 <= 1; s740 += 2) {
+            float fs740 = (float)s740;
+            for (int q740 = -1; q740 <= 1; q740 += 2) {
+                float fq740 = (float)q740;
+                box610(cx740 + fx740 * fs740 * t740[85] + vx740 * fq740 * t740[85], cy740 + fy740 * fs740 * t740[85] + vy740 * fq740 * t740[85], t740[87] * t740[2], t740[86], t740[86], t740[87], stelz740, t740[84]); // Stelze dunkles Holz (z=0)
+            }
+        }
+        for (int s740 = -1; s740 <= 1; s740 += 2) { // 4 Querstreben (Ring, Enden buendig Stelzen-Innenflaechen)
+            float fs740 = (float)s740;
+            box610(cx740 + vx740 * fs740 * t740[85], cy740 + vy740 * fs740 * t740[85], t740[91], t740[88], t740[89], t740[90], stelz740, t740[84]); // Querstrebe Sued/Nord (laengs u)
+            box610(cx740 + fx740 * fs740 * t740[85], cy740 + fy740 * fs740 * t740[85], t740[91], t740[89], t740[88], t740[90], stelz740, t740[84]); // Querstrebe West/Ost (laengs v)
+        }
+        box610(cx740, cy740, t740[87] + t740[93] * t740[2], t740[92], t740[92], t740[93], platt740, t740[84]); // Podestplatte (buendig Stelzen-Oberkanten)
+        float kb740 = t740[87] + t740[93]; // Kanzel-Unterkante z=2,48
+        float wz740 = kb740 + t740[96] * t740[2]; // Wand-Mitten-z
+        float fw740 = (t740[94] - t740[95]) * t740[2]; // Front-/Rueckwand-Mitte |v|
+        box610(cx740 + vx740 * fw740, cy740 + vy740 * fw740, wz740, t740[94], t740[95], t740[96], kanz740, t740[84]); // Rueckwand Nord (buendig Podest)
+        for (int s740 = -1; s740 <= 1; s740 += 2) { // Seitenwaende West/Ost (Enden buendig Front-/Rueckwand-Innenflaechen)
+            float fs740 = (float)s740;
+            box610(cx740 + fx740 * fs740 * fw740, cy740 + fy740 * fs740 * fw740, wz740, t740[95], t740[94] - t740[95] - t740[95], t740[96], kanz740, t740[84]);
+        }
+        box610(cx740 - vx740 * fw740, cy740 - vy740 * fw740, kb740 + t740[99] * t740[2], t740[94], t740[95], t740[99], kanz740, t740[84]); // Front-Brustung (buendig Podest)
+        float pw740 = (t740[94] - t740[97]) * t740[2]; // Fensterpfosten-Breite
+        float pu740 = t740[97] * t740[2] + pw740 * t740[2]; // Fensterpfosten-u-Mitte
+        float wiz740 = kb740 + t740[99] + t740[98] * t740[2]; // Fenster-Mitten-z
+        for (int s740 = -1; s740 <= 1; s740 += 2) { // 2 Fensterpfosten (buendig Brustung/Sturz/Seitenwand)
+            float fs740 = (float)s740;
+            box610(cx740 + fx740 * fs740 * pu740 - vx740 * fw740, cy740 + fy740 * fs740 * pu740 - vy740 * fw740, wiz740, pw740, t740[95], t740[98], kanz740, t740[84]);
+        }
+        float hh740 = t740[96] - t740[99] - t740[98]; // Sturz-Hoehe
+        box610(cx740 - vx740 * fw740, cy740 - vy740 * fw740, kb740 + t740[99] + t740[98] + hh740 * t740[2], t740[94], t740[95], hh740, kanz740, t740[84]); // Front-Sturz (buendig Pfosten-Oberkanten)
+        float wiv740 = fw740 - t740[95] * t740[2] + t740[100] * t740[2]; // Fenster-Einsatz-Mitte |v| (Rueck buendig Frontwand-Rueckflaeche)
+        box610(cx740 - vx740 * wiv740, cy740 - vy740 * wiv740, wiz740, t740[97], t740[100], t740[98], schwarz740, t740[84]); // Fenster-Einsatz dunkel (hinter der Oeffnung)
+        float rz740 = kb740 + t740[96]; // Dach-Unterkante (= Wand-Oberkanten)
+        for (int i740 = 0; i740 < 4; i740++) { // Satteldach gestuft: 3 Stufen + Firstbalken (buendig, Oberkante z=3,80)
+            float dh740 = (i740 < 3) ? t740[102] : t740[106];
+            float dd740 = (i740 == 0) ? t740[101] : ((i740 == 1) ? t740[103] : ((i740 == 2) ? t740[104] : t740[105]));
+            box610(cx740, cy740, rz740 + (float)i740 * t740[102] + dh740 * t740[2], t740[101], dd740, dh740, dach740, t740[84]);
+        }
+        for (int s740 = -1; s740 <= 1; s740 += 2) { // Ost-Leiter: 2 Schienen (z=0, Oberkanten buendig Podest-Unterkante)
+            float fs740 = (float)s740;
+            box610(cx740 + fx740 * t740[107] + vx740 * fs740 * t740[109], cy740 + fy740 * t740[107] + vy740 * fs740 * t740[109], t740[87] * t740[2], t740[108], t740[108], t740[87], stelz740, t740[84]);
+        }
+        for (int i740 = 0; i740 < 5; i740++) { // 5 Leitersprossen (Enden buendig Schienen-Innenflaechen)
+            box610(cx740 + fx740 * t740[107], cy740 + fy740 * t740[107], t740[112] + (float)i740 * t740[113], t740[111], t740[110], t740[111], stelz740, t740[84]);
+        }
+    }
+}
+static void __attribute__((noinline)) emit740Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress740();
+}
+
 
 // 735-DRESSING: wand735 (Holz-Wanderkarte: 2 dunkle Pfosten z=0, Board
 // bündig an den Pfostenfronten, Papier bündig auf der Boardfront, Wald-/
@@ -61275,6 +61499,7 @@ s_figTex548 = 0; // 548
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
+    emit740Dressing(); // 740 baeck740/lab740/jagd740 opak (box610, Outdoor-Pass)
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
     emit736Dressing(); // 736 schul736(Schild+Buegel)/saug736/feld736 opak (box610, Outdoor-Pass)
