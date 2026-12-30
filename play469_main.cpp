@@ -5446,6 +5446,83 @@ static volatile float k723[72] __attribute__((section(".data"))) = {
     4.0f, 0.44f,                             // 65,66 Kollisionshuellen voll W/D: Stand quadratisch yaw-sicher / Weg-Mast
     3.1415927f, 0.06f, -0.08f, -0.58f, 0.42f, // 67 Pi (RAD yaw+Pi-Fix), 68 Reifen-Dicke (Fix2 Ring), 69 Tretlager-u, 70 Bike2-v, 71 Lenkerbreite
 };
+// ---- 737 V108/V109 DORF-ATMOSPHAERE V: apo737 (gruen-weisses
+// Apotheken-Ausleger-Leuchtkreuz im dunkelgrauen Rahmenkasten an
+// der Markt-Suedwand (Wand y=-5,5, x=13,15 oe. apo683 (12/-5,72) und
+// oe. schau726-Marktfenster x=11,6): Wandplatte buendig an der
+// Wandflaeche (Rueckflaeche y=-5,50), Querarm buendig an der
+// Plattenfront, 3-stufige Diagonalstrebe buendig Platte->Arm,
+// 2 Haenger buendig Arm->Rahmenkasten (Mitte (13,15/-6,05) z=3,05,
+// Spanne z 2,70..3,40, Rueckkante 0,125 vor der Wand), weisse
+// Deckplatten beidseitig (+-x) buendig auf dem Kasten, gruene
+// Kreuze beidseitig mit 0,04-Staffelung auf den Deckplatten
+// (je Seite V-Balken + 2 H-Segmente buendig, 0 Schnittmenge),
+// nachts (nightAmt>0,15) hellgruen opak leuchtend (glow), tags
+// klassisch gruen. Frei von apo734-Bank/Kuebeln am Boden
+// (18/-7,5, z-disjunkt + >=2,9 m Kante) und apo683-Automat
+// (Oberkante 2,08, Z-Gap 0,62). Validator s. arbeit\737\validate737.py.
+// bau737 (Palettenstapel (-22,5/12,5) NW-Seitenflaeche beim
+// Baumarkt, Yaw 0): 2 Holzpaletten (je 3 Unterbretter z=base +
+// 9 Kloetze + 5 Deckbretter buendig gestapelt, Palette2 buendig
+// auf Palette1) mit terrakotta-rotem Ziegelpaket (3 Lagen buendig
+// + 4 Spanngurte front/back buendig) und gruener Schubkarre
+// suedlich daneben (Rad z=0, 2 Stuetzfuesse z=0, grune Mulde aus
+// Boden+4 Waenden buendig, 2 Radgabeln buendig Rad<->Mulde,
+// 2 Holzgriffe buendig an der Rueckwand). >=5,5 m zu Baumarkt-
+// wand/Eingaengen/park721/wagen727/bank694/wert717/Fahrbahn.
+// spiegel737 (rot-weisser Verkehrsspiegel (22/7) Ecke der
+// Tankstellen-Zufahrt-Einmuendung an der Regerstrasse, Front
+// -v NNW zur Ausfahrt, Yaw = Reger-Yaw+Pi): dunkle Bodenplatte
+// z=0, grauer Stahlmast buendig Platte->Spiegel-Unterkante 1,90
+// (kein Durchstoss), Rueckplatte buendig Rahmenrueckseite,
+// rot-weiss gestreifter Rahmenring (Ober-/Unterriegel je 3 Segmente
+// versetzt + Seitenriegel je 2 Segmente versetzt, alle Stoss an
+// Stoss), hellblau-silberne Spiegelflaeche in 3 Streifen +4 cm vor
+// der Rahmenfront gestaffelt (Mitte 0,015 weiter vor = woelbig),
+// dunkler Regenschirm-Schutzrand buendig auf der Rahmenoberkante.
+// >=4,0 m zu ueberweg719/tempo720/rad723/halt686/schild731/leit728
+// + Gebaeuden, >=2,6 m ab Fahrbahnkante (Validator).
+// Alle neuen Floats in EINER .data-Tabelle k737 (GP-Schonung wie
+// 731/736), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit731Dressing, strikt !playerInHall() + hallOccludes478-Guard.
+static volatile float k737[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.15f, 3.1415927f,  // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate, 5 Pi
+    13.15f, -5.5f,                                 // 6,7 apo737 Platten-/Kasten-Mitte x, Wandplan y (Markt-Suedwand)
+    0.06f, 0.44f, 0.70f, 3.35f,                     // 8..11 Wandplatte D(y)/W(x)/H/Mitten-z (Rueck y=-5,50 buendig Wand)
+    0.44f, 0.86f, 0.07f, 3.585f,                    // 12..15 Querarm W(x)/Laenge(y)/H/Mitten-z (Rueck buendig Plattenfront)
+    0.05f,                                         // 16 Diagonalstreben-Staerkex (Stufen buendig Platte->Arm)
+    0.16f, 0.85f, 0.70f, 3.05f, -6.05f,             // 17..21 Rahmenkasten D(x)/W(y)/H/Mitten-z/Mitten-y (Spanne 2,70..3,40)
+    0.04f, 0.62f, 0.52f,                           // 22..24 Deckplatte weiss D(x)/W(y)/H (beidseitig buendig Kasten)
+    0.04f, 0.16f, 0.44f, 0.16f, 0.44f,              // 25..29 Kreuz D(x, +0,04 Staffel)/V-Breite(y)/V-Hoehe/H-Hoehe/Gesamtlaenge(y)
+    0.05f, -6.25f, -5.85f,                         // 30..32 Haenger W/Mitten-y vorn/hinten (buendig Arm<->Kasten)
+    0.30f, -5.71f, 0.24f, 3.14f,                    // 33..36 Strebe Stufe1 Laenge(y)/Mitte-y/H/Mitten-z (Rueck buendig Platte)
+    0.28f, -5.94f, 0.18f, 3.35f,                    // 37..40 Strebe Stufe2 (Z-Kontakt Stufe1, Plan-Uebergriff)
+    0.22f, -6.13f, 0.11f, 3.495f,                   // 41..44 Strebe Stufe3 (Oberkante buendig Armsohle 3,55)
+    36.0f, 10.5f, 0.0f,                           // 45,46,47 bau737 Palettenmitte x/y, Yaw (Ost-Hof hinter 514b-Containern)
+    1.2f, 0.8f, 0.15f, 0.025f, 0.10f, 0.10f,        // 48..53 Palette U/V/H je Palette/Brett-H/Klotz-H/Klotz-Seite
+    1.0f, 0.68f, 0.15f, 0.06f, 0.04f, 0.30f,        // 54..59 Ziegelpaket U/V/Lagen-H, Gurt W/D/u-Versatz
+    -0.95f,                                        // 60 Schubkarren-Mitte v ab Palettenmitte (Suedseite)
+    0.85f, 0.55f, 0.07f, 0.445f,                   // 61..64 Muldenboden U/V/H/Mitten-z (Unterkante 0,41)
+    0.24f, 0.04f,                                  // 65,66 Muldenwand H/Staerke (buendig auf Boden, Oberkante 0,72)
+    0.34f, 0.09f, 0.34f, 0.62f,                    // 67..70 Rad U/D/H (z=0)/u-Versatz ab Muldenmitte
+    0.34f, 0.04f, 0.18f, 0.32f, 0.47f, 0.065f,      // 71..76 Radgabel U/D/H/Mitten-z/u-Mitte/v-Seitenlage (buendig Rad<->Boden)
+    0.41f, 0.06f, -0.30f, 0.19f,                   // 77..80 Stuetzfuss H(z=0..0,41)/Seite/u/v-Lage (buendig Muldenboden)
+    0.65f, 0.05f, 0.60f, 0.20f,                    // 81..84 Holzgriff Laenge(u)/Seite/Mitten-z/v-Lage (Front buendig Rueckwand)
+    0.30f, 0.50f, 0.16f, 0.13f, 0.20f,              // 85..89 Unterbrett-v/ Klotz-u/ Deckbrett-Schritt/-Breite/ Unterbrett-Breite
+    5.0f, 14.5f, -0.6082f,                       // 90,91,92 spiegel737 Mitte x/y, Yaw (Front -v SSW zur Reger-Bend-Einmuendung)
+    0.52f, 0.06f,                                  // 93,94 Bodenplatte Seite/H (dunkel, z=0)
+    0.09f, 1.90f,                                  // 95,96 Stahlmast Seite/Oberkante (buendig Spiegel-Unterkante, kein Durchstoss)
+    1.15f, 0.10f, 0.85f, 2.325f,                   // 97..100 Rahmenring W(u)/D(v)/H/Mitten-z (Spanne 1,90..2,75)
+    0.15f, 0.15f,                                  // 101,102 Ober-/Unterriegel-H, Seitenriegel-W(u)
+    0.04f,                                         // 103 Rueckplatte D(v) (buendig Rahmenrueckseite)
+    0.05f, 0.035f, 0.32f, 0.28f,                   // 104..107 Spiegel Mittelstreifen-D/Seiten-D/Mittel-W/Seiten-W (+0,04 Staffel, Mitte woelbig)
+    1.32f, 0.24f, 0.05f, -0.02f,                   // 108..111 Schutzrand W(u)/D(v)/H/v-Mitte (buendig Rahmenoberkante)
+    0.38f,                                         // 112 Mittel segment Ober-/Unterriegel (Seite=(W-Mitte)/2)
+    13.345f, 0.20f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 113 Streben-x (oseits Kasten), 114 Klotz-V, 115..120 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,         // 121..127 Reserve
+};
+
 // ---- 738 V108/V109 DORF-ATMOSPHAERE W: tafel738 (klassischer
 // Holz-A-Rahmen-Kundenstopper auf der freien Randflaeche suedlich
 // vor dem Markt (5/-9, Yaw 0, Front -v nach Sued): anthrazitfarbene
@@ -59121,6 +59198,171 @@ static void __attribute__((noinline)) emit723Dressing() {
         }
     }
 }
+// 737-DRESSING: apo737 (dunkelgraue Wandplatte buendig an der
+// Markt-Suedwand, Querarm buendig an der Plattenfront, 3-stufige
+// Diagonalstrebe buendig gestapelt Platte->Arm, 2 Haenger buendig
+// Arm->Rahmenkasten, weisse Deckplatten beidseitig buendig auf
+// dem Kasten, gruene Kreuze beidseitig mit 0,04-Staffelung auf
+// den Deckplatten (V-Balken + 2 H-Segmente buendig je Seite),
+// nachts hellgruen opak glow) + bau737 (2 Holzpaletten je aus
+// 3 Unterbrettern (z=base) + 9 Kloetzen + 5 Deckbrettern buendig
+// gestapelt, Palette2 buendig auf Palette1, Ziegelpaket 3 Lagen
+// buendig auf Palette2 + 4 Spanngurte buendig auf den Paket-
+// flanken, gruene Schubkarre suedlich daneben: Rad z=0, 2 Gabeln
+// buendig Rad<->Muldenboden, Muldenboden mit 4 Waenden buendig,
+// 2 Stuetzfuesse buendig Boden<->Mulde, 2 Holzgriffe buendig an
+// der Rueckwand) + spiegel737 (Bodenplatte z=0, Mast buendig
+// Platte->Rahmenunterkante 1,90, Rueckplatte buendig, rot-weisser
+// Rahmenring aus 10 Stoss-an-Stoss-Segmenten, Spiegelflaeche in
+// 3 Streifen 0,04 vor der Rahmenfront gestaffelt (Mitte woelbig
+// vorstehend), Schutzrand buendig auf der Rahmenoberkante).
+// ALLES opak box610 in EINER Funktion dress737 mit EINER Stack-
+// Kopie t737 aus k737 (EE-Budget wie 736). Aufruf aus
+// emit737Dressing im Outdoor-Pass nach emit731Dressing (Guard
+// strikt !playerInHall + hallOccludes478 + GS_PLAY, LAB sauber).
+static void __attribute__((noinline)) dress737() {
+    float t737[128]; memcpy(t737, (const void *)(const float *)k737, sizeof(t737));
+    RGBA dunk737 = makeColor(52, 54, 58), weiss737 = makeColor(242, 246, 242);
+    RGBA holz737 = makeColor(176, 138, 90), holzD737 = makeColor(140, 106, 64);
+    RGBA ziegel737 = makeColor(178, 86, 58), gurt737 = makeColor(58, 58, 62);
+    RGBA mulde737 = makeColor(42, 148, 66), reifen737 = makeColor(28, 28, 30);
+    RGBA griff737 = makeColor(150, 108, 66), stahl737 = makeColor(125, 129, 135);
+    RGBA rot737 = makeColor(202, 32, 36), spiegel737c = makeColor(172, 202, 224);
+    RGBA rueck737 = makeColor(70, 74, 80);
+    { // apo737: Ausleger-Leuchtkreuz an der Markt-Suedwand (Yaw 0)
+    float px737 = t737[6], wy737 = t737[7];
+    if (!cull670(px737, t737[21])) {
+        int ng737 = (nightAmt > t737[4]) ? 1 : 0;
+        RGBA kreuz737 = ng737 ? makeColor(85, 245, 140) : makeColor(18, 150, 70);
+        box610(px737, wy737 - t737[8] * t737[2], t737[11], t737[9], t737[8], t737[10], dunk737, t737[0]); // Wandplatte (Rueck buendig Wandflaeche)
+        float ay737 = wy737 - t737[8] - t737[13] * t737[2]; // Arm-Mitte y (Rueck buendig Plattenfront)
+        box610(px737, ay737, t737[15], t737[12], t737[13], t737[14], dunk737, t737[0]); // Querarm dunkelgrau
+        for (int i737 = 0; i737 < 3; i737++) { // Diagonalstrebe 3 Stufen buendig (Z-Kontakt + Plan-Uebergriff)
+            int b737 = 33 + i737 * 4;
+            box610(t737[113], t737[b737 + 1], t737[b737 + 3], t737[16], t737[b737], t737[b737 + 2], dunk737, t737[0]); // Strebenstufe (x oseits Kasten, 0 Schnittmenge)
+        }
+        float hz737 = (t737[20] + t737[19] * t737[2] + t737[15] - t737[14] * t737[2]) * t737[2]; // Haenger-Mitten-z
+        float hh737 = (t737[15] - t737[14] * t737[2]) - (t737[20] + t737[19] * t737[2]); // Haenger-H (buendig Arm<->Kasten)
+        for (int i737 = 0; i737 < 2; i737++)
+            box610(px737, i737 ? t737[32] : t737[31], hz737, t737[30], t737[30], hh737, dunk737, t737[0]); // Haenger dunkelgrau
+        box610(px737, t737[21], t737[20], t737[17], t737[18], t737[19], dunk737, t737[0]); // Rahmenkasten dunkelgrau
+        for (int s737 = -1; s737 <= 1; s737 += 2) {
+            float fs737 = (float)s737;
+            float wx737 = px737 + fs737 * (t737[17] * t737[2] + t737[22] * t737[2]); // Deckplatten-Mitte x (buendig Kastenflaeche)
+            box610(wx737, t737[21], t737[20], t737[22], t737[23], t737[24], weiss737, t737[0]); // Deckplatte weiss
+            float kx737 = px737 + fs737 * (t737[17] * t737[2] + t737[22] + t737[25] * t737[2]); // Kreuz-Mitte x (+0,04 Staffelung)
+            box610(kx737, t737[21], t737[20], t737[25], t737[26], t737[27], kreuz737, t737[0], ng737); // Kreuz-V gruen (nachts hellgruen glow)
+            float ho737 = t737[26] * t737[2] + (t737[29] - t737[26]) * t737[2] * t737[2]; // H-Segment-Mittenversatz y
+            float hl737 = (t737[29] - t737[26]) * t737[2]; // H-Segment-Laenge y (buendig V-Seite)
+            for (int q737 = -1; q737 <= 1; q737 += 2) {
+                float fq737 = (float)q737;
+                box610(kx737, t737[21] + fq737 * ho737, t737[20], t737[25], hl737, t737[28], kreuz737, t737[0], ng737); // Kreuz-H-Segment gruen
+            }
+        }
+    }
+    }
+    if (!cull670(t737[45], t737[46])) { // bau737: Palettenstapel + Schubkarre
+        float fx737 = cosf(t737[47]), fy737 = sinf(t737[47]);
+        float vx737 = -fy737, vy737 = fx737; // +v Nord (Yaw 0: u=x Ost, v=y Nord)
+        float cx737 = t737[45], cy737 = t737[46];
+        for (int p737 = 0; p737 < 2; p737++) { // 2 Holzpaletten buendig gestapelt
+            float bz737 = (float)p737 * t737[50]; // Palettenbasis-z (0 / 0,15)
+            for (int w737 = -1; w737 <= 1; w737++) { // 3 Unterbretter (z=base, Palette1 auf z=0)
+                float fv737 = (float)w737 * t737[85];
+                box610(cx737 + vx737 * fv737, cy737 + vy737 * fv737, bz737 + t737[51] * t737[2], t737[48], t737[89], t737[51], holz737, t737[47]); // Unterbrett hell
+            }
+            for (int ku737 = -1; ku737 <= 1; ku737++) { // 9 Kloetze buendig auf Unterbrettern
+                for (int kv737 = -1; kv737 <= 1; kv737++) {
+                    float fu737 = (float)ku737 * t737[86], fv737 = (float)kv737 * t737[85];
+                    box610(cx737 + fx737 * fu737 + vx737 * fv737, cy737 + fy737 * fu737 + vy737 * fv737, bz737 + t737[51] + t737[52] * t737[2], t737[53], t737[114], t737[52], holzD737, t737[47]); // Klotz dunkel
+                }
+            }
+            for (int w737 = -2; w737 <= 2; w737++) { // 5 Deckbretter buendig auf Kloetzen
+                float fv737 = (float)w737 * t737[87];
+                box610(cx737 + vx737 * fv737, cy737 + vy737 * fv737, bz737 + t737[51] + t737[52] + t737[51] * t737[2], t737[48], t737[88], t737[51], holz737, t737[47]); // Deckbrett hell
+            }
+        }
+        for (int i737 = 0; i737 < 3; i737++) { // Ziegelpaket 3 Lagen terrakotta buendig auf Palette2
+            RGBA zc737 = (i737 == 0) ? ziegel737 : ((i737 == 1) ? makeColor(188, 94, 64) : makeColor(170, 80, 54));
+            box610(cx737, cy737, t737[50] + t737[50] + t737[56] * t737[2] + (float)i737 * t737[56], t737[54], t737[55], t737[56], zc737, t737[47]); // Ziegellage
+        }
+        for (int s737 = -1; s737 <= 1; s737 += 2) { // 4 Spanngurte buendig auf Paketflanken (front/back)
+            float fs737 = (float)s737;
+            float gv737 = fs737 * (t737[55] * t737[2] + t737[58] * t737[2]);
+            for (int q737 = -1; q737 <= 1; q737 += 2) {
+                float fq737 = (float)q737;
+                box610(cx737 + fx737 * fq737 * t737[59] + vx737 * gv737, cy737 + fy737 * fq737 * t737[59] + vy737 * gv737, t737[50] + t737[50] + t737[56] * t737[2] + t737[56], t737[57], t737[58], t737[56] + t737[56] + t737[56], gurt737, t737[47]); // Spanngurt dunkel
+            }
+        }
+        float kx737 = cx737 + vx737 * t737[60], ky737 = cy737 + vy737 * t737[60]; // Schubkarren-Muldenmitte (Bodenprojektion)
+        box610(kx737, ky737, t737[64], t737[61], t737[62], t737[63], mulde737, t737[47]); // Muldenboden gruen
+        float wz737 = t737[64] + t737[63] * t737[2] + t737[65] * t737[2]; // Muldenwand-Mitten-z (buendig Bodenoberkante)
+        for (int s737 = -1; s737 <= 1; s737 += 2) { // 2 Seitenwaende buendig auf dem Boden
+            float fs737 = (float)s737;
+            float wv737 = fs737 * (t737[62] * t737[2] - t737[66] * t737[2]);
+            box610(kx737 + vx737 * wv737, ky737 + vy737 * wv737, wz737, t737[61], t737[66], t737[65], mulde737, t737[47]); // Seitenwand gruen
+        }
+        for (int s737 = -1; s737 <= 1; s737 += 2) { // Stirnwand vorn (+u) + Rueckwand (-u) buendig
+            float fs737 = (float)s737;
+            float wu737 = fs737 * (t737[61] * t737[2] - t737[66] * t737[2]);
+            box610(kx737 + fx737 * wu737, ky737 + fy737 * wu737, wz737, t737[66], t737[62] - t737[66] - t737[66], t737[65], mulde737, t737[47]); // Stirnwand gruen
+        }
+        box610(kx737 + fx737 * t737[70], ky737 + fy737 * t737[70], t737[69] * t737[2], t737[67], t737[68], t737[69], reifen737, t737[47]); // Rad schwarz (z=0)
+        for (int s737 = -1; s737 <= 1; s737 += 2) { // 2 Radgabeln buendig Rad-Seite <-> Muldenboden
+            float fs737 = (float)s737;
+            box610(kx737 + fx737 * t737[75] + vx737 * fs737 * t737[76], ky737 + fy737 * t737[75] + vy737 * fs737 * t737[76], t737[74], t737[71], t737[72], t737[73], mulde737, t737[47]); // Radgabel gruen
+        }
+        for (int s737 = -1; s737 <= 1; s737 += 2) {
+            float fs737 = (float)s737;
+            box610(kx737 + fx737 * t737[79] + vx737 * fs737 * t737[80], ky737 + fy737 * t737[79] + vy737 * fs737 * t737[80], t737[77] * t737[2], t737[78], t737[78], t737[77], dunk737, t737[47]); // Stuetzfuss dunkel (z=0)
+            float hu737 = -(t737[61] * t737[2] + t737[81] * t737[2]); // Griff-Mitte u (Front buendig Rueckwand)
+            box610(kx737 + fx737 * hu737 + vx737 * fs737 * t737[84], ky737 + fy737 * hu737 + vy737 * fs737 * t737[84], t737[83], t737[81], t737[82], t737[82], griff737, t737[47]); // Holzgriff
+        }
+    }
+    if (!cull670(t737[90], t737[91])) { // spiegel737: Verkehrsspiegel an der Tankstellen-Einmuendung
+        float fx737 = cosf(t737[92]), fy737 = sinf(t737[92]);
+        float vx737 = -fy737, vy737 = fx737; // +v rueckwaerts (SSE), Front -v (NNW zur Ausfahrt)
+        float cx737 = t737[90], cy737 = t737[91];
+        box610(cx737, cy737, t737[94] * t737[2], t737[93], t737[93], t737[94], dunk737, t737[92]); // Bodenplatte dunkel (z=0)
+        box610(cx737, cy737, (t737[94] + t737[96]) * t737[2], t737[95], t737[95], t737[96] - t737[94], stahl737, t737[92]); // Stahlmast (buendig Platte->Unterkante)
+        float bv737 = t737[98] * t737[2] + t737[103] * t737[2]; // Rueckplatten-Mitte v (buendig Rahmenrueckseite)
+        box610(cx737 + vx737 * bv737, cy737 + vy737 * bv737, t737[100], t737[97], t737[103], t737[99], rueck737, t737[92]); // Rueckplatte grau
+        float segS737 = (t737[97] - t737[112]) * t737[2]; // Seitensegment-Laenge Riegel (=0,385)
+        for (int r737 = 0; r737 < 2; r737++) { // Ober-/Unterriegel rot-weiss versetzt (je 3 Segmente Stoss an Stoss)
+            float rz737 = r737 ? (t737[100] + t737[99] * t737[2] - t737[101] * t737[2]) : (t737[100] - t737[99] * t737[2] + t737[101] * t737[2]);
+            for (int j737 = 0; j737 < 3; j737++) {
+                float ju737 = (j737 == 1) ? t737[0] : ((j737 == 0) ? -(t737[112] * t737[2] + segS737 * t737[2]) : (t737[112] * t737[2] + segS737 * t737[2]));
+                float jw737 = (j737 == 1) ? t737[112] : segS737;
+                int wz737 = (j737 == 1) ? r737 : (r737 ^ 1); // weiss: oben Mitte + unten aussen (versetzt)
+                box610(cx737 + fx737 * ju737, cy737 + fy737 * ju737, rz737, jw737, t737[98], t737[101], wz737 ? weiss737 : rot737, t737[92]); // Riegelsegment rot/weiss
+            }
+        }
+        for (int s737 = -1; s737 <= 1; s737 += 2) { // Seitenriegel rot-weiss versetzt (je 2 Segmente)
+            float fs737 = (float)s737;
+            float su737 = fs737 * (t737[97] * t737[2] - t737[102] * t737[2]);
+            for (int m737 = 0; m737 < 2; m737++) {
+                float kz737 = t737[100] + ((float)m737 - t737[2]) * (t737[99] - t737[101] - t737[101]) * t737[2];
+                int wz737 = ((s737 < 0) == (m737 == 1)) ? 1 : 0; // weiss: links oben + rechts unten (versetzt)
+                box610(cx737 + fx737 * su737, cy737 + fy737 * su737, kz737, t737[102], t737[98], (t737[99] - t737[101] - t737[101]) * t737[2], wz737 ? weiss737 : rot737, t737[92]); // Seitenriegelsegment
+            }
+        }
+        for (int j737 = -1; j737 <= 1; j737 += 2) { // Spiegelflaeche 3 Streifen (+0,04 Staffel, Mitte woelbig vorstehend)
+            float md737 = t737[105], mw737 = t737[107], mo737 = (t737[106] * t737[2] + t737[107] * t737[2]) * (float)j737;
+            float mv737 = -(t737[98] * t737[2] + md737 * t737[2]); // Spiegel-Mitte v (Rueck buendig Rahmenfront)
+            box610(cx737 + fx737 * mo737 + vx737 * mv737, cy737 + fy737 * mo737 + vy737 * mv737, t737[100], mw737, md737, t737[99] - t737[101] - t737[101], spiegel737c, t737[92]); // Spiegelstreifen hellblau-silber (Seiten)
+        }
+        { // Mittelstreifen woelbig (0,015 weiter vor als Seitenstreifen)
+            float mv737 = -(t737[98] * t737[2] + t737[104] * t737[2]); // Mitte v (Rueck buendig Rahmenfront)
+            box610(cx737 + vx737 * mv737, cy737 + vy737 * mv737, t737[100], t737[106], t737[104], t737[99] - t737[101] - t737[101], makeColor(190, 220, 240), t737[92]); // Spiegelmittelstreifen heller
+        }
+        box610(cx737 + vx737 * t737[111], cy737 + vy737 * t737[111], t737[100] + t737[99] * t737[2] + t737[110] * t737[2], t737[108], t737[109], t737[110], dunk737, t737[92]); // Schutzrand dunkel (buendig Rahmenoberkante)
+    }
+}
+static void __attribute__((noinline)) emit737Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress737();
+}
+
 // 738-DRESSING: tafel738 (anthrazitfarbene Kreidetafel buendig
 // zwischen dunklen Holz-Stielen, Frontrahmen-Ober-/Unterriegel
 // buendig auf der Tafel, 3 gestufte Rueckplatten buendig zwischen
@@ -61420,6 +61662,7 @@ s_figTex548 = 0; // 548
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
+    emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
     emit736Dressing(); // 736 schul736(Schild+Buegel)/saug736/feld736 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
