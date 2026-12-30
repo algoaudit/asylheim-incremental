@@ -6658,6 +6658,80 @@ static volatile float k741[128] __attribute__((section(".data"))) = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 111..118 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 119..127 Reserve
 };
+// ---- 749 V109/V110 DORF-TRADITION & HOFSTAND HH: mai749
+// (norddeutscher Dorf-Maibaum mit gruenem Kranz-Kreuz, 4
+// haengenden Baendern, weissem Wappen-Querbalken mit 2
+// Zunft-Schildchen und goldener Spitze auf der freien
+// Ost-Dorfanger-Wiese (160/-1), Yaw 0, Front -v suedlich):
+// 2-stufiger grauer Steinsockel z=0 (0,18+0,17, Oberkante
+// 0,35), hoher weiss-blau gestreifter Stamm in 10 buendigen
+// Segmenten (0,35..5,20), Kranz-Kreuz aus 4 Schenkeln
+// buendig an den Stammflaechen und beruehrend aneinander,
+// 4 Baender mit Oberkante buendig Kranz-Unterkante (4,42),
+// Querbalken buendig Stammfront mit 2 Schildchen buendig
+// Balkenfront, Spitze in 2 Stufen buendig Stamm-Oberkante.
+// hof749 (Bauern-SB-Hofstand HOFLADEN am Nord-Strassenrand
+// (42/60), Yaw -2,6078 strassenparallel OSM223, Front -v
+// zur Fahrbahn): 4 dunkle Holzpfosten z=0..2,10, 3
+// Ablagebohlen buendig zwischen den Pfosten (Oberflaeche
+// 0,88), 2-stufiges rotes Pultdach buendig auf den
+// Pfosten-Oberkanten (2,10), braunes Kopfband buendig an
+// den Pfostenfronten mit weissem HOFLADEN via text675Box
+// (Yaw+Pi/Seite +1, Stack-Text, 0,05 gestaffelt), 3
+// gefuellte Holzkisten mit Hofgut buendig auf den Bohlen,
+// rote Geldkasse buendig daneben (beruehrt Kiste 3).
+// rast749 (Feldweg-Rastplatz am West-Feldwegrand Richtung
+// LAB (-71,7/50,9), Yaw -1,6966 strassenparallel Seg926,
+// Front -v westlich zum Weg): Holztisch (2 Gestellplatten
+// z=0 buendig unter der Tischplatte 0,72..0,79), 2
+// gegenueberstehende Holzbaenke (Fuesse z=0, Sitzplatte
+// buendig, Lehnenpfosten buendig auf den Fuessen,
+// Lehnenlatten buendig an den Pfostenfronten), gruener
+// Holz-Muelleimer auf eigenem Pfosten (z=0) seitlich
+// daneben (Behaelter beruehrt die Pfostenfront).
+// Alle neuen Floats in EINER .data-Tabelle k749 (GP-
+// Schonung wie 736-741), 0 neue .lit4-Werte, 0 neue
+// GS-Texturen, keine neuen Globals mit Init. Alles opak
+// box610 (+text675Box) im Outdoor-Pass nach emit741Dressing,
+// strikt !playerInHall() + hallOccludes478.
+static volatile float k749[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    160.0f, -1.0f, 0.0f,                           // 6,7,8 mai749 Mitte x/y, Yaw (Ost-Dorfanger, Front -v suedlich)
+    1.20f, 1.10f, 0.18f,                           // 9,10,11 Sockel1 W/D/H (grau dunkel, z=0)
+    0.95f, 0.85f, 0.17f,                           // 12,13,14 Sockel2 W/D/H (buendig Sockel1, Oberkante 0,35)
+    0.24f, 0.485f,                                 // 15,16 Stamm W=D / Segment-H (10 Segmente, 0,35..5,20)
+    0.34f, 0.92f, 0.34f, 4.42f,                    // 17..20 Kranz H / NS-Schenkel-Laenge / Schenkel-Dicke / Unterkante-z
+    0.09f, 0.04f, 0.42f, 0.36f,                    // 21..24 Baender W/D/H/u-Versatz (+-)
+    1.30f, 0.10f, 0.14f, 3.95f,                    // 25..28 Querbalken W/D/H/Mitten-z (buendig Stammfront)
+    0.24f, 0.04f, 0.20f, 0.42f,                    // 29..32 Wappenschildchen W/D/H/u-Versatz (+-, buendig Balkenfront)
+    0.20f, 0.14f, 0.14f, 0.12f,                    // 33..36 Spitze Stufe1 W(=D)/H, Stufe2 W(=D)/H (buendig auf 5,20)
+    42.0f, 60.0f, -2.6078f,                        // 37,38,39 hof749 Mitte x/y, Yaw (Nordstrasse OSM223, Front -v zur Fahrbahn)
+    0.12f, 2.10f, 0.85f, 0.38f,                    // 40..43 Pfosten W=D / H (z=0..2,10) / u-Versatz (+-) / v-Versatz (+-)
+    0.24f, 0.06f, 0.85f, 0.38f, 1.58f,             // 44..48 Ablagebohlen D/H/Mitten-z/v-Schritt/u-Laenge (buendig Pfosten, Oberflaeche 0,88)
+    2.10f, 1.15f, 0.07f, 0.85f, -0.10f,            // 49..53 Pultdach Platte1 W/D/H, Platte2 D/v-Mitte (buendig ab 2,10)
+    1.90f, 0.30f, 0.05f, 1.92f,                    // 54..57 Kopfband braun W/H/D/Mitten-z (Rueck buendig Pfostenfronten)
+    0.045f, 0.03f, 0.05f,                          // 58..60 HOFLADEN-Text Pixelmass/Dicke/Staffel vor Bandfront (text675Box, Stack-Text)
+    0.50f, 0.42f, 0.28f,                           // 61..63 Holzkiste W/D/H (buendig Bohlen 0,88..1,16)
+    0.42f, 0.34f, 0.12f,                           // 64..66 Hofgut unten W/D/H (buendig Kiste)
+    0.30f, 0.24f, 0.08f,                           // 67..69 Hofgut oben W/D/H (buendig gestuft)
+    -0.68f, 0.52f,                                 // 70,71 Kisten-u-Mitte 1 / u-Schritt (Mitten -0,60/-0,08/+0,44)
+    0.18f, 0.28f, 0.22f, 0.70f, -0.30f,            // 72..76 Geldkasse rot W/D/H/u-Mitte/v-Mitte (buendig Vorderbohle, beruehrt Kiste 3)
+    0.18f, 0.32f, 0.05f,                           // 77..79 Kassen-Deckel dunkelrot W/D/H (buendig Kasse)
+    -71.7f, 50.9f, -1.6966f,                       // 80,81,82 rast749 Tischmitte x/y, Yaw (West-Feldweg Seg926, Front -v westlich zum Weg)
+    0.08f, 0.70f, 0.72f, 0.65f,                    // 83..86 Tisch-Gestell Dicke(u)/Tiefe(v)/H (z=0)/u-Versatz (+-)
+    1.90f, 0.85f, 0.07f,                           // 87..89 Tischplatte W/D/H (buendig Gestelle 0,72..0,79)
+    0.10f, 0.32f, 0.45f, 0.65f, 0.85f,             // 90..94 Bank-Fuss W/D/H (buendig z=0)/u-Versatz (+-)/Bank-v-Versatz (+-)
+    1.70f, 0.38f, 0.06f,                           // 95..97 Sitzplatte W/D/H (buendig Fuesse 0,45..0,51)
+    0.08f, 0.45f, 0.12f,                           // 98..100 Lehnenpfosten W=D/H (0,51..0,96, buendig Sitzplatte)/v-Versatz ab Bankmitte (Aussenseite)
+    0.05f, 0.14f, 0.68f, 0.18f, 1.22f,             // 101..105 Lehnenlatten D/H/1.Mitten-z/z-Schritt/Laenge (buendig Pfostenfronten, 2x)
+    0.09f, 0.58f, 1.30f, -0.55f,                   // 106..109 Muell-Pfosten W=D/H (z=0, Oberkante 0,58 buendig unter Deckelrand)/u-Mitte/v-Mitte (seitlich +u/-v)
+    0.38f, 0.38f, 0.58f,                           // 110..112 Muell-Behaelter gruen W/D/H (z=0, beruehrt Pfostenfront)
+    0.44f, 0.06f,                                  // 113,114 Behaelter-Rand W=D/H (buendig Behaelter 0,58..0,64)
+    10.0f,                                          // 115 Stamm-Segmentanzahl als Float (Formelbasis statt Int-Literal)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 116..123 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f,                         // 124..127 Reserve
+};
+
 
 // ---- 748 V109 DORF-EINGANG & LAND... ----
 // ort748: rustikales 2-pfostiges Holz-Willkommensschild HESEPE am
@@ -59449,6 +59523,140 @@ static void __attribute__((noinline)) emit748Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress748();
 }
+// 749-DRESSING: mai749 (2 Steinsockel z=0 buendig gestuft bis
+// 0,35, Stamm in 10 weiss/blauen Segmenten buendig bis 5,20,
+// gruenes Kranz-Kreuz: 4 Schenkel buendig Stammflaechen +
+// beruehrend aneinander, 4 Baender buendig unter dem Kranz,
+// Wappen-Querbalken buendig Stammfront mit 2 Schildchen
+// buendig Balkenfront, goldene Spitze buendig auf 5,20) +
+// hof749 (4 Pfosten z=0, 3 Bohlen buendig zwischen Pfosten,
+// Kisten/Hofgut/Kasse buendig auf den Bohlen, Kopfband
+// buendig Pfostenfronten, HOFLADEN via text675Box
+// yaw+Pi/side=+1 0,05 gestaffelt, Pultdach buendig) +
+// rast749 (Tischgestelle z=0 + Platte buendig, 2 Baenke
+// gegenueber: Fuesse z=0, Sitz buendig, Lehnenpfosten
+// buendig Fuesse, Lehnenlatten buendig Pfostenfronten;
+// Muellpfosten z=0 + Behaelter beruehrend). ALLES opak
+// box610 (+text675Box-Glyphen) in EINER Funktion dress749
+// mit EINER Stack-Kopie t749 aus k749. Aufruf aus
+// emit749Dressing im Outdoor-Pass nach emit741Dressing
+// (Guard strikt !playerInHall() + hallOccludes478 + GS_PLAY).
+static void __attribute__((noinline)) dress749() {
+    float t749[128]; memcpy(t749, (const void *)(const float *)k749, sizeof(t749));
+    RGBA stein749 = makeColor(96, 98, 100), steinH749 = makeColor(150, 152, 148);
+    RGBA weiss749 = makeColor(240, 242, 244), blau749 = makeColor(32, 84, 168);
+    RGBA kranz749 = makeColor(34, 96, 52), rot749 = makeColor(200, 48, 48);
+    RGBA gelb749 = makeColor(240, 190, 40), gold749 = makeColor(230, 180, 60);
+    RGBA schildB749 = makeColor(40, 80, 180);
+    RGBA pfost749 = makeColor(92, 64, 40), bohl749 = makeColor(150, 110, 70);
+    RGBA dach749 = makeColor(156, 58, 46), band749 = makeColor(110, 74, 44);
+    RGBA kist749 = makeColor(168, 128, 84), kart749 = makeColor(150, 105, 62);
+    RGBA kuerb749 = makeColor(232, 124, 36);
+    RGBA kasse749 = makeColor(185, 36, 36), kassD749 = makeColor(120, 32, 32);
+    RGBA tisch749 = makeColor(128, 92, 56), bank749 = makeColor(88, 62, 40);
+    RGBA sitz749 = makeColor(140, 102, 64), muell749 = makeColor(52, 110, 64);
+    if (!cull670(t749[6], t749[7])) { // mai749: Dorf-Maibaum mit Kranz, Baendern, Wappenbalken, Spitze (Ost-Dorfanger)
+        float fx749 = cosf(t749[8]), fy749 = sinf(t749[8]);
+        float vx749 = -fy749, vy749 = fx749; // Yaw 0: u=x Ost, v=y Nord, Front -v suedlich
+        float cx749 = t749[6], cy749 = t749[7];
+        box610(cx749, cy749, t749[11] * t749[2], t749[9], t749[10], t749[11], stein749, t749[8]); // Sockel1 dunkelgrau (z=0)
+        box610(cx749, cy749, t749[11] + t749[14] * t749[2], t749[12], t749[13], t749[14], steinH749, t749[8]); // Sockel2 hellgrau (buendig)
+        float st749 = t749[11] + t749[14]; // Stamm-Unterkante 0,35
+        for (int j749 = 0; j749 < 10; j749++) { // 10 Stamm-Segmente weiss/blau gestreift (buendig bis 5,20)
+            box610(cx749, cy749, st749 + (float)j749 * t749[16] + t749[16] * t749[2], t749[15], t749[15], t749[16], (j749 % 2) ? blau749 : weiss749, t749[8]);
+        }
+        float kr749 = t749[20] + t749[17] * t749[2]; // Kranz-Mitten-z
+        float kv749 = t749[15] * t749[2] + t749[19] * t749[2]; // Kranz-Schenkel-Mitte |u|=|v| (Innenflaechen buendig Stamm)
+        for (int s749 = -1; s749 <= 1; s749 += 2) { // Kranz-Schenkel Nord/Sued + West/Ost (beruehrend, Kreuzform)
+            float fs749 = (float)s749;
+            box610(cx749 + vx749 * fs749 * kv749, cy749 + vy749 * fs749 * kv749, kr749, t749[18], t749[19], t749[17], kranz749, t749[8]);
+            box610(cx749 + fx749 * fs749 * kv749, cy749 + fy749 * fs749 * kv749, kr749, t749[19], t749[15], t749[17], kranz749, t749[8]);
+        }
+        for (int s749 = -1; s749 <= 1; s749 += 2) { // haengende Baender rot (Nord) / gelb (Sued), Oberkante buendig Kranz
+            float fs749 = (float)s749;
+            box610(cx749 + fx749 * fs749 * t749[24] + vx749 * kv749, cy749 + fy749 * fs749 * t749[24] + vy749 * kv749, t749[20] - t749[23] * t749[2], t749[21], t749[22], t749[23], rot749, t749[8]);
+            box610(cx749 + fx749 * fs749 * t749[24] - vx749 * kv749, cy749 + fy749 * fs749 * t749[24] - vy749 * kv749, t749[20] - t749[23] * t749[2], t749[21], t749[22], t749[23], gelb749, t749[8]);
+        }
+        float bv749 = t749[15] * t749[2] + t749[26] * t749[2]; // Querbalken-Mitte |v| (Rueck buendig Stammfront)
+        box610(cx749 - vx749 * bv749, cy749 - vy749 * bv749, t749[28], t749[25], t749[26], t749[27], weiss749, t749[8]); // Wappen-Querbalken weiss
+        float sv749 = bv749 + t749[26] * t749[2] + t749[30] * t749[2]; // Schildchen-Mitte |v| (Rueck buendig Balkenfront)
+        for (int s749 = -1; s749 <= 1; s749 += 2) { // 2 Zunft-Wappenschildchen rot/blau (buendig Balkenfront)
+            float fs749 = (float)s749;
+            box610(cx749 + fx749 * fs749 * t749[32] - vx749 * sv749, cy749 + fy749 * fs749 * t749[32] - vy749 * sv749, t749[28], t749[29], t749[30], t749[31], (s749 < 0) ? rot749 : schildB749, t749[8]);
+        }
+        float sz749 = st749 + t749[16] * t749[115]; // Stamm-Oberkante 5,20
+        box610(cx749, cy749, sz749 + t749[34] * t749[2], t749[33], t749[33], t749[34], gold749, t749[8]); // Spitze Stufe1 gold (buendig Stamm)
+        box610(cx749, cy749, sz749 + t749[34] + t749[36] * t749[2], t749[35], t749[35], t749[36], gold749, t749[8]); // Spitze Stufe2 pi/4 (buendig)
+    }
+    if (!cull670(t749[37], t749[38])) { // hof749: Bauern-SB-Hofstand HOFLADEN mit Kisten & Kasse (Nordstrasse)
+        float fx749 = cosf(t749[39]), fy749 = sinf(t749[39]);
+        float vx749 = -fy749, vy749 = fx749; // +v rueckwaerts, Front -v zur Fahrbahn (NW)
+        float cx749 = t749[37], cy749 = t749[38];
+        for (int s749 = -1; s749 <= 1; s749 += 2) { // 4 dunkle Holzpfosten (z=0, Oberkante == Dach-Unterkante)
+            float fs749 = (float)s749;
+            for (int r749 = -1; r749 <= 1; r749 += 2) {
+                float fr749 = (float)r749;
+                box610(cx749 + fx749 * fs749 * t749[42] + vx749 * fr749 * t749[43], cy749 + fy749 * fs749 * t749[42] + vy749 * fr749 * t749[43], t749[41] * t749[2], t749[40], t749[40], t749[41], pfost749, t749[39]);
+            }
+        }
+        float bo749 = t749[46] + t749[45] * t749[2]; // Bohlen-Oberflaeche 0,88
+        for (int i749 = 0; i749 < 3; i749++) { // 3 Ablagebohlen (Enden buendig Pfosten-Innenflaechen)
+            box610(cx749 + vx749 * ((float)i749 - t749[1]) * t749[47], cy749 + vy749 * ((float)i749 - t749[1]) * t749[47], t749[46], t749[48], t749[44], t749[45], bohl749, t749[39]);
+        }
+        for (int i749 = 0; i749 < 3; i749++) { // 3 Holzkisten mit Hofgut (buendig Bohlen, gestuft)
+            float ku749 = t749[70] + (float)i749 * t749[71];
+            float kx749 = cx749 + fx749 * ku749, ky749 = cy749 + fy749 * ku749;
+            RGBA ware749 = (i749 == 0) ? kart749 : ((i749 == 1) ? rot749 : kuerb749);
+            box610(kx749, ky749, bo749 + t749[63] * t749[2], t749[61], t749[62], t749[63], kist749, t749[39]);
+            box610(kx749, ky749, bo749 + t749[63] + t749[66] * t749[2], t749[64], t749[65], t749[66], ware749, t749[39]);
+        }
+        float kax749 = cx749 + fx749 * t749[75] + vx749 * t749[76], kay749 = cy749 + fy749 * t749[75] + vy749 * t749[76];
+        box610(kax749, kay749, bo749 + t749[74] * t749[2], t749[72], t749[73], t749[74], kasse749, t749[39]); // Geldkasse rot (buendig Vorderbohle)
+        box610(kax749, kay749, bo749 + t749[74] + t749[79] * t749[2], t749[77], t749[78], t749[79], kassD749, t749[39]); // Kassen-Deckel (buendig)
+        float hv749 = t749[43] + t749[40] * t749[2] + t749[56] * t749[2]; // Kopfband-Mitte |v| (Rueck buendig Pfostenfronten)
+        box610(cx749 - vx749 * hv749, cy749 - vy749 * hv749, t749[57], t749[54], t749[56], t749[55], band749, t749[39]); // Kopfband braun
+        char hof749Text[9]; // HOFLADEN als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        hof749Text[0] = 'H'; hof749Text[1] = 'O'; hof749Text[2] = 'F'; hof749Text[3] = 'L'; hof749Text[4] = 'A'; hof749Text[5] = 'D'; hof749Text[6] = 'E'; hof749Text[7] = 'N'; hof749Text[8] = 0;
+        float to749 = hv749 + t749[56] * t749[2] + t749[60] + t749[59] * t749[2]; // Text-Mitte |v| ab Standmitte (Rueckflaeche 0,05 gestaffelt)
+        text675Box(cx749, cy749, t749[57], t749[39] + t749[4], t749[1], hof749Text, t749[58], to749, t749[59], weiss749); // HOFLADEN-Schrift weiss ungespiegelt (yaw+Pi/side=+1)
+        box610(cx749, cy749, t749[41] + t749[51] * t749[2], t749[49], t749[50], t749[51], dach749, t749[39]); // Pultdach Platte1 rot (buendig Pfosten-Oberkanten)
+        box610(cx749 + vx749 * t749[53], cy749 + vy749 * t749[53], t749[41] + t749[51] + t749[51] * t749[2], t749[49], t749[52], t749[51], dach749, t749[39]); // Pultdach Platte2 (buendig gestuft)
+    }
+    if (!cull670(t749[80], t749[81])) { // rast749: Feldweg-Rastplatz Tisch + 2 Baenke + Muelleimer (West-Feldweg)
+        float fx749 = cosf(t749[82]), fy749 = sinf(t749[82]);
+        float vx749 = -fy749, vy749 = fx749; // +v rueckwaerts (Ost), Front -v westlich zum Weg
+        float cx749 = t749[80], cy749 = t749[81];
+        for (int s749 = -1; s749 <= 1; s749 += 2) { // 2 Tisch-Gestellplatten (z=0, Oberkante buendig Tischplatte)
+            float fs749 = (float)s749;
+            box610(cx749 + fx749 * fs749 * t749[86], cy749 + fy749 * fs749 * t749[86], t749[85] * t749[2], t749[83], t749[84], t749[85], bank749, t749[82]);
+        }
+        box610(cx749, cy749, t749[85] + t749[89] * t749[2], t749[87], t749[88], t749[89], tisch749, t749[82]); // Tischplatte (buendig Gestelle)
+        for (int s749 = -1; s749 <= 1; s749 += 2) { // 2 Baenke gegenueber (Fuesse z=0, Sitz buendig, Lehnen rueckwaerts)
+            float fs749 = (float)s749;
+            float bk749 = t749[94] * fs749; // Bank-v-Mitte
+            for (int r749 = -1; r749 <= 1; r749 += 2) { // Fuss + Lehnenpfosten je Seite
+                float fr749 = (float)r749;
+                box610(cx749 + fx749 * fr749 * t749[93] + vx749 * bk749, cy749 + fy749 * fr749 * t749[93] + vy749 * bk749, t749[92] * t749[2], t749[90], t749[91], t749[92], bank749, t749[82]); // Bank-Fuss dunkel (z=0)
+                box610(cx749 + fx749 * fr749 * t749[93] + vx749 * (bk749 + fs749 * t749[100]), cy749 + fy749 * fr749 * t749[93] + vy749 * (bk749 + fs749 * t749[100]), t749[92] + t749[97] + t749[99] * t749[2], t749[98], t749[98], t749[99], bank749, t749[82]); // Lehnenpfosten (buendig Fuss-Oberkante)
+            }
+            box610(cx749 + vx749 * bk749, cy749 + vy749 * bk749, t749[92] + t749[97] * t749[2], t749[95], t749[96], t749[97], sitz749, t749[82]); // Sitzplatte (buendig Fuesse)
+            for (int i749 = 0; i749 < 2; i749++) { // 2 Lehnenlatten (Front buendig Pfostenfronten)
+                float lv749 = bk749 + fs749 * t749[100] - fs749 * (t749[98] * t749[2] + t749[101] * t749[2]);
+                box610(cx749 + vx749 * lv749, cy749 + vy749 * lv749, t749[103] + (float)i749 * t749[104], t749[105], t749[101], t749[102], sitz749, t749[82]);
+            }
+        }
+        float mx749 = cx749 + fx749 * t749[108] + vx749 * t749[109], my749 = cy749 + fy749 * t749[108] + vy749 * t749[109];
+        box610(mx749, my749, t749[107] * t749[2], t749[106], t749[106], t749[107], bank749, t749[82]); // Muell-Pfosten dunkel (z=0)
+        float bx749 = mx749 - vx749 * (t749[106] * t749[2] + t749[113] * t749[2]), by749 = my749 - vy749 * (t749[106] * t749[2] + t749[113] * t749[2]);
+        box610(bx749, by749, t749[112] * t749[2], t749[110], t749[111], t749[112], muell749, t749[82]); // Behaelter gruen (z=0, beruehrt Pfostenfront)
+        box610(bx749, by749, t749[112] + t749[114] * t749[2], t749[113], t749[113], t749[114], muell749, t749[82]); // Behaelter-Rand (buendig)
+    }
+}
+static void __attribute__((noinline)) emit749Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress749();
+}
+
 
 
 // 740-DRESSING: baeck740 (dunkler oktogonaler Fuss z=0, Saeule
@@ -62809,6 +63017,7 @@ s_figTex548 = 0; // 548
     emit744Dressing(); // 744 bad744/pause744/weg744 opak (box610, Outdoor-Pass)
     emit741Dressing(); // 741 heu741/luft741/gem741 opak (box610, Outdoor-Pass)
     emit748Dressing(); // 748 ort748/wagen748/ruh748 opak (box610, Outdoor-Pass)
+    emit749Dressing(); // 749 mai749/hof749/rast749 opak (box610, Outdoor-Pass)
     emit740Dressing(); // 740 baeck740/lab740/jagd740 opak (box610, Outdoor-Pass)
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
