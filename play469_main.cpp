@@ -6478,6 +6478,102 @@ static volatile float k734[112] __attribute__((section(".data"))) = {
     0.19f, 0.27f, 0.31f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 97 Marken-v (Rueckflaeche buendig Blattfront 0,17), 98 Stundenzeiger-v (buendig Minutenfront), 99 Sekundenzeiger-v (buendig Stundenfront), 100..104 Reserve
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 105..111 Reserve
 };
+// ---- 741 V109 DORF-ATMOSPHAERE Z: heu741 (klassische 3er-Stroh-
+// Rundballen-Pyramide auf der weiten bewiesen freien Ost-Wiese
+// (140/10), Yaw pi/2 (Ballenachse u=nordwaerts, v=westwaerts):
+// 2 goldgelbe gestufte Rundballen nebeneinander buendig auf z=0
+// (Mitten v=+-0,60, beruehren sich in der Mittelschicht an v=0) +
+// 1 Ballen buendig mittig oben drauf (Unterkante == Oberkante der
+// unteren Ballen, 0 mm Luftspalt). Jeder Ballen: 5 horizontale
+// Stroh-Schichten (Oktogon-Silhouette, Sehnen 0,64/1,04/1,20/1,04/
+// 0,64 ueber Hoehen 0,18/0,24/0,36/0,24/0,18 = 1,20 m Durchmesser),
+// je Seite 1 dunklere Endkappe buendig an der Ballen-Stirnseite +
+// 1 dunkler Nabenklotz buendig auf der Kappe (Ballenkern-Optik).
+// Frei: Kante >=15,3 m zu altglas720 (116/4), >=16,1 eier720
+// (111/27), >=20,3 insekt721 (106/12), >=23,6 rast732 (102/22),
+// OSM 13,55 / PAK 30,15 / Gebaeude 999 m (Validator).
+// luft741 (kompakte grau-blaue Tankstellen-Reifenluftdruck- &
+// Wasser-Saeule auf der freien Nordflaeche westlich wasch731
+// (22/40), Mitte (15/35), Yaw 0,394 wie wasch731, Front -v SE):
+// dunkler Sockel z=0, silbergraues Gehaeuse buendig darauf, blauer
+// Kopfrand buendig gestuft mit Ueberstand + dunkle Deckelplatte
+// buendig, weisses Quadrat-Manometer (Halteklotz in der 4-cm-
+// Staffel buendig Gehaeusefront/Manometer-Rueck, Zeiger + Nabe
+// 4 cm vor der Manometer-Front gestaffelt, 3 dunkle Skalenstriche
+// buendig auf der Manometer-Front), blauer Frontstreifen buendig
+// auf der Gehaeusefront, LUFT-Schrift weiss buendig auf dem blauen
+// Kopfrand (text675Box yaw+Pi/side=+1, Stack-Text). Seitlich (+u)
+// schwarzer Druckluft-Schlauchhalter: Halteplatte buendig an der
+// Gehaeuseseite, oberer+unterer Holm buendig ab Platten-Aussen-
+// flaeche, aeusserer Fallsteg buendig zwischen den Holmen,
+// Schlauchknauel buendig an der Platten-Aussenflaeche im C-Rahmen.
+// Frei: Huell-Kante 5,51 m zu wasch731, >=12 m zu saug736
+// (28,002/42,495), Gebaeude (Tankstelle) 5,33 / OSM 5,7 m.
+// gem741 (klassischer gruener Kirchen-Schaukasten KIRCHE auf der
+// freien West-Rasenflaeche beim Kirchplatz (offen, blauer Himmel), Mitte (102/-223),
+// Yaw 4,7124, Front -v westlich, echte Kirche dahinter): 2 dunkle Holzpfosten z=0 (Oberkante ==
+// Kasten-Unterkante/Leisten-Unterkante buendig), dunkle Unterleiste
+// buendig auf den Pfosten, gruener Kastenkoerper buendig auf der
+// Leiste (Rueckflaeche buendig Pfostenfront), 3-stufiges Sattel-
+// dach buendig auf der Kasten-Oberkante (Platten 0,36/0,26/0,16
+// tief + Firstbalken buendig gestuft, 0 mm Spalt), dunkles gruenes
+// Kopfband buendig auf der Kastenfront mit ungespiegeltem weissem
+// KIRCHE (text675Box yaw+Pi/side=+1, Stack-Text, Glyphen-Rueck-
+// flaeche 4 cm vor der Kopfband-Front gestaffelt), weisses Aushang-
+// blatt buendig auf der Kastenfront mit 4 dunklen Textzeilen
+// buendig auf der Blattfront.
+// Frei (offen westlich, Mini-Fix statt osm0770-Nische): Huell-
+// Kante 10,46 m zu kirche713 (Gebaeude-Gate >=6,0 erfuellt, kein
+// Dach ueber dem Kasten; Spot VOR dem Kirchhof-Zaun, Pfosten frei
+// sichtbar), 39,65 spende718 (140/-238), 17,82 brun738, >=6,51
+// kirch729-Baenke/Laterne, 6,24 pavillon683.
+// Alle neuen Floats in EINER .data-Tabelle k741 (GP-Schonung wie
+// 736-740), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit731Dressing, strikt !playerInHall() + hallOccludes478.
+static volatile float k741[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f, // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    140.0f, 10.0f, 1.5708f,                       // 6,7,8 heu741 Pyramiden-Mitte x/y, Yaw (Achse u=nord)
+    1.40f, 1.20f, 0.60f,                          // 9,10,11 Ballen-Laenge(u)/Durchmesser(Hoehe)/Mittenversatz v (+- unten)
+    0.18f, 0.24f, 0.36f,                          // 12,13,14 Schicht-Hoehen Rand/Mitte-Rand/Mitte (Summe = Durchmesser)
+    0.64f, 1.04f, 1.20f,                          // 15,16,17 Schicht-Sehnen(Tiefe v) Rand/Mitte-Rand/Mitte (Oktogon)
+    0.06f, 0.84f, 0.84f,                          // 18,19,20 Endkappe Dicke(u)/Sehne(v)/Hoehe(z) (buendig Stirnseite)
+    0.24f, 0.04f,                                 // 21,22 Nabenklotz Groesse(v=z)/Dicke(u) (buendig Kappe)
+    15.0f, 35.0f, 0.394f,                         // 23,24,25 luft741 Mitte x/y, Yaw (wasch731-Richtung, Front -v SE)
+    0.72f, 0.52f, 0.12f,                          // 26,27,28 Sockel W/D/H (dunkel, z=0)
+    0.60f, 0.42f, 0.95f,                          // 29,30,31 Gehaeuse W/D/H (silbergrau, buendig Sockel 0,12..1,07)
+    0.68f, 0.50f, 0.18f,                          // 32,33,34 Kopfrand W/D/H (blau, buendig Gehaeuse 1,07..1,25)
+    0.44f, 0.32f, 0.06f,                          // 35,36,37 Deckel W/D/H (dunkelblau, buendig Kopfrand 1,25..1,31)
+    0.04f,                                        // 38 Manometer-Staffel vor Gehaeusefront (Rueckflaeche)
+    0.36f, 0.36f, 0.04f, 0.82f,                   // 39,40,41,42 Manometer W/H/D/Mitten-z (quadratisch weiss)
+    0.12f,                                        // 43 Manometer-Halteklotz W=H (fuellt die 0,04-Staffel)
+    0.05f, 0.22f, 0.03f,                          // 44,45,46 Zeiger W/H/D (D auch Nabe/Skala)
+    0.04f,                                        // 47 Zeiger-Staffel vor Manometer-Front (Rueckflaeche)
+    0.09f,                                        // 48 Zeiger-Nabe W=H (Rueck buendig Zeiger-Front)
+    0.04f, 0.09f,                                 // 49,50 Skala-Strich klein(gross)/lang (buendig Manometer-Front)
+    0.44f, 0.10f, 0.03f, 0.30f,                   // 51,52,53,54 Frontstreifen W/H/D/Mitten-z (blau, buendig Gehaeusefront)
+    0.028f, 0.03f,                                // 55,56 LUFT-Pixelmass/-Dicke (text675Box, Stack-Text)
+    0.05f, 0.34f, 0.50f, 0.55f,                   // 57,58,59,60 Halteplatte Dicke(u)/Tiefe(v)/Hoehe/Mitten-z (buendig Gehaeuseseite +u)
+    0.22f, 0.36f, 0.08f,                          // 61,62,63 Holm Laenge(u)/Tiefe(v)/Hoehe (oben/unten, buendig Platte)
+    0.78f, 0.30f,                                 // 64,65 Holm-Mitten-z oben/unten
+    0.08f, 0.54f, 0.40f,                          // 66,67,68 Fallsteg Breite(u)/Mitten-z/Hoehe (buendig zwischen Holmen)
+    0.12f, 0.20f, 0.30f,                          // 69,70,71 Schlauchknauel Laenge(u)/Tiefe(v)/Hoehe (buendig Platte, im C-Rahmen)
+    102.0f, -223.0f, 4.7124f,                     // 72,73,74 gem741 Mitte x/y, Yaw (Front -v westlich, Kirche dahinter)
+    0.55f, 0.12f, 1.05f,                          // 75,76,77 Pfosten u-Versatz/Breite=Tiefe/Hoehe (z=0, Oberkante == Leisten-Unterkante)
+    0.06f, 1.48f, 0.24f,                          // 78,79,80 Unterleiste H/W/D (buendig Pfosten, 1,05..1,11)
+    1.40f, 0.14f, 0.95f,                          // 81,82,83 Kasten W/D/H (gruen, buendig Leiste 1,11..2,06, Rueck buendig Pfostenfront)
+    1.24f, 0.20f, 0.04f, 1.90f,                   // 84,85,86,87 Kopfband W/H/D/Mitten-z (dunkelgruen, buendig Kastenfront)
+    0.04f, 0.035f, 0.03f,                         // 88,89,90 KIRCHE-Staffel/Pixelmass/-Dicke (text675Box, Stack-Text)
+    1.10f, 0.55f, 0.04f, 1.42f,                   // 91,92,93,94 Aushangblatt W/H/D/Mitten-z (weiss, buendig Kastenfront)
+    0.03f, 0.05f, 1.58f, 0.10f,                   // 95,96,97,98 Textzeilen D/H/1.Mitten-z/-Schritt(z, 4x)
+    0.88f, 0.72f, 0.80f, 0.60f,                   // 99,100,101,102 Textzeilen-Breiten 1..4 (buendig Blattfront)
+    1.56f, 0.36f, 0.07f,                          // 103,104,105 Satteldach Platte W/D1/H (buendig Kasten-Oberkante 2,06)
+    0.26f, 0.16f,                                 // 106,107 Satteldach Platte D2/D3 (buendig gestuft, H wie 105)
+    1.60f, 0.08f, 0.06f,                          // 108,109,110 Firstbalken W/D/H (buendig oberste Platte)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 111..118 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 119..127 Reserve
+};
+
 // ---- 740 V108/V109 DORF-ATMOSPHAERE Y: baeck740 (weiss-brauner
 // Holz-Stehtisch am Dorfplatz westlich der backbox721 (15,-33):
 // Tischmitte (8,5/-32,5), Yaw 0, Front -v suedlich. Dunkler oktogo-
@@ -59067,6 +59163,131 @@ static void __attribute__((noinline)) emit734Dressing() {
     if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
     dress734();
 }
+// 741-DRESSING: heu741 (3er-Stroh-Rundballen-Pyramide Ostfeld:
+// je Ballen 5 gestufte Schichten Oktogon + Endkappe/Nabe je
+// Stirnseite; 2 unten buendig z=0 nebeneinander, 1 buendig
+// mittig oben) + luft741 (Sockel/Gehauese/Kopfrand/Deckel
+// buendig, Manometer 0,04 gestaffelt mit Halteklotz, Zeiger 0,04
+// vor Manometer mit Nabe buendig, Skalenstriche buendig, Front-
+// streifen buendig, LUFT via text675Box yaw+Pi/side=+1 buendig
+// Kopfrand, Schlauchhalter-C-Rahmen seitlich buendig) + gem741
+// (2 Pfosten z=0 buendig an Kasten-Unterkante, Unterleiste/
+// Koerper/Satteldach-Platten/First buendig gestuft, Kopfband +
+// Aushangblatt buendig Kastenfront, KIRCHE via text675Box
+// yaw+Pi/side=+1 0,04 gestaffelt vor Kopfband, 4 Textzeilen
+// buendig Blattfront). ALLES opak box610 (+text675Box-Glyphen)
+// in EINER Funktion dress741 mit EINER Stack-Kopie t741 aus
+// k741. Aufruf aus emit741Dressing im Outdoor-Pass nach
+// emit731Dressing (Guard strikt !playerInHall() +
+// hallOccludes478 + GS_PLAY, LAB sauber).
+static void __attribute__((noinline)) dress741() {
+    float t741[128]; memcpy(t741, (const void *)(const float *)k741, sizeof(t741));
+    RGBA stroh741 = makeColor(222, 184, 92), strohHell741 = makeColor(236, 202, 112);
+    RGBA strohDunkel741 = makeColor(198, 158, 64), strohEnd741 = makeColor(176, 138, 54);
+    RGBA hub741 = makeColor(128, 98, 42), dunkel741 = makeColor(44, 46, 50);
+    RGBA silber741 = makeColor(172, 178, 186), blau741 = makeColor(32, 96, 176);
+    RGBA blauD741 = makeColor(22, 58, 118), weiss741 = makeColor(244, 246, 248);
+    RGBA schwarz741 = makeColor(24, 24, 28), schlauch741 = makeColor(38, 40, 44);
+    RGBA gruen741 = makeColor(34, 96, 52), gruenD741 = makeColor(22, 68, 34);
+    RGBA holz741 = makeColor(96, 70, 44), papier741 = makeColor(244, 240, 224);
+    RGBA zeile741 = makeColor(52, 56, 60), dach741 = makeColor(58, 62, 58);
+    if (!cull670(t741[6], t741[7])) { // heu741: 3er-Stroh-Rundballen-Pyramide (Ostfeld, Achse u=nord)
+        float fx741 = cosf(t741[8]), fy741 = sinf(t741[8]);
+        float vx741 = -fy741, vy741 = fx741; // v = westwaerts bei Yaw pi/2
+        float cx741 = t741[6], cy741 = t741[7];
+        for (int b741 = 0; b741 < 3; b741++) { // 0/1 unten (v=+-0,60), 2 oben mittig (buendig Unterkante 1,20)
+            float bv741 = (b741 == 2) ? t741[0] : ((b741 == 1) ? -t741[11] : t741[11]);
+            float bz741 = (b741 == 2) ? t741[10] : t741[0];
+            float bcx741 = cx741 + vx741 * bv741, bcy741 = cy741 + vy741 * bv741;
+            float lz741 = bz741;
+            for (int j741 = 0; j741 < 5; j741++) { // 5 Stroh-Schichten (Oktogon-Sehnen, buendig gestapelt)
+                float sh741 = (j741 == 2) ? t741[14] : (((j741 == 1) || (j741 == 3)) ? t741[13] : t741[12]);
+                float ch741 = (j741 == 2) ? t741[17] : (((j741 == 1) || (j741 == 3)) ? t741[16] : t741[15]);
+                RGBA sc741 = (j741 == 2) ? strohHell741 : (((j741 == 1) || (j741 == 3)) ? stroh741 : strohDunkel741);
+                box610(bcx741, bcy741, lz741 + sh741 * t741[2], t741[9], ch741, sh741, sc741, t741[8]); // Strohschicht goldgelb
+                lz741 += sh741;
+            }
+            float bcz741 = bz741 + t741[10] * t741[2]; // Ballen-Mitten-z
+            for (int e741 = -1; e741 <= 1; e741 += 2) { // Endkappe + Nabenklotz je Stirnseite (buendig)
+                float fe741 = (float)e741;
+                float eu741 = t741[9] * t741[2] + t741[18] * t741[2];
+                box610(bcx741 + fx741 * fe741 * eu741, bcy741 + fy741 * fe741 * eu741, bcz741, t741[18], t741[19], t741[20], strohEnd741, t741[8]); // Endkappe dunkleres Stroh
+                float hu741 = t741[9] * t741[2] + t741[18] + t741[22] * t741[2];
+                box610(bcx741 + fx741 * fe741 * hu741, bcy741 + fy741 * fe741 * hu741, bcz741, t741[22], t741[21], t741[21], hub741, t741[8]); // Nabenklotz braun (buendig Kappe)
+            }
+        }
+    }
+    if (!cull670(t741[23], t741[24])) { // luft741: grau-blaue Reifenluftdruck-Saeule (Tankstelle-Nord, Front -v SE)
+        float fx741 = cosf(t741[25]), fy741 = sinf(t741[25]);
+        float vx741 = -fy741, vy741 = fx741; // +v rueckwaerts (NW), Front -v (SE)
+        float cx741 = t741[23], cy741 = t741[24];
+        box610(cx741, cy741, t741[28] * t741[2], t741[26], t741[27], t741[28], dunkel741, t741[25]); // Sockel dunkel (z=0)
+        box610(cx741, cy741, t741[28] + t741[31] * t741[2], t741[29], t741[30], t741[31], silber741, t741[25]); // Gehaeuse silbergrau (buendig Sockel)
+        float kfz741 = t741[28] + t741[31] + t741[34] * t741[2]; // Kopfrand-Mitten-z
+        box610(cx741, cy741, kfz741, t741[32], t741[33], t741[34], blau741, t741[25]); // Kopfrand blau (buendig Gehaeuse, Ueberstand)
+        box610(cx741, cy741, t741[28] + t741[31] + t741[34] + t741[37] * t741[2], t741[35], t741[36], t741[37], blauD741, t741[25]); // Deckel dunkelblau (buendig Kopfrand)
+        float gv741 = t741[30] * t741[2] + t741[38] + t741[41] * t741[2]; // Manometer-Mitte |v| (Rueck 0,04 gestaffelt)
+        box610(cx741 - vx741 * (t741[30] * t741[2] + t741[38] * t741[2]), cy741 - vy741 * (t741[30] * t741[2] + t741[38] * t741[2]), t741[42], t741[43], t741[38], t741[43], dunkel741, t741[25]); // Halteklotz dunkel (fuellt Staffel buendig)
+        box610(cx741 - vx741 * gv741, cy741 - vy741 * gv741, t741[42], t741[39], t741[41], t741[40], weiss741, t741[25]); // Manometer quadratisch weiss
+        float tv741 = gv741 + t741[41] * t741[2] + t741[46] * t741[2]; // Skala-Mitte |v| (Rueck buendig Manometer-Front)
+        box610(cx741 - vx741 * tv741, cy741 - vy741 * tv741, t741[42] + t741[40] * t741[2] - t741[50] * t741[2], t741[49], t741[46], t741[50], dunkel741, t741[25]); // Skala oben dunkel
+        for (int s741 = -1; s741 <= 1; s741 += 2) { // Skalenstriche links/rechts dunkel (buendig Manometer-Front)
+            float fs741 = (float)s741;
+            float su741 = t741[39] * t741[2] - t741[50] * t741[2];
+            box610(cx741 + fx741 * fs741 * su741 - vx741 * tv741, cy741 + fy741 * fs741 * su741 - vy741 * tv741, t741[42], t741[50], t741[46], t741[49], dunkel741, t741[25]); // Skala Seite
+        }
+        float nv741 = gv741 + t741[41] * t741[2] + t741[47] + t741[46] * t741[2]; // Zeiger-Mitte |v| (Rueck 0,04 vor Manometer)
+        box610(cx741 - vx741 * nv741, cy741 - vy741 * nv741, t741[42] + t741[45] * t741[2] - t741[48] * t741[2], t741[44], t741[46], t741[45], schwarz741, t741[25]); // Zeiger schwarz (12-Uhr-Lage)
+        box610(cx741 - vx741 * (nv741 + t741[46] * t741[2] + t741[46] * t741[2]), cy741 - vy741 * (nv741 + t741[46] * t741[2] + t741[46] * t741[2]), t741[42], t741[48], t741[46], t741[48], schwarz741, t741[25]); // Zeiger-Nabe (Rueck buendig Zeiger-Front)
+        box610(cx741 - vx741 * (t741[30] * t741[2] + t741[53] * t741[2]), cy741 - vy741 * (t741[30] * t741[2] + t741[53] * t741[2]), t741[54], t741[51], t741[53], t741[52], blau741, t741[25]); // Frontstreifen blau (buendig Gehaeusefront)
+        char luft741Text[5]; // LUFT als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        luft741Text[0] = 'L'; luft741Text[1] = 'U'; luft741Text[2] = 'F'; luft741Text[3] = 'T'; luft741Text[4] = 0;
+        text675Box(cx741, cy741, kfz741, t741[25] + t741[4], t741[1], luft741Text, t741[55], t741[33] * t741[2] + t741[56] * t741[2], t741[56], weiss741); // LUFT-Schrift ungespiegelt (yaw+Pi/side=+1, buendig Kopfrandfront)
+        float pu741 = t741[29] * t741[2] + t741[57] * t741[2]; // Halteplatten-Mitte u (Rueck buendig Gehaeuseseite +u)
+        box610(cx741 + fx741 * pu741, cy741 + fy741 * pu741, t741[60], t741[57], t741[58], t741[59], dunkel741, t741[25]); // Halteplatte dunkel (+u-Seite)
+        float bu741 = t741[29] * t741[2] + t741[57] + t741[61] * t741[2]; // Holm-Mitte u (Rueck buendig Platten-Aussenflaeche)
+        box610(cx741 + fx741 * bu741, cy741 + fy741 * bu741, t741[64], t741[61], t741[62], t741[63], schwarz741, t741[25]); // Holm oben schwarz
+        box610(cx741 + fx741 * bu741, cy741 + fy741 * bu741, t741[65], t741[61], t741[62], t741[63], schwarz741, t741[25]); // Holm unten schwarz
+        box610(cx741 + fx741 * (t741[29] * t741[2] + t741[57] + t741[61] - t741[66] * t741[2]), cy741 + fy741 * (t741[29] * t741[2] + t741[57] + t741[61] - t741[66] * t741[2]), t741[67], t741[66], t741[62], t741[68], schwarz741, t741[25]); // Fallsteg schwarz (buendig zwischen Holmen)
+        box610(cx741 + fx741 * (t741[29] * t741[2] + t741[57] + t741[69] * t741[2]), cy741 + fy741 * (t741[29] * t741[2] + t741[57] + t741[69] * t741[2]), t741[67], t741[69], t741[70], t741[71], schlauch741, t741[25]); // Schlauchknauel (buendig Platte, im C-Rahmen)
+    }
+    if (!cull670(t741[72], t741[73])) { // gem741: gruener Kirchplatz-Schaukasten KIRCHE (Front -v SO)
+        float fx741 = cosf(t741[74]), fy741 = sinf(t741[74]);
+        float vx741 = -fy741, vy741 = fx741; // +v rueckwaerts (NW), Front -v (SO)
+        float cx741 = t741[72], cy741 = t741[73];
+        for (int s741 = -1; s741 <= 1; s741 += 2) { // 2 dunkle Holzpfosten (z=0, Oberkante == Leisten-Unterkante buendig)
+            float fs741 = (float)s741;
+            box610(cx741 + fx741 * fs741 * t741[75], cy741 + fy741 * fs741 * t741[75], t741[77] * t741[2], t741[76], t741[76], t741[77], holz741, t741[74]); // Pfosten dunkles Holz
+        }
+        float kv741 = t741[76] * t741[2] + t741[82] * t741[2]; // Kasten-Mitte |v| (Rueck buendig Pfostenfront)
+        float kx741 = cx741 - vx741 * kv741, ky741 = cy741 - vy741 * kv741;
+        box610(kx741, ky741, t741[77] + t741[78] * t741[2], t741[79], t741[80], t741[78], gruenD741, t741[74]); // Unterleiste dunkelgruen (buendig Pfosten)
+        float kb741 = t741[77] + t741[78]; // Kasten-Unterkante (buendig Leisten-Oberkante)
+        box610(kx741, ky741, kb741 + t741[83] * t741[2], t741[81], t741[82], t741[83], gruen741, t741[74]); // Kastenkoerper gruen
+        float kt741 = kb741 + t741[83]; // Kasten-Oberkante (Dach-Unterkante buendig)
+        box610(kx741, ky741, kt741 + t741[105] * t741[2], t741[103], t741[104], t741[105], dach741, t741[74]); // Satteldach Platte 1 (buendig Kasten)
+        box610(kx741, ky741, kt741 + t741[105] + t741[105] * t741[2], t741[103], t741[106], t741[105], dach741, t741[74]); // Satteldach Platte 2 (buendig gestuft)
+        box610(kx741, ky741, kt741 + t741[105] + t741[105] + t741[105] * t741[2], t741[103], t741[107], t741[105], dach741, t741[74]); // Satteldach Platte 3 (buendig gestuft)
+        box610(kx741, ky741, kt741 + t741[105] + t741[105] + t741[105] + t741[110] * t741[2], t741[108], t741[109], t741[110], gruenD741, t741[74]); // Firstbalken dunkelgruen (buendig Platte 3)
+        float hv741 = kv741 + t741[82] * t741[2] + t741[86] * t741[2]; // Kopfband-Mitte |v| (Rueck buendig Kastenfront)
+        box610(cx741 - vx741 * hv741, cy741 - vy741 * hv741, t741[87], t741[84], t741[86], t741[85], gruenD741, t741[74]); // Kopfband dunkelgruen
+        char kirche741Text[7]; // KIRCHE als Stack-Array (0 B .sdata, Einzelzuweisungen wie 723)
+        kirche741Text[0] = 'K'; kirche741Text[1] = 'I'; kirche741Text[2] = 'R'; kirche741Text[3] = 'C'; kirche741Text[4] = 'H'; kirche741Text[5] = 'E'; kirche741Text[6] = 0;
+        text675Box(cx741 - vx741 * hv741, cy741 - vy741 * hv741, t741[87], t741[74] + t741[4], t741[1], kirche741Text, t741[89], t741[86] * t741[2] + t741[88] + t741[90] * t741[2], t741[90], weiss741); // KIRCHE-Schrift weiss ungespiegelt (yaw+Pi/side=+1, 0,04 gestaffelt)
+        float bv741 = kv741 + t741[82] * t741[2] + t741[93] * t741[2]; // Blatt-Mitte |v| (Rueck buendig Kastenfront)
+        box610(cx741 - vx741 * bv741, cy741 - vy741 * bv741, t741[94], t741[91], t741[93], t741[92], papier741, t741[74]); // Aushangblatt weiss
+        for (int i741 = 0; i741 < 4; i741++) { // 4 dunkle Textzeilen (buendig Blattfront)
+            float zw741 = (i741 == 0) ? t741[99] : (((i741 == 1) ? t741[100] : ((i741 == 2) ? t741[101] : t741[102])));
+            float zv741 = bv741 + t741[93] * t741[2] + t741[95] * t741[2];
+            box610(cx741 - vx741 * zv741, cy741 - vy741 * zv741, t741[97] - (float)i741 * t741[98], zw741, t741[95], t741[96], zeile741, t741[74]); // Textzeile dunkel
+        }
+    }
+}
+static void __attribute__((noinline)) emit741Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress741();
+}
+
 // 740-DRESSING: baeck740 (dunkler oktogonaler Fuss z=0, Saeule
 // buendig bis zur Platten-Unterkante, 2 Holzplatten (oben pi/4
 // gedreht, Oktagon) buendig gestuft bis z=1,10, 2 weisse
@@ -61886,6 +62107,7 @@ s_figTex548 = 0; // 548
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
+    emit741Dressing(); // 741 heu741/luft741/gem741 opak (box610, Outdoor-Pass)
     emit740Dressing(); // 740 baeck740/lab740/jagd740 opak (box610, Outdoor-Pass)
     emit737Dressing(); // 737 apo737/bau737/spiegel737 opak (box610, Outdoor-Pass)
     emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
