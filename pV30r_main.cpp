@@ -5445,6 +5445,77 @@ static volatile float k723[72] __attribute__((section(".data"))) = {
     4.0f, 0.44f,                             // 65,66 Kollisionshuellen voll W/D: Stand quadratisch yaw-sicher / Weg-Mast
     3.1415927f, 0.06f, -0.08f, -0.58f, 0.42f, // 67 Pi (RAD yaw+Pi-Fix), 68 Reifen-Dicke (Fix2 Ring), 69 Tretlager-u, 70 Bike2-v, 71 Lenkerbreite
 };
+// ---- 736 V108/V109 DORF-ATMOSPHAERE U: schul736 (weiss-blau
+// gerahmtes SCHULE-Fassadenschild ueber dem 711-Schultuerrahmen an
+// der Hauptblock-Tuerwand (S (-20,8/-276,8) Yaw 0,62832, Wandplan
+// v=-4,675 = k711[83]: Schildrueck 0,02 in der Wand, Front 0,20 vor
+// der Wand (wie 711-Fensterfront), 2,88..3,50 zwischen 711-Sturz
+// (2,78) und 522d3-Bestandsschild (3,60) je 0,10 Abstand, >=10 m zu
+// allen 711-Fenstern; SCHULE via text736Box-Direktemission (528b-
+// interiorCulled-Umgehung wie box713, s. CODE) yaw+Pi/side=+1, Stack) + 3 bodengegruendete
+// verzinkte U-Fahrradbuegel am Westrand des Schulhofs (Schulframe
+// v=-13,5, u=-9,8/-8,6/-7,4; je 2 Pfosten z=0 + Querbuegel buendig
+// auf den Pfostenoberkanten, Aussenfluchten buendig; >=3,5 m zu
+// Schultuer/tor684/zaun726/korb671/plakat718B/flaschen682-Schule/
+// Gebaeude-OBBs+Kulissen/Strasse/Baeumen, Validator s.
+// arbeit\736\validate736.py) + saug736 (blau-gelbe SB-Staubsauger-
+// Station (28,002/42,495) 6,50 m Zentrum oestlich wasch731 (22,40),
+// Yaw 0,394 Front -v SE: grauer Betonsockel z=0, blaues Gehaeuse
+// buendig auf dem Sockel, gelbes Dachband buendig auf dem Gehaeuse,
+// weisses Frontpanel mit SAUG-Schrift (text675Box yaw+Pi/side=+1,
+// Stack-Text) buendig auf der Gehaeusefront, dunkelgrauer Schlauch-
+// Haltearm (-u, zum Portal) buendig an der Gehaeuse-Seite mit
+// buendig haengendem schwarzem Saugschlauch + Duese und dunkelgrauer
+// Fussmatten-Klopfstange (+u) direkt daneben; >=5,0 m zu Tankstelle/
+// Zapfsäulen/luft682/Strasse) + feld736 (rustikaler 3-Feld-Holz-
+// Weidezaun auf freier West-Wiese (-57,5/65,0, Yaw 1,5708; nord-
+// oestlich des Freibads p68, Grundstueck x[-89,-51]/y[24,48] >=13,8 m
+// frei - Erststandort (-62,5/35) lag im Becken, s. Validator): 4 dunkle
+// Holzpfosten z=0 im 2,0-m-Raster, 2 Querriegel buendig vor den
+// Pfostenfronten, Aussenfluchten buendig; Holz-Ruhebank buendig
+// davor (Ostseite, dunkle Fuesse z=0, Sitz-/Lehnenlatten bündig);
+// >=4,5 m zu flagge690/brett690/725-Westweg/blumen717/ort685/
+// schild731-West/Zaeunen/Gebaeuden/Strasse (Validator).
+// Alle neuen Floats in EINER .data-Tabelle k736 (GP-Schonung wie
+// 731/735), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit731Dressing, strikt !playerInHall() + hallOccludes478-Guard.
+static volatile float k736[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f,        // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi (Text-Yaw+Pi)
+    -20.8f, -276.8f, 0.62832f,                    // 5,6,7 Schule-Hauptblock Mitte x/y, Yaw (k711[80..82]/k671[34..36])
+    -4.675f, -4.765f,                             // 8,9 Tuerwand-Aussenplan v (k711[83]) / Schild-Mitte v (Rueck 0,02 in Wand, Front 0,20 vor Wand)
+    2.80f, 0.62f, 0.22f, 3.19f,                   // 10..13 Schild blau W/H/D/Mitten-z (2,88..3,50: 0,10 ueber 711-Sturz 2,78, 0,10 unter 522d3-Schild 3,60)
+    2.56f, 0.44f, 0.04f,                          // 14..16 Einsatz weiss W/H/D (buendig auf Schildfront)
+    0.07f, 0.03f,                                 // 17,18 SCHULE-Pixelmass/-Dicke (text736Box direkt, Stack-Text)
+    -13.5f, -9.8f, 1.2f,                          // 19,20,21 Buegel-Reihe v / Buegel1-u-Mitte / Buegel-Abstand (Schulframe)
+    0.40f, 0.06f, 0.72f, 0.06f,                   // 22..25 Pfosten-u-Versatz/Rohr W=D/Pfosten-H (z=0..0,72)/Querbuegel-H (buendig, cz 0,75)
+    28.002f, 42.495f, 0.394f,                     // 26,27,28 saug736 Mitte x/y, Yaw (6,50 Zentrum oestlich wasch731 (22,40), Front -v SE)
+    1.30f, 0.90f, 0.18f,                          // 29..31 Sockel W/D/H (Beton grau, z=0)
+    1.10f, 0.75f, 1.35f,                          // 32..34 Gehaeuse W/D/H (blau, buendig Sockel 0,18..1,53)
+    1.24f, 0.88f, 0.16f,                          // 35..37 Dachband W/D/H (gelb, buendig Gehaeuse 1,53..1,69)
+    0.90f, 0.52f, 0.04f, 1.02f,                   // 38..41 Frontpanel weiss W/H/D/Mitten-z (buendig Gehaeusefront)
+    0.05f, 0.03f,                                 // 42,43 SAUG-Pixelmass/-Dicke (text675Box, Stack-Text)
+    0.55f, 0.09f, 0.09f, 1.38f,                   // 44..47 Schlaucharm Laenge(u)/D(v)/H/Mitten-z (-u-Seite, buendig Gehaeuse)
+    0.09f, 0.90f,                                 // 48,49 Saugschlauch W=D/H (schwarz, buendig unter Arm)
+    0.13f, 0.14f,                                 // 50,51 Duese W=D/H (buendig unter Schlauch)
+    1.30f, 0.55f, 0.07f, 0.55f,                   // 52..55 Klopfstange u-Mitte/Staender-u-Versatz/Staerke/Staender-H (dunkelgrau, z=0)
+    -57.5f, 65.0f, 1.5708f,                       // 56,57,58 feld736 Zaunmitte x/y, Yaw (Front -v Ost; NW-Wiese noerdl. Freibad p68 x[-89,-51]/y[24,48], >=13,8 m frei)
+    0.14f, 1.05f, 2.0f,                           // 59..61 Pfosten W=D/H (z=0)/Feldweite (4 Pfosten u=-3..3)
+    6.14f, 0.05f, 0.12f, 0.55f, 0.30f,             // 62..66 Riegel W (Aussenfluchten buendig)/D/H/Mitten-z1/Schritt (cz 0,55/0,85)
+    -0.095f,                                      // 67 Riegel v-Mitte (Rueckflaeche buendig Pfostenfront -0,07)
+    -1.15f,                                       // 68 Bank-Mitte v ab Zaunmitte (-v/Ost, sauber davor)
+    0.75f, 0.08f, 0.62f, 0.42f,                   // 69..72 Bankfuss u-Versatz/W(u)/D(v)/H (dunkel, z=0..0,42)
+    1.90f, 0.445f, 0.05f, 0.12f, 0.13f,            // 73..77 Bank-W/Sitzlatten cz/H/D/v-Schritt (3x, buendig auf Fuessen 0,42)
+    0.24f, 0.50f, 0.10f,                          // 78..80 Lehnenpfosten v-Versatz ab Bankmitte/H (0,42..0,92 buendig)/D
+    0.68f, 0.17f, 0.12f, 0.05f,                   // 81..84 Lehnenlatten cz1/Schritt/H/D (2x, buendig vor Pfostenfront)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 85..92 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 93..100 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 101..108 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 109..116 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 117..124 Reserve
+    0.0f, 0.0f, 0.0f,                                  // 125..127 Reserve
+};
+
 // ---- 732 V107 DORF-DETAILS Q: fw732 (Feuerwehr-Halle HES-05, Frame522d4
 // Ursprung (83,837/-284,102), Yaw -0,4454, SO-Fassade Wandflucht u=10,70):
 // je Tor (v=3,5/11,0, Blatt u 10,69..10,87, Breite 3,8, Hoehe 3,6) dunkel-
@@ -58586,6 +58657,170 @@ static void __attribute__((noinline)) emit723Dressing() {
         }
     }
 }
+// 736-DRESSING: schul736 (blaues SCHULE-Schild buendig in der
+// Hauptblock-Tuerwand (Rueck 0,02 in der Wand, Front 0,20 vor der
+// Wand wie die 711-Fensterfronten, 2,88..3,50 zwischen 711-Sturz
+// (Oberkante 2,78) und dem 522d3-Bestandsschild (Unterkante 3,60,
+// je 0,10 Z-Abstand, kein Uebergriff), weisser Einsatz buendig auf
+// der Schildfront, SCHULE-Schrift dunkelblau buendig auf dem
+// Einsatz via text736Box yaw+Pi/side=+1 wie 731, Stack-Text.
+// ACHTUNG: Schild+Einsatz+Schrift werden per box736/text736Box
+// DIREKT emittiert (wie box713): box610/worldBox616 wuerde sie per
+// interiorCulled (528b, schule-AABB) aus >14 m Tuerdistanz als
+// Innenobjekte verschlucken (Probe736-Beweisbilder) + 3 verzinkte U-Fahrradbuegel
+// (je 2 Pfosten z=0 + Querbuegel buendig auf den Pfostenoberkanten,
+// Aussenfluchten buendig, 0 mm Spalt) + saug736 (Betonsockel z=0,
+// blaues Gehaeuse buendig, gelbes Dachband buendig, weisses
+// Frontpanel mit SAUG-Schrift buendig auf der Gehaeusefront,
+// Schlaucharm buendig an der -u-Seite, Saugschlauch + Duese buendig
+// gestapelt unter dem Arm, Klopfstange z=0 direkt daneben (+u)) +
+// feld736 (4 dunkle Holzpfosten z=0, 2 Querriegel buendig vor den
+// Pfostenfronten, Holz-Ruhebank davor mit bündig gestapelten
+// Sitz-/Lehnenlatten). ALLES opak box610 in EINER Funktion
+// dress736 mit EINER Stack-Kopie t736 aus k736 (EE-Budget wie
+// 733/734/735). Aufruf aus emit736Dressing im Outdoor-Pass nach
+// emit731Dressing (Guard strikt !playerInHall + hallOccludes478
+// + GS_PLAY, LAB innen sauber).
+// box736/text736Box: Direktemission wie box713 (s. 713-KIRCHE):
+// umgehen worldBox616/interiorCulled (528b), die Wandpaneele auf
+// der schule-Hauptblockwand aus >14 m als Innenobjekte cullen.
+static void __attribute__((noinline)) box736(float x736, float y736, float z736, float w736, float d736, float h736, RGBA col736, float yaw736) {
+    CpuBox b736 = {}; // 736: wie box610, aber Direkt-Emission (s.o.)
+    b736.cen[0] = x736; b736.cen[1] = y736; b736.cen[2] = z736;
+    b736.hx = w736 * k736[2]; b736.hy = d736 * k736[2]; b736.hz = h736 * k736[2];
+    b736.ax0[0] = cosf(yaw736); b736.ax0[1] = sinf(yaw736); b736.ax0[2] = k736[0];
+    b736.ax1[0] = -sinf(yaw736); b736.ax1[1] = cosf(yaw736); b736.ax1[2] = k736[0];
+    b736.ax2[0] = k736[0]; b736.ax2[1] = k736[0]; b736.ax2[2] = k736[1];
+    b736.rad = sqrtf(w736 * w736 + d736 * d736 + h736 * h736) * k736[2];
+    b736.texTop = -1; b736.texSide = -1; b736.col = col736; b736.colB = col736;
+    float dx736 = x736 - viewEye[0], dy736 = y736 - viewEye[1]; // 736: 60-m-Cull sitzt in dress736 (cull670 am Schildmittelpunkt)
+    float dz736 = z736 - viewEye[2];
+    float vz736 = dx736 * viewFwd[0] + dy736 * viewFwd[1] + dz736 * viewFwd[2];
+    if (vz736 + b736.rad < kNearZ) return;
+    float vx736b = dx736 * viewRight[0] + dy736 * viewRight[1] + dz736 * viewRight[2];
+    if (fabsf(vx736b) > vz736 * 0.7711f + b736.rad * 1.27f) return; // 736: Frustum wie cpuBoxVisible
+    float vy736b = dx736 * viewUp[0] + dy736 * viewUp[1] + dz736 * viewUp[2];
+    if (fabsf(vy736b) > vz736 * 0.5398f + b736.rad * 1.14f) return;
+    emitCpuBox(&b736); // 736: Direkt-Emission ohne interiorCulled (528b haelt Wandpaneele fuer Innenobjekte)
+}
+static void __attribute__((noinline)) text736Box(float cx736b, float cy736b, float cz736b, float yaw736b, float side736b,
+                                                 const char *text736b, float px736b, float off736b, float thick736b, RGBA col736b) {
+    float fx736c = cosf(yaw736b), fy736c = sinf(yaw736b);
+    float nx736c = -fy736c * side736b, ny736c = fx736c * side736b;
+    int n736c = 0; while (text736b[n736c]) n736c++;
+    float tot736c = (float)(n736c * 4 - 1) * px736b;
+    for (int ci736c = 0; ci736c < n736c; ci736c++) {
+        char ch736c = text736b[ci736c];
+        for (int row736c = 0; row736c < 5; row736c++) {
+            int mask736c = (ch736c == 'U') ? ((row736c == 4) ? 7 : 5) : glyph627At(glyphIdx627(ch736c), row736c); // 736: U-Maske inline wie kU675 (627 ohne U, keine neue Tabelle; nur SCHULE ohne Leerzeichen aufgerufen)
+            for (int col736c = 0; col736c < 3; col736c++) {
+                if (!(mask736c & (1 << (2 - col736c)))) continue;
+                float u736c = -tot736c * k736[2] + (float)(ci736c * 4 + col736c) * px736b + px736b * k736[2];
+                if (side736b > k736[0]) u736c = -u736c;
+                float zz736c = cz736b + (k736[2] - (float)row736c) * px736b;
+                box736(cx736b + fx736c * u736c + nx736c * off736b, cy736b + fy736c * u736c + ny736c * off736b,
+                       zz736c, px736b, thick736b, px736b, col736b, yaw736b);
+            }
+        }
+    }
+}
+static void __attribute__((noinline)) dress736() {
+    float t736[128]; memcpy(t736, (const void *)(const float *)k736, sizeof(t736));
+    RGBA blau736 = makeColor(30, 90, 190), weiss736 = makeColor(245, 245, 240);
+    RGBA text736 = makeColor(30, 70, 160), zink736 = makeColor(168, 172, 178);
+    RGBA beton736 = makeColor(140, 140, 136), gelb736 = makeColor(240, 190, 40);
+    RGBA dunk736 = makeColor(52, 54, 58), schwarz736 = makeColor(18, 18, 20);
+    RGBA holz736 = makeColor(74, 54, 36), riegel736 = makeColor(96, 70, 44);
+    RGBA fuss736 = makeColor(58, 44, 30), bank736 = makeColor(150, 108, 66);
+    { // schul736: SCHULE-Schild + 3 Fahrradbuegel (Schulframe ab S)
+    float fx736 = cosf(t736[7]), fy736 = sinf(t736[7]);
+    float vx736 = -fy736, vy736 = fx736; // +v NW (Wandseite), Front -v (SO zum Hof)
+    float sx736 = t736[5] + vx736 * t736[9], sy736 = t736[6] + vy736 * t736[9]; // Schild-Mitte (u=0 ueber der Tuer)
+    if (!cull670(sx736, sy736)) {
+        box736(sx736, sy736, t736[13], t736[10], t736[12], t736[11], blau736, t736[7]); // Schild blau DIREKT (528b-Umgehung, Rueck 0,02 in Wand, Front 0,20 vor Wand)
+        float wv736 = t736[9] - t736[12] * t736[2] - t736[16] * t736[2]; // Einsatz-Mitte v (buendig auf Schildfront)
+        float wx736 = t736[5] + vx736 * wv736, wy736 = t736[6] + vy736 * wv736;
+        box736(wx736, wy736, t736[13], t736[14], t736[16], t736[15], weiss736, t736[7]); // Einsatz weiss DIREKT
+        char schule736Text[7]; // SCHULE als Stack-Array (0 B .sdata, Einzelzuweisungen wie 731)
+        schule736Text[0] = 'S'; schule736Text[1] = 'C'; schule736Text[2] = 'H'; schule736Text[3] = 'U';
+        schule736Text[4] = 'L'; schule736Text[5] = 'E'; schule736Text[6] = 0;
+        text736Box(wx736, wy736, t736[13], t736[7] + t736[4], t736[1], schule736Text, t736[17], t736[16] * t736[2] + t736[18] * t736[2], t736[18], text736); // SCHULE-Schrift DIREKT ungespiegelt (yaw+Pi/side=+1 wie 731)
+    }
+    float mx736 = t736[5] + fx736 * (t736[20] + t736[21]) + vx736 * t736[19]; // Buegel-Reihenmitte (u=1x Abstand, fuer Cull)
+    float my736 = t736[6] + fy736 * (t736[20] + t736[21]) + vy736 * t736[19];
+    if (!cull670(mx736, my736)) {
+        for (int b736 = 0; b736 < 3; b736++) { // 3 U-Fahrradbuegel verzinkt (Pfosten z=0, Buegel buendig)
+            float bu736 = t736[20] + (float)b736 * t736[21];
+            float bcx736 = t736[5] + fx736 * bu736 + vx736 * t736[19];
+            float bcy736 = t736[6] + fy736 * bu736 + vy736 * t736[19];
+            for (int s736 = -1; s736 <= 1; s736 += 2) { // 2 Pfostenrohre ab z=0 (je Seite buendig)
+                float fs736 = (float)s736;
+                box610(bcx736 + fx736 * fs736 * t736[22], bcy736 + fy736 * fs736 * t736[22], t736[24] * t736[2], t736[23], t736[23], t736[24], zink736, t736[7]); // Buegelpfosten verzinkt (z=0)
+            }
+            box610(bcx736, bcy736, t736[24] + t736[25] * t736[2], t736[22] + t736[22] + t736[23], t736[23], t736[25], zink736, t736[7]); // Querbuegel buendig auf Pfostenoberkanten
+        }
+    }
+    }
+    if (!cull670(t736[26], t736[27])) { // saug736: SB-Staubsauger-Station (oestlich wasch731)
+        float fx736 = cosf(t736[28]), fy736 = sinf(t736[28]);
+        float vx736 = -fy736, vy736 = fx736; // +v rueckwaerts (NW), Front -v (SE)
+        float cx736 = t736[26], cy736 = t736[27];
+        box610(cx736, cy736, t736[31] * t736[2], t736[29], t736[30], t736[31], beton736, t736[28]); // Betonsockel grau (z=0)
+        box610(cx736, cy736, t736[31] + t736[34] * t736[2], t736[32], t736[33], t736[34], blau736, t736[28]); // Gehaeuse blau (buendig Sockel)
+        box610(cx736, cy736, t736[31] + t736[34] + t736[37] * t736[2], t736[35], t736[36], t736[37], gelb736, t736[28]); // Dachband gelb (buendig Gehaeuse)
+        float pv736 = -(t736[33] * t736[2]) - t736[40] * t736[2]; // Panel-Mitte v (buendig Gehaeusefront)
+        float px736 = cx736 + vx736 * pv736, py736 = cy736 + vy736 * pv736;
+        box610(px736, py736, t736[41], t736[38], t736[40], t736[39], weiss736, t736[28]); // Frontpanel weiss
+        char saug736Text[5]; // SAUG als Stack-Array (0 B .sdata, Einzelzuweisungen wie 731)
+        saug736Text[0] = 'S'; saug736Text[1] = 'A'; saug736Text[2] = 'U'; saug736Text[3] = 'G'; saug736Text[4] = 0;
+        text675Box(px736, py736, t736[41], t736[28] + t736[4], t736[1], saug736Text, t736[42], t736[40] * t736[2] + t736[43] * t736[2], t736[43], text736); // SAUG-Schrift ungespiegelt (yaw+Pi/side=+1)
+        float au736 = -(t736[32] * t736[2]) - t736[44] * t736[2]; // Arm-Mitte u (-u-Seite, Rueckflaeche buendig Gehaeuse-Seite)
+        box610(cx736 + fx736 * au736, cy736 + fy736 * au736, t736[47], t736[44], t736[45], t736[46], dunk736, t736[28]); // Schlauch-Haltearm dunkelgrau
+        float hu736 = au736 - t736[44] * t736[2] + t736[48] * t736[2]; // Schlauch-Mitte u (Aussenflaeche buendig Armende)
+        float hz736 = t736[47] - t736[46] * t736[2] - t736[49] * t736[2]; // Schlauch-Mitten-z (Oberkante buendig Armsohle)
+        box610(cx736 + fx736 * hu736, cy736 + fy736 * hu736, hz736, t736[48], t736[48], t736[49], schwarz736, t736[28]); // Saugschlauch schwarz (haengt buendig am Arm)
+        float dz736 = hz736 - t736[49] * t736[2] - t736[51] * t736[2]; // Duese-Mitten-z (buendig unter Schlauch)
+        box610(cx736 + fx736 * hu736, cy736 + fy736 * hu736, dz736, t736[50], t736[50], t736[51], dunk736, t736[28]); // Saugduse dunkelgrau
+        for (int s736 = -1; s736 <= 1; s736 += 2) { // Klopfstange +u (2 Staender z=0 + Querholm buendig)
+            float fs736 = (float)s736;
+            box610(cx736 + fx736 * (t736[52] + fs736 * t736[53]), cy736 + fy736 * (t736[52] + fs736 * t736[53]), t736[55] * t736[2], t736[54], t736[54], t736[55], dunk736, t736[28]); // Klopfstaender (z=0)
+        }
+        box610(cx736 + fx736 * t736[52], cy736 + fy736 * t736[52], t736[55] + t736[54] * t736[2], t736[53] + t736[53] + t736[54], t736[54], t736[54], dunk736, t736[28]); // Klopf-Querholm buendig auf Staendern
+    }
+    if (!cull670(t736[56], t736[57])) { // feld736: Weidezaun + Ruhebank (West-Wiese)
+        float fx736 = cosf(t736[58]), fy736 = sinf(t736[58]);
+        float vx736 = -fy736, vy736 = fx736; // +v rueckwaerts (West), Front -v (Ost zum Dorf)
+        float cx736 = t736[56], cy736 = t736[57];
+        for (int i736 = 0; i736 < 4; i736++) { // 4 Holzpfosten (z=0, 3 Felder)
+            float pu736 = ((float)i736 - t736[2] - t736[1]) * t736[61];
+            box610(cx736 + fx736 * pu736, cy736 + fy736 * pu736, t736[60] * t736[2], t736[59], t736[59], t736[60], holz736, t736[58]); // Zaunpfosten dunkel (z=0)
+        }
+        float rx736 = cx736 + vx736 * t736[67], ry736 = cy736 + vy736 * t736[67]; // Riegel-Mitte (Rueckflaeche buendig Pfostenfronten)
+        for (int i736 = 0; i736 < 2; i736++) {
+            box610(rx736, ry736, t736[65] + (float)i736 * t736[66], t736[62], t736[63], t736[64], riegel736, t736[58]); // Querriegel (2x, buendig)
+        }
+        float bx736 = cx736 + vx736 * t736[68], by736 = cy736 + vy736 * t736[68]; // Bank-Mitte (sauber davor, Ostseite)
+        for (int s736 = -1; s736 <= 1; s736 += 2) {
+            float fs736 = (float)s736;
+            float ux736 = bx736 + fx736 * fs736 * t736[69], uy736 = by736 + fy736 * fs736 * t736[69];
+            box610(ux736, uy736, t736[72] * t736[2], t736[70], t736[71], t736[72], fuss736, t736[58]); // Bankfuss dunkel (z=0)
+            box610(ux736 + vx736 * t736[78], uy736 + vy736 * t736[78], t736[72] + t736[79] * t736[2], t736[70], t736[80], t736[79], fuss736, t736[58]); // Lehnenpfosten (buendig auf Fuss)
+        }
+        for (int i736 = 0; i736 < 3; i736++) {
+            float sv736 = ((float)i736 - t736[1]) * t736[77];
+            box610(bx736 + vx736 * sv736, by736 + vy736 * sv736, t736[74], t736[73], t736[76], t736[75], bank736, t736[58]); // Sitzlatten (buendig auf Fuessen)
+        }
+        float lv736 = t736[78] - t736[80] * t736[2] - t736[84] * t736[2]; // Lehnenlatten v (buendig vor Pfostenfront)
+        for (int i736 = 0; i736 < 2; i736++) {
+            box610(bx736 + vx736 * lv736, by736 + vy736 * lv736, t736[81] + (float)i736 * t736[82], t736[73], t736[84], t736[83], bank736, t736[58]); // Lehnenlatten
+        }
+    }
+}
+static void __attribute__((noinline)) emit736Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress736();
+}
+
 // 732-DRESSING: fw732 (Feuerwehr-Halle HES-05 an der Frame522d4-SO-
 // Fassade, Wandflucht u=10,70, Torfront u=10,87): je Tor dunkelrote
 // Einfassung (Pfosten/Sturz/Schwelle, Rueckflaeche 0,04 vor Torfront)
@@ -60577,6 +60812,7 @@ s_figTex548 = 0; // 548
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
+    emit736Dressing(); // 736 schul736(Schild+Buegel)/saug736/feld736 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
     emit675Dressing(); // 675 Strassenschilder/Entdecker-Tafel opak (box610, Outdoor-Pass)
