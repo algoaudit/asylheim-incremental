@@ -5446,6 +5446,92 @@ static volatile float k723[72] __attribute__((section(".data"))) = {
     4.0f, 0.44f,                             // 65,66 Kollisionshuellen voll W/D: Stand quadratisch yaw-sicher / Weg-Mast
     3.1415927f, 0.06f, -0.08f, -0.58f, 0.42f, // 67 Pi (RAD yaw+Pi-Fix), 68 Reifen-Dicke (Fix2 Ring), 69 Tretlager-u, 70 Bike2-v, 71 Lenkerbreite
 };
+// ---- 739 V108/V109 DORF-ATMOSPHAERE X: eis739 (weisser runder/
+// oktogonaler Eis-Cafe-Tisch mit 2 weissen Stuehlen und gelb-weiss
+// gestreiftem Sonnenschirm auf der bewiesen freien Westwiese beim
+// Eiswagen eis666 (-2/-33, Huelle 4,64x2,38): Tischmitte (-13/-37),
+// westlich des Blumenbeets k635 Dorfplatz-Rand (-6/-40, 5x2 m),
+// Yaw 0. Dunkler Schirmfuss z=0, unterer Mast buendig bis zur
+// Tisch-Unterkante, 4 weisse Tischbeine z=0 buendig unter der
+// unteren Tischplatte, obere Platte um 45 Grad gedreht buendig
+// darauf (Oktagon-Silhouette), oberer Mast buendig ab Tischober-
+// kante durch die Tischmitte bis zur Schirm-Unterkante, 5 gelb/
+// weisse Schirmstreifen Stoss-an-Stoss buendig auf dem Mast,
+// weisses Oberdach um 45 Grad gedreht buendig gestuft, gelbe
+// Kappe und dunkler Knauf buendig. Je Stuhl 4 Beine z=0, Sitz
+// buendig auf den Beinen, 2 Lehnenpfosten buendig auf dem Sitz,
+// Lehne buendig hinter den Pfosten (aussenseitig gespiegelt).
+// Frei: >=3,2 m (Huell-Kante) zu Eiswagen/Brunnen/Brunnen-Hecke
+// (feat519)/Biergarten676/P36/Baenken622/post694/backbox721/
+// kuebel727/Blumenbeet635/Wegen (Validator s. arbeit\739\validate739.py).
+// schliess739 (silber-blaue DB-Gepackschliessfach-Zeile auf dem
+// freien Bahnhof-Vorplatz-Suedstreifen (319/-408), Yaw 0, Front
+// -v suedlich zur Platzflaeche): dunkler Sockel z=0, silbernes
+// Gehaeuse buendig darauf, blaues Dachband buendig gestuft mit
+// Ueberstand, dunkles Frontpanel buendig auf der Gehaeusefront,
+// 6 silberhelle Tueren um 0,04 vor dem Panel gestaffelt (dunkle
+// Fugen dazwischen, je Tuer 2 dunkle Scharnierbruecken in der
+// linken Fuge buendig Panel-Front bis Tuer-Rueck), je 1 dunkler
+// Griff buendig auf der Tuerfront. Frei: >=4,5 m zu bhf729 Nord (u=-25)/uhr734 suedlich
+// (u=+26)/ticket735/rast732/sperr738/paket685/plakat718A/
+// kaffee719/rad716/Kiosk/Gleisen (Validator ebd.).
+// pumpe739 (historische dunkelgruene Dorf-Schwengelpumpe auf der
+// bewiesen freien West-Dorf-Wiese (-48/15, Yaw 0, Front -v sued-
+// lich, ostlich des Blumenstands blumen717): grauer Steinsockel
+// z=0 (2 oktogonal gestufte Platten buendig), dunkelgruener
+// oktogonaler Pumpenkoerper mit Ring/Kopf/Kappe buendig gestuft,
+// seitlicher Schwengelhebel buendig an der Kopfflucht (Ostarm
+// mit Griff buendig auf dem Hebelende, Weststummel buendig),
+// vorderer Auslaufhahn (Vertikalrohr buendig Koerperfront,
+// Auslauf buendig Rohrfront/Oberkante, Duese buendig Auslauf-
+// Unterseite ueber dem Trog) und grauer
+// Steintrog mit blauer Wasserflaeche direkt darunter (Boden
+// z=0, 4 buendige Randwaende, Wasser buendig an den Innen-
+// waenden unter der Duese). Frei: >=4,5 m zu blumen717/flagge690/
+// brett690/715-Westweg/ort685/schild731-West/feld736/Haeusern/
+// Fahrbahn (Validator ebd.).
+// Alle neuen Floats in EINER .data-Tabelle k739 (GP-Schonung wie
+// 736/737/738), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine
+// neuen Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit731Dressing, strikt !playerInHall() + hallOccludes478.
+static volatile float k739[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 3.1415927f, 0.15f,  // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Pi, 5 Nacht-Gate (Reserve)
+    -13.0f, -37.0f, 0.0f,                           // 6,7,8 eis739 Tischmitte x/y, Yaw (Westwiese beim Eiswagen eis666, westlich Beet635)
+    0.38f, 0.06f, 0.05f,                            // 9..11 Schirmfuss W=D/H (z=0, dunkel), Mast W=D (unterer/oberer Abschnitt)
+    0.70f, 0.07f, 0.32f,                            // 12..14 Tischbein-Oberkante (0..0,70, z=0), Bein W=D, Beinversatz u/v (+-)
+    0.95f, 0.05f, 0.88f,                            // 15..17 Tischplatte unten W=D/H (buendig Beine/Mast), oben W=D (45 Grad, H wie unten)
+    2.04f,                                           // 18 Schirm-Unterkante (oberer Mast buendig Tischoberkante bis hierher)
+    2.30f, 0.46f, 0.05f,                            // 19..21 Schirm unten Breite(u-Gesamt)/Streifenbreite(5x)/H (buendig Mast-Oberkante)
+    1.70f, 0.06f, 0.50f, 0.09f,                     // 22..25 Schirm oben W=D (45 Grad, H wie 21)/Kappe-H/Kappe W=D/Knauf W=D=H (buendig gestuft)
+    1.08f, 0.045f, 0.45f,                           // 26..28 Stuhl-u-Versatz (+- ab Tisch)/Bein W=D/Bein-H (z=0)
+    0.19f, 0.17f, 0.46f, 0.42f,                     // 29..32 Stuhlbein u-/v-Versatz (rel. Stuhlmitte)/Sitz W(u)/D(v)
+    0.05f, 0.44f, 0.28f, 0.04f,                     // 33..36 Sitz-H (buendig Beine)/Lehnenpfosten-H (buendig Sitz)/Lehnen-H/D(u) (Rueck buendig Pfosten)
+    319.0f, -408.0f, 0.0f,                          // 37,38,39 schliess739 Mitte x/y, Yaw (Bahnhof-Vorplatz-Sued, Front -v suedlich)
+    3.10f, 0.52f, 0.14f,                            // 40..42 Sockel W/D/H (dunkel, z=0)
+    3.00f, 0.44f, 1.12f,                            // 43..45 Gehaeuse W/D/H (silber, buendig Sockel 0,14..1,26)
+    3.06f, 0.48f, 0.10f,                            // 46..48 Dachband W/D/H (blau, buendig 1,26..1,36, Ueberstand)
+    2.94f, 1.00f, 0.04f,                            // 49..51 Frontpanel dunkel W/H/D (Rueck buendig Gehaeusefront, Fugen)/Tuer-Staffel vor Panel
+    0.44f, 0.92f, 0.04f,                            // 52..54 Tueren W/H/D (silberhell, Rueck 0,04 vor Panel-Front)
+    0.48f, 1.20f, 0.16f,                            // 55..57 Tuer-u-Schritt (Fuge 0,04)/erste Tuer |u|/Griff-u-Versatz rel. Tuer (+u)
+    0.04f, 0.22f, 0.66f,                            // 58..60 Griff W=D(v)/H (buendig Tuerfront)/Panel-+Tuer-Mitten-z
+    -48.0f, 15.0f, 0.0f,                            // 61,62,63 pumpe739 Mitte x/y, Yaw (West-Dorf-Wiese, Front -v suedlich)
+    0.72f, 0.14f, 0.64f, 0.10f,                     // 64..67 Steinsockel Platte1 W=D/H (z=0, dunkelgrau)/Platte2 W=D/H (45 Grad, buendig grau)
+    0.44f, 0.55f, 0.40f, 0.18f,                     // 68..71 Koerper W=D/H (dunkelgruen, buendig Sockel)/Ring W=D/H (45 Grad, buendig)
+    0.52f, 0.10f, 0.36f, 0.10f,                     // 72..75 Kopf W=D/H (buendig Ring)/Kappe W=D/H (45 Grad, buendig Kopf)
+    0.14f,                                           // 76 Knauf W=D=H (buendig Kappe)
+    0.62f, 0.07f, 0.09f, 0.22f,                     // 77..80 Schwengel Ost-Laenge/D(v)/H (Mitten-z=Kopfmitte, Rueck buendig Kopfflucht)/Weststummel-Laenge
+    0.07f, 0.30f,                                     // 81,82 Hebelgriff W=D/H (buendig Hebel-Oberkante am Ostende)
+    0.09f, 0.62f, 0.34f,                            // 83..85 Vertikalrohr W=D/Mitten-z/H (Rueck buendig Koerperfront, Oberkante=Ring-Unterkante)
+    0.08f, 0.30f, 0.08f,                            // 86..88 Auslauf W(u)/D(v)/H (Rueck buendig Rohrfront, Oberkante buendig Rohr-Oberkante)
+    0.07f, 0.10f, 0.18f, 0.04f, 0.18f,              // 89..93 Duese W=D/H (Oberkante buendig Auslauf-Unterseite, ueber Wasser)/Reserve (EE-Budget: Ventilrad entfallen, geometriegleich)
+    -0.75f, 1.10f, 0.55f,                           // 94..96 Steintrog Mitte-v (Front -v, Duese darueber)/Trog W/D
+    0.12f, 0.26f, 0.07f,                            // 97..99 Trog-Boden-H (z=0)/Wand-H (buendig Boden)/Wandstaerke (4 Waende buendig)
+    0.96f, 0.41f, 0.04f,                            // 100..102 Wasser W/D/H (blau, buendig an Innenwaenden unter der Duese)
+    0.04f, 0.16f, 0.30f,                            // 103..105 Scharnierbruecke Tuer W(u)/H/z-Versatz (+-) (in linker Fuge, Panel-Front bis Tuer-Rueck buendig, Tiefe=Staffel 51)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 106..113 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 114..121 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,             // 122..127 Reserve
+};
 // ---- 737 V108/V109 DORF-ATMOSPHAERE V: apo737 (gruen-weisses
 // Apotheken-Ausleger-Leuchtkreuz im dunkelgrauen Rahmenkasten an
 // der Markt-Suedwand (Wand y=-5,5, x=13,15 oe. apo683 (12/-5,72) und
@@ -60661,6 +60747,153 @@ static void __attribute__((noinline)) emit732Dressing() {
     dress732();
     s_triSoftCap = triCapSave732; }
 }
+// 739-DRESSING: eis739 (dunkler Schirmfuss z=0, unterer Mast
+// buendig bis zur Tisch-Unterkante, 4 weisse Tischbeine z=0
+// buendig unter der unteren Tischplatte, obere Platte um pi/4
+// gedreht buendig darauf, oberer Mast buendig ab Tischoberkante
+// durch die Tischmitte bis zur Schirm-Unterkante, 5 gelb/weisse
+// Schirmstreifen Stoss-an-Stoss buendig auf dem Mast, weisses
+// Oberdach um pi/4 gedreht buendig, gelbe Kappe + dunkler Knauf
+// buendig; je Stuhl 4 Beine z=0 + Sitz buendig + 2 Lehnenpfosten
+// buendig auf dem Sitz + Lehne buendig hinter den Pfosten) +
+// schliess739 (dunkler Sockel z=0, silbernes Gehaeuse buendig,
+// blaues Dachband buendig gestuft, dunkles Frontpanel buendig
+// auf der Gehaeusefront, 6 silberhelle Tueren um 0,04 vor dem
+// Panel gestaffelt mit dunklen Fugen, je Griff buendig auf der
+// Tuerfront) + pumpe739 (grauer Steinsockel z=0 in 2 oktogonal
+// gestuften Platten buendig, dunkelgruener Koerper/Ring/Kopf/
+// Kappe/Knauf buendig gestuft, Schwengelhebel buendig an der
+// Kopfflucht mit Griff buendig auf dem Hebelende + Weststummel,
+// Auslaufhahn aus Vertikalrohr buendig Koerperfront + Auslauf
+// buendig Rohrfront + Duese buendig Auslauf-Unterseite,
+// Steintrog am Boden mit 4 buendi-
+// gen Waenden + blauer Wasserflaeche buendig unter der Duese).
+// ALLES opak box610 in EINER Funktion dress739 mit EINER Stack-
+// Kopie t739 aus k739 (EE-Budget wie 736/737/738). Aufruf aus
+// emit739Dressing im Outdoor-Pass nach emit731Dressing (Guard
+// strikt !playerInHall + hallOccludes478 + GS_PLAY, LAB sauber).
+static void __attribute__((noinline)) dress739() {
+    float t739[128]; memcpy(t739, (const void *)(const float *)k739, sizeof(t739));
+    RGBA weiss739 = makeColor(242, 245, 240), gelb739 = makeColor(240, 198, 52);
+    RGBA dunkel739 = makeColor(44, 46, 50), silber739 = makeColor(125, 129, 135);
+    RGBA tuer739 = makeColor(196, 202, 208), blau739 = makeColor(0, 90, 160);
+    RGBA gruen739 = makeColor(34, 92, 52), gruenD739 = makeColor(24, 64, 36);
+    RGBA stein739 = makeColor(132, 130, 122);
+    RGBA wasser739 = makeColor(70, 130, 200);
+    float pi4_739 = t739[4] * t739[2] * t739[2]; // pi/4 aus k739-Pi und Halb (Formelbasis statt Literal)
+    if (!cull670(t739[6], t739[7])) { // eis739: Eis-Cafe-Tisch + 2 Stuehle + Sonnenschirm beim Eiswagen
+        float fx739 = cosf(t739[8]), fy739 = sinf(t739[8]);
+        float vx739 = -fy739, vy739 = fx739; // Yaw 0: u=x Ost, v=y Nord, Front -v (Sued)
+        float cx739 = t739[6], cy739 = t739[7];
+        box610(cx739, cy739, t739[10] * t739[2], t739[9], t739[9], t739[10], dunkel739, t739[8]); // Schirmfuss dunkel (z=0)
+        float lmh739 = t739[12] - t739[10]; // Unterer Mast-Abschnitt (Fuss-Oberkante bis Tisch-Unterkante buendig)
+        box610(cx739, cy739, t739[10] + lmh739 * t739[2], t739[11], t739[11], lmh739, dunkel739, t739[8]); // Mast unten dunkel
+        for (int s739 = -1; s739 <= 1; s739 += 2) {
+            float fs739 = (float)s739;
+            for (int q739 = -1; q739 <= 1; q739 += 2) {
+                float fq739 = (float)q739;
+                box610(cx739 + fx739 * fs739 * t739[14] + vx739 * fq739 * t739[14], cy739 + fy739 * fs739 * t739[14] + vy739 * fq739 * t739[14], t739[12] * t739[2], t739[13], t739[13], t739[12], weiss739, t739[8]); // Tischbein weiss (z=0, buendig Platte)
+            }
+        }
+        box610(cx739, cy739, t739[12] + t739[16] * t739[2], t739[15], t739[15], t739[16], weiss739, t739[8]); // Tischplatte unten weiss (buendig Beine + Mast-Unterabschnitt)
+        box610(cx739, cy739, t739[12] + t739[16] + t739[16] * t739[2], t739[17], t739[17], t739[16], weiss739, t739[8] + pi4_739); // Tischplatte oben weiss (pi/4 gedreht, buendig)
+        float umh739 = t739[18] - (t739[12] + t739[16] + t739[16]); // Oberer Mast-Abschnitt (Tischoberkante bis Schirm-Unterkante buendig)
+        box610(cx739, cy739, t739[12] + t739[16] + t739[16] + umh739 * t739[2], t739[11], t739[11], umh739, dunkel739, t739[8]); // Mast oben dunkel (durch Tischmitte gestuft)
+        for (int i739 = 0; i739 < 5; i739++) { // 5 Schirmstreifen gelb/weiss Stoss-an-Stoss (buendig auf Mast-Oberende)
+            float su739 = (float)i739 * t739[20] - t739[20] - t739[20];
+            int wz739 = (i739 & 1) ? 1 : 0; // weiss: ungerade (gelb/weiss/gelb/weiss/gelb)
+            box610(cx739 + fx739 * su739, cy739 + fy739 * su739, t739[18] + t739[21] * t739[2], t739[20], t739[19], t739[21], wz739 ? weiss739 : gelb739, t739[8]); // Schirmstreifen
+        }
+        box610(cx739, cy739, t739[18] + t739[21] + t739[21] * t739[2], t739[22], t739[22], t739[21], weiss739, t739[8] + pi4_739); // Schirm oben weiss (pi/4 gedreht, buendig gestuft)
+        box610(cx739, cy739, t739[18] + t739[21] + t739[21] + t739[23] * t739[2], t739[24], t739[24], t739[23], gelb739, t739[8]); // Schirmkappe gelb (buendig)
+        box610(cx739, cy739, t739[18] + t739[21] + t739[21] + t739[23] + t739[25] * t739[2], t739[25], t739[25], t739[25], dunkel739, t739[8]); // Schirmknauf dunkel (buendig Kappe)
+        for (int s739 = -1; s739 <= 1; s739 += 2) { // 2 weisse Stuehle (Ost/West, Lehne aussenseitig)
+            float fs739 = (float)s739;
+            float cu739 = fs739 * t739[26];
+            float chx739 = cx739 + fx739 * cu739, chy739 = cy739 + fy739 * cu739;
+            for (int a739 = -1; a739 <= 1; a739 += 2) {
+                float fa739 = (float)a739;
+                for (int b739 = -1; b739 <= 1; b739 += 2) {
+                    float fb739 = (float)b739;
+                    box610(chx739 + fx739 * fa739 * t739[29] + vx739 * fb739 * t739[30], chy739 + fy739 * fa739 * t739[29] + vy739 * fb739 * t739[30], t739[28] * t739[2], t739[27], t739[27], t739[28], weiss739, t739[8]); // Stuhlbein weiss (z=0)
+                }
+            }
+            box610(chx739, chy739, t739[28] + t739[33] * t739[2], t739[31], t739[32], t739[33], weiss739, t739[8]); // Stuhlsitz weiss (buendig Beine)
+            for (int b739 = -1; b739 <= 1; b739 += 2) {
+                float fb739 = (float)b739;
+                box610(chx739 + fx739 * fs739 * t739[29] + vx739 * fb739 * t739[30], chy739 + fy739 * fs739 * t739[29] + vy739 * fb739 * t739[30], t739[28] + t739[33] + t739[34] * t739[2], t739[27], t739[27], t739[34], weiss739, t739[8]); // Lehnenpfosten weiss (buendig Sitz, aussenseitig)
+            }
+            float bpu739 = cu739 + fs739 * (t739[29] + t739[27] * t739[2] + t739[36] * t739[2]);
+            box610(cx739 + fx739 * bpu739, cy739 + fy739 * bpu739, t739[28] + t739[33] + t739[34] - t739[35] * t739[2], t739[36], t739[32], t739[35], weiss739, t739[8]); // Stuhllehne weiss (Rueck buendig Pfosten-Aussenflaechen)
+        }
+    }
+    if (!cull670(t739[37], t739[38])) { // schliess739: silber-blaue DB-Schliessfach-Zeile (6 Faecher)
+        float fx739 = cosf(t739[39]), fy739 = sinf(t739[39]);
+        float vx739 = -fy739, vy739 = fx739; // Yaw 0: u=x Ost, v=y Nord, Front -v (Sued zum Vorplatz)
+        float cx739 = t739[37], cy739 = t739[38];
+        box610(cx739, cy739, t739[42] * t739[2], t739[40], t739[41], t739[42], dunkel739, t739[39]); // Sockel dunkel (z=0)
+        box610(cx739, cy739, t739[42] + t739[45] * t739[2], t739[43], t739[44], t739[45], silber739, t739[39]); // Gehaeuse silber (buendig Sockel)
+        box610(cx739, cy739, t739[42] + t739[45] + t739[48] * t739[2], t739[46], t739[47], t739[48], blau739, t739[39]); // Dachband blau (buendig Gehaeuse-Oberkante, Ueberstand)
+        float pv739 = t739[44] * t739[2] + t739[54] * t739[2]; // Frontpanel-Mitte |v| (Rueck buendig Gehaeusefront)
+        box610(cx739 - vx739 * pv739, cy739 - vy739 * pv739, t739[60], t739[49], t739[54], t739[50], dunkel739, t739[39]); // Frontpanel dunkel (dunkle Fugen zwischen Tueren)
+        float dv739 = pv739 + t739[54] * t739[2] + t739[51] + t739[54] * t739[2]; // Tuer-Mitte |v| (Rueck 0,04 vor Panel-Front gestaffelt)
+        float gv739 = dv739 + t739[54] * t739[2] + t739[58] * t739[2]; // Griff-Mitte |v| (Rueck buendig Tuerfront)
+        float hv739 = pv739 + t739[54] * t739[2] + t739[51] * t739[2]; // Scharnier-Mitte |v| (Rueck buendig Panel-Front, Front buendig Tuer-Rueck in der Fuge)
+        for (int i739 = 0; i739 < 6; i739++) { // 6 Schliessfach-Tueren mit Griffen + Scharnierbruecken (Fugen 0,04 dunkel)
+            float du739 = -t739[56] + (float)i739 * t739[55];
+            box610(cx739 + fx739 * du739 - vx739 * dv739, cy739 + fy739 * du739 - vy739 * dv739, t739[60], t739[52], t739[54], t739[53], tuer739, t739[39]); // Schliessfach-Tuer silberhell
+            box610(cx739 + fx739 * (du739 + t739[57]) - vx739 * gv739, cy739 + fy739 * (du739 + t739[57]) - vy739 * gv739, t739[60], t739[58], t739[58], t739[59], dunkel739, t739[39]); // Griff dunkel (buendig Tuerfront)
+            for (int h739 = 0; h739 < 2; h739++) { // 2 Scharniere je Tuer in der linken Fuge (verbinden Tuer-Rueck mit Panel-Front ueber die 0,04-Staffel)
+                float hz739 = t739[60] + (float)(h739 * 2 - 1) * t739[105];
+                box610(cx739 + fx739 * (du739 - t739[52] * t739[2] - t739[103] * t739[2]) - vx739 * hv739, cy739 + fy739 * (du739 - t739[52] * t739[2] - t739[103] * t739[2]) - vy739 * hv739, hz739, t739[103], t739[51], t739[104], dunkel739, t739[39]); // Scharnier dunkel (buendig Panel-Front/Tuer-Rueck-Kante)
+            }
+        }
+    }
+    if (!cull670(t739[61], t739[62])) { // pumpe739: gruene Dorf-Schwengelpumpe mit Steintrog (West-Dorf)
+        float fx739 = cosf(t739[63]), fy739 = sinf(t739[63]);
+        float vx739 = -fy739, vy739 = fx739; // Yaw 0: u=x Ost, v=y Nord, Front -v (Sued, Hahn/Trog suedlich)
+        float cx739 = t739[61], cy739 = t739[62];
+        float kb739 = t739[65] + t739[67]; // Pumpenkoerper-Unterkante (buendig Sockel-Oberkante, Stapelstufe 2)
+        float kz739 = kb739 + t739[69] + t739[71]; // Kopf-Unterkante (buendig Ring-Oberkante, Stapelstufe 4)
+        float sz739 = t739[0]; // Stapel-z ab Boden (0 aus k739-Anker statt Literal, EE-Schleife)
+        for (int i739 = 0; i739 < 6; i739++) { // 6 Stapelstufen buendig: Steinsockel dunkelgrau/grau (pi/4 oktogonal), Koerper dunkelgruen, Ring dunkelgruen (pi/4), Kopf dunkelgruen, Kappe dunkelgruen (pi/4); W=D und H als k739-Paare ab Index 64
+            float sw739 = t739[64 + i739 * 2];
+            float sh739 = t739[65 + i739 * 2];
+            int rz739 = (i739 & 1) ? 1 : 0; // pi/4-Drehung: ungerade Stufen (Sockel oben/Ring/Kappe)
+            RGBA sc739 = (i739 == 0) ? dunkel739 : ((i739 == 1) ? stein739 : (rz739 ? gruenD739 : gruen739)); // Sockel unten dunkel, Sockel oben grau, Koerper/Kopf gruen, Ring/Kappe dunkelgruen
+            box610(cx739, cy739, sz739 + sh739 * t739[2], sw739, sw739, sh739, sc739, t739[63] + (rz739 ? pi4_739 : t739[0]));
+            sz739 += sh739;
+        }
+        box610(cx739, cy739, kz739 + t739[73] + t739[75] + t739[76] * t739[2], t739[76], t739[76], t739[76], gruenD739, t739[63]); // Knauf (buendig Kappe)
+        float az739 = kz739 + t739[73] * t739[2]; // Schwengel-Mitten-z (= Kopfmitte)
+        box610(cx739 + fx739 * (t739[72] * t739[2] + t739[77] * t739[2]), cy739 + fy739 * (t739[72] * t739[2] + t739[77] * t739[2]), az739, t739[77], t739[78], t739[79], gruenD739, t739[63]); // Schwengelhebel Ost (Rueck buendig Kopf-Ostflaechen)
+        box610(cx739 - fx739 * (t739[72] * t739[2] + t739[80] * t739[2]), cy739 - fy739 * (t739[72] * t739[2] + t739[80] * t739[2]), az739, t739[80], t739[78], t739[79], gruenD739, t739[63]); // Schwengel-Stummel West (buendig Kopf-Westflaechen)
+        box610(cx739 + fx739 * (t739[72] * t739[2] + t739[77] - t739[81] * t739[2]), cy739 + fy739 * (t739[72] * t739[2] + t739[77] - t739[81] * t739[2]), az739 + t739[79] * t739[2] + t739[82] * t739[2], t739[81], t739[81], t739[82], gruenD739, t739[63]); // Hebelgriff (buendig Hebel-Oberkante am Ostende)
+        float pf739 = t739[68] * t739[2] + t739[83]; // Rohrfront-|v| ab Pumpenmitte (Rueck buendig Koerperfront)
+        float pvv739 = t739[68] * t739[2] + t739[83] * t739[2]; // Vertikalrohr-Mitte |v|
+        box610(cx739 - vx739 * pvv739, cy739 - vy739 * pvv739, t739[84], t739[83], t739[83], t739[85], silber739, t739[63]); // Vertikalrohr Metall (buendig Koerperfront, Oberkante buendig Ring-Unterkante)
+        float svv739 = pf739 + t739[87] * t739[2]; // Auslauf-Mitte |v| (Rueck buendig Rohrfront)
+        box610(cx739 - vx739 * svv739, cy739 - vy739 * svv739, t739[84] + t739[85] * t739[2] - t739[88] * t739[2], t739[86], t739[87], t739[88], silber739, t739[63]); // Auslauf Metall (Oberkante buendig Rohr-Oberkante)
+        float nvv739 = pf739 + t739[87] - t739[89] * t739[2]; // Duese-Mitte |v| (Front buendig Auslauf-Front)
+        box610(cx739 - vx739 * nvv739, cy739 - vy739 * nvv739, t739[84] + t739[85] * t739[2] - t739[88] - t739[90] * t739[2], t739[89], t739[89], t739[90], silber739, t739[63]); // Duese Metall (Oberkante buendig Auslauf-Unterseite, ueber Wasser)
+        float tx739 = cx739 + vx739 * t739[94], ty739 = cy739 + vy739 * t739[94]; // Steintrog-Mitte (Front -v, Duese darueber)
+        box610(tx739, ty739, t739[97] * t739[2], t739[95], t739[96], t739[97], stein739, t739[63]); // Trog-Boden grau (z=0)
+        float twz739 = t739[97] + t739[98] * t739[2]; // Trogwand-Mitten-z (buendig Boden-Oberkante)
+        for (int i739 = -1; i739 <= 1; i739 += 2) {
+            for (int j739 = 0; j739 < 2; j739++) { // 4 Trogwaende buendig: j=0 sued/nord (volle Breite), j=1 Seiten (zwischen Vorder-/Rueckwand)
+                float fs739 = (float)i739;
+                int qz739 = (j739 == 0) ? 0 : 1;
+                box610(tx739 + fx739 * (qz739 ? fs739 * (t739[95] * t739[2] - t739[99] * t739[2]) : t739[0]) + vx739 * (qz739 ? t739[0] : fs739 * (t739[96] * t739[2] - t739[99] * t739[2])), ty739 + fy739 * (qz739 ? fs739 * (t739[95] * t739[2] - t739[99] * t739[2]) : t739[0]) + vy739 * (qz739 ? t739[0] : fs739 * (t739[96] * t739[2] - t739[99] * t739[2])), twz739, qz739 ? t739[99] : t739[95], qz739 ? (t739[96] - t739[99] - t739[99]) : t739[99], t739[98], stein739, t739[63]); // Trogwand (buendig Boden)
+            }
+        }
+        box610(tx739, ty739, t739[97] + t739[98] - t739[102] - t739[102] * t739[2], t739[100], t739[101], t739[102], wasser739, t739[63]); // Wasserflaeche blau (buendig an Innenwaenden, unter Duese)
+    }
+}
+static void __attribute__((noinline)) emit739Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress739();
+}
+
 // 731-DRESSING: wasch731 (Tankstellen-Waschportal NO der Tankstelle:
 // Bodenplatten z=0, silberne Staender buendig, blauer Querbalken
 // buendig auf den Staender-Oberkanten, WASH-Schrift buendig auf der
@@ -62540,6 +62773,7 @@ s_figTex548 = 0; // 548
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
+    emit739Dressing(); // 739 eis739/schliess739/pumpe739 opak (box610, Outdoor-Pass)
     emit744Dressing(); // 744 bad744/pause744/weg744 opak (box610, Outdoor-Pass)
     emit741Dressing(); // 741 heu741/luft741/gem741 opak (box610, Outdoor-Pass)
     emit740Dressing(); // 740 baeck740/lab740/jagd740 opak (box610, Outdoor-Pass)
