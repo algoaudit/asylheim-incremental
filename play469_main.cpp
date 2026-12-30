@@ -5446,6 +5446,83 @@ static volatile float k723[72] __attribute__((section(".data"))) = {
     4.0f, 0.44f,                             // 65,66 Kollisionshuellen voll W/D: Stand quadratisch yaw-sicher / Weg-Mast
     3.1415927f, 0.06f, -0.08f, -0.58f, 0.42f, // 67 Pi (RAD yaw+Pi-Fix), 68 Reifen-Dicke (Fix2 Ring), 69 Tretlager-u, 70 Bike2-v, 71 Lenkerbreite
 };
+// ---- 738 V108/V109 DORF-ATMOSPHAERE W: tafel738 (klassischer
+// Holz-A-Rahmen-Kundenstopper auf der freien Randflaeche suedlich
+// vor dem Markt (5/-9, Yaw 0, Front -v nach Sued): anthrazitfarbene
+// Kreidetafel buendig zwischen 2 dunklen Holz-Stielen (Frontrahmen
+// mit Ober-/Unterriegel buendig auf der Tafel), 3 gestufte
+// Ruecktafel-Platten (oben zur Front geneigt) buendig zwischen den
+// hinteren Beinen, Scharnierbalken buendig auf Tafel/Rueckplatten/
+// Beinen, 2 Seitenstreben buendig zwischen Vorder-/Hinterbein,
+// 2 Fussleisten z=0 buendig unter allen Beinen, weisses OBST via
+// text675Box/Stack-Text 0,05 vor der Tafelfront (Yaw+Pi/Seite +1 =
+// ungespiegelt), 3 Angebotsstreifen gruen/gelb/rot buendig auf der
+// Tafelfront unter der Schrift. Frei: >=5,7 m zur Markt-Tuer
+// (11/-5,5), >=2,6 m zu 725-Stufen/park721/wagen727/wert717/
+// bank694/atm730/Fahrbahn (Validator s. arbeit\738\validate738.py).
+// brun738 (rustikale graue Stein-Wasserzapfstelle auf der freien
+// Kirchplatz-Westwiese, Kirchenframe u=-21/v=+11 = Welt
+// (104,97/-242,61), Yaw k713): Steinsockel z=0, Steinsaeule buendig
+// darauf, Saeulenkappe buendig, graues Auffangbecken am Boden
+// (Bodenplatte z=0 + 4 Randwaende buendig, Rueckwand buendig an der
+// Saeulenfront) mit gebogenem Metall-Wasserhahn (Vertikalrohr
+// buendig Saeulenfront, Auslauf buendig Rohrfront, Duese buendig
+// Auslauf-Unterseite ueber dem Becken, rotes Ventilrad buendig auf
+// dem Rohr) und 2 gruenen Kunststoff-Giesskannen bodengegründet
+// daneben (Koerper z=0, Tuelle buendig Koerperfront, Griff aus
+// 2 Pfosten buendig Koerperoberkante + Querbalken buendig). Frei:
+// >=8,9 m zur Kirche (Gebaeudekante), >=5,0 m zu osm0770 (OSM),
+// >=9 m zu pavillon683/spende718/kirch729-Baenken/Laterne.
+// sperr738 (2 klassische rot-weiss gestreifte Stahl-Umlaufsperren
+// am freien Bahnhof-Vorplatz (308/-380, Yaw pi/2 = Linie Nord-Sued,
+// Durchgang Ost-West): je 2 Pfosten ab z=0 (Fussplatte buendig
+// z=0, Pfosten buendig darauf, rote Kappe buendig) + 2 Querholme
+// buendig zwischen den Pfosten (je 5 Stoss-an-Stoss-Segmente
+// rot/weiss versetzt), Sperren um +-0,30 in v versetzt (Umlauf),
+// freier Fussgaenger-Durchgang 1,80 m zwischen den Innenpfosten.
+// Frei: >=7,7 m zu ticket735 (302/-389), >=15 m zu paket685/
+// plakat718A/rast732/Kiosk/Kaffee/bhf729(u=-25)/uhr734(u=+26).
+// Alle neuen Floats in EINER .data-Tabelle k738 (GP-Schonung wie
+// 731/736/737), 0 neue .lit4-Werte, 0 neue GS-Texturen, keine neuen
+// Globals mit Init. Alles opak box610 im Outdoor-Pass nach
+// emit731Dressing, strikt !playerInHall() + hallOccludes478-Guard.
+static volatile float k738[128] __attribute__((section(".data"))) = {
+    0.0f, 1.0f, 0.5f, 3600.0f, 0.15f, 3.1415927f,  // 0 null, 1 eins, 2 halb, 3 Cull^2 (60 m), 4 Nacht-Gate (Reserve), 5 Pi
+    5.0f, -9.0f, 0.0f,                              // 6,7,8 tafel738 Mitte x/y, Yaw (suedlich vor Markt, Front -v)
+    0.92f, 0.05f, 1.15f, 0.725f, -0.22f,            // 9..13 Kreidetafel W/D/H/Mitten-z (0,15..1,30)/v-Mitte (anthrazit)
+    0.425f, 0.07f, 0.03f, 0.09f,                    // 14..17 Frontrahmen Stiel-u/W(u)/D(v)/Riegel-H (buendig Tafelfront)
+    0.10f, 0.38f, 0.35f, 0.30f, 0.06f,              // 18..22 Ruecktafel-Platten D/H/Mitten-z Stufe1/v Stufe1/v-Schritt je Stufe (oben -v geneigt)
+    0.495f, 0.07f, 0.06f, 0.69f, 1.22f,             // 23..27 Beine u-Versatz/W(u)/D(v)/Mitten-z (0,08..1,30)/H (buendig Fussleiste/Scharnier)
+    1.06f, 0.56f, 0.07f, 1.335f,                    // 28..31 Scharnierbalken W/D/H/Mitten-z (1,30..1,37 buendig Tafel/Rueckplatte/Beine)
+    0.04f, 0.60f, 0.08f,                            // 32..34 Fussleisten v-Mitte/D/H (z=0, buendig unter Beinen)
+    0.05f, 0.46f, 0.07f, 0.48f,                     // 35..38 Seitenstreben W(u)/D(v)/H/Mitten-z (buendig Vorder-/Hinterbein)
+    0.70f, 0.02f, 0.09f, 0.62f, 0.12f,              // 39..43 Angebotsstreifen W/D/H/Mitten-z oben (gruen)/Schritt abwaerts (gelb/rot)
+    0.048f, 1.01f, 0.03f, 0.05f,                    // 44..47 OBST-Schrift Pixelmass/Mitten-z/Dicke/Abstand vor Tafel (text675Box, Stack-Text)
+    104.9712f, -242.6099f, 1.1957f,                 // 48,49,50 brun738 Mitte x/y, Yaw (Kirchenframe u=-21/v=+11)
+    0.84f, 0.84f, 0.14f,                            // 51..53 Steinsockel W/D/H (z=0)
+    0.52f, 0.52f, 0.72f,                            // 54..56 Steinsaeule W/D/H (0,14..0,86 buendig Sockel)
+    0.64f, 0.64f, 0.08f,                            // 57..59 Saeulenkappe W/D/H (0,86..0,94 buendig Saeule)
+    -0.68f, 0.78f, 0.52f, 0.07f, 0.16f, 0.05f,      // 60..65 Auffangbecken v-Mitte (Rueckwand buendig Sockelfront)/W/D/Boden-H/Rand-H/Wandstaerke
+    0.07f, 0.07f, 0.30f, 0.71f,                     // 66..69 Wasserhahn Vertikalrohr W/D/H (0,56..0,86)/Mitten-z (buendig Saeulenfront)
+    0.06f, 0.34f, 0.06f, 0.83f,                     // 70..73 Auslauf W/D/H (0,80..0,86)/Mitten-z (buendig Rohrfront)
+    0.05f, 0.10f, 0.75f,                            // 74..76 Duese W/D/H (0,70..0,80 buendig Auslauf-Unterseite)/Mitten-z
+    0.16f, 0.04f, 0.16f,                            // 77..79 Ventilrad W/D/H (front buendig am Vertikalrohr, rot)
+    0.95f,                                          // 80 Giesskannen u-Versatz ab Brunnenmitte (+-)
+    0.30f, 0.22f, 0.28f,                            // 81..83 Kannen-Koerper W/D/H (z=0, gruen)
+    0.07f, 0.30f, 0.07f, 0.135f,                    // 84..87 Tuelle W/D/H/Mitten-z (buendig Koerperfront)
+    0.05f, 0.16f, 0.09f,                            // 88..90 Griffpfosten W/D/H (buendig Koerperoberkante)/u-Versatz rel. Kannenmitte
+    0.23f, 0.05f, 0.05f,                            // 91..93 Griffquerbalken W/D/H (buendig Pfosten-Oberkanten)
+    -0.35f,                                         // 94 Giesskannen v-Mitte (Frontseite des Beckens)
+    308.0f, -380.0f, 1.5708f,                       // 95,96,97 sperr738 Mitte x/y, Yaw (pi/2: Linie N-S, Durchgang O-W)
+    0.09f, 0.09f, 1.01f, 0.90f, 1.60f,              // 98..102 Pfosten W(u)/D(v)/H (0,04..1,05)/halber Durchgang (Innenflaeche)/Pfosten-Schritt
+    0.16f, 0.16f, 0.04f,                            // 103..105 Fussplatte W/D/H (z=0, buendig unter Pfosten)
+    0.11f, 0.11f, 0.06f,                            // 106..108 Pfostenkappe W/D/H (1,05..1,11 buendig Pfosten, rot)
+    0.09f, 0.05f, 0.52f, 0.34f,                     // 109..112 Querholm H(z)/D(v)/Mitten-z unten (oben +Schritt)/z-Schritt
+    0.30f, 0.302f,                                  // 113,114 Sperren-v-Versatz (Umlauf, +-)/Holmsegment-Laenge (5x Stoss-an-Stoss rot/weiss)
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // 115..122 Reserve
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f,                     // 123..127 Reserve
+};
+
 // ---- 736 V108/V109 DORF-ATMOSPHAERE U: schul736 (weiss-blau
 // gerahmtes SCHULE-Fassadenschild ueber dem 711-Schultuerrahmen an
 // der Hauptblock-Tuerwand (S (-20,8/-276,8) Yaw 0,62832, Wandplan
@@ -59044,6 +59121,150 @@ static void __attribute__((noinline)) emit723Dressing() {
         }
     }
 }
+// 738-DRESSING: tafel738 (anthrazitfarbene Kreidetafel buendig
+// zwischen dunklen Holz-Stielen, Frontrahmen-Ober-/Unterriegel
+// buendig auf der Tafel, 3 gestufte Rueckplatten buendig zwischen
+// den Hinterbeinen (oben zur Front geneigt), Scharnierbalken
+// buendig auf Tafel/Rueckplatten/Beinen, 2 Seitenstreben buendig
+// zwischen Vorder-/Hinterbeinen, 2 Fussleisten z=0 buendig unter
+// allen Beinen, OBST-Schrift (text675Box, Stack-Char-Array,
+// Yaw+Pi/Seite +1 = ungespiegelt) 0,05 vor der Tafelfront,
+// 3 Angebotsstreifen gruen/gelb/rot buendig auf der Tafelfront)
+// + brun738 (Steinsockel z=0, Steinsaeule buendig darauf,
+// Saeulenkappe buendig, Auffangbecken am Boden mit 4 buendigen
+// Randwaenden (Rueckwand buendig Sockelfront), Wasserhahn aus
+// Vertikalrohr buendig Saeulenfront + Auslauf buendig Rohr +
+// Duese buendig Auslauf-Unterseite + rotem Ventilrad buendig auf
+// dem Rohr, 2 gruene Giesskannen daneben: Koerper z=0, Tuelle
+// buendig Koerperfront, Griffpfosten buendig Koerperoberkante,
+// Griffquerbalken buendig Pfosten) + sperr738 (je Sperre 2
+// Fussplatten z=0 + Pfosten buendig darauf + rote Kappen buendig
+// + 2 Querholme je aus 5 buendigen Stoss-an-Stoss-Segmenten
+// rot/weiss versetzt zwischen den Pfosten, Sperren um +-0,30 in v
+// versetzt, Durchgang 1,80 m zwischen den Innenpfosten).
+// ALLES opak box610 in EINER Funktion dress738 mit EINER Stack-
+// Kopie t738 aus k738 (EE-Budget wie 736/737). Aufruf aus
+// emit738Dressing im Outdoor-Pass nach emit731Dressing (Guard
+// strikt !playerInHall + hallOccludes478 + GS_PLAY, LAB sauber).
+static void __attribute__((noinline)) dress738() {
+    float t738[128]; memcpy(t738, (const void *)(const float *)k738, sizeof(t738));
+    RGBA anth738 = makeColor(44, 46, 50), holz738 = makeColor(108, 74, 42);
+    RGBA holzH738 = makeColor(150, 108, 66), stein738 = makeColor(132, 130, 122);
+    RGBA steinD738 = makeColor(104, 102, 96), metall738 = makeColor(125, 129, 135);
+    RGBA rot738 = makeColor(202, 32, 36), weiss738 = makeColor(242, 245, 240);
+    RGBA gelb738 = makeColor(240, 198, 52), gruen738 = makeColor(34, 158, 76);
+    if (!cull670(t738[6], t738[7])) { // tafel738: Holz-A-Rahmen-Kundenstopper vor dem Markt
+        float fx738 = cosf(t738[8]), fy738 = sinf(t738[8]); // Yaw 0: u=x Ost, v=y Nord, Front -v (Sued)
+        float vx738 = -fy738, vy738 = fx738;
+        float cx738 = t738[6], cy738 = t738[7];
+        float pv738 = t738[13]; // Tafelplatten-Mitte v (Frontflaeche pv - D/2)
+        float px738 = cx738 + vx738 * pv738, py738 = cy738 + vy738 * pv738;
+        box610(px738, py738, t738[12], t738[9], t738[10], t738[11], anth738, t738[8]); // Kreidetafel anthrazit
+        float fv738 = pv738 - t738[10] * t738[2] - t738[16] * t738[2]; // Frontrahmen-Mitte v (Rueck buendig Tafelfront)
+        float fxv738 = cx738 + vx738 * fv738, fyv738 = cy738 + vy738 * fv738;
+        for (int s738 = -1; s738 <= 1; s738 += 2) { // 2 dunkle Holz-Stiele buendig auf der Tafelfront
+            float fs738 = (float)s738;
+            box610(fxv738 + fx738 * fs738 * t738[14], fyv738 + fy738 * fs738 * t738[14], t738[12], t738[15], t738[16], t738[11], holz738, t738[8]); // Stiel dunkles Holz
+        }
+        float rw738 = t738[9] - t738[15] - t738[15]; // Riegel-Laenge (buendig zwischen den Stielen)
+        box610(fxv738, fyv738, t738[12] + t738[11] * t738[2] - t738[17] * t738[2], rw738, t738[16], t738[17], holz738, t738[8]); // Oberriegel dunkel
+        box610(fxv738, fyv738, t738[12] - t738[11] * t738[2] + t738[17] * t738[2], rw738, t738[16], t738[17], holz738, t738[8]); // Unterriegel dunkel
+        for (int i738 = 0; i738 < 3; i738++) { // 3 Rueckplatten gestuft (oben zur Front geneigt, Z-Kontakt + Plan-Uebergriff)
+            float rv738 = t738[21] - (float)i738 * t738[22];
+            box610(cx738 + vx738 * rv738, cy738 + vy738 * rv738, t738[20] + (float)i738 * t738[19], t738[9], t738[18], t738[19], anth738, t738[8]); // Rueckplatte anthrazit
+        }
+        for (int s738 = -1; s738 <= 1; s738 += 2) { // je Seite: Vorderbein, Hinterbein, Seitenstrebe, Fussleiste (alles buendig)
+            float fs738 = (float)s738;
+            float lx738 = cx738 + fx738 * fs738 * t738[23], ly738 = cy738 + fy738 * fs738 * t738[23];
+            box610(lx738 + vx738 * pv738, ly738 + vy738 * pv738, t738[26], t738[24], t738[25], t738[27], holz738, t738[8]); // Vorderbein dunkel (v = Tafelmitte)
+            box610(lx738 + vx738 * t738[21], ly738 + vy738 * t738[21], t738[26], t738[24], t738[25], t738[27], holz738, t738[8]); // Hinterbein dunkel (v = Rueckplatte Stufe1)
+            box610(lx738 + vx738 * t738[32], ly738 + vy738 * t738[32], t738[38], t738[35], t738[36], t738[37], holz738, t738[8]); // Seitenstrebe (buendig Bein-Vorder-/Rueckseite)
+            box610(lx738 + vx738 * t738[32], ly738 + vy738 * t738[32], t738[34] * t738[2], t738[24], t738[33], t738[34], holz738, t738[8]); // Fussleiste dunkel (z=0, buendig unter Beinen)
+        }
+        box610(cx738 + vx738 * t738[32], cy738 + vy738 * t738[32], t738[31], t738[28], t738[29], t738[30], holz738, t738[8]); // Scharnierbalken dunkel (buendig Oberkanten)
+        for (int i738 = 0; i738 < 3; i738++) { // 3 Angebotsstreifen gruen/gelb/rot buendig auf der Tafelfront
+            RGBA sc738 = (i738 == 0) ? gruen738 : ((i738 == 1) ? gelb738 : rot738);
+            float sv738 = pv738 - t738[10] * t738[2] - t738[40] * t738[2];
+            box610(cx738 + vx738 * sv738, cy738 + vy738 * sv738, t738[42] - (float)i738 * t738[43], t738[39], t738[40], t738[41], sc738, t738[8]); // Angebotsstreifen
+        }
+        char obst738[5]; obst738[0] = 'O'; obst738[1] = 'B'; obst738[2] = 'S'; obst738[3] = 'T'; obst738[4] = 0; // Stack-Text OBST (kein Kurz-Literal in .sdata)
+        float toff738 = t738[10] * t738[2] + t738[46] * t738[2] + t738[47]; // Text-Abstand ab Tafelmitte (Rueckflaeche 0,05 vor Tafelfront)
+        text675Box(px738, py738, t738[45], t738[8] + t738[5], t738[1], obst738, t738[44], toff738, t738[46], weiss738); // OBST-Schrift weiss (Front -v: Yaw+Pi/Seite +1, ungespiegelt)
+    }
+    if (!cull670(t738[48], t738[49])) { // brun738: Stein-Wasserzapfstelle + 2 Giesskannen (Kirchplatz-Westwiese)
+        float fx738 = cosf(t738[50]), fy738 = sinf(t738[50]);
+        float vx738 = -fy738, vy738 = fx738; // +v NW (Kirchenframe), Hahn/Becken Front -v
+        float cx738 = t738[48], cy738 = t738[49];
+        box610(cx738, cy738, t738[53] * t738[2], t738[51], t738[52], t738[53], steinD738, t738[50]); // Steinsockel dunkelgrau (z=0)
+        box610(cx738, cy738, t738[53] + t738[56] * t738[2], t738[54], t738[55], t738[56], stein738, t738[50]); // Steinsaeule grau (buendig Sockel)
+        box610(cx738, cy738, t738[53] + t738[56] + t738[59] * t738[2], t738[57], t738[58], t738[59], steinD738, t738[50]); // Saeulenkappe (buendig Saeule)
+        float bv738 = t738[60]; // Becken-Mitte v (Rueckwand buendig Sockelfront)
+        float bx738 = cx738 + vx738 * bv738, by738 = cy738 + vy738 * bv738;
+        box610(bx738, by738, t738[63] * t738[2], t738[61], t738[62], t738[63], stein738, t738[50]); // Beckenboden grau (z=0)
+        float rz738 = t738[63] + t738[64] * t738[2]; // Beckenrand-Mitten-z (buendig Beckenboden-Oberkante)
+        for (int s738 = -1; s738 <= 1; s738 += 2) { // Front-/Rueckwand des Beckens buendig auf dem Boden
+            float fs738 = (float)s738;
+            float wv738 = bv738 + fs738 * (t738[62] * t738[2] - t738[65] * t738[2]);
+            box610(cx738 + vx738 * wv738, cy738 + vy738 * wv738, rz738, t738[61], t738[65], t738[64], stein738, t738[50]); // Beckenwand vorn/hinten
+        }
+        for (int s738 = -1; s738 <= 1; s738 += 2) { // Seitenwaende des Beckens buendig (zwischen Front-/Rueckwand)
+            float fs738 = (float)s738;
+            float wu738 = fs738 * (t738[61] * t738[2] - t738[65] * t738[2]);
+            box610(cx738 + fx738 * wu738, cy738 + fy738 * wu738 + vy738 * bv738, rz738, t738[65], t738[62] - t738[65] - t738[65], t738[64], stein738, t738[50]); // Becken-Seitenwand
+        }
+        float pv738 = -(t738[55] * t738[2] + t738[67] * t738[2]); // Vertikalrohr-Mitte v (Rueck buendig Saeulenfront)
+        box610(cx738 + vx738 * pv738, cy738 + vy738 * pv738, t738[69], t738[66], t738[67], t738[68], metall738, t738[50]); // Vertikalrohr Metall
+        float sv738 = pv738 - t738[67] * t738[2] - t738[71] * t738[2]; // Auslauf-Mitte v (Rueck buendig Rohrfront)
+        box610(cx738 + vx738 * sv738, cy738 + vy738 * sv738, t738[73], t738[70], t738[71], t738[72], metall738, t738[50]); // Auslauf Metall
+        float nv738 = pv738 - t738[67] * t738[2] - t738[71] + t738[74] * t738[2]; // Duese-Mitte v (Front buendig Auslauf-Front)
+        box610(cx738 + vx738 * nv738, cy738 + vy738 * nv738, t738[76], t738[74], t738[74], t738[75], metall738, t738[50]); // Duese Metall (buendig Auslauf-Unterseite)
+        box610(cx738 + vx738 * (pv738 - t738[67] * t738[2] - t738[78] * t738[2]), cy738 + vy738 * (pv738 - t738[67] * t738[2] - t738[78] * t738[2]), t738[69], t738[77], t738[78], t738[79], rot738, t738[50]); // Ventilrad rot (Rueckflaeche buendig Rohrfront)
+        for (int s738 = -1; s738 <= 1; s738 += 2) { // 2 gruene Kunststoff-Giesskannen daneben (Koerper z=0)
+            float fs738 = (float)s738;
+            float ku738 = fs738 * t738[80];
+            float kx738 = cx738 + fx738 * ku738 + vx738 * t738[94], ky738 = cy738 + fy738 * ku738 + vy738 * t738[94];
+            box610(kx738, ky738, t738[83] * t738[2], t738[81], t738[82], t738[83], gruen738, t738[50]); // Kannenkoerper gruen (z=0)
+            float tv738 = t738[94] - t738[82] * t738[2] - t738[85] * t738[2]; // Tuelle-Mitte v (Rueck buendig Koerperfront)
+            box610(cx738 + fx738 * ku738 + vx738 * tv738, cy738 + fy738 * ku738 + vy738 * tv738, t738[87], t738[84], t738[85], t738[86], gruen738, t738[50]); // Tuelle gruen
+            for (int q738 = -1; q738 <= 1; q738 += 2) { // 2 Griffpfosten buendig auf Koerperoberkante
+                float fq738 = (float)q738;
+                box610(kx738 + fx738 * fq738 * t738[90], ky738 + fy738 * fq738 * t738[90], t738[83] + t738[89] * t738[2], t738[88], t738[88], t738[89], gruen738, t738[50]); // Griffpfosten gruen
+            }
+            box610(kx738, ky738, t738[83] + t738[89] + t738[93] * t738[2], t738[91], t738[92], t738[93], gruen738, t738[50]); // Griffquerbalken (buendig Pfosten)
+        }
+    }
+    if (!cull670(t738[95], t738[96])) { // sperr738: 2 rot-weiss gestreifte Umlaufsperren (Bahnhof-Vorplatz)
+        float fx738 = cosf(t738[97]), fy738 = sinf(t738[97]); // Yaw pi/2: u = Nord (+y), v = West (-x)
+        float vx738 = -fy738, vy738 = fx738;
+        float cx738 = t738[95], cy738 = t738[96];
+        float pz738 = t738[105] + t738[100] * t738[2]; // Pfosten-Mitten-z (buendig Fussplatten-Oberkante 0,04)
+        for (int s738 = -1; s738 <= 1; s738 += 2) { // Nord-/Sued-Sperre (v-versetzt = Umlauf)
+            float fs738 = (float)s738;
+            float vv738 = fs738 * t738[113]; // Sperren-v-Versatz (+0,30 Nord / -0,30 Sued)
+            for (int j738 = 0; j738 < 2; j738++) { // je Sperre 2 Pfosten: innen (am Durchgang) + aussen
+                float pu738 = fs738 * (t738[101] + t738[98] * t738[2] + (float)j738 * t738[102]);
+                float px738 = cx738 + fx738 * pu738 + vx738 * vv738, py738 = cy738 + fy738 * pu738 + vy738 * vv738;
+                box610(px738, py738, t738[105] * t738[2], t738[103], t738[104], t738[105], metall738, t738[97]); // Fussplatte Stahl (z=0)
+                box610(px738, py738, pz738, t738[98], t738[99], t738[100], weiss738, t738[97]); // Pfosten weiss (buendig Fussplatte)
+                box610(px738, py738, t738[105] + t738[100] + t738[108] * t738[2], t738[106], t738[107], t738[108], rot738, t738[97]); // Pfostenkappe rot (buendig Pfosten)
+            }
+            for (int r738 = 0; r738 < 2; r738++) { // 2 Querholme je Sperre (rot-weiss gestreift, Stoss an Stoss buendig zwischen Pfosten)
+                float rz738 = t738[111] + (float)r738 * t738[112];
+                for (int i738 = 0; i738 < 5; i738++) { // 5 Holmsegmente buendig aneinander (rot/weiss versetzt je Holm)
+                    float ru738 = fs738 * (t738[101] + t738[98] + t738[114] * ((float)i738 + t738[2]));
+                    int wz738 = ((i738 + r738) & 1) ? 1 : 0; // weiss: ungerade Summe (versetzt)
+                    box610(cx738 + fx738 * ru738 + vx738 * vv738, cy738 + fy738 * ru738 + vy738 * vv738, rz738, t738[114], t738[110], t738[109], wz738 ? weiss738 : rot738, t738[97]); // Holmsegment rot/weiss
+                }
+            }
+        }
+    }
+}
+static void __attribute__((noinline)) emit738Dressing() {
+    if (gameState != GS_PLAY || playerInHall() || hallOccludes478) return;
+    dress738();
+}
+
+
 // 736-DRESSING: schul736 (blaues SCHULE-Schild buendig in der
 // Hauptblock-Tuerwand (Rueck 0,02 in der Wand, Front 0,20 vor der
 // Wand wie die 711-Fensterfronten, 2,88..3,50 zwischen 711-Sturz
@@ -61199,6 +61420,7 @@ s_figTex548 = 0; // 548
     emit732Dressing(); // 732 fw732/rast732 opak (box610, Outdoor-Pass)
     emit735Dressing(); // 735 wand735/bank735/ticket735 + FW-Balken-Fix opak (box610, Outdoor-Pass)
     emit731Dressing(); // 731 wasch731/schild731/hydr731 opak (box610, Outdoor-Pass)
+    emit738Dressing(); // 738 tafel738/brun738/sperr738 opak (box610, Outdoor-Pass)
     emit736Dressing(); // 736 schul736(Schild+Buegel)/saug736/feld736 opak (box610, Outdoor-Pass)
     emit679Dressing(); // 679 leit679/lotto679/wind679 opak (box610, Outdoor-Pass)
     heuballen678Dress(); weidezaun678Dress(); rast678Dress(); // 678 heuballen678/weidezaun678/rast678 opak (box610, Outdoor-Pass, Block guardet !playerInHall)
